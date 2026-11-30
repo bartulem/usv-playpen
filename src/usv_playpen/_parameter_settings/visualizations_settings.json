@@ -780,7 +780,11 @@
       "density_grid_points": 500,
       "bin_mean_grid_points": 4000,
       "component_grid_points": 500,
-      "component_linewidth": 1.5
+      "component_linewidth": 1.5,
+      "axis_label_fontsize": 12,
+      "tick_label_fontsize": 10,
+      "inset_axis_label_fontsize": 10,
+      "inset_tick_label_fontsize": 9
     },
     "qq_plot": {
       "figsize": [5, 5],

@@ -337,7 +337,7 @@ def plot_best_fit_with_annotations(
     fitted component mean ``mu_k`` (each component's own peak in
     log-space, not the mixture-level local maxima). The bottom apex
     of every triangle sits exactly on the mixture curve; each
-    triangle is labelled with a bold ``(letter)`` (``(a)``, ``(b)``,
+    triangle is labelled with a ``(letter)`` (``(a)``, ``(b)``,
     ...) above it. A text-only legend block (no marker glyphs)
     lists the same letters mapped to component medians in seconds
     (``exp(mu_k)``); the legend can be placed in any corner via
@@ -419,6 +419,20 @@ def plot_best_fit_with_annotations(
     qq_n_q (int)
         ``usv_interval_figures.best_fit.qq_quantiles`` (shipped 200).
         Number of quantile probabilities used by the Q-Q inset.
+    axis_label_fontsize (int)
+        ``usv_interval_figures.best_fit.axis_label_fontsize`` (shipped 12).
+        Point size of the main axes' x- and y-axis labels.
+    tick_label_fontsize (int)
+        ``usv_interval_figures.best_fit.tick_label_fontsize`` (shipped 10).
+        Point size of the main axes' tick labels.
+    inset_axis_label_fontsize (int)
+        ``usv_interval_figures.best_fit.inset_axis_label_fontsize`` (shipped 10).
+        Point size of the Q-Q inset's axis labels; read and applied in
+        :func:`_draw_qq_into_axes`.
+    inset_tick_label_fontsize (int)
+        ``usv_interval_figures.best_fit.inset_tick_label_fontsize`` (shipped 9).
+        Point size of the Q-Q inset's tick labels; read and applied in
+        :func:`_draw_qq_into_axes`.
 
     Returns
     -------
@@ -437,6 +451,8 @@ def plot_best_fit_with_annotations(
     figsize = tuple(_INTERVAL_FIGURES["best_fit"]["figsize"])
     edge_color = _INTERVAL_FIGURES["edge_color"]
     qq_n_q = _INTERVAL_FIGURES["best_fit"]["qq_quantiles"]
+    axis_label_fontsize = _INTERVAL_FIGURES["best_fit"]["axis_label_fontsize"]
+    tick_label_fontsize = _INTERVAL_FIGURES["best_fit"]["tick_label_fontsize"]
 
     log_x = np.log(intervals_sec)
     f, ax = plot_gmm_fit(
@@ -454,9 +470,17 @@ def plot_best_fit_with_annotations(
         density_as_bin_means=density_as_bin_means,
     )
 
+    # The axis and tick labels carry their own point sizes, set above the
+    # project-wide mplstyle defaults so the panel still reads once the figure
+    # is scaled down in a layout; the Q-Q inset gets its own pair inside
+    # `_draw_qq_into_axes`.
+    ax.xaxis.label.set_fontsize(axis_label_fontsize)
+    ax.yaxis.label.set_fontsize(axis_label_fontsize)
+    ax.tick_params(axis="both", which="both", labelsize=tick_label_fontsize)
+
     # Reserve ~18% headroom above the densest histogram bar / curve
-    # peak so the bold component labels and (when placed up top) the
-    # text legend / Q-Q inset never collide with the figure title.
+    # peak so the component labels and (when placed up top) the
+    # text legend / Q-Q inset never collide with the top spine.
     y_lo, y_hi = ax.get_ylim()
     ax.set_ylim(y_lo, y_hi * 1.18)
 
@@ -516,7 +540,7 @@ def plot_best_fit_with_annotations(
         )
 
         letters = [f"({chr(ord('a') + k)})" for k in range(logmeans.size)]
-        # Bold letter sits just above the triangle's top edge; offset
+        # The letter sits just above the triangle's top edge; offset
         # accounts for the marker height we just applied so the label
         # clears the triangle.
         label_offset_pts = marker_height_pts + 4.0
@@ -527,11 +551,11 @@ def plot_best_fit_with_annotations(
                 xytext=(0, label_offset_pts),
                 textcoords="offset points",
                 ha="center", va="bottom",
-                fontsize=12, fontweight="bold", color=edge_color,
+                fontsize=12, color=edge_color,
                 clip_on=False,
             )
 
-        # Text-only legend block: one bold line per (letter, median),
+        # Text-only legend block: one line per (letter, median),
         # rendered as a single multi-line Text so the lines are
         # left-aligned within the block (each '(a) =', '(b) =' starts
         # at the same x). The block is anchored to the requested corner
@@ -660,7 +684,7 @@ def _draw_text_legend(
         x_frac, y_frac, legend_str,
         transform=ax.transAxes,
         ha=ha, va=va,
-        fontsize=fontsize, fontweight="bold", color=color,
+        fontsize=fontsize, color=color,
         multialignment="left",
         bbox={"facecolor": "#FFFFFF", "alpha": 0.85, "edgecolor": "none", "pad": 4},
         clip_on=False,
@@ -806,8 +830,9 @@ def _draw_qq_into_axes(
         ``usv_interval_figures.best_fit.qq_quantiles`` for the inset,
         ``usv_interval_figures.qq_plot.n_quantiles`` for :func:`plot_qq`).
     inset (bool)
-        If True, render in compact mode (smaller dots, smaller tick
-        font, compact axis labels (Observed (s) / Model (s)) and no
+        If True, render in compact mode (smaller dots, the
+        ``usv_interval_figures.best_fit`` inset label and tick point
+        sizes, compact axis labels (Observed (s) / Model (s)) and no
         plot title). Defaults to False.
 
     Returns
@@ -838,11 +863,13 @@ def _draw_qq_into_axes(
     ax.set_yscale("log")
 
     if inset:
-        ax.tick_params(axis="both", which="both", labelsize=7, length=2)
+        inset_label_fontsize = _INTERVAL_FIGURES["best_fit"]["inset_axis_label_fontsize"]
+        inset_tick_label_fontsize = _INTERVAL_FIGURES["best_fit"]["inset_tick_label_fontsize"]
+        ax.tick_params(axis="both", which="both", labelsize=inset_tick_label_fontsize, length=2)
         # Inset retains compact axis labels so the diagnostic stays
         # self-describing without dominating the panel.
-        ax.set_xlabel("Observed (s)", labelpad=2)
-        ax.set_ylabel("Model (s)", labelpad=2)
+        ax.set_xlabel("Observed (s)", labelpad=2, fontsize=inset_label_fontsize)
+        ax.set_ylabel("Model (s)", labelpad=2, fontsize=inset_label_fontsize)
         # Opaque white panel so the inset reads as a distinct object
         # against the histogram bars behind it.
         ax.set_facecolor("#ffffff")
