@@ -1730,8 +1730,11 @@ class VocalOnsetModelingPipeline(FeatureZoo):
             probabilities from the test set are averaged per-epoch before
             calculating scores like AUC, F1, etc., against the original y_test labels.
         4.  It extracts the 1D *linear filter shape* by
-            calculating the partial dependence (the difference in log-odds) for
-            a one-unit change in the feature value (from 0 to 1) at each time point.
+            calculating the partial dependence (the difference in the predicted
+            per-frame probability, `predict_mu`, not in log-odds) for a one-unit
+            change in the feature value (from 0 to 1, so from the feature's mean
+            to one standard deviation above it, the features being z-scored) at
+            each time point.
         5.  The function returns the feature name and a nested dictionary
             containing all results.
 
