@@ -20,8 +20,16 @@ Stages (``python -m usv_playpen.neural_modeling.main_neural_population_dispatche
   ``output.assembly_summary``.
 - ``probe`` -- the one-day ridge probe (:func:`neural_population_decoding.ridge_probe`) on a stored
   assembly (``--rec-date``): every population of the day (``--cohort-table`` names the consolidation
-  table that gives each member its category) decoded at every ridge of ``decoder.ridge_grid`` and with
-  the ridge tuned per fold. Writes ``output.ridge_probe_table`` for the day.
+  table that gives each member its category) decoded at the shipped ridge ``decoder.l2_reg``, at every
+  ridge of ``decoder.ridge_grid`` and with the ridge tuned per fold. Writes ``output.ridge_probe_table``
+  for the day.
+- ``decode`` -- one day's population content decoding at the shipped ridge
+  (:func:`neural_population_decoding.decode_populations`) on a stored assembly (``--rec-date``,
+  ``--cohort-table``): every population alone with its common-lag circular-shift null and the
+  independent-lag diagnostic, each category's unique contribution with its null, and the matched-size
+  and rate-matched curves. ``--drop-sessions`` leaves vocal sessions of the day out first, so a session
+  the ``repertoire`` stage flagged is scored with and without. Writes ``output.decode_file``,
+  ``output.decode_table`` and ``output.matched_table`` for the day.
 
 Every directory and file name the stages write is read from the population settings' ``output`` block.
 
@@ -63,7 +71,12 @@ from .neural_population_decoding import (
     assemble_day_vocalizations,
     between_day_divergence,
     check_assembly_against_unit,
+    day_spike_times,
     day_vocal_sessions,
+    decode_populations,
+    decode_rows,
+    drop_sessions,
+    matched_rows,
     population_members,
     probe_rows,
     repertoire_similarity,
@@ -367,7 +380,7 @@ def run_assemble(results_directory: str, output_directory: str, settings: dict, 
             assembly = stored
             status = "cached"
 
-        reports = []
+        reports: list = []
         for unit_uid in assembly["unit_uids"]:
             if len(reports) >= n_checked_units:
                 break
@@ -474,6 +487,82 @@ def run_probe(output_directory: str, settings: dict, population_settings: dict, 
     return table_path
 
 
+def run_decode(output_directory: str, settings: dict, population_settings: dict, cohort_table: str, rec_date: str,
+               data_root: str, excluded_recording_days: tuple | list = (), dropped_sessions: tuple | list = (),
+               message_output: Callable = print) -> pathlib.Path:
+    """
+    Description
+    -----------
+    One day's population content decoding on its stored assembly at the shipped ridge: every population
+    alone with its common-lag shift null and the independent-lag diagnostic, each category's unique
+    contribution, and the matched-size and rate-matched curves; written as one pickle and two tables.
+
+    With ``dropped_sessions`` the day is decoded without those sessions, so a session the ``repertoire``
+    stage flagged can be scored with and without; the outputs then carry a ``_without_<sessions>`` tag.
+
+    Parameters
+    ----------
+    output_directory (str)
+        The population output directory, holding the day's assembly.
+    settings (dict)
+        The whole neural-modeling settings dict the run was planned under.
+    population_settings (dict)
+        The population settings dict.
+    cohort_table (str)
+        The consolidation's ``neural_cohort_table.csv``, which gives each member its category.
+    rec_date (str)
+        The recording day.
+    data_root (str)
+        The ``Data`` root, where the members' spike trains are read for the null.
+    excluded_recording_days (tuple | list)
+        The recording days left out of the run, recorded in the provenance.
+    dropped_sessions (tuple | list)
+        Vocal sessions of the day to leave out before decoding.
+    message_output (Callable)
+        Where progress lines go.
+
+    Returns
+    -------
+    file_path (pathlib.Path)
+        The written pickle (``output.decode_file`` for the day).
+    """
+
+    output = population_settings["output"]
+    assembly = load_day_assembly(output_directory, rec_date, settings, output["assembly_directory"])
+    if assembly is None:
+        msg = (f"no assembly of {rec_date} under these settings in {output_directory}; run the assemble stage "
+               f"first.")
+        raise FileNotFoundError(msg)
+    dropped = [str(session_id) for session_id in dropped_sessions]
+    tag = rec_date if not dropped else f"{rec_date}_without_{'_'.join(dropped)}"
+    assembly = drop_sessions(assembly, dropped)
+    table = pls.read_csv(configure_path(cohort_table), infer_schema_length=10000)
+    members = population_members(table, assembly, population_settings)
+    message_output(f"{tag}: {len(assembly['events']['session_ids'])} sessions, "
+                   f"{np.asarray(assembly['control']['kept']).size} USVs with a full history; "
+                   + ", ".join(f"{name} {np.asarray(rows).size}" for name, rows in members.items()))
+    started = time.perf_counter()
+    spike_times = day_spike_times(assembly["units"], assembly["events"]["session_ids"], data_root)
+    message_output(f"  spike trains of {len(spike_times)} members read ({time.perf_counter() - started:.0f} s)")
+    decode = decode_populations(assembly, spike_times, members, settings, population_settings, message_output)
+    decode["rec_date"] = rec_date
+    decode["dropped_sessions"] = dropped
+    decode["session_ids"] = list(assembly["events"]["session_ids"])
+    decode["unit_uids"] = list(assembly["unit_uids"])
+    decode["provenance"] = population_provenance(settings, population_settings, excluded_recording_days)
+    file_path = pathlib.Path(output_directory) / output["decode_file"].format(rec_date=tag)
+    with atomic_output_path(file_path) as temporary, pathlib.Path(temporary).open("wb") as handle:
+        pickle.dump(decode, handle, protocol=pickle.HIGHEST_PROTOCOL)
+    rows = decode_rows(tag, decode)
+    pls.DataFrame(rows).write_csv(pathlib.Path(output_directory) / output["decode_table"].format(rec_date=tag))
+    curve_rows = matched_rows(tag, decode["matched"])
+    matched_path = pathlib.Path(output_directory) / output["matched_table"].format(rec_date=tag)
+    (pls.DataFrame(curve_rows) if curve_rows else pls.DataFrame()).write_csv(matched_path)
+    message_output(f"wrote {file_path} ({len(rows)} decode rows, {len(curve_rows)} matched rows, "
+                   f"{time.perf_counter() - started:.0f} s)")
+    return file_path
+
+
 def main() -> int:
     """
     Description
@@ -490,7 +579,7 @@ def main() -> int:
         Process exit status.
     """
 
-    stages = ("repertoire", "assemble", "probe")
+    stages = ("repertoire", "assemble", "probe", "decode")
     parser = argparse.ArgumentParser(description="Population content decoding by unit category, per recording day.")
     parser.add_argument("stage", choices=stages)
     parser.add_argument("--results-directory", dest="results_directory", required=True,
@@ -509,9 +598,12 @@ def main() -> int:
                         help="assemble: members per day compared with their own result files (0 skips; default "
                              "assembly.check_units_per_day of the population settings)")
     parser.add_argument("--rec-date", dest="rec_date", default=None, metavar="YYYYMMDD",
-                        help="probe: the recording day whose stored assembly is probed")
+                        help="probe, decode: the recording day whose stored assembly is used")
     parser.add_argument("--cohort-table", dest="cohort_table", default=None,
-                        help="probe: the consolidation's neural_cohort_table.csv giving each member its category")
+                        help="probe, decode: the consolidation's neural_cohort_table.csv giving each member its "
+                             "category")
+    parser.add_argument("--drop-sessions", dest="dropped_sessions", nargs="*", default=(), metavar="SESSION_ID",
+                        help="decode: vocal sessions of the day left out before decoding")
     args = parser.parse_args()
 
     settings = load_settings(args.settings_path)
@@ -527,6 +619,11 @@ def main() -> int:
         if args.rec_date is None or args.cohort_table is None:
             parser.error("probe needs --rec-date and --cohort-table")
         run_probe(args.output_directory, settings, population_settings, args.cohort_table, args.rec_date)
+    elif args.stage == "decode":
+        if args.rec_date is None or args.cohort_table is None:
+            parser.error("decode needs --rec-date and --cohort-table")
+        run_decode(args.output_directory, settings, population_settings, args.cohort_table, args.rec_date, data_root,
+                   args.excluded_recording_days, args.dropped_sessions)
     return 0
 
 

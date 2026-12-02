@@ -765,7 +765,7 @@ def check_settings(settings: dict) -> None:
             raise ValueError(msg)
 
 
-def _fit_predict(behaviour: np.ndarray, neural: np.ndarray, positions: np.ndarray,
+def _fit_predict(behaviour: np.ndarray, neural: np.ndarray | None, positions: np.ndarray,
                  weights: np.ndarray, train: np.ndarray, test: np.ndarray,
                  n_lags: int, n_features: int, settings: dict) -> np.ndarray:
     """
@@ -781,7 +781,7 @@ def _fit_predict(behaviour: np.ndarray, neural: np.ndarray, positions: np.ndarra
     ----------
     behaviour (np.ndarray)
         ``(n_events, n_features * n_lags)`` behaviour block.
-    neural (np.ndarray)
+    neural (np.ndarray | None)
         ``(n_events, 1)`` neural column, or None for the reduced model.
     positions (np.ndarray)
         ``(n_events, 2)`` torus targets.

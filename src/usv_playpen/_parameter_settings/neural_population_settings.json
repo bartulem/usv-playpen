@@ -7,7 +7,10 @@
     "between_days_figure": "repertoire_between_days.png",
     "between_days_file": "between_days.pkl",
     "assembly_summary": "assembly_summary.csv",
-    "ridge_probe_table": "ridge_probe_{rec_date}.csv"
+    "ridge_probe_table": "ridge_probe_{rec_date}.csv",
+    "decode_file": "population_decode_{rec_date}.pkl",
+    "decode_table": "population_decode_{rec_date}.csv",
+    "matched_table": "matched_curves_{rec_date}.csv"
   },
   "repertoire": {
     "yardstick_draws": 50,
@@ -44,10 +47,20 @@
       "Transformer OR": "transformation_branches",
       "Buffer USV": "subclasses"
     },
-    "content_branch_token": "content"
+    "content_branch_token": "content",
+    "non_carrier_categories": ["Buffer POSE", "None"]
   },
   "decoder": {
     "l2_reg": 1.0,
-    "ridge_grid": [0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
+    "ridge_grid": [0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0],
+    "null_draws": 1000,
+    "seed": 0
+  },
+  "matched": {
+    "min_size": 2,
+    "size_ratio": 2.0,
+    "draws": 40,
+    "rate_quantiles": 5,
+    "seed": 0
   }
 }

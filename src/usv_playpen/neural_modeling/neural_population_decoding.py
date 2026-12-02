@@ -37,25 +37,44 @@ reduced across the day's leave-one-session-out folds, one concentration fitted o
 (:func:`population_scores`, through the nested module's own fit and scorer). The population's ridge acts on
 the member columns alone: the control's four columns keep the nested decoding's own ridge, so the reduced
 model, the behaviour baseline, is one and the same for every population and every ridge of a day
-(:func:`ridged_neural_columns`). That ridge is either fixed or tuned per fold by an inner rotation over
-the training sessions on that same added score (:func:`tuned_population_scores`); :func:`ridge_probe` runs
-both over a grid for every population of a day, the measurement that decides whether tuning stays.
-Populations are the consolidation table's categories, whole and restricted to their content-branch members
-(:func:`population_members`).
+(:func:`ridged_neural_columns`). That ridge is fixed at one value for every population; the grid curve
+and the ridge tuned per fold by an inner rotation over the training sessions on that same added score
+(:func:`tuned_population_scores`) are kept as a descriptor and a robustness arm, measured by
+:func:`ridge_probe` for every population of a day. Populations are the consolidation table's categories,
+whole and restricted to their content-branch members (:func:`population_members`).
+
+A day's decoding (:func:`decode_populations`) scores every population alone, the non-carrier categories
+as one population, every member of a listed category together, and that whole population without each
+category in turn, whose difference from the whole is the category's unique contribution. The null is the
+within-session circular shift of the spike trains with the control's prediction and the USV positions
+fixed: counts recounted on the shifted trains (by moving the windows the other way on the session's
+circle, :func:`wrapped_window_counts`), columns re-standardised, full model refitted. Its primary form
+gives every member of a session the same lag, which keeps the population's internal correlations and
+breaks only its alignment to the USVs; one lag per member is the noise-correlation diagnostic. The same
+draws serve every population, so the unique contribution has a null of its own. Beside nats per USV every
+score is read in nats per spike, over the population's spike budget in the window. The matched curves
+(:func:`matched_curves`) decode random subsets of each category at sizes up to the smallest focal
+category, plain and rate-matched to the focal categories' members by quantile of mean count, so categories
+of different size and rate are compared on an equal footing.
 
 Exports: :func:`day_vocal_sessions`, :func:`assemble_day_vocalizations`, :func:`population_units`,
-:func:`assemble_day_kinematics`, :func:`day_spike_counts`, :func:`day_control_outputs`,
-:func:`assemble_day`, :func:`check_assembly_against_unit`, :func:`population_members`,
-:func:`population_design`, :func:`ridged_neural_columns`, :func:`population_scores`,
-:func:`tuned_population_scores`,
-:func:`ridge_probe`, :func:`probe_rows`, :func:`occupancy_density`,
-:func:`jensen_shannon_divergence`, :func:`category_frequencies`, :func:`masked_fraction`,
-:func:`session_conditions`, :func:`repertoire_similarity`, :func:`between_day_divergence` and
-:func:`similarity_rows`.
+:func:`assemble_day_kinematics`, :func:`day_spike_times`, :func:`wrapped_window_counts`,
+:func:`window_counts`, :func:`day_spike_counts`, :func:`day_control_outputs`, :func:`assemble_day`,
+:func:`check_assembly_against_unit`, :func:`population_members`, :func:`population_design`,
+:func:`standardized_counts`, :func:`ridged_neural_columns`, :func:`population_scores`,
+:func:`tuned_population_scores`, :func:`ridge_probe`, :func:`probe_rows`, :func:`full_predictions`,
+:func:`added_over_reduced`, :func:`spikes_per_usv`, :func:`nats_per_spike`, :func:`session_lags`,
+:func:`shift_null_draws`, :func:`null_summary`, :func:`ablation_sets`, :func:`non_carrier_name`,
+:func:`decode_populations`, :func:`matched_sizes`, :func:`rate_bins`, :func:`rate_matched_draw`,
+:func:`matched_curves`, :func:`decode_rows`, :func:`matched_rows`, :func:`drop_sessions`,
+:func:`occupancy_density`, :func:`jensen_shannon_divergence`, :func:`category_frequencies`,
+:func:`masked_fraction`, :func:`session_conditions`, :func:`repertoire_similarity`,
+:func:`between_day_divergence` and :func:`similarity_rows`.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -97,6 +116,7 @@ from .neural_vocal_decoding import (
     torus_occupancy,
 )
 from .neural_vocal_occurrence import counts_in_windows
+from .shift_null_inference import empirical_pvalue, shift_range_seconds
 
 
 def day_vocal_sessions(cohort: list, rec_date: int | str) -> dict:
@@ -306,6 +326,133 @@ def assemble_day_kinematics(day: dict, data_root: str, kinematic_features: dict)
     return per_session
 
 
+def day_spike_times(members: list, session_ids: list, data_root: str) -> list:
+    """
+    Description
+    -----------
+    Every member's spike times in every vocal session of the day, ascending, in seconds on the session's
+    tracking clock.
+
+    Parameters
+    ----------
+    members (list)
+        The population's cohort records (:func:`population_units`); ``unit_id`` names the spike file.
+    session_ids (list)
+        The day's vocal sessions, in slot order.
+    data_root (str)
+        The ``Data`` root.
+
+    Returns
+    -------
+    spike_times (list)
+        ``spike_times[row][slot]`` is the sorted spike-time array of member ``row`` in session ``slot``.
+    """
+
+    spike_times = []
+    for record in members:
+        per_session = []
+        for session_id in session_ids:
+            spike_seconds, _spike_frames = load_unit_spike_frames(data_root, session_id, record["unit_id"])
+            per_session.append(np.sort(np.asarray(spike_seconds, dtype=np.float64)))
+        spike_times.append(per_session)
+    return spike_times
+
+
+def wrapped_window_counts(spike_seconds: np.ndarray, left_edges: np.ndarray, width: float,
+                          duration: float) -> np.ndarray:
+    """
+    Description
+    -----------
+    Spike counts in windows ``[left, left + width)`` laid on the session's circle: a window whose left edge
+    is taken modulo ``duration`` and that runs past the session's end wraps to its start.
+
+    Counting the original train in windows moved by ``-lag`` equals counting the train circularly shifted
+    by ``+lag`` in the original windows, so a shift null recounts by moving the few windows rather than the
+    many spikes.
+
+    Parameters
+    ----------
+    spike_seconds (np.ndarray)
+        Spike times in seconds, ascending, within ``[0, duration)``.
+    left_edges (np.ndarray)
+        Window start times in seconds, any real values; taken modulo ``duration``.
+    width (float)
+        Window width in seconds, below ``duration``.
+    duration (float)
+        Session duration in seconds.
+
+    Returns
+    -------
+    counts (np.ndarray)
+        Count per window.
+    """
+
+    times = np.asarray(spike_seconds, dtype=np.float64)
+    left = np.mod(np.asarray(left_edges, dtype=np.float64), duration)
+    counts = counts_in_windows(times, left, width)
+    wrapping = left + width > duration
+    if np.any(wrapping):
+        # spikes in [left, duration) plus spikes in [0, left + width - duration)
+        counts[wrapping] = ((np.searchsorted(times, duration, side="left")
+                             - np.searchsorted(times, left[wrapping], side="left"))
+                            + np.searchsorted(times, left[wrapping] + width - duration, side="left")
+                            - np.searchsorted(times, 0.0, side="left")).astype(np.float64)
+    return counts
+
+
+def window_counts(spike_times: list, events: dict, pre_offset: float, width: float,
+                  rows: np.ndarray | None = None, lags: np.ndarray | None = None) -> np.ndarray:
+    """
+    Description
+    -----------
+    Every member's spike count in the analysis window around the day's USVs (or the given rows of them),
+    with the option of counting each member's train circularly shifted by a lag per session.
+
+    The window is ``[onset - pre_offset, onset - pre_offset + width)``, counted by the same lookup the
+    per-unit assembler uses, so a member's unshifted row equals the counts its own result file stores. A
+    shifted count moves the windows by ``-lag`` on the session's circle (:func:`wrapped_window_counts`),
+    which is the count of the train shifted by ``+lag``.
+
+    Parameters
+    ----------
+    spike_times (list)
+        Output of :func:`day_spike_times`.
+    events (dict)
+        Output of :func:`assemble_day_vocalizations`.
+    pre_offset (float)
+        How far before onset the window starts, in seconds.
+    width (float)
+        Window width in seconds.
+    rows (np.ndarray | None)
+        Event rows to count (indices into the events); None counts every event.
+    lags (np.ndarray | None)
+        ``(n_units, n_sessions)`` shift of each member's train in each session, in seconds; None counts the
+        trains as recorded.
+
+    Returns
+    -------
+    counts (np.ndarray)
+        ``(n_units, n_rows)`` spike counts.
+    """
+
+    starts = np.asarray(events["vocalization_start"], dtype=np.float64)
+    session_index = np.asarray(events["session_index"])
+    rows = np.arange(starts.size) if rows is None else np.asarray(rows, dtype=np.int64)
+    counts = np.zeros((len(spike_times), rows.size), dtype=np.float64)
+    for slot, session_id in enumerate(events["session_ids"]):
+        where = np.flatnonzero(session_index[rows] == slot)
+        if where.size == 0:
+            continue
+        left = starts[rows[where]] - pre_offset
+        duration = events["per_session"][session_id]["duration_seconds"]
+        for row, per_session in enumerate(spike_times):
+            if lags is None:
+                counts[row, where] = counts_in_windows(per_session[slot], left, width)
+            else:
+                counts[row, where] = wrapped_window_counts(per_session[slot], left - lags[row, slot], width, duration)
+    return counts
+
+
 def day_spike_counts(members: list, events: dict, data_root: str, pre_offset: float,
                      width: float) -> tuple[np.ndarray, np.ndarray]:
     """
@@ -338,17 +485,10 @@ def day_spike_counts(members: list, events: dict, data_root: str, pre_offset: fl
         ``(n_units, n_sessions)`` spikes in each session's whole recording.
     """
 
-    starts = np.asarray(events["vocalization_start"], dtype=np.float64)
-    session_index = np.asarray(events["session_index"])
-    counts = np.zeros((len(members), starts.size), dtype=np.float64)
-    spikes_per_session = np.zeros((len(members), len(events["session_ids"])), dtype=np.int64)
-    for row, record in enumerate(members):
-        for slot, session_id in enumerate(events["session_ids"]):
-            spike_seconds, _spike_frames = load_unit_spike_frames(data_root, session_id, record["unit_id"])
-            spike_seconds = np.sort(spike_seconds)
-            usvs = np.flatnonzero(session_index == slot)
-            counts[row, usvs] = counts_in_windows(spike_seconds, starts[usvs] - pre_offset, width)
-            spikes_per_session[row, slot] = int(spike_seconds.size)
+    spike_times = day_spike_times(members, events["session_ids"], data_root)
+    counts = window_counts(spike_times, events, pre_offset, width)
+    spikes_per_session = np.array([[int(train.size) for train in per_session] for per_session in spike_times],
+                                  dtype=np.int64).reshape(len(members), len(events["session_ids"]))
     return counts, spikes_per_session
 
 
@@ -664,9 +804,10 @@ def population_design(assembly: dict, unit_rows: np.ndarray, sigma_floor: float)
     Returns
     -------
     design (dict)
-        ``behaviour`` ``(n, 4)``, ``neural`` ``(n, n_units)``, ``positions``, ``session_index``,
-        ``recording_index``, ``region_labels``, ``feature_names``, ``kept``, ``unit_rows`` and
-        ``event_times``, in the shape the nested module's fit and scorers read.
+        ``behaviour`` ``(n, 4)``, ``neural`` ``(n, n_units)``, ``counts`` ``(n_units, n)`` (the raw counts
+        the columns were standardised from), ``positions``, ``session_index``, ``recording_index``,
+        ``region_labels``, ``feature_names``, ``kept``, ``unit_rows`` and ``event_times``, in the shape the
+        nested module's fit and scorers read.
     """
 
     kept = np.asarray(assembly["control"]["kept"], dtype=np.int64)
@@ -674,15 +815,10 @@ def population_design(assembly: dict, unit_rows: np.ndarray, sigma_floor: float)
     unit_rows = np.asarray(unit_rows, dtype=np.int64)
     session_index = np.asarray(events["session_index"])[kept]
     counts = np.asarray(assembly["counts"], dtype=np.float64)[unit_rows][:, kept]
-    neural = np.empty((kept.size, unit_rows.size), dtype=np.float64)
-    for session in np.unique(session_index):
-        rows = session_index == session
-        centre = counts[:, rows].mean(axis=1)
-        spread = np.maximum(counts[:, rows].std(axis=1), sigma_floor)
-        neural[rows] = ((counts[:, rows] - centre[:, None]) / spread[:, None]).T
     return {"behaviour": torus_embedding(np.asarray(assembly["control"]["manifold"]["predicted_positions"],
                                                     dtype=np.float64)),
-            "neural": neural,
+            "neural": standardized_counts(counts, session_index, sigma_floor),
+            "counts": counts,
             "positions": np.asarray(events["positions"], dtype=np.float64)[kept],
             "session_index": session_index,
             "recording_index": session_index,
@@ -690,6 +826,39 @@ def population_design(assembly: dict, unit_rows: np.ndarray, sigma_floor: float)
             "feature_names": list(EMBEDDING_COLUMNS),
             "kept": kept, "unit_rows": unit_rows,
             "event_times": np.asarray(events["vocalization_start"], dtype=np.float64)[kept]}
+
+
+def standardized_counts(counts: np.ndarray, session_index: np.ndarray, sigma_floor: float) -> np.ndarray:
+    """
+    Description
+    -----------
+    The member columns of a population design: each member's counts z-scored within each session, the
+    spread floored.
+
+    Parameters
+    ----------
+    counts (np.ndarray)
+        ``(n_units, n_events)`` spike counts.
+    session_index (np.ndarray)
+        ``(n_events,)`` session slot of each event.
+    sigma_floor (float)
+        Floor on the per-session count spread (``nested_vocal_decoding.sigma_floor``).
+
+    Returns
+    -------
+    neural (np.ndarray)
+        ``(n_events, n_units)`` standardised columns.
+    """
+
+    counts = np.asarray(counts, dtype=np.float64)
+    session_index = np.asarray(session_index)
+    neural = np.empty((counts.shape[1], counts.shape[0]), dtype=np.float64)
+    for session in np.unique(session_index):
+        rows = session_index == session
+        centre = counts[:, rows].mean(axis=1)
+        spread = np.maximum(counts[:, rows].std(axis=1), sigma_floor)
+        neural[rows] = ((counts[:, rows] - centre[:, None]) / spread[:, None]).T
+    return neural
 
 
 def ridged_neural_columns(neural: np.ndarray, l2_reg: float, base_l2_reg: float) -> np.ndarray:
@@ -988,6 +1157,766 @@ def probe_rows(rec_date: str, probe: dict) -> list:
                      "min_leave_one_fold_out": tuned["min_leave_one_fold_out"], "n_folds": len(tuned["per_fold"]),
                      "n_events": tuned["n_events"]})
     return rows
+
+
+def full_predictions(design: dict, neural: np.ndarray, nested: dict, l2_reg: float) -> np.ndarray:
+    """
+    Description
+    -----------
+    The full model's held-out predictions over the day's leave-one-session-out folds, at one ridge on the
+    member columns.
+
+    Parameters
+    ----------
+    design (dict)
+        Output of :func:`population_design`; its ``behaviour``, ``positions``, ``region_labels``,
+        ``session_index`` and ``feature_names`` are read.
+    neural (np.ndarray)
+        ``(n_events, n_units)`` standardised member columns (:func:`standardized_counts`).
+    nested (dict)
+        The ``nested_vocal_decoding`` block with the torus period merged in (``nested_settings``).
+    l2_reg (float)
+        The ridge on the member columns (:func:`ridged_neural_columns`).
+
+    Returns
+    -------
+    predicted (np.ndarray)
+        ``(n_events, 2)`` held-out torus predictions.
+    """
+
+    scaled = ridged_neural_columns(neural, l2_reg, nested["l2_reg"])
+    positions, regions = design["positions"], design["region_labels"]
+    session_index = np.asarray(design["session_index"])
+    sessions = sorted({int(s) for s in session_index})
+    if len(sessions) < 2:
+        msg = f"full_predictions needs at least two sessions for leave-one-session-out; got {len(sessions)}."
+        raise ValueError(msg)
+    weights = inverse_region_frequency_weights(regions)
+    n_features = len(design["feature_names"])
+    predicted = np.full_like(positions, np.nan)
+    for held_out in sessions:
+        test = np.flatnonzero(session_index == held_out)
+        train = np.flatnonzero(session_index != held_out)
+        predicted[test] = _fit_predict(design["behaviour"], scaled, positions, weights, train, test, 1, n_features,
+                                       nested)
+    return predicted
+
+
+def added_over_reduced(design: dict, neural: np.ndarray, nested: dict, l2_reg: float, reduced_score: float) -> float:
+    """
+    Description
+    -----------
+    The added pooled macro score of the full model over a reduced score computed once: the one number a
+    null draw or a matched draw needs.
+
+    Parameters
+    ----------
+    design (dict)
+        Output of :func:`population_design`.
+    neural (np.ndarray)
+        ``(n_events, n_units)`` standardised member columns.
+    nested (dict)
+        The ``nested_vocal_decoding`` block with the torus period merged in.
+    l2_reg (float)
+        The ridge on the member columns.
+    reduced_score (float)
+        The reduced model's pooled macro score on the same rows.
+
+    Returns
+    -------
+    added (float)
+        Full minus reduced, in nats per USV.
+    """
+
+    predicted = full_predictions(design, neural, nested, l2_reg)
+    return pooled_macro_score(predicted, design["positions"], design["region_labels"], nested) - reduced_score
+
+
+def spikes_per_usv(counts: np.ndarray) -> float:
+    """
+    Description
+    -----------
+    The population's spike budget per USV: the mean over events of the summed window counts of its members,
+    the denominator that turns nats per USV into nats per spike.
+
+    Parameters
+    ----------
+    counts (np.ndarray)
+        ``(n_units, n_events)`` window counts.
+
+    Returns
+    -------
+    budget (float)
+        Mean spikes per USV over the members; NaN with no events.
+    """
+
+    counts = np.asarray(counts, dtype=np.float64)
+    return float(counts.sum(axis=0).mean()) if counts.size else float("nan")
+
+
+def nats_per_spike(added: float, budget: float) -> float:
+    """
+    Description
+    -----------
+    Added nats per USV divided by the spike budget per USV; NaN when the budget is zero or undefined.
+
+    Parameters
+    ----------
+    added (float)
+        Added score in nats per USV.
+    budget (float)
+        Output of :func:`spikes_per_usv`.
+
+    Returns
+    -------
+    value (float)
+        Nats per spike.
+    """
+
+    return float(added / budget) if np.isfinite(budget) and budget > 0.0 else float("nan")
+
+
+def session_lags(rng: np.random.Generator, durations: list, guard_seconds: float, n_units: int,
+                 common_lag: bool) -> np.ndarray:
+    """
+    Description
+    -----------
+    One draw of circular-shift lags, uniform over the project's shift range of each session.
+
+    Parameters
+    ----------
+    rng (np.random.Generator)
+        Seeded generator.
+    durations (list)
+        Session durations in seconds, in slot order.
+    guard_seconds (float)
+        Excluded band at both ends of the wrap (``inference.shuffle_guard_seconds``).
+    n_units (int)
+        Members shifted.
+    common_lag (bool)
+        True gives every member the same lag within a session (the population's internal correlations
+        are kept and only its alignment to the USVs is broken); False gives each member its own lag (the
+        noise-correlation diagnostic).
+
+    Returns
+    -------
+    lags (np.ndarray)
+        ``(n_units, n_sessions)`` lags in seconds.
+    """
+
+    lags = np.empty((int(n_units), len(durations)), dtype=np.float64)
+    for slot, duration in enumerate(durations):
+        low, high = shift_range_seconds(float(duration), guard_seconds)
+        lags[:, slot] = rng.uniform(low, high) if common_lag else rng.uniform(low, high, size=int(n_units))
+    return lags
+
+
+def shift_null_draws(assembly: dict, spike_times: list, sets: dict, nested: dict, l2_reg: float,
+                     reduced_score: float, n_draws: int, guard_seconds: float, seed: int, common_lag: bool) -> dict:
+    """
+    Description
+    -----------
+    The within-session circular-shift null of the added score for several populations of one day, under
+    the same draws: per draw every member's train is shifted (one lag per session for all members, or one
+    per member), the window counts are recounted on the kept USVs, every population's columns are
+    re-standardised and its full model refitted, while the control's prediction and the USV positions stay
+    as they are.
+
+    Sharing the draws across populations is what makes a difference between two of them (the unique
+    contribution of a category) a statistic with a null of its own.
+
+    Parameters
+    ----------
+    assembly (dict)
+        Output of :func:`assemble_day`.
+    spike_times (list)
+        Output of :func:`day_spike_times` for every member of the assembly, in ``unit_uids`` order.
+    sets (dict)
+        ``name -> unit_rows`` (indices into ``assembly["unit_uids"]``), the populations to score per draw.
+    nested (dict)
+        The ``nested_vocal_decoding`` block with the torus period merged in.
+    l2_reg (float)
+        The ridge on the member columns.
+    reduced_score (float)
+        The reduced model's pooled macro score on the kept USVs.
+    n_draws (int)
+        Draws.
+    guard_seconds (float)
+        Excluded band at both ends of the wrap (``inference.shuffle_guard_seconds``).
+    seed (int)
+        Seed of the draws; draw ``b`` of stream ``common_lag`` uses ``default_rng([seed, int(common_lag), b])``.
+    common_lag (bool)
+        See :func:`session_lags`.
+
+    Returns
+    -------
+    nulls (dict)
+        ``name -> (n_draws,)`` added scores under the null, in the order of ``sets``.
+    """
+
+    events = assembly["events"]
+    kept = np.asarray(assembly["control"]["kept"], dtype=np.int64)
+    window = assembly["window"]
+    session_index = np.asarray(events["session_index"])[kept]
+    durations = [events["per_session"][session_id]["duration_seconds"] for session_id in events["session_ids"]]
+    designs = {name: population_design(assembly, rows, nested["sigma_floor"]) for name, rows in sets.items()}
+    nulls = {name: np.empty(int(n_draws), dtype=np.float64) for name in sets}
+    for draw in range(int(n_draws)):
+        rng = np.random.default_rng([int(seed), int(common_lag), draw])
+        lags = session_lags(rng, durations, guard_seconds, len(spike_times), common_lag)
+        counts = window_counts(spike_times, events, window["pre_offset_seconds"], window["width_seconds"],
+                               rows=kept, lags=lags)
+        for name, rows in sets.items():
+            neural = standardized_counts(counts[np.asarray(rows, dtype=np.int64)], session_index, nested["sigma_floor"])
+            nulls[name][draw] = added_over_reduced(designs[name], neural, nested, l2_reg, reduced_score)
+    return nulls
+
+
+def null_summary(observed: float, null: np.ndarray) -> dict:
+    """
+    Description
+    -----------
+    An observed statistic read against its null draws.
+
+    Parameters
+    ----------
+    observed (float)
+        The observed statistic.
+    null (np.ndarray)
+        Its null draws; non-finite draws are dropped.
+
+    Returns
+    -------
+    summary (dict)
+        ``null_mean``, ``null_sd``, ``z``, ``p`` (the empirical one-sided p, ``(exceedances + 1) / (draws +
+        1)``), ``at_floor`` and ``n_draws`` (finite draws).
+    """
+
+    values = np.asarray(null, dtype=np.float64)
+    values = values[np.isfinite(values)]
+    p, at_floor = empirical_pvalue(values, observed)
+    mean = float(values.mean()) if values.size else float("nan")
+    sd = float(values.std(ddof=1)) if values.size > 1 else float("nan")
+    z = float((observed - mean) / sd) if np.isfinite(sd) and sd > 0.0 and np.isfinite(observed) else float("nan")
+    return {"null_mean": mean, "null_sd": sd, "z": z, "p": float(p), "at_floor": bool(at_floor),
+            "n_draws": int(values.size)}
+
+
+def ablation_sets(members: dict, population_settings: dict) -> dict:
+    """
+    Description
+    -----------
+    The populations a day is decoded as: every category and content subset of ``members`` (each alone), the
+    union of the non-carrier categories, every member of a listed category (``All``), and ``All`` without
+    each category in turn, which with ``All`` gives the category's unique contribution.
+
+    Parameters
+    ----------
+    members (dict)
+        Output of :func:`population_members`.
+    population_settings (dict)
+        The population settings; ``populations.categories`` and ``populations.non_carrier_categories`` are
+        read.
+
+    Returns
+    -------
+    sets (dict)
+        ``name -> unit_rows`` (sorted indices into the assembly's ``unit_uids``), in the order: the entries
+        of ``members``, the non-carrier union, ``All``, then ``All without <category>`` per category.
+    """
+
+    populations = population_settings["populations"]
+    categories = list(populations["categories"])
+    non_carriers = list(populations["non_carrier_categories"])
+    unknown = [name for name in non_carriers if name not in categories]
+    if unknown:
+        msg = f"non_carrier_categories {unknown} are not among the categories {categories}."
+        raise ValueError(msg)
+    sets = {name: np.asarray(rows, dtype=np.int64) for name, rows in members.items()}
+    union = np.unique(np.concatenate([sets[name] for name in non_carriers] + [np.empty(0, dtype=np.int64)]))
+    sets[non_carrier_name(non_carriers)] = union
+    everyone = np.unique(np.concatenate([sets[name] for name in categories] + [np.empty(0, dtype=np.int64)]))
+    sets["All"] = everyone
+    for name in categories:
+        sets[f"All without {name}"] = np.setdiff1d(everyone, sets[name])
+    return sets
+
+
+def non_carrier_name(non_carriers: list) -> str:
+    """
+    Description
+    -----------
+    The name of the non-carrier union, derived from the categories it joins.
+
+    Parameters
+    ----------
+    non_carriers (list)
+        ``populations.non_carrier_categories``.
+
+    Returns
+    -------
+    name (str)
+        The categories joined by ``" + "``.
+    """
+
+    return " + ".join(non_carriers)
+
+
+def decode_populations(assembly: dict, spike_times: list, members: dict, settings: dict, population_settings: dict,
+                       message_output: Callable = print) -> dict:
+    """
+    Description
+    -----------
+    One day's population content decoding at the shipped ridge: every ablation set's added score with its
+    spike budget, the common-lag shift null of each and the independent-lag diagnostic, each category's
+    unique contribution with its null, and the matched-size and rate-matched curves.
+
+    Parameters
+    ----------
+    assembly (dict)
+        Output of :func:`assemble_day` (possibly after :func:`drop_sessions`).
+    spike_times (list)
+        Output of :func:`day_spike_times` for every member of the assembly.
+    members (dict)
+        Output of :func:`population_members`.
+    settings (dict)
+        The whole neural-modeling settings dict; ``nested_vocal_decoding``, ``vocalizations`` and
+        ``inference.shuffle_guard_seconds`` are read.
+    population_settings (dict)
+        The population settings; ``populations``, ``decoder`` and ``matched`` are read.
+    message_output (Callable)
+        Where progress lines go.
+
+    Returns
+    -------
+    decode (dict)
+        ``l2_reg``, ``reduced``, ``no_behaviour``, ``behaviour_over_no_behaviour``, ``n_events``,
+        ``sets`` (``name -> {"unit_rows", "n_units", "scores" (population_scores output),
+        "spikes_per_usv", "nats_per_spike", "common_lag" (null_summary + "null"), "independent_lag"
+        (null_summary + "null")}``), ``unique`` (``category -> {"added", "nats_per_spike", "n_units",
+        ...null_summary, "null"}``) and ``matched`` (:func:`matched_curves` output).
+    """
+
+    nested = nested_settings(settings)
+    decoder = population_settings["decoder"]
+    l2_reg = float(decoder["l2_reg"])
+    guard = float(settings["inference"]["shuffle_guard_seconds"])
+    sets = ablation_sets(members, population_settings)
+    if sets["All"].size == 0:
+        msg = "no member of the day belongs to a listed category; nothing to decode."
+        raise ValueError(msg)
+    reference = population_design(assembly, sets["All"], nested["sigma_floor"])
+    reduced_predicted = reduced_predictions(reference, nested, 1)
+    reduced_score = pooled_macro_score(reduced_predicted, reference["positions"], reference["region_labels"], nested)
+    no_behaviour = pooled_macro_score(no_behaviour_predictions(reference, nested, 1), reference["positions"],
+                                      reference["region_labels"], nested)
+
+    decoded: dict = {}
+    for name, rows in sets.items():
+        if rows.size == 0:
+            decoded[name] = {"unit_rows": rows, "n_units": 0}
+            continue
+        design = population_design(assembly, rows, nested["sigma_floor"])
+        scores = population_scores(design, nested, l2_reg, reduced_predicted)
+        budget = spikes_per_usv(design["counts"])
+        decoded[name] = {"unit_rows": rows, "n_units": int(rows.size), "scores": scores, "spikes_per_usv": budget,
+                         "nats_per_spike": nats_per_spike(scores["added"], budget)}
+        message_output(f"  {name} ({rows.size} units): added {scores['added']:+.4f} nats/USV, "
+                       f"{decoded[name]['nats_per_spike']:+.5f} nats/spike ({budget:.2f} spikes/USV)")
+
+    occupied = {name: rows for name, rows in sets.items() if rows.size}
+    n_draws = int(decoder["null_draws"])
+    for key, common_lag in (("common_lag", True), ("independent_lag", False)):
+        nulls = shift_null_draws(assembly, spike_times, occupied, nested, l2_reg, reduced_score, n_draws, guard,
+                                 int(decoder["seed"]), common_lag)
+        for name, null in nulls.items():
+            summary = null_summary(decoded[name]["scores"]["added"], null)
+            summary["null"] = null
+            decoded[name][key] = summary
+            message_output(f"  {name} {key}: null {summary['null_mean']:+.4f} +/- {summary['null_sd']:.4f}, "
+                           f"z {summary['z']:+.1f}, p {summary['p']:.4g}")
+
+    unique: dict = {}
+    for category in population_settings["populations"]["categories"]:
+        without = f"All without {category}"
+        if sets[category].size == 0 or sets[without].size == 0:
+            unique[category] = {"n_units": int(sets[category].size), "added": float("nan"),
+                                "nats_per_spike": float("nan")}
+            continue
+        added = decoded["All"]["scores"]["added"] - decoded[without]["scores"]["added"]
+        null = decoded["All"]["common_lag"]["null"] - decoded[without]["common_lag"]["null"]
+        summary = null_summary(added, null)
+        summary.update({"n_units": int(sets[category].size), "added": added,
+                        "nats_per_spike": nats_per_spike(added, decoded[category]["spikes_per_usv"]), "null": null})
+        unique[category] = summary
+        message_output(f"  unique {category}: {added:+.4f} nats/USV, z {summary['z']:+.1f}, p {summary['p']:.4g}")
+
+    matched = matched_curves(assembly, members, population_settings, nested, l2_reg, reduced_score,
+                             np.random.default_rng(int(population_settings["matched"]["seed"])))
+    return {"l2_reg": l2_reg, "reduced": reduced_score, "no_behaviour": no_behaviour,
+            "behaviour_over_no_behaviour": reduced_score - no_behaviour,
+            "n_events": int(reference["positions"].shape[0]), "sets": decoded, "unique": unique, "matched": matched}
+
+
+def matched_sizes(members: dict, focal: list, min_size: int, size_ratio: float) -> list:
+    """
+    Description
+    -----------
+    The population sizes of the matched curves: from ``min_size`` up by the ratio to the smallest
+    non-empty focal category of the day, which is included.
+
+    Parameters
+    ----------
+    members (dict)
+        Output of :func:`population_members`.
+    focal (list)
+        The focal categories (``populations.content_branch_categories``).
+    min_size (int)
+        Smallest size (``matched.min_size``, at least 1).
+    size_ratio (float)
+        Growth factor between sizes (``matched.size_ratio``, above 1).
+
+    Returns
+    -------
+    sizes (list)
+        Increasing integers; empty when every focal category is empty or smaller than ``min_size``.
+    """
+
+    if min_size < 1 or size_ratio <= 1.0:
+        msg = f"matched sizes need min_size >= 1 and size_ratio > 1; got {min_size} and {size_ratio}."
+        raise ValueError(msg)
+    counts = [int(np.asarray(members[name]).size) for name in focal if np.asarray(members[name]).size]
+    if not counts:
+        return []
+    largest = min(counts)
+    sizes: list = []
+    size = int(min_size)
+    while size < largest:
+        sizes.append(size)
+        size = max(size + 1, int(np.ceil(size * size_ratio)))
+    if largest >= min_size:
+        sizes.append(int(largest))
+    return sizes
+
+
+def rate_bins(mean_counts: np.ndarray, n_quantiles: int) -> np.ndarray:
+    """
+    Description
+    -----------
+    Each member's rate bin: its mean window count placed among ``n_quantiles`` quantile bins of all the
+    day's members.
+
+    Parameters
+    ----------
+    mean_counts (np.ndarray)
+        ``(n_members,)`` mean window count per member over the kept USVs.
+    n_quantiles (int)
+        Number of bins (``matched.rate_quantiles``, at least 1).
+
+    Returns
+    -------
+    bins (np.ndarray)
+        ``(n_members,)`` bin index in ``0 .. n_quantiles - 1``.
+    """
+
+    if n_quantiles < 1:
+        msg = f"rate_quantiles must be at least 1; got {n_quantiles}."
+        raise ValueError(msg)
+    values = np.asarray(mean_counts, dtype=np.float64)
+    edges = np.quantile(values, np.linspace(0.0, 1.0, int(n_quantiles) + 1)[1:-1]) if values.size else np.empty(0)
+    return np.searchsorted(edges, values, side="right").astype(np.int64)
+
+
+def rate_matched_draw(rng: np.random.Generator, candidates: np.ndarray, candidate_bins: np.ndarray,
+                      reference_bins: np.ndarray, size: int) -> tuple[np.ndarray, int]:
+    """
+    Description
+    -----------
+    Draw ``size`` distinct members of a category so that their rate bins follow the reference bins'
+    distribution: each pick draws a target bin from the reference and takes an unused candidate in it, or
+    in the nearest bin that still has one.
+
+    Parameters
+    ----------
+    rng (np.random.Generator)
+        Seeded generator.
+    candidates (np.ndarray)
+        Member rows of the category.
+    candidate_bins (np.ndarray)
+        Their rate bins (:func:`rate_bins`).
+    reference_bins (np.ndarray)
+        The rate bins of the reference members, drawn from with replacement.
+    size (int)
+        Members to draw; at most ``candidates.size``.
+
+    Returns
+    -------
+    drawn (np.ndarray)
+        The drawn member rows.
+    n_fallback (int)
+        Picks that found their target bin exhausted and took the nearest bin instead.
+    """
+
+    candidates = np.asarray(candidates, dtype=np.int64)
+    if size > candidates.size:
+        msg = f"cannot draw {size} distinct members from {candidates.size}."
+        raise ValueError(msg)
+    unused = np.ones(candidates.size, dtype=bool)
+    drawn: list = []
+    n_fallback = 0
+    targets = rng.choice(np.asarray(reference_bins), size=int(size), replace=True)
+    for target in targets:
+        available = np.flatnonzero(unused)
+        distance = np.abs(candidate_bins[available] - target)
+        nearest = available[distance == distance.min()]
+        n_fallback += int(distance.min() > 0)
+        pick = int(rng.choice(nearest))
+        unused[pick] = False
+        drawn.append(int(candidates[pick]))
+    return np.asarray(drawn, dtype=np.int64), n_fallback
+
+
+def matched_curves(assembly: dict, members: dict, population_settings: dict, nested: dict, l2_reg: float,
+                   reduced_score: float, rng: np.random.Generator) -> dict:
+    """
+    Description
+    -----------
+    Added score against population size, category by category, from random subsets of each category at
+    every size of :func:`matched_sizes`: plain draws, and rate-matched draws whose members follow the rate
+    profile of the focal categories' members, each read in nats per USV and nats per spike.
+
+    Parameters
+    ----------
+    assembly (dict)
+        Output of :func:`assemble_day`.
+    members (dict)
+        Output of :func:`population_members`.
+    population_settings (dict)
+        The population settings; ``populations.categories``, ``populations.content_branch_categories`` and
+        ``matched`` (``min_size``, ``size_ratio``, ``draws``, ``rate_quantiles``) are read.
+    nested (dict)
+        The ``nested_vocal_decoding`` block with the torus period merged in.
+    l2_reg (float)
+        The ridge on the member columns.
+    reduced_score (float)
+        The reduced model's pooled macro score on the kept USVs.
+    rng (np.random.Generator)
+        Draws the subsets.
+
+    Returns
+    -------
+    curves (dict)
+        ``sizes``, ``rate_quantiles``, ``reference_bins`` (the focal members' bins), ``n_draws``, and
+        ``curves`` (``category -> size -> variant ("plain" | "rate_matched") -> {"added", "nats_per_spike",
+        "spikes_per_usv" (arrays over draws), "fallback_share"}``), categories smaller than a size skipped.
+    """
+
+    populations = population_settings["populations"]
+    matched = population_settings["matched"]
+    focal = list(populations["content_branch_categories"])
+    sizes = matched_sizes(members, focal, int(matched["min_size"]), float(matched["size_ratio"]))
+    n_draws = int(matched["draws"])
+    kept = np.asarray(assembly["control"]["kept"], dtype=np.int64)
+    counts = np.asarray(assembly["counts"], dtype=np.float64)[:, kept]
+    bins = rate_bins(counts.mean(axis=1), int(matched["rate_quantiles"]))
+    reference_rows = np.unique(np.concatenate([np.asarray(members[name], dtype=np.int64) for name in focal]
+                                              + [np.empty(0, dtype=np.int64)]))
+    reference_bins = bins[reference_rows]
+    curves: dict = {}
+    for category in populations["categories"]:
+        rows = np.asarray(members[category], dtype=np.int64)
+        curves[category] = {}
+        for size in sizes:
+            if size > rows.size:
+                continue
+            per_variant: dict = {}
+            for variant in ("plain", "rate_matched"):
+                added = np.empty(n_draws, dtype=np.float64)
+                budget = np.empty(n_draws, dtype=np.float64)
+                fallbacks = 0
+                for draw in range(n_draws):
+                    if variant == "plain":
+                        subset = np.sort(rng.choice(rows, size=size, replace=False))
+                    else:
+                        subset, n_fallback = rate_matched_draw(rng, rows, bins[rows], reference_bins, size)
+                        fallbacks += n_fallback
+                    design = population_design(assembly, subset, nested["sigma_floor"])
+                    added[draw] = added_over_reduced(design, design["neural"], nested, l2_reg, reduced_score)
+                    budget[draw] = spikes_per_usv(design["counts"])
+                per_variant[variant] = {"added": added, "spikes_per_usv": budget,
+                                        "nats_per_spike": np.array([nats_per_spike(a, b) for a, b in zip(added, budget, strict=True)]),
+                                        "fallback_share": (fallbacks / (n_draws * size)
+                                                           if variant == "rate_matched" and n_draws * size else 0.0)}
+            curves[category][int(size)] = per_variant
+    return {"sizes": [int(size) for size in sizes], "rate_quantiles": int(matched["rate_quantiles"]),
+            "reference_bins": reference_bins, "n_draws": n_draws, "curves": curves}
+
+
+def decode_rows(rec_date: str, decode: dict) -> list:
+    """
+    Description
+    -----------
+    One flat row per ablation set of a day's decoding, plus one per category's unique contribution.
+
+    Parameters
+    ----------
+    rec_date (str)
+        The recording day (with any session-drop tag).
+    decode (dict)
+        Output of :func:`decode_populations`.
+
+    Returns
+    -------
+    rows (list)
+        Dicts with the day, the set, its kind (``alone`` or ``unique``), size, added score, spike budget,
+        nats per spike, the reduced / full / no-behaviour scores and leave-one-fold-out minimum (alone
+        only), and both nulls' mean, sd, z and p (the unique rows carry the common-lag null only).
+    """
+
+    rows = []
+    for name, entry in decode["sets"].items():
+        row = {"rec_date": rec_date, "population": name, "kind": "alone", "n_units": entry["n_units"],
+               "n_events": decode["n_events"], "l2_reg": decode["l2_reg"]}
+        if entry["n_units"] == 0:
+            row.update({"added": float("nan"), "spikes_per_usv": float("nan"), "nats_per_spike": float("nan"),
+                        "reduced": decode["reduced"], "full": float("nan"), "no_behaviour": decode["no_behaviour"],
+                        "min_leave_one_fold_out": float("nan")})
+            for key in ("common_lag", "independent_lag"):
+                row.update({f"{key}_null_mean": float("nan"), f"{key}_null_sd": float("nan"), f"{key}_z": float("nan"),
+                            f"{key}_p": float("nan"), f"{key}_n_draws": 0})
+            rows.append(row)
+            continue
+        scores = entry["scores"]
+        row.update({"added": scores["added"], "spikes_per_usv": entry["spikes_per_usv"],
+                    "nats_per_spike": entry["nats_per_spike"], "reduced": scores["reduced"], "full": scores["full"],
+                    "no_behaviour": scores["no_behaviour"], "min_leave_one_fold_out": scores["min_leave_one_fold_out"]})
+        for key in ("common_lag", "independent_lag"):
+            summary = entry[key]
+            row.update({f"{key}_null_mean": summary["null_mean"], f"{key}_null_sd": summary["null_sd"],
+                        f"{key}_z": summary["z"], f"{key}_p": summary["p"], f"{key}_n_draws": summary["n_draws"]})
+        rows.append(row)
+    for category, entry in decode["unique"].items():
+        row = {"rec_date": rec_date, "population": category, "kind": "unique", "n_units": entry["n_units"],
+               "n_events": decode["n_events"], "l2_reg": decode["l2_reg"], "added": entry["added"],
+               "spikes_per_usv": float("nan"), "nats_per_spike": entry["nats_per_spike"],
+               "reduced": decode["reduced"], "full": float("nan"), "no_behaviour": decode["no_behaviour"],
+               "min_leave_one_fold_out": float("nan")}
+        has_null = "null_mean" in entry
+        row.update({"common_lag_null_mean": entry["null_mean"] if has_null else float("nan"),
+                    "common_lag_null_sd": entry["null_sd"] if has_null else float("nan"),
+                    "common_lag_z": entry["z"] if has_null else float("nan"),
+                    "common_lag_p": entry["p"] if has_null else float("nan"),
+                    "common_lag_n_draws": entry["n_draws"] if has_null else 0,
+                    "independent_lag_null_mean": float("nan"), "independent_lag_null_sd": float("nan"),
+                    "independent_lag_z": float("nan"), "independent_lag_p": float("nan"), "independent_lag_n_draws": 0})
+        rows.append(row)
+    return rows
+
+
+def matched_rows(rec_date: str, matched: dict) -> list:
+    """
+    Description
+    -----------
+    One flat row per category, size and draw variant of the matched curves, summarising the draws.
+
+    Parameters
+    ----------
+    rec_date (str)
+        The recording day (with any session-drop tag).
+    matched (dict)
+        Output of :func:`matched_curves`.
+
+    Returns
+    -------
+    rows (list)
+        Dicts with the day, category, size, variant, draw count, the median and quartiles of the added
+        score and of nats per spike, the mean spike budget, and the rate-matched fallback share.
+    """
+
+    rows = []
+    for category, by_size in matched["curves"].items():
+        for size, by_variant in by_size.items():
+            for variant, entry in by_variant.items():
+                added, per_spike = entry["added"], entry["nats_per_spike"]
+                rows.append({"rec_date": rec_date, "population": category, "n_units": int(size), "variant": variant,
+                             "n_draws": int(added.size),
+                             "added_median": float(np.nanmedian(added)) if added.size else float("nan"),
+                             "added_q25": float(np.nanquantile(added, 0.25)) if added.size else float("nan"),
+                             "added_q75": float(np.nanquantile(added, 0.75)) if added.size else float("nan"),
+                             "nats_per_spike_median": (float(np.nanmedian(per_spike)) if per_spike.size
+                                                       else float("nan")),
+                             "nats_per_spike_q25": (float(np.nanquantile(per_spike, 0.25)) if per_spike.size
+                                                    else float("nan")),
+                             "nats_per_spike_q75": (float(np.nanquantile(per_spike, 0.75)) if per_spike.size
+                                                    else float("nan")),
+                             "spikes_per_usv_mean": (float(np.nanmean(entry["spikes_per_usv"]))
+                                                     if entry["spikes_per_usv"].size else float("nan")),
+                             "fallback_share": float(entry["fallback_share"])})
+    return rows
+
+
+def drop_sessions(assembly: dict, session_ids: list) -> dict:
+    """
+    Description
+    -----------
+    A day assembly without some of its sessions: their USVs, counts, control outputs and bookkeeping are
+    removed and the remaining sessions re-slotted in order, so a population can be scored with and
+    without a session whose repertoire the ``repertoire`` stage flagged.
+
+    Parameters
+    ----------
+    assembly (dict)
+        Output of :func:`assemble_day`.
+    session_ids (list)
+        Vocal sessions of the day to leave out; every one must be among the day's.
+
+    Returns
+    -------
+    reduced (dict)
+        A new assembly dict of the same shape over the remaining sessions; ``day["vocal_sessions"]``,
+        ``events``, ``counts``, ``spikes_per_session`` and ``control`` are filtered, the member list is
+        unchanged.
+    """
+
+    events = assembly["events"]
+    dropped = [str(session_id) for session_id in session_ids]
+    unknown = [session_id for session_id in dropped if session_id not in events["session_ids"]]
+    if unknown:
+        msg = f"sessions {unknown} are not among the day's vocal sessions {events['session_ids']}."
+        raise ValueError(msg)
+    if not dropped:
+        return assembly
+    remaining = [session_id for session_id in events["session_ids"] if session_id not in dropped]
+    if len(remaining) < 2:
+        msg = f"dropping {dropped} leaves {len(remaining)} session(s); a day needs two for leave-one-session-out."
+        raise ValueError(msg)
+    old_slots = {session_id: slot for slot, session_id in enumerate(events["session_ids"])}
+    keep_slots = np.array([old_slots[session_id] for session_id in remaining], dtype=np.int64)
+    session_index = np.asarray(events["session_index"])
+    keep_event = np.isin(session_index, keep_slots)
+    new_slot = {old_slots[session_id]: slot for slot, session_id in enumerate(remaining)}
+    new_index_of_old = np.cumsum(keep_event) - 1
+    kept = np.asarray(assembly["control"]["kept"], dtype=np.int64)
+    kept_mask = keep_event[kept]
+
+    new_events = dict(events)
+    for key in ("positions", "category_labels", "region_labels", "vocalization_start", "vocalization_stop"):
+        new_events[key] = np.asarray(events[key])[keep_event]
+    new_events["session_index"] = np.array([new_slot[int(slot)] for slot in session_index[keep_event]], dtype=np.int64)
+    new_events["session_ids"] = remaining
+    new_events["per_session"] = {session_id: dict(events["per_session"][session_id], slot=slot)
+                                 for slot, session_id in enumerate(remaining)}
+    control = dict(assembly["control"])
+    control["kept"] = new_index_of_old[kept[kept_mask]]
+    control["per_session"] = {session_id: entry for session_id, entry in assembly["control"]["per_session"].items()
+                              if session_id in remaining}
+    control["manifold"] = dict(assembly["control"]["manifold"],
+                               predicted_positions=np.asarray(assembly["control"]["manifold"]["predicted_positions"])[kept_mask])
+    control["multinomial"] = dict(assembly["control"]["multinomial"],
+                                  log_evidence=np.asarray(assembly["control"]["multinomial"]["log_evidence"])[kept_mask])
+    day = dict(assembly["day"], vocal_sessions=remaining)
+    return dict(assembly, day=day, events=new_events, counts=np.asarray(assembly["counts"])[:, keep_event],
+                spikes_per_session=np.asarray(assembly["spikes_per_session"])[:, keep_slots], control=control)
 
 
 def occupancy_density(positions: np.ndarray, grid_positions: np.ndarray, bandwidth: float,

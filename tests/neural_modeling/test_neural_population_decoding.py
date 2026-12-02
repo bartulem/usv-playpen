@@ -67,8 +67,11 @@ from usv_playpen.neural_modeling.neural_nested_decoding import (
     behaviour_history_design,
     nested_design,
     nested_settings,
+    pooled_macro_score,
+    reduced_predictions,
 )
 from usv_playpen.neural_modeling.neural_population_decoding import (
+    ablation_sets,
     assemble_day,
     assemble_day_kinematics,
     assemble_day_vocalizations,
@@ -78,19 +81,32 @@ from usv_playpen.neural_modeling.neural_population_decoding import (
     day_control_outputs,
     day_spike_counts,
     day_vocal_sessions,
+    decode_populations,
+    decode_rows,
+    drop_sessions,
     jensen_shannon_divergence,
     masked_fraction,
+    matched_curves,
+    matched_rows,
+    matched_sizes,
+    null_summary,
     occupancy_density,
     population_design,
     population_members,
     population_scores,
     population_units,
     probe_rows,
+    rate_bins,
+    rate_matched_draw,
     repertoire_similarity,
     ridge_probe,
     session_conditions,
+    session_lags,
+    shift_null_draws,
     similarity_rows,
     tuned_population_scores,
+    window_counts,
+    wrapped_window_counts,
 )
 from usv_playpen.neural_modeling.neural_vocal_decoding import torus_grid
 from usv_playpen.neural_modeling.neural_vocal_occurrence import counts_in_windows
@@ -99,7 +115,9 @@ POPULATION = {
     "output": {"repertoire_directory": "repertoire", "assembly_directory": "assembly",
                "similarity_table": "repertoire_similarity.csv", "similarity_figure": "repertoire_similarity.png",
                "between_days_figure": "repertoire_between_days.png", "between_days_file": "between_days.pkl",
-               "assembly_summary": "assembly_summary.csv", "ridge_probe_table": "ridge_probe_{rec_date}.csv"},
+               "assembly_summary": "assembly_summary.csv", "ridge_probe_table": "ridge_probe_{rec_date}.csv",
+               "decode_file": "population_decode_{rec_date}.pkl", "decode_table": "population_decode_{rec_date}.csv",
+               "matched_table": "matched_curves_{rec_date}.csv"},
     "repertoire": {"yardstick_draws": 6, "seed": 0},
     "assembly": {"check_units_per_day": 1, "control_position_tolerance": 1e-9, "control_evidence_tolerance": 1e-4},
     "figures": {"map_inches": 1.3, "strip_inches": 2.4, "text_size": 5, "yardstick_color": "#B8B8B8",
@@ -109,9 +127,11 @@ POPULATION = {
                     "content_branch_columns": {"Transformer AND": "transformation_branches",
                                                "Transformer OR": "transformation_branches",
                                                "Buffer USV": "subclasses"},
-                    "content_branch_token": "content"},
-    "decoder": {"l2_reg": 1.0, "ridge_grid": [0.01, 1.0, 100.0]},
+                    "content_branch_token": "content", "non_carrier_categories": ["Buffer POSE", "None"]},
+    "decoder": {"l2_reg": 1.0, "ridge_grid": [0.01, 1.0, 100.0], "null_draws": 8, "seed": 0},
+    "matched": {"min_size": 2, "size_ratio": 2.0, "draws": 3, "rate_quantiles": 3, "seed": 0},
 }
+SYNTHETIC_DURATION = 100.0
 GRID_N = 12
 BANDWIDTH = 0.05
 PERIOD = 1.0
@@ -1132,7 +1152,8 @@ class TestRunAssemble:
         assert pls.read_csv(output / "assembly_summary.csv").row(0, named=True)["checked_units"] == 0
 
 
-def _synthetic_assembly(rng, n_sessions: int = 3, n_per_session: int = 150, n_tuned: int = 6, n_null: int = 6) -> dict:
+def _synthetic_assembly(rng: np.random.Generator, n_sessions: int = 3, n_per_session: int = 150, n_tuned: int = 6,
+                        n_null: int = 6) -> dict:
     """
     Description
     -----------
@@ -1171,11 +1192,16 @@ def _synthetic_assembly(rng, n_sessions: int = 3, n_per_session: int = 150, n_tu
     counts = np.vstack([rng.poisson(tuned_rates.T), rng.poisson(2.0, size=(n_null, n_events))]).astype(np.float64)
     predicted = np.mod(positions + 0.15 * rng.standard_normal((n_events, 2)), 1.0)
     unit_uids = [f"male_20250101_imec0_cl{index:04d}_ch001_good" for index in range(n_tuned + n_null)]
-    return {"day": {"rec_date": "20250101", "mouse_id": "male", "vocal_sessions": [f"20250101_{100000 + 10000 * s}" for s in range(n_sessions)],
+    session_ids = [f"20250101_{100000 + 10000 * s}" for s in range(n_sessions)]
+    per_session = {session_id: {"slot": slot, "duration_seconds": SYNTHETIC_DURATION, "frame_rate": 150.0,
+                                "n_focal_vocalizations": n_per_session, "n_events": n_per_session,
+                                "n_dropped_unclean": 0, "n_dropped_missing_position": 0}
+                   for slot, session_id in enumerate(session_ids)}
+    return {"day": {"rec_date": "20250101", "mouse_id": "male", "vocal_sessions": session_ids,
                     "n_units": n_tuned + n_null, "n_block_units": 0},
             "events": {"positions": positions, "category_labels": categories, "region_labels": categories,
                        "vocalization_start": starts, "vocalization_stop": starts + 0.08, "session_index": session_index,
-                       "session_ids": [f"20250101_{100000 + 10000 * s}" for s in range(n_sessions)], "per_session": {}},
+                       "session_ids": session_ids, "per_session": per_session},
             "unit_uids": unit_uids,
             "units": [{"unit_uid": uid, "unit_id": uid.split("_", 2)[2], "brain_area": "PAG", "cluster_group": "good", "somatic": True}
                       for uid in unit_uids],
@@ -1185,6 +1211,52 @@ def _synthetic_assembly(rng, n_sessions: int = 3, n_per_session: int = 150, n_tu
                         "manifold": {"predicted_positions": predicted, "features": ["head-head"], "settings_sha256": "c"},
                         "multinomial": {"log_evidence": np.full((n_events, 4), np.log(0.25)), "classes": [1.0, 2.0, 3.0, 4.0],
                                         "features": ["head-head"], "settings_sha256": "c"}}}
+
+
+def _synthetic_spike_times(assembly: dict, rng: np.random.Generator, background_rate: float = 20.0) -> list:
+    """
+    Description
+    -----------
+    Spike trains whose window counts reproduce the synthetic assembly's counts exactly: each window holds
+    its count of spikes, and background spikes at ``background_rate`` fill the rest of the session outside
+    every window. The default background matches the untuned members' in-window rate (two spikes per
+    100 ms window), so a shifted window of an untuned member sees the same count distribution as the
+    recorded one.
+
+    Parameters
+    ----------
+    assembly (dict)
+        Output of ``_synthetic_assembly``.
+    rng (numpy.random.Generator)
+        Draws the spike times.
+    background_rate (float)
+        Background spikes per second outside the windows.
+
+    Returns
+    -------
+    spike_times (list)
+        ``spike_times[row][slot]``, sorted arrays, as ``day_spike_times`` returns them.
+    """
+
+    events, window = assembly["events"], assembly["window"]
+    starts = np.asarray(events["vocalization_start"], dtype=np.float64)
+    session_index = np.asarray(events["session_index"])
+    pre, width = window["pre_offset_seconds"], window["width_seconds"]
+    spike_times = []
+    for row in range(len(assembly["unit_uids"])):
+        per_session = []
+        for slot, session_id in enumerate(events["session_ids"]):
+            duration = events["per_session"][session_id]["duration_seconds"]
+            usvs = np.flatnonzero(session_index == slot)
+            left = starts[usvs] - pre
+            inside = np.concatenate([left[i] + width * rng.random(int(assembly["counts"][row, usvs[i]]))
+                                     for i in range(usvs.size)] + [np.empty(0)])
+            background = rng.uniform(0.0, duration, size=rng.poisson(background_rate * duration))
+            nearest = np.clip(np.searchsorted(left, background, side="right") - 1, 0, None)
+            in_window = (background >= left[nearest]) & (background < left[nearest] + width)
+            per_session.append(np.sort(np.concatenate([inside, background[~in_window]])))
+        spike_times.append(per_session)
+    return spike_times
 
 
 def _synthetic_table(assembly: dict, n_tuned: int = 6) -> pls.DataFrame:
@@ -1437,5 +1509,378 @@ class TestRunProbe:
         assert driver.main() == 0
         assert (output / "ridge_probe_20250101.csv").exists()
         monkeypatch.setattr(sys, "argv", [*base, "--rec-date", "20250101"])
+        with pytest.raises(SystemExit):
+            driver.main()
+
+
+class TestWindowCounts:
+    """Counting on the session's circle, with and without a lag."""
+
+    def test_wrapped_counts_equal_the_brute_force_count_on_the_circle(self):
+        """Any left edge, negative or past the end, counts the spikes within the window on the circle."""
+        rng = np.random.default_rng(11)
+        duration, width = 100.0, 0.7
+        spikes = np.sort(rng.uniform(0.0, duration, 500))
+        left = rng.uniform(-30.0, 130.0, 60)
+        left = np.concatenate([left, [duration - 0.3, -0.2, 0.0, duration - width]])
+        counts = wrapped_window_counts(spikes, left, width, duration)
+        brute = np.array([np.sum(np.mod(spikes - edge, duration) < width) for edge in left], dtype=np.float64)
+        np.testing.assert_array_equal(counts, brute)
+        inside = np.array([10.0, 50.5, 99.0])
+        np.testing.assert_array_equal(wrapped_window_counts(spikes, inside, width, duration),
+                                      counts_in_windows(spikes, inside, width))
+
+    def test_recounting_the_trains_reproduces_the_assembly_and_a_zero_lag_changes_nothing(self):
+        """The synthetic trains hold exactly the assembly's counts in every window; counting a subset of rows
+        or with zero lags gives the same numbers."""
+        rng = np.random.default_rng(12)
+        assembly = _synthetic_assembly(rng)
+        trains = _synthetic_spike_times(assembly, rng)
+        events, window = assembly["events"], assembly["window"]
+        counts = window_counts(trains, events, window["pre_offset_seconds"], window["width_seconds"])
+        np.testing.assert_array_equal(counts, assembly["counts"])
+        rows = np.arange(0, counts.shape[1], 3)
+        np.testing.assert_array_equal(window_counts(trains, events, window["pre_offset_seconds"],
+                                                    window["width_seconds"], rows=rows), assembly["counts"][:, rows])
+        zero = np.zeros((len(trains), len(events["session_ids"])))
+        np.testing.assert_array_equal(window_counts(trains, events, window["pre_offset_seconds"],
+                                                    window["width_seconds"], rows=rows, lags=zero),
+                                      assembly["counts"][:, rows])
+
+    def test_a_common_lag_keeps_two_identical_members_identical_and_independent_lags_do_not(self):
+        """Under one lag per session two members with the same train stay the same column; under one lag per
+        member they diverge."""
+        rng = np.random.default_rng(13)
+        assembly = _synthetic_assembly(rng)
+        trains = _synthetic_spike_times(assembly, rng)
+        pair = [trains[0], [train.copy() for train in trains[0]]]
+        events, window = assembly["events"], assembly["window"]
+        durations = [SYNTHETIC_DURATION] * len(events["session_ids"])
+        common = session_lags(np.random.default_rng(1), durations, 20.0, 2, common_lag=True)
+        assert np.all(common[0] == common[1])
+        assert np.all((common >= 20.0) & (common <= 80.0))
+        shifted = window_counts(pair, events, window["pre_offset_seconds"], window["width_seconds"], lags=common)
+        np.testing.assert_array_equal(shifted[0], shifted[1])
+        assert not np.array_equal(shifted[0], assembly["counts"][0])
+        independent = session_lags(np.random.default_rng(1), durations, 20.0, 2, common_lag=False)
+        assert np.all(independent[0] != independent[1])
+        shifted = window_counts(pair, events, window["pre_offset_seconds"], window["width_seconds"], lags=independent)
+        assert not np.array_equal(shifted[0], shifted[1])
+        with pytest.raises(ValueError, match="too short"):
+            session_lags(np.random.default_rng(1), [30.0], 20.0, 2, common_lag=True)
+
+
+class TestShiftNull:
+    """The common-lag shift null and the null summary."""
+
+    def test_tuned_members_sit_above_their_null_and_untuned_members_inside_it(self):
+        """The planted population's observed added score exceeds every common-lag draw; the untuned
+        population's lies inside its null; draws are reproducible per seed and the two lag schemes differ."""
+        rng = np.random.default_rng(14)
+        assembly = _synthetic_assembly(rng)
+        trains = _synthetic_spike_times(assembly, rng)
+        nested = nested_settings(_settings())
+        sets = {"tuned": np.arange(6), "null": np.arange(6, 12)}
+        reference = population_design(assembly, np.arange(12), nested["sigma_floor"])
+        reduced_predicted = reduced_predictions(reference, nested, 1)
+        reduced_score = pooled_macro_score(reduced_predicted, reference["positions"], reference["region_labels"], nested)
+        nulls = shift_null_draws(assembly, trains, sets, nested, 1.0, reduced_score, 20, 20.0, 0, common_lag=True)
+        assert set(nulls) == {"tuned", "null"}
+        assert all(value.shape == (20,) and np.all(np.isfinite(value)) for value in nulls.values())
+        observed = {name: population_scores(population_design(assembly, rows, nested["sigma_floor"]), nested, 1.0,
+                                            reduced_predicted)["added"] for name, rows in sets.items()}
+        tuned = null_summary(observed["tuned"], nulls["tuned"])
+        assert tuned["at_floor"]
+        assert tuned["p"] == pytest.approx(1.0 / 21.0)
+        assert tuned["z"] > 3.0
+        assert tuned["n_draws"] == 20
+        untuned = null_summary(observed["null"], nulls["null"])
+        assert abs(untuned["z"]) < 4.0
+        again = shift_null_draws(assembly, trains, sets, nested, 1.0, reduced_score, 20, 20.0, 0, common_lag=True)
+        np.testing.assert_array_equal(again["tuned"], nulls["tuned"])
+        independent = shift_null_draws(assembly, trains, sets, nested, 1.0, reduced_score, 20, 20.0, 0,
+                                       common_lag=False)
+        assert not np.array_equal(independent["tuned"], nulls["tuned"])
+        empty = null_summary(0.1, np.array([np.nan]))
+        assert np.isnan(empty["p"])
+        assert empty["n_draws"] == 0
+
+
+class TestAblationSets:
+    """The populations a day is decoded as."""
+
+    def test_the_sets_are_the_members_the_non_carrier_union_all_and_all_without_each_category(self):
+        """Names and rows follow the settings; an unknown non-carrier category is refused."""
+        assembly = _synthetic_assembly(np.random.default_rng(15))
+        members = population_members(_synthetic_table(assembly), assembly, POPULATION)
+        sets = ablation_sets(members, POPULATION)
+        assert list(sets)[:len(members)] == list(members)
+        assert list(sets)[len(members):] == ["Buffer POSE + None", "All", "All without Transformer AND",
+                                              "All without Transformer OR", "All without Buffer USV",
+                                              "All without Buffer POSE", "All without None"]
+        np.testing.assert_array_equal(sets["Buffer POSE + None"], np.arange(6, 11))
+        np.testing.assert_array_equal(sets["All"], np.arange(12))
+        np.testing.assert_array_equal(sets["All without Transformer OR"], np.arange(6, 12))
+        np.testing.assert_array_equal(sets["All without Transformer AND"], np.arange(12))
+        np.testing.assert_array_equal(sets["All without None"], np.array([0, 1, 2, 3, 4, 5, 11]))
+        bad = copy.deepcopy(POPULATION)
+        bad["populations"]["non_carrier_categories"] = ["Nobody"]
+        with pytest.raises(ValueError, match="not among the categories"):
+            ablation_sets(members, bad)
+
+
+class TestMatchedCurves:
+    """Sizes, rate bins, rate-matched draws and the curves."""
+
+    def test_sizes_climb_by_the_ratio_to_the_smallest_non_empty_focal_category(self):
+        """The smallest focal category caps the sizes and is included; empty focal categories do not count;
+        no size when every focal category is empty or below the minimum; bad knobs are refused."""
+        members = {"a": np.arange(9), "b": np.arange(4), "c": np.empty(0, dtype=np.int64)}
+        assert matched_sizes(members, ["a", "b", "c"], 2, 2.0) == [2, 4]
+        assert matched_sizes(members, ["a"], 2, 2.0) == [2, 4, 8, 9]
+        assert matched_sizes(members, ["a"], 3, 1.5) == [3, 5, 8, 9]
+        assert matched_sizes(members, ["c"], 2, 2.0) == []
+        assert matched_sizes({"b": np.arange(1)}, ["b"], 2, 2.0) == []
+        with pytest.raises(ValueError, match="min_size"):
+            matched_sizes(members, ["a"], 0, 2.0)
+
+    def test_rate_bins_are_quantile_bins_and_rate_matched_draws_follow_the_reference(self):
+        """Bins are monotone in the mean count; a draw returns distinct members of the asked size whose bins
+        follow the targets, taking the nearest bin only when the target is exhausted."""
+        values = np.array([0.1, 0.2, 0.3, 1.0, 2.0, 3.0, 10.0, 11.0, 12.0])
+        bins = rate_bins(values, 3)
+        assert bins.tolist() == [0, 0, 0, 1, 1, 1, 2, 2, 2]
+        assert rate_bins(values, 1).tolist() == [0] * 9
+        with pytest.raises(ValueError, match="rate_quantiles"):
+            rate_bins(values, 0)
+        rng = np.random.default_rng(16)
+        candidates = np.arange(100, 109)
+        drawn, n_fallback = rate_matched_draw(rng, candidates, bins, np.array([2, 2, 2]), 3)
+        assert sorted(drawn.tolist()) == [106, 107, 108]
+        assert n_fallback == 0
+        drawn, n_fallback = rate_matched_draw(rng, candidates, bins, np.array([2]), 5)
+        assert len(set(drawn.tolist())) == 5
+        assert n_fallback == 2
+        assert set(drawn.tolist()) >= {106, 107, 108}
+        with pytest.raises(ValueError, match="distinct members"):
+            rate_matched_draw(rng, candidates, bins, np.array([0]), 10)
+
+    def test_the_curves_cover_every_category_large_enough_at_every_size(self):
+        """With the focal category of six members the sizes run 2, 4, 6; the planted category outscores the
+        untuned one at the largest common size; the rows summarise the draws."""
+        rng = np.random.default_rng(17)
+        assembly = _synthetic_assembly(rng)
+        members = population_members(_synthetic_table(assembly), assembly, POPULATION)
+        population = copy.deepcopy(POPULATION)
+        population["populations"]["content_branch_categories"] = ["Transformer OR"]
+        nested = nested_settings(_settings())
+        reference = population_design(assembly, np.arange(12), nested["sigma_floor"])
+        reduced_score = pooled_macro_score(reduced_predictions(reference, nested, 1), reference["positions"],
+                                           reference["region_labels"], nested)
+        matched = matched_curves(assembly, members, population, nested, 1.0, reduced_score, np.random.default_rng(0))
+        assert matched["sizes"] == [2, 4, 6]
+        assert matched["n_draws"] == 3
+        assert matched["reference_bins"].shape == (6,)
+        assert sorted(matched["curves"]["Transformer OR"]) == [2, 4, 6]
+        assert sorted(matched["curves"]["None"]) == [2, 4]
+        assert matched["curves"]["Buffer USV"] == {}
+        assert matched["curves"]["Transformer AND"] == {}
+        for variant in ("plain", "rate_matched"):
+            entry = matched["curves"]["Transformer OR"][4][variant]
+            assert entry["added"].shape == (3,)
+            assert np.all(np.isfinite(entry["added"]))
+            assert np.all(entry["spikes_per_usv"] > 0.0)
+            np.testing.assert_allclose(entry["nats_per_spike"], entry["added"] / entry["spikes_per_usv"])
+        assert matched["curves"]["Transformer OR"][4]["plain"]["fallback_share"] == 0.0
+        assert 0.0 <= matched["curves"]["Transformer OR"][4]["rate_matched"]["fallback_share"] <= 1.0
+        assert (np.median(matched["curves"]["Transformer OR"][4]["plain"]["added"])
+                > np.median(matched["curves"]["None"][4]["plain"]["added"]))
+        rows = matched_rows("20250101", matched)
+        frame = pls.DataFrame(rows)
+        assert frame.height == 2 * (3 + 2)
+        assert set(frame["variant"].to_list()) == {"plain", "rate_matched"}
+        assert set(frame.columns) >= {"rec_date", "population", "n_units", "variant", "n_draws", "added_median",
+                                      "added_q25", "added_q75", "nats_per_spike_median", "spikes_per_usv_mean",
+                                      "fallback_share"}
+
+
+class TestDropSessions:
+    """A day without some of its sessions."""
+
+    def test_the_remaining_sessions_keep_their_rows_and_design(self):
+        """Dropping a session removes its USVs, counts and control rows, re-slots the rest, and leaves the
+        remaining sessions' design identical to their rows of the whole day's; refusals for unknown sessions
+        and for leaving fewer than two."""
+        assembly = _synthetic_assembly(np.random.default_rng(18))
+        assembly["control"]["kept"] = np.arange(5, 450)  # a kept set that is not every event
+        assembly["control"]["manifold"]["predicted_positions"] = assembly["control"]["manifold"]["predicted_positions"][5:450]
+        assembly["control"]["multinomial"]["log_evidence"] = assembly["control"]["multinomial"]["log_evidence"][5:450]
+        assert drop_sessions(assembly, []) is assembly
+        middle = assembly["events"]["session_ids"][1]
+        reduced = drop_sessions(assembly, [middle])
+        assert reduced["events"]["session_ids"] == [assembly["events"]["session_ids"][0], assembly["events"]["session_ids"][2]]
+        assert reduced["day"]["vocal_sessions"] == reduced["events"]["session_ids"]
+        assert set(reduced["events"]["session_index"].tolist()) == {0, 1}
+        assert reduced["events"]["positions"].shape == (300, 2)
+        assert reduced["counts"].shape == (12, 300)
+        assert reduced["spikes_per_session"].shape == (12, 2)
+        assert reduced["control"]["kept"].size == 445 - 150
+        assert reduced["control"]["manifold"]["predicted_positions"].shape == (295, 2)
+        assert reduced["control"]["multinomial"]["log_evidence"].shape == (295, 4)
+        assert [entry["slot"] for entry in reduced["events"]["per_session"].values()] == [0, 1]
+        nested = nested_settings(_settings())
+        whole = population_design(assembly, np.arange(6), nested["sigma_floor"])
+        part = population_design(reduced, np.arange(6), nested["sigma_floor"])
+        keep = whole["session_index"] != 1
+        np.testing.assert_array_equal(part["positions"], whole["positions"][keep])
+        np.testing.assert_array_equal(part["behaviour"], whole["behaviour"][keep])
+        np.testing.assert_array_equal(part["neural"], whole["neural"][keep])
+        np.testing.assert_array_equal(part["event_times"], whole["event_times"][keep])
+        with pytest.raises(ValueError, match="not among the day's vocal sessions"):
+            drop_sessions(assembly, ["nope"])
+        with pytest.raises(ValueError, match="needs two"):
+            drop_sessions(assembly, assembly["events"]["session_ids"][:2])
+
+
+class TestDecodePopulations:
+    """One day's decoding at the shipped ridge."""
+
+    def test_every_set_is_scored_with_both_nulls_and_the_unique_contributions_follow(self):
+        """The planted category is at its null's floor, the non-carrier union is not; All minus All without a
+        category is that category's unique contribution with a null from the same draws; the rows carry both."""
+        rng = np.random.default_rng(19)
+        assembly = _synthetic_assembly(rng)
+        trains = _synthetic_spike_times(assembly, rng)
+        members = population_members(_synthetic_table(assembly), assembly, POPULATION)
+        lines: list = []
+        decode = decode_populations(assembly, trains, members, _settings(), POPULATION, lines.append)
+        assert decode["l2_reg"] == 1.0
+        assert decode["behaviour_over_no_behaviour"] > 0.0
+        assert decode["n_events"] == 450
+        sets = decode["sets"]
+        assert sets["Transformer AND"] == {"unit_rows": sets["Transformer AND"]["unit_rows"], "n_units": 0}
+        tuned = sets["Transformer OR"]
+        assert tuned["n_units"] == 6
+        assert tuned["scores"]["l2_reg"] == 1.0
+        assert tuned["nats_per_spike"] == pytest.approx(tuned["scores"]["added"] / tuned["spikes_per_usv"])
+        assert tuned["common_lag"]["at_floor"]
+        assert tuned["common_lag"]["null"].shape == (8,)
+        assert tuned["independent_lag"]["n_draws"] == 8
+        assert abs(sets["Buffer POSE + None"]["common_lag"]["z"]) < 4.0
+        unique = decode["unique"]
+        assert unique["Transformer OR"]["added"] == pytest.approx(sets["All"]["scores"]["added"]
+                                                                   - sets["All without Transformer OR"]["scores"]["added"])
+        np.testing.assert_allclose(unique["Transformer OR"]["null"],
+                                   sets["All"]["common_lag"]["null"] - sets["All without Transformer OR"]["common_lag"]["null"])
+        assert unique["Transformer OR"]["added"] > 0.05
+        assert np.isnan(unique["Transformer AND"]["added"])
+        assert decode["matched"]["sizes"] == []  # the single Buffer USV member caps the focal sizes below min_size
+        rows = decode_rows("20250101", decode)
+        frame = pls.DataFrame(rows)
+        assert frame.filter(pls.col("kind") == "unique").height == 5
+        assert frame.filter(pls.col("kind") == "alone").height == len(sets)
+        or_row = frame.filter((pls.col("population") == "Transformer OR") & (pls.col("kind") == "alone"))
+        assert or_row["common_lag_p"][0] == pytest.approx(1.0 / 9.0)
+        assert or_row["independent_lag_n_draws"][0] == 8
+        assert np.isnan(frame.filter(pls.col("population") == "Transformer AND")["added"][0])
+        assert any("unique Transformer OR" in line for line in lines)
+        empty_members = {name: np.empty(0, dtype=np.int64) for name in members}
+        with pytest.raises(ValueError, match="nothing to decode"):
+            decode_populations(assembly, trains, empty_members, _settings(), POPULATION, lambda _l: None)
+
+
+class TestRunDecode:
+    """The ``decode`` stage on a stored assembly."""
+
+    def _store(self, tmp_path, settings, monkeypatch) -> tuple:
+        """
+        Description
+        -----------
+        A synthetic assembly pickled where the stage looks for it, its consolidation table, and spike trains
+        served in place of the files on disk.
+
+        Parameters
+        ----------
+        tmp_path (pathlib.Path)
+            The test's directory.
+        settings (dict)
+            The neural-modeling settings the assembly records.
+        monkeypatch (pytest.MonkeyPatch)
+            Patches the spike loader of the driver's module.
+
+        Returns
+        -------
+        stored (tuple)
+            ``(output_directory, table_path)``.
+        """
+
+        rng = np.random.default_rng(20)
+        assembly = _synthetic_assembly(rng)
+        trains = _synthetic_spike_times(assembly, rng)
+        assembly["provenance"] = {"settings_sha256": compute_settings_sha256(settings)}
+        output = tmp_path / "population"
+        (output / "assembly").mkdir(parents=True)
+        with (output / "assembly" / "20250101.pkl").open("wb") as handle:
+            pickle.dump(assembly, handle)
+        table_path = tmp_path / "neural_cohort_table.csv"
+        _synthetic_table(assembly).write_csv(table_path)
+
+        def fake_spike_times(units: list, session_ids: list, _data_root: str) -> list:
+            """The synthetic trains of the asked members, in the asked sessions."""
+            rows = [assembly["unit_uids"].index(unit["unit_uid"]) for unit in units]
+            slots = [assembly["events"]["session_ids"].index(session_id) for session_id in session_ids]
+            return [[trains[row][slot] for slot in slots] for row in rows]
+
+        monkeypatch.setattr(driver, "day_spike_times", fake_spike_times)
+        return output, table_path
+
+    def test_the_stage_writes_the_pickle_and_both_tables(self, tmp_path, monkeypatch):
+        """The day's pickle carries the provenance and every set; the tables read back; dropping a session
+        tags the outputs and decodes the remaining two."""
+        settings = _settings()
+        output, table_path = self._store(tmp_path, settings, monkeypatch)
+        lines: list = []
+        path = driver.run_decode(str(output), settings, POPULATION, str(table_path), "20250101", str(tmp_path),
+                                 ("20250909",), (), message_output=lines.append)
+        assert path == output / "population_decode_20250101.pkl"
+        with path.open("rb") as handle:
+            decode = pickle.load(handle)
+        assert decode["provenance"]["excluded_recording_days"] == ["20250909"]
+        assert "population_settings_sha256" in decode["provenance"]
+        assert decode["rec_date"] == "20250101"
+        assert decode["dropped_sessions"] == []
+        assert decode["sets"]["Transformer OR"]["common_lag"]["at_floor"]
+        frame = pls.read_csv(output / "population_decode_20250101.csv")
+        assert frame.filter(pls.col("kind") == "unique").height == 5
+        assert (output / "matched_curves_20250101.csv").exists()
+        assert any(line.startswith("wrote") for line in lines)
+        dropped = driver.run_decode(str(output), settings, POPULATION, str(table_path), "20250101", str(tmp_path),
+                                    (), ("20250101_110000",), message_output=lines.append)
+        assert dropped == output / "population_decode_20250101_without_20250101_110000.pkl"
+        with dropped.open("rb") as handle:
+            partial = pickle.load(handle)
+        assert partial["session_ids"] == ["20250101_100000", "20250101_120000"]
+        assert partial["dropped_sessions"] == ["20250101_110000"]
+        assert len(partial["sets"]["Transformer OR"]["scores"]["per_fold"]) == 2
+        with pytest.raises(FileNotFoundError, match="run the assemble stage first"):
+            driver.run_decode(str(output), settings, POPULATION, str(table_path), "20250202", str(tmp_path),
+                              message_output=lambda _l: None)
+
+    def test_the_command_line_runs_the_stage_and_needs_the_day_and_the_table(self, tmp_path, monkeypatch):
+        """The stage runs from the arguments, with the session drop, and refuses to start without them."""
+        settings = _settings()
+        output, table_path = self._store(tmp_path, settings, monkeypatch)
+        settings_path = tmp_path / "settings.json"
+        settings_path.write_text(json.dumps(settings))
+        population_path = tmp_path / "population.json"
+        population_path.write_text(json.dumps(POPULATION))
+        base = ["prog", "decode", "--results-directory", str(tmp_path), "--output-directory", str(output),
+                "--settings-path", str(settings_path), "--population-settings-path", str(population_path),
+                "--data-root", str(tmp_path)]
+        monkeypatch.setattr(sys, "argv", [*base, "--rec-date", "20250101", "--cohort-table", str(table_path),
+                                          "--drop-sessions", "20250101_100000"])
+        assert driver.main() == 0
+        assert (output / "population_decode_20250101_without_20250101_100000.csv").exists()
+        monkeypatch.setattr(sys, "argv", [*base, "--cohort-table", str(table_path)])
         with pytest.raises(SystemExit):
             driver.main()

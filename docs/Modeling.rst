@@ -4676,6 +4676,43 @@ policy, the shipped ridge's row flagged:
         --cohort-table /mnt/falkner/Bartul/neural_modeling/cohort_<date>/consolidated/neural_cohort_table.csv \
         --rec-date 20250919
 
+The ``decode`` stage is the analysis itself, one day at a time on the stored assembly at the shipped
+ridge. It scores every population alone (each category, each content-branch subset, and the non-carrier
+categories of ``populations.non_carrier_categories`` as one population), every member of a listed
+category together (``All``), and ``All`` without each category in turn; a category's unique contribution
+is ``All`` minus ``All`` without it. Beside nats per USV every score is read in nats per spike, over the
+population's mean summed window count per USV, since selectivity and firing rate are entangled across the
+categories.
+
+The null is the within-session circular shift of the spike trains with the control's prediction and the
+USV positions held fixed: per draw every member's train is shifted (the lag uniform over the project's
+shift range, ``inference.shuffle_guard_seconds`` from each end), the window counts recounted, the columns
+re-standardised and the full model refitted; ``decoder.null_draws`` draws seeded by ``decoder.seed``, the
+empirical one-sided p. The primary form gives every member of a session the same lag, which keeps the
+population's internal correlations and breaks only its alignment to the USVs; the independent-lag form,
+one lag per member, is reported beside it as the noise-correlation diagnostic. Every population is scored
+under the same draws, so the unique contribution carries a null of its own, the difference of two sets'
+draws.
+
+The matched curves decode random subsets of each category at sizes from ``matched.min_size`` up by
+``matched.size_ratio`` to the smallest focal category of the day (the focal categories are
+``populations.content_branch_categories``), ``matched.draws`` draws per size, as plain draws and as
+rate-matched draws whose members follow the focal members' distribution over ``matched.rate_quantiles``
+quantile bins of mean window count (a pick whose target bin is exhausted takes the nearest bin, and the
+share of such picks is reported); median and quartiles of both readings per size. ``--drop-sessions``
+leaves vocal sessions of the day out before decoding, so a session the ``repertoire`` stage flagged is
+scored with and without; the outputs then carry a ``_without_<sessions>`` tag. The stage writes the day's
+pickle (every score, null distribution and curve, with the provenance), ``population_decode_<rec_date>.csv``
+(one row per population and per unique contribution) and ``matched_curves_<rec_date>.csv``:
+
+.. code-block:: bash
+
+    python -m usv_playpen.neural_modeling.main_neural_population_dispatcher decode \
+        --results-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date> \
+        --output-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date>/population \
+        --cohort-table /mnt/falkner/Bartul/neural_modeling/cohort_<date>/consolidated/neural_cohort_table.csv \
+        --rec-date 20250919
+
 Figures
 ~~~~~~~
 ``neural-modeling-figures`` draws one page per unit from its result file
@@ -4742,7 +4779,10 @@ follow, in the order the file reads.
         "between_days_figure": "repertoire_between_days.png",
         "between_days_file": "between_days.pkl",
         "assembly_summary": "assembly_summary.csv",
-        "ridge_probe_table": "ridge_probe_{rec_date}.csv"
+        "ridge_probe_table": "ridge_probe_{rec_date}.csv",
+        "decode_file": "population_decode_{rec_date}.pkl",
+        "decode_table": "population_decode_{rec_date}.csv",
+        "matched_table": "matched_curves_{rec_date}.csv"
     }
 
 .. list-table::
@@ -4776,6 +4816,15 @@ follow, in the order the file reads.
      - file name
    * - :ref:`ridge_probe_table <np-output-ridge-probe-table>`
      - ``'ridge_probe_{rec_date}.csv'``
+     - file name with ``{rec_date}``
+   * - :ref:`decode_file <np-output-decode-file>`
+     - ``'population_decode_{rec_date}.pkl'``
+     - file name with ``{rec_date}``
+   * - :ref:`decode_table <np-output-decode-table>`
+     - ``'population_decode_{rec_date}.csv'``
+     - file name with ``{rec_date}``
+   * - :ref:`matched_table <np-output-matched-table>`
+     - ``'matched_curves_{rec_date}.csv'``
      - file name with ``{rec_date}``
 
 .. _np-output-repertoire-directory:
@@ -4842,6 +4891,31 @@ follow, in the order the file reads.
 
    :Options: a file name carrying ``{rec_date}``
    :Default: ``'ridge_probe_{rec_date}.csv'``
+
+.. _np-output-decode-file:
+
+``decode_file``
+   The ``decode`` stage's pickle for one day: every population's scores and null draws, the unique contributions, the matched curves and the provenance.
+
+   :Options: a file name carrying ``{rec_date}``
+   :Default: ``'population_decode_{rec_date}.pkl'``
+   :Notes: with ``--drop-sessions`` the day is written as ``<rec_date>_without_<sessions>``, in this and the two tables.
+
+.. _np-output-decode-table:
+
+``decode_table``
+   The ``decode`` stage's table for one day, one row per population and per unique contribution.
+
+   :Options: a file name carrying ``{rec_date}``
+   :Default: ``'population_decode_{rec_date}.csv'``
+
+.. _np-output-matched-table:
+
+``matched_table``
+   The ``decode`` stage's matched-curve table for one day, one row per category, size and draw variant.
+
+   :Options: a file name carrying ``{rec_date}``
+   :Default: ``'matched_curves_{rec_date}.csv'``
 
 **repertoire** — the repertoire-similarity yardsticks.
 
@@ -5039,7 +5113,8 @@ follow, in the order the file reads.
             "Transformer OR": "transformation_branches",
             "Buffer USV": "subclasses"
         },
-        "content_branch_token": "content"
+        "content_branch_token": "content",
+        "non_carrier_categories": ["Buffer POSE", "None"]
     }
 
 .. list-table::
@@ -5062,6 +5137,9 @@ follow, in the order the file reads.
    * - :ref:`content_branch_token <np-populations-content-branch-token>`
      - ``'content'``
      - substring of the column's value
+   * - :ref:`non_carrier_categories <np-populations-non-carrier-categories>`
+     - ``["Buffer POSE", "None"]``
+     - subset of ``categories``
 
 .. _np-populations-categories:
 
@@ -5096,13 +5174,24 @@ follow, in the order the file reads.
    :Options: a string
    :Default: ``'content'``
 
-**decoder** — the population decoder's ridge.
+.. _np-populations-non-carrier-categories:
+
+``non_carrier_categories``
+   The categories the single-unit tests found without content, decoded together as one confirmatory population by the ``decode`` stage.
+
+   :Options: a subset of ``categories``
+   :Default: ``["Buffer POSE", "None"]``
+   :Notes: named by the categories joined with ``+``; their null says something only beside carriers decoded at the same size and spike budget, which the matched curves supply.
+
+**decoder** — the population decoder's ridge and its null.
 
 .. code-block:: json
 
     "decoder": {
         "l2_reg": 1.0,
-        "ridge_grid": [0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
+        "ridge_grid": [0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0],
+        "null_draws": 1000,
+        "seed": 0
     }
 
 .. list-table::
@@ -5119,6 +5208,12 @@ follow, in the order the file reads.
    * - :ref:`ridge_grid <np-decoder-ridge-grid>`
      - ``[0.001, ..., 1000.0]``
      - list of ridge values
+   * - :ref:`null_draws <np-decoder-null-draws>`
+     - ``1000``
+     - non-negative integer
+   * - :ref:`seed <np-decoder-seed>`
+     - ``0``
+     - integer
 
 .. _np-decoder-l2-reg:
 
@@ -5137,6 +5232,101 @@ follow, in the order the file reads.
    :Options: a list of positive numbers
    :Default: ``[0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]``
    :Notes: a descriptor of the ridge surface and the grid of the tuned robustness arm, not the reported policy. The tuning scores every value by an inner rotation over a fold's training sessions on the added score and takes the best, the larger value on a tie.
+
+.. _np-decoder-null-draws:
+
+``null_draws``
+   Draws of the circular-shift null per population and lag scheme in the ``decode`` stage.
+
+   :Options: a non-negative integer
+   :Default: ``1000``
+   :Notes: the empirical p floors at ``1 / (null_draws + 1)``; the per-unit tests use the same count (``inference.n_shuffles``). Every draw refits every population's full model, closed form, so the stage stays within minutes per day.
+
+.. _np-decoder-seed:
+
+``seed``
+   Seed of the null draws; draw ``b`` of the common-lag or independent-lag scheme uses ``[seed, scheme, b]``.
+
+   :Options: an integer
+   :Default: ``0``
+
+**matched** — the matched-size and rate-matched curves of the ``decode`` stage.
+
+.. code-block:: json
+
+    "matched": {
+        "min_size": 2,
+        "size_ratio": 2.0,
+        "draws": 40,
+        "rate_quantiles": 5,
+        "seed": 0
+    }
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 16 40
+   :class: settings-glance
+
+   * - Setting
+     - Default
+     - Options
+   * - :ref:`min_size <np-matched-min-size>`
+     - ``2``
+     - positive integer
+   * - :ref:`size_ratio <np-matched-size-ratio>`
+     - ``2.0``
+     - number above 1
+   * - :ref:`draws <np-matched-draws>`
+     - ``40``
+     - non-negative integer
+   * - :ref:`rate_quantiles <np-matched-rate-quantiles>`
+     - ``5``
+     - positive integer
+   * - :ref:`seed <np-matched-seed>`
+     - ``0``
+     - integer
+
+.. _np-matched-min-size:
+
+``min_size``
+   The smallest population size of the curves.
+
+   :Options: a positive integer
+   :Default: ``2``
+
+.. _np-matched-size-ratio:
+
+``size_ratio``
+   The growth factor from one size to the next, up to the smallest non-empty focal category of the day, which is always included.
+
+   :Options: a number above 1
+   :Default: ``2.0``
+   :Notes: sizes are rounded up and always increase by at least one; a category smaller than a size is skipped at that size.
+
+.. _np-matched-draws:
+
+``draws``
+   Random subsets per category, size and variant.
+
+   :Options: a non-negative integer
+   :Default: ``40``
+
+.. _np-matched-rate-quantiles:
+
+``rate_quantiles``
+   Quantile bins of mean window count, over all the day's members, that the rate-matched draws match on.
+
+   :Options: a positive integer
+   :Default: ``5``
+   :Notes: the target distribution is the focal categories' members' bins; a pick whose target bin has no unused member of the category takes the nearest bin, and the share of such picks is reported as ``fallback_share``.
+
+.. _np-matched-seed:
+
+``seed``
+   Seed of the matched draws.
+
+   :Options: an integer
+   :Default: ``0``
 
 **paths** — where the run reads every input: the session data tree, the unit catalog, the session lists, the behavioural selection results and the fitted behaviour controls.
 
