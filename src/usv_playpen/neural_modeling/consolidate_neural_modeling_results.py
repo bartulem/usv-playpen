@@ -39,8 +39,15 @@ by re-running only this step.
 Units recorded in one session (tested on blocks of it) are excluded from every correction unless
 ``inference.include_single_session_units`` admits them; they are listed either way.
 
+Whole recording days can be left out before any correction (``--exclude-recording-days``): their units
+appear neither in the table nor in any count, and the report names them. This is a command-line argument
+and not a settings key because the settings hash identifies the per-unit run, and the consolidation must
+keep reading a finished run's manifest; which days a consolidation left out is recorded beside its
+provenance in the report file.
+
 Exports :func:`unit_row`, :func:`fdr_reject`, :func:`transfer_state`, :func:`classify_unit`,
-:func:`correlation_matrix`, :func:`consolidate` and the command-line entry :func:`main`.
+:func:`correlation_matrix`, :func:`split_excluded_days`, :func:`consolidate` and the command-line entry
+:func:`main`.
 """
 
 from __future__ import annotations
@@ -836,7 +843,36 @@ def _area_report(frame: pls.DataFrame, q: float, draws: dict) -> dict:
     return report
 
 
-def consolidate(cohort: list, artifacts: dict, settings: dict) -> tuple[pls.DataFrame, dict]:
+def split_excluded_days(cohort: list, excluded_recording_days) -> tuple[list, dict]:
+    """
+    Description
+    -----------
+    Separate the cohort records of the excluded recording days from the rest.
+
+    Parameters
+    ----------
+    cohort (list)
+        The cohort manifest (:func:`neural_cohort.build_cohort_manifest`); each record carries ``rec_date``.
+    excluded_recording_days (Iterable)
+        Recording days to leave out, as ``YYYYMMDD`` strings or integers.
+
+    Returns
+    -------
+    kept (list)
+        The records of every other day, in their original order.
+    left_out (dict)
+        ``{day: [unit_uid, ...]}`` for every requested day, an empty list when the cohort holds no unit of it.
+    """
+
+    days = [str(day) for day in excluded_recording_days]
+    left_out = {day: [record["unit_uid"] for record in cohort if str(record["rec_date"]) == day]
+                for day in days}
+    kept = [record for record in cohort if str(record["rec_date"]) not in days]
+    return kept, left_out
+
+
+def consolidate(cohort: list, artifacts: dict, settings: dict,
+                excluded_recording_days=()) -> tuple[pls.DataFrame, dict]:
     """
     Description
     -----------
@@ -845,7 +881,9 @@ def consolidate(cohort: list, artifacts: dict, settings: dict) -> tuple[pls.Data
     Units are grouped by brain area unless ``cohort.pool_areas`` pools them, and each group is corrected on
     its own, so one area's count never depends on how many units of another were run. Single-session
     units enter the correction only when ``inference.include_single_session_units`` admits them; when
-    excluded they are still listed, with every pass state and category left empty.
+    excluded they are still listed, with every pass state and category left empty. Units of an excluded
+    recording day are left out before any correction and are not listed at all: they count nowhere, so
+    the table and the report describe the cohort without those days.
 
     Parameters
     ----------
@@ -857,15 +895,19 @@ def consolidate(cohort: list, artifacts: dict, settings: dict) -> tuple[pls.Data
         Full neural-modeling settings; reads ``inference.fdr_q``, ``inference.fdr_method``,
         ``inference.include_single_session_units``, ``cohort.pool_areas`` and
         ``vocalizations.vocal_target``.
+    excluded_recording_days (Iterable)
+        Recording days (``YYYYMMDD``) whose units are left out before any correction.
 
     Returns
     -------
     table (pls.DataFrame)
         One row per unit: inputs, the per-test pass states, the category and the modifiers.
     report (dict)
-        ``{correction group: report}`` (see :func:`_area_report`), plus ``excluded_single_session``.
+        ``{correction group: report}`` (see :func:`_area_report`), plus ``excluded_single_session`` and
+        ``excluded_recording_days`` (``{day: [unit_uid, ...]}``).
     """
 
+    cohort, left_out_days = split_excluded_days(cohort, excluded_recording_days)
     significance = settings["inference"]
     q, method = float(significance["fdr_q"]), significance["fdr_method"]
     include_single = bool(significance["include_single_session_units"])
@@ -909,6 +951,7 @@ def consolidate(cohort: list, artifacts: dict, settings: dict) -> tuple[pls.Data
                     "marginal_decoding": None, "transfer_state": None, "vocal_tests_passed": None,
                     "nested": None, "nested_onset": None, "gated": None, "behaviour_informative": None})
     report["excluded_single_session"] = [row["unit_uid"] for row in excluded]
+    report["excluded_recording_days"] = left_out_days
     table = pls.DataFrame(out + excluded, infer_schema_length=None)
     return table, report
 
@@ -953,11 +996,12 @@ def main() -> int:
     Description
     -----------
     Command-line entry: read the run's cohort manifest from ``--results-directory`` (or build it from the
-    settings when the directory holds none), read every unit's result file, refuse sections written under
-    other settings than these (unless ``--allow-stale-sections`` excludes them), consolidate, and write
-    ``neural_cohort_table.csv`` and
-    ``neural_cohort_report.pkl`` (the report, the provenance of this step and the distinct settings hashes
-    found in the unit files) into ``--output-directory``.
+    settings when the directory holds none), leave out the units of ``--exclude-recording-days`` without
+    reading their files, read every other unit's result file, refuse sections written under other settings
+    than these (unless ``--allow-stale-sections`` excludes them), consolidate, and write
+    ``neural_cohort_table.csv`` and ``neural_cohort_report.pkl`` (the report, the provenance of this step,
+    the excluded recording days and the distinct settings hashes found in the unit files) into
+    ``--output-directory``.
 
     Parameters
     ----------
@@ -976,6 +1020,10 @@ def main() -> int:
     parser.add_argument("--allow-stale-sections", dest="allow_stale_sections", action="store_true",
                         help="consolidate even when some sections were written under other settings; those "
                              "sections are then excluded with the reason 'stale_settings'")
+    parser.add_argument("--exclude-recording-days", dest="excluded_recording_days", nargs="*", default=(),
+                        metavar="YYYYMMDD",
+                        help="recording days whose units are left out before any correction and listed "
+                             "nowhere but in the report")
     args = parser.parse_args()
 
     settings = load_settings(args.settings_path)
@@ -984,8 +1032,11 @@ def main() -> int:
     manifest_path = pathlib.Path(args.results_directory) / MANIFEST_NAME
     cohort = (load_manifest(str(manifest_path), settings)["units"] if manifest_path.exists()
               else build_cohort_manifest(settings))
+    kept, left_out_days = split_excluded_days(cohort, args.excluded_recording_days)
+    for day, uids in left_out_days.items():
+        print(f"recording day {day} left out: {len(uids)} units")
     artifacts = {record["unit_uid"]: read_unit_artifact(args.results_directory, record["unit_uid"])
-                 for record in cohort}
+                 for record in kept}
     stale = stale_sections(artifacts, settings)
     if stale:
         n_sections = sum(len(sections) for sections in stale.values())
@@ -998,7 +1049,7 @@ def main() -> int:
         for uid, sections in stale.items():
             for section in sections:
                 artifacts[uid][section] = {"ran": False, "reason": "stale_settings"}
-    table, report = consolidate(cohort, artifacts, settings)
+    table, report = consolidate(cohort, artifacts, settings, args.excluded_recording_days)
     hashes = sorted({artifact["provenance"]["settings_sha256"] for artifact in artifacts.values()
                      if artifact and "provenance" in artifact})
     output = pathlib.Path(args.output_directory)
@@ -1007,9 +1058,10 @@ def main() -> int:
     with atomic_output_path(output / "neural_cohort_report.pkl") as temporary, \
             pathlib.Path(temporary).open("wb") as handle:
         pickle.dump({"report": report, "provenance": build_provenance(settings),
+                     "excluded_recording_days": [str(day) for day in args.excluded_recording_days],
                      "unit_settings_sha256": hashes}, handle)
     for group, entry in report.items():
-        if group != "excluded_single_session":
+        if group not in ("excluded_single_session", "excluded_recording_days"):
             print(f"{group}: {entry['n_units']} units | categories {entry['categories']}")
     if len(hashes) > 1:
         print(f"[!] the unit files were written under {len(hashes)} different settings")

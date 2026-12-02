@@ -4520,7 +4520,8 @@ meets: ``Transformer AND``, ``Transformer OR``, ``Buffer USV``, ``Buffer POSE`` 
 
     python -m usv_playpen.neural_modeling.consolidate_neural_modeling_results \
         --results-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date> \
-        --output-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date>/consolidated
+        --output-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date>/consolidated \
+        --exclude-recording-days 20250909
 
 The names are circuit elements: a transformer combines the two inputs, pose and vocalization (AND when the
 vocal response exists only under a pose condition, OR when both drive the unit independently), and a
@@ -4553,7 +4554,14 @@ not run is neither a pass nor a fail, so a rule needing it is not met. A decodin
 positive effect as well: a gain at or below zero fails however small its p. The unit list is the run's
 own ``cohort_manifest.json`` when the results directory holds one (otherwise it is rebuilt from the
 settings), and a section written under other settings than the consolidation's stops the step unless
-``--allow-stale-sections`` excludes it (reason ``stale_settings``). The step writes
+``--allow-stale-sections`` excludes it (reason ``stale_settings``). ``--exclude-recording-days`` leaves
+whole recording days out before any correction: their units' files are not read, they appear in no table
+row and no count, and the report names them (``excluded_recording_days``). The reported cohort leaves out
+20250909, whose probe configuration is the same as 20250912's for the same animal, so the two days could
+hold the same cells; 20250912 is kept. This is a command-line argument rather than a settings key because
+the settings hash identifies the per-unit run and the consolidation must keep reading a finished run's
+manifest; the days a consolidation left out are stored beside its provenance in the report file. The step
+writes
 ``neural_cohort_table.csv`` (one row per unit: every p-value, z, effect, pass and reason, plus
 descriptors: mouse, date, probe, cluster group, draw counts and floor flags per test, the selected
 features, AUROCs, kappas, spike counts and the gating breadth) and ``neural_cohort_report.pkl`` (per group:

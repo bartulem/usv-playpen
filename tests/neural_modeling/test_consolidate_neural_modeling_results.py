@@ -6,9 +6,10 @@ Coverage: reading one unit's p-values with every way a test can be missing, the 
 procedures, the transfer state, the category rules (including that a missing test is neither a pass nor a
 failure, that a Transformer OR is the intersection of the corrected quiet and nested passes, and that the
 transfer decides nothing), and the cohort consolidation -- correction within each area or pooled, the
-exclusion of single-session units, the report's floor requirements, exclusion counts, transformation
-branches and transfer states, a group left with nothing to correct -- and the command line, which writes
-the cohort table and report and warns when the unit files disagree on their settings.
+exclusion of single-session units and of whole recording days, the report's floor requirements,
+exclusion counts, transformation branches and transfer states, a group left with nothing to correct --
+and the command line, which writes the cohort table and report, never reads the files of an excluded
+day, and warns when the unit files disagree on their settings.
 """
 
 from __future__ import annotations
@@ -33,13 +34,14 @@ from usv_playpen.neural_modeling.consolidate_neural_modeling_results import (
     correlation_matrix,
     fdr_reject,
     null_z,
+    split_excluded_days,
     transfer_state,
     unit_row,
 )
 from usv_playpen.neural_modeling.neural_significance import benjamini_hochberg
 
 
-def _record(uid: str, area: str = "PAG", single: bool = False) -> dict:
+def _record(uid: str, area: str = "PAG", single: bool = False, rec_date: int = 20250919) -> dict:
     """
     Description
     -----------
@@ -53,6 +55,8 @@ def _record(uid: str, area: str = "PAG", single: bool = False) -> dict:
         Its brain area.
     single (bool)
         Whether it was recorded in one session (tested on blocks).
+    rec_date (int)
+        Its recording day, as the manifest stores it.
 
     Returns
     -------
@@ -60,7 +64,7 @@ def _record(uid: str, area: str = "PAG", single: bool = False) -> dict:
         The manifest record.
     """
     return {"unit_uid": uid, "brain_area": area, "block_split": {"n_blocks": 5} if single else None,
-            "n_courtship_sessions": 1 if single else 3, "n_vocal_sessions": 3}
+            "n_courtship_sessions": 1 if single else 3, "n_vocal_sessions": 3, "rec_date": rec_date}
 
 
 def _artifact(p: float = 1e-3, slope: float = 0.4, gating=None, null_draws: int = 1000) -> dict:
@@ -428,6 +432,24 @@ class TestConsolidate:
         assert report["excluded_single_session"] == []
         assert table.filter(table["unit_uid"] == "block")["category"][0] == "Transformer OR"
 
+    def test_excluded_recording_days_leave_before_the_correction(self):
+        """Five PAG units at p = 0.004 pass among themselves; 200 null units of another day would sink them
+        under one correction, and leaving that day out restores the pass. The day's units are listed
+        nowhere but in the report, which also names a requested day the cohort does not hold."""
+        cohort = [_record(f"u{i}") for i in range(5)] + [_record(f"d{i}", rec_date=20250909) for i in range(200)]
+        artifacts = {f"u{i}": _artifact(p=0.004) for i in range(5)}
+        artifacts.update({f"d{i}": _artifact(p=0.9) for i in range(200)})
+        table, _ = consolidate(cohort, artifacts, SETTINGS)
+        assert table.filter(table["unit_uid"] == "u0")["pass_quiet"][0] is False
+        table, report = consolidate(cohort, artifacts, SETTINGS, excluded_recording_days=["20250909", 20240101])
+        assert table.filter(table["unit_uid"] == "u0")["pass_quiet"][0] is True
+        assert table.height == 5
+        assert report["excluded_recording_days"] == {"20250909": [f"d{i}" for i in range(200)], "20240101": []}
+        assert report["PAG"]["n_units"] == 5
+        kept, left_out = split_excluded_days(cohort, [20250909])
+        assert [record["unit_uid"] for record in kept] == [f"u{i}" for i in range(5)]
+        assert list(left_out) == ["20250909"]
+
     def test_the_report_carries_the_floor_and_the_exclusions(self):
         """Each test reports its floor requirement at the draws behind it, and why units were excluded."""
         cohort = [_record(f"u{i}") for i in range(4)]
@@ -556,7 +578,9 @@ class TestGapsAndCommandLine:
     def test_the_command_line_writes_the_table_and_report(self, tmp_path, monkeypatch, capsys):
         """The command reads every unit's file, writes the table and the report, and warns when the unit
         files were written under different settings."""
-        cohort = [_record("u0"), _record("u1")]
+        # u2 sits on an excluded day: its file is never read (the reader has no entry for it), it is in
+        # no table row, and the report names it.
+        cohort = [_record("u0"), _record("u1"), _record("u2", rec_date=20250909)]
         artifacts = {"u0": {**_artifact(), "provenance": {"settings_sha256": "a" * 64}},
                      "u1": {**_artifact(p=0.5), "provenance": {"settings_sha256": "b" * 64}}}
         monkeypatch.setattr(consolidation, "build_cohort_manifest", lambda _settings: cohort)
@@ -565,13 +589,19 @@ class TestGapsAndCommandLine:
                             lambda _path: {**SETTINGS, "nested_vocal_decoding": {}, "x": 1})
         monkeypatch.setattr(consolidation, "build_provenance", lambda _settings: {"settings_sha256": "c" * 64})
         monkeypatch.setattr(sys, "argv", ["consolidate", "--results-directory", str(tmp_path),
-                                          "--output-directory", str(tmp_path / "out")])
+                                          "--output-directory", str(tmp_path / "out"),
+                                          "--exclude-recording-days", "20250909"])
         assert consolidation.main() == 0
-        assert (tmp_path / "out" / "neural_cohort_table.csv").exists()
+        table = pls.read_csv(tmp_path / "out" / "neural_cohort_table.csv")
+        assert table["unit_uid"].to_list() == ["u0", "u1"]
         with (tmp_path / "out" / "neural_cohort_report.pkl").open("rb") as handle:
             stored = pickle.load(handle)
         assert stored["unit_settings_sha256"] == ["a" * 64, "b" * 64]
-        assert "different settings" in capsys.readouterr().out
+        assert stored["excluded_recording_days"] == ["20250909"]
+        assert stored["report"]["excluded_recording_days"] == {"20250909": ["u2"]}
+        printed = capsys.readouterr().out
+        assert "different settings" in printed
+        assert "recording day 20250909 left out: 1 units" in printed
 
 
 class TestNestedOnset:
