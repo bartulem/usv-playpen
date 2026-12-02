@@ -20,10 +20,18 @@ like.
 The USVs a day contributes are the ones every unit recorded on it is scored on: the recorded male's
 analysed USVs in the day's vocal sessions, with a torus position and a clean pre-onset window
 (:func:`neural_design_assembly.session_focal_vocalizations`, the one definition shared with the
-per-unit vocal-event assembler). Units tested on blocks of a single session do not join a population,
-since a population's columns must be present in every held-out session.
+per-unit vocal-event assembler). A population's members are the day's units recorded in every one of
+its vocal sessions, so every held-out session sees the same columns; units tested on blocks of a single
+session do not join. The day assembly (:func:`assemble_day`) then counts every member's spikes in the
+analysis window around every USV, builds the behavioural history of every USV once, as the cohort
+behaviour controls read it, and attaches both controls' held-out-day outputs: the torus control's
+predicted position and the categorical control's base-rate-free log evidence. Every array is built
+through the per-unit code paths, and :func:`check_assembly_against_unit` compares a member's rows with
+what its own result file stores.
 
-Exports: :func:`day_vocal_sessions`, :func:`assemble_day_vocalizations`, :func:`occupancy_density`,
+Exports: :func:`day_vocal_sessions`, :func:`assemble_day_vocalizations`, :func:`population_units`,
+:func:`assemble_day_kinematics`, :func:`day_spike_counts`, :func:`day_control_outputs`,
+:func:`assemble_day`, :func:`check_assembly_against_unit`, :func:`occupancy_density`,
 :func:`jensen_shannon_divergence`, :func:`category_frequencies`, :func:`masked_fraction`,
 :func:`session_conditions`, :func:`repertoire_similarity`, :func:`between_day_divergence` and
 :func:`similarity_rows`.
@@ -37,19 +45,29 @@ import numpy as np
 from scipy.special import rel_entr
 
 from ..os_utils import configure_path
+from .behaviour_control_model import (
+    category_control_evidence,
+    control_predictions,
+    load_control_model,
+)
 from .neural_cohort import load_courtship_session_ids
 from .neural_design_assembly import (
     BLOCK_TAG,
+    build_zscored_feature_frames,
+    load_unit_spike_frames,
     session_focal_vocalizations,
     session_timebase,
 )
+from .neural_nested_decoding import (
+    VOCAL_TARGETS,
+    behaviour_history_design,
+    reduced_model_features,
+)
 from .neural_vocal_decoding import torus_cell_index, torus_grid, torus_occupancy
-
-#: The fewest USVs a session needs for its two random halves to carry a density each.
-MIN_SPLIT_HALF_USVS = 4
+from .neural_vocal_occurrence import counts_in_windows
 
 
-def day_vocal_sessions(cohort: list, rec_date) -> dict:
+def day_vocal_sessions(cohort: list, rec_date: int | str) -> dict:
     """
     Description
     -----------
@@ -174,6 +192,364 @@ def assemble_day_vocalizations(day: dict, data_root: str, settings: dict, pre_of
         "session_ids": sessions,
         "per_session": per_session,
     }
+
+
+def population_units(cohort: list, day: dict) -> dict:
+    """
+    Description
+    -----------
+    Which of a day's units can join its populations, and why the others cannot.
+
+    A member is recorded in every one of the day's vocal sessions (its own vocal session set equals the
+    day's), so the day's leave-one-session-out folds all see the same columns. A unit tested on blocks of
+    a single session is set aside (``block_unit``), as is one absent from, or below the USV floor in, any
+    of the day's vocal sessions (``missing_sessions``).
+
+    Parameters
+    ----------
+    cohort (list)
+        The run's cohort records.
+    day (dict)
+        Output of :func:`day_vocal_sessions`.
+
+    Returns
+    -------
+    units (dict)
+        ``members`` (the records, in cohort order) and ``dropped`` (``unit_uid -> reason``).
+    """
+
+    wanted = set(day["vocal_sessions"])
+    members, dropped = [], {}
+    for record in cohort:
+        if str(record["rec_date"]) != day["rec_date"]:
+            continue
+        if record["block_split"] is not None:
+            dropped[record["unit_uid"]] = "block_unit"
+        elif set(record["vocal_sessions"]) != wanted:
+            dropped[record["unit_uid"]] = "missing_sessions"
+        else:
+            members.append(record)
+    return {"members": members, "dropped": dropped}
+
+
+def assemble_day_kinematics(day: dict, data_root: str, kinematic_features: dict) -> dict:
+    """
+    Description
+    -----------
+    The z-scored behavioural feature time series of each of a day's vocal sessions, standardised per
+    session, which is the scale the cohort behaviour controls were fitted at.
+
+    One build per session, as the per-unit assembler does under its ``per_session`` standardisation,
+    so a day's histories equal the ones every unit on it was given. Only what the behaviour controls read
+    is kept: the series, the feature names, the frame rate and the frame count.
+
+    Parameters
+    ----------
+    day (dict)
+        Output of :func:`day_vocal_sessions`; ``mouse_id`` and ``vocal_sessions`` are read.
+    data_root (str)
+        The ``Data`` root.
+    kinematic_features (dict)
+        The ``kinematic_features`` block.
+
+    Returns
+    -------
+    per_session (dict)
+        ``{session_id: {feature_time_series, feature_names, fps, n_frames}}``.
+    """
+
+    per_session: dict = {}
+    for session_id in day["vocal_sessions"]:
+        frames, camera_rates, _names, _suffixes = build_zscored_feature_frames(
+            session_dirs=[f"{data_root}/{session_id}"], kinematic_features=kinematic_features,
+            recorded_mouse_id=day["mouse_id"])
+        if session_id not in frames:
+            msg = (f"no behavioural features were loaded for session {session_id} (features CSV or tracking "
+                   f"file missing under {data_root}/{session_id}).")
+            raise FileNotFoundError(msg)
+        frame = frames[session_id]
+        series = np.nan_to_num(frame.to_numpy().astype(np.float64), nan=0.0)
+        per_session[session_id] = {"feature_time_series": series, "feature_names": list(frame.columns),
+                                   "fps": float(camera_rates[session_id]), "n_frames": int(series.shape[0])}
+    return per_session
+
+
+def day_spike_counts(members: list, events: dict, data_root: str, pre_offset: float,
+                     width: float) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Description
+    -----------
+    Every member's spike count in the analysis window around every USV of the day, and its spike total
+    per session.
+
+    The window is ``[onset - pre_offset, onset - pre_offset + width)``, counted by the same lookup the
+    per-unit assembler uses, so a member's row equals the counts its own result file stores.
+
+    Parameters
+    ----------
+    members (list)
+        The population's cohort records (:func:`population_units`).
+    events (dict)
+        Output of :func:`assemble_day_vocalizations`.
+    data_root (str)
+        The ``Data`` root.
+    pre_offset (float)
+        How far before onset the window starts, in seconds.
+    width (float)
+        Window width in seconds.
+
+    Returns
+    -------
+    counts (np.ndarray)
+        ``(n_units, n_events)`` spike counts.
+    spikes_per_session (np.ndarray)
+        ``(n_units, n_sessions)`` spikes in each session's whole recording.
+    """
+
+    starts = np.asarray(events["vocalization_start"], dtype=np.float64)
+    session_index = np.asarray(events["session_index"])
+    counts = np.zeros((len(members), starts.size), dtype=np.float64)
+    spikes_per_session = np.zeros((len(members), len(events["session_ids"])), dtype=np.int64)
+    for row, record in enumerate(members):
+        for slot, session_id in enumerate(events["session_ids"]):
+            spike_seconds, _spike_frames = load_unit_spike_frames(data_root, session_id, record["unit_id"])
+            spike_seconds = np.sort(spike_seconds)
+            usvs = np.flatnonzero(session_index == slot)
+            counts[row, usvs] = counts_in_windows(spike_seconds, starts[usvs] - pre_offset, width)
+            spikes_per_session[row, slot] = int(spike_seconds.size)
+    return counts, spikes_per_session
+
+
+def day_control_outputs(events: dict, per_session: dict, settings: dict, held_out_day: str) -> dict:
+    """
+    Description
+    -----------
+    Both cohort behaviour controls applied to a day's USVs from the fold that did not see that day: the
+    torus control's predicted position and the categorical control's base-rate-free log evidence, each
+    on its own frozen features.
+
+    The history length is ``floor(history_pre_seconds x fps)`` at each session's own camera rate, and
+    the day's sessions must agree on it, as the controls' own assembly requires. The USVs kept are those
+    with a full history; the two targets keep the same rows since the rule reads only onsets and frame
+    counts.
+
+    Parameters
+    ----------
+    events (dict)
+        Output of :func:`assemble_day_vocalizations`.
+    per_session (dict)
+        Output of :func:`assemble_day_kinematics`.
+    settings (dict)
+        The whole neural-modeling settings dict.
+    held_out_day (str)
+        The day, ``YYYYMMDD``; the controls' fold for it must exist.
+
+    Returns
+    -------
+    control (dict)
+        ``kept``, ``n_lags``, ``per_session`` (events offered and kept per session), ``manifold``
+        (``predicted_positions`` ``(n_kept, 2)``, ``features``, ``settings_sha256``) and ``multinomial``
+        (``log_evidence`` ``(n_kept, n_classes)`` in ``classes`` order, ``classes``, ``features``,
+        ``settings_sha256``).
+    """
+
+    history_seconds = settings["kinematic_encoding"]["history_pre_seconds"]
+    lags = {session_id: int(np.floor(history_seconds * per_session[session_id]["fps"]))
+            for session_id in events["session_ids"]}
+    distinct = sorted(set(lags.values()))
+    if len(distinct) != 1:
+        msg = (f"the day's sessions' camera rates give history lengths of {distinct} frames for "
+               f"{history_seconds} s; one design cannot hold histories of different lengths.")
+        raise ValueError(msg)
+    n_lags = distinct[0]
+
+    control: dict = {"n_lags": n_lags}
+    kept = None
+    for target in VOCAL_TARGETS:
+        artifact = load_control_model(settings, target)
+        features = reduced_model_features(settings, target)
+        history = behaviour_history_design(events, per_session, features, n_lags)
+        if kept is None:
+            kept = history["kept"]
+            control["kept"] = kept
+            control["per_session"] = history["per_session"]
+        elif not np.array_equal(history["kept"], kept):
+            msg = "the two targets kept different USVs; the history rule reads only onsets and frame counts."
+            raise ValueError(msg)
+        if target == "manifold":
+            predicted = control_predictions(artifact, held_out_day, history["behaviour"], settings)
+            control[target] = {"predicted_positions": np.asarray(predicted, dtype=np.float64),
+                               "features": list(artifact["features"]),
+                               "settings_sha256": artifact["settings_sha256"]}
+        else:
+            evidence = category_control_evidence(artifact, held_out_day, history["behaviour"], settings)
+            control[target] = {"log_evidence": np.log(np.maximum(np.asarray(evidence, dtype=np.float64), 1e-300)),
+                               "classes": [float(value) for value in np.asarray(artifact["classes"])],
+                               "features": list(artifact["features"]),
+                               "settings_sha256": artifact["settings_sha256"]}
+    return control
+
+
+def assemble_day(cohort: list, rec_date: int | str, data_root: str, settings: dict) -> dict:
+    """
+    Description
+    -----------
+    Everything a day's population decoders read: the day's USVs, the members, every member's spike count
+    per USV, and both behaviour controls' held-out-day outputs per USV.
+
+    Parameters
+    ----------
+    cohort (list)
+        The run's cohort records.
+    rec_date (int | str)
+        The recording day.
+    data_root (str)
+        The ``Data`` root.
+    settings (dict)
+        The whole neural-modeling settings dict.
+
+    Returns
+    -------
+    assembly (dict)
+        ``day`` (:func:`day_vocal_sessions`), ``events`` (:func:`assemble_day_vocalizations`),
+        ``unit_uids`` and ``units`` (the members' identity fields: ``unit_uid``, ``unit_id``,
+        ``brain_area``, ``cluster_group``, ``somatic``), ``dropped`` (``unit_uid -> reason``), ``counts``
+        ``(n_units, n_events)``, ``spikes_per_session`` ``(n_units, n_sessions)``, ``window``
+        (``pre_offset_seconds``, ``width_seconds``) and ``control`` (:func:`day_control_outputs`).
+    """
+
+    window = settings["vocalizations"]["spike_window"]
+    day = day_vocal_sessions(cohort, rec_date)
+    events = assemble_day_vocalizations(day, data_root, settings, window["pre_offset_seconds"])
+    units = population_units(cohort, day)
+    counts, spikes_per_session = day_spike_counts(units["members"], events, data_root,
+                                                  window["pre_offset_seconds"], window["width_seconds"])
+    per_session = assemble_day_kinematics(day, data_root, settings["kinematic_features"])
+    control = day_control_outputs(events, per_session, settings, day["rec_date"])
+    del per_session
+    return {"day": day, "events": events,
+            "unit_uids": [record["unit_uid"] for record in units["members"]],
+            "units": [{key: record[key] for key in ("unit_uid", "unit_id", "brain_area", "cluster_group", "somatic")}
+                      for record in units["members"]],
+            "dropped": units["dropped"],
+            "counts": counts, "spikes_per_session": spikes_per_session,
+            "window": {"pre_offset_seconds": window["pre_offset_seconds"], "width_seconds": window["width_seconds"]},
+            "control": control}
+
+
+def check_assembly_against_unit(assembly: dict, artifact: dict, position_tolerance: float,
+                                evidence_tolerance: float, torus_period: float) -> dict:
+    """
+    Description
+    -----------
+    Compare a member's rows of a day assembly with what the unit's own result file stores: the USVs
+    (onsets, offsets, positions, categories) and spike counts of its occurrence section, and the kept
+    rows and control outputs of its two nested sections.
+
+    Every one of these was computed by the per-unit pipeline from the same data, so an exact match of the
+    USVs and counts, and a match within floating tolerance of the control outputs, says the day assembly
+    reproduces the per-unit path member by member.
+
+    Parameters
+    ----------
+    assembly (dict)
+        Output of :func:`assemble_day`.
+    artifact (dict)
+        The unit's result file (``read_unit_artifact``).
+    position_tolerance (float)
+        Largest absolute difference allowed between a rebuilt torus-control prediction and the stored
+        one (both float64 through one code path; ``assembly.control_position_tolerance``).
+    evidence_tolerance (float)
+        Largest absolute difference allowed between a rebuilt categorical log evidence and the stored
+        one, which is kept in float32 (``assembly.control_evidence_tolerance``).
+    torus_period (float)
+        Per-axis wrap period of the torus (``vocalizations.torus_period``), so predictions on either
+        side of the wrap seam are compared by distance.
+
+    Returns
+    -------
+    report (dict)
+        ``unit_uid``, ``passed``, and one entry per check (``usv_events``, ``counts``, ``kept``,
+        ``control_manifold``, ``control_multinomial``) holding ``checked`` (whether the stored section
+        allowed it), ``passed`` and, where numeric, ``max_abs_diff`` (the torus positions' largest
+        wrapped distance).
+    """
+
+    identity = artifact["identity"]
+    unit_uid = identity["unit_uid"]
+    report: dict = {"unit_uid": unit_uid, "member": unit_uid in assembly["unit_uids"]}
+    if not report["member"]:
+        report["passed"] = False
+        return report
+    row = assembly["unit_uids"].index(unit_uid)
+    events = assembly["events"]
+    checks: dict = {}
+
+    occurrence = artifact["vocal_occurrence"]
+    if "usv_events" in occurrence:
+        usv = occurrence["usv_events"]
+        same_sessions = list(identity["vocal_sessions"]) == list(events["session_ids"])
+        same_usvs = (same_sessions
+                     and np.array_equal(np.asarray(usv["session_index"]), np.asarray(events["session_index"]))
+                     and np.array_equal(np.asarray(usv["onset_seconds"]), np.asarray(events["vocalization_start"]))
+                     and np.array_equal(np.asarray(usv["offset_seconds"]), np.asarray(events["vocalization_stop"]))
+                     and np.array_equal(np.asarray(usv["positions"]), np.asarray(events["positions"]))
+                     and np.array_equal(np.asarray(usv["category"]), np.asarray(events["category_labels"]),
+                                        equal_nan=True))
+        checks["usv_events"] = {"checked": True, "passed": bool(same_usvs)}
+        stored_counts = np.asarray(usv["counts"], dtype=np.float64)
+        same_counts = (stored_counts.shape == assembly["counts"][row].shape
+                       and np.array_equal(stored_counts, assembly["counts"][row]))
+        checks["counts"] = {"checked": True, "passed": bool(same_counts),
+                            "max_abs_diff": (float(np.max(np.abs(stored_counts - assembly["counts"][row])))
+                                             if stored_counts.shape == assembly["counts"][row].shape
+                                             else float("nan"))}
+    else:
+        checks["usv_events"] = {"checked": False, "passed": True}
+        checks["counts"] = {"checked": False, "passed": True}
+
+    control = assembly["control"]
+    manifold = artifact["nested_vocal_decoding_manifold"]
+    if "control_predicted_positions" in manifold:
+        same_kept = np.array_equal(np.asarray(manifold["kept"]), np.asarray(control["kept"]))
+        checks["kept"] = {"checked": True, "passed": bool(same_kept)}
+        stored = np.asarray(manifold["control_predicted_positions"], dtype=np.float64)
+        rebuilt = control["manifold"]["predicted_positions"]
+        if same_kept and stored.shape == rebuilt.shape:
+            # Torus coordinates: a prediction just across the wrap seam differs by nearly a period in raw
+            # coordinates and by almost nothing in distance.
+            raw = np.abs(stored - rebuilt)
+            wrapped = np.minimum(raw, torus_period - raw)
+            difference = float(np.max(wrapped)) if stored.size else 0.0
+            checks["control_manifold"] = {"checked": True, "passed": difference <= position_tolerance,
+                                          "max_abs_diff": difference}
+        else:
+            checks["control_manifold"] = {"checked": True, "passed": False, "max_abs_diff": float("nan")}
+    else:
+        checks["kept"] = {"checked": False, "passed": True}
+        checks["control_manifold"] = {"checked": False, "passed": True}
+
+    multinomial = artifact["nested_vocal_decoding_multinomial"]
+    if "control_log_evidence" in multinomial:
+        same_kept = np.array_equal(np.asarray(multinomial["kept"]), np.asarray(control["kept"]))
+        classes = control["multinomial"]["classes"]
+        columns = [classes.index(float(value)) for value in multinomial["categories"]]
+        labelled = np.asarray(multinomial["labelled"], dtype=bool)
+        stored = np.asarray(multinomial["control_log_evidence"], dtype=np.float64)
+        rebuilt = control["multinomial"]["log_evidence"]
+        if same_kept and labelled.size == rebuilt.shape[0] and stored.shape == (int(labelled.sum()), len(columns)):
+            difference = float(np.max(np.abs(stored - rebuilt[labelled][:, columns]))) if stored.size else 0.0
+            checks["control_multinomial"] = {"checked": True, "passed": difference <= evidence_tolerance,
+                                             "max_abs_diff": difference}
+        else:
+            checks["control_multinomial"] = {"checked": True, "passed": False, "max_abs_diff": float("nan")}
+    else:
+        checks["control_multinomial"] = {"checked": False, "passed": True}
+
+    report.update(checks)
+    report["passed"] = all(check["passed"] for check in checks.values())
+    report["n_checked"] = int(sum(1 for check in checks.values() if check["checked"]))
+    return report
 
 
 def occupancy_density(positions: np.ndarray, grid_positions: np.ndarray, bandwidth: float,
@@ -404,7 +780,7 @@ def _quantile_summary(values: list) -> dict:
 
 
 def repertoire_similarity(events: dict, settings: dict, population_settings: dict, conditions: dict,
-                          categories: list, rng) -> dict:
+                          categories: list, rng: np.random.Generator) -> dict:
     """
     Description
     -----------
@@ -415,8 +791,9 @@ def repertoire_similarity(events: dict, settings: dict, population_settings: dic
     (``js_occupancy``), between its acoustic-category frequencies and the pool's (``js_category``), its
     category counts, the share of its USVs the pool's occupancy mask would exclude (``masked_fraction``),
     its USV count and its partner condition. The ``split_half`` yardstick is the divergence between two
-    random halves of the session itself, repeated ``repertoire.yardstick_draws`` times -- sampling noise
-    alone, at half the session's count, so it over-states the noise of the comparison. The
+    random halves of the session itself (undefined below two USVs), repeated
+    ``repertoire.yardstick_draws`` times -- sampling noise alone, at half the session's count, so it
+    over-states the noise of the comparison. The
     ``pool_subsample`` yardstick draws a subset of the pool of the session's size and measures its
     divergence from the rest of the pool -- sampling noise at exactly the comparison's two sizes, under
     the hypothesis that the session was drawn from the pool's repertoire. A session divergence well above
@@ -473,12 +850,14 @@ def repertoire_similarity(events: dict, settings: dict, population_settings: dic
         raise ValueError(msg)
 
     def occupancy_divergence(rows_a: np.ndarray, rows_b: np.ndarray) -> float:
+        """The divergence between the occupancy densities of two row sets."""
         return jensen_shannon_divergence(
             occupancy_density(positions[rows_a], grid_positions, bandwidth, period),
             occupancy_density(positions[rows_b], grid_positions, bandwidth, period))
 
     def category_divergence(rows_a: np.ndarray, rows_b: np.ndarray) -> float:
-        # NaN when the summaries carry no category at all, or one side has no labelled USV.
+        """The divergence between the category frequencies of two row sets; NaN when the summaries
+        carry no category at all, or one side has no labelled USV."""
         _counts_a, freq_a = category_frequencies(labels[rows_a], categories)
         _counts_b, freq_b = category_frequencies(labels[rows_b], categories)
         if freq_a.size == 0 or not (np.all(np.isfinite(freq_a)) and np.all(np.isfinite(freq_b))):
@@ -495,7 +874,8 @@ def repertoire_similarity(events: dict, settings: dict, population_settings: dic
         session_densities[session_id] = occupancy_density(positions[rows], grid_positions, bandwidth, period)
 
         split_occupancy, split_category = [], []
-        if rows.size >= MIN_SPLIT_HALF_USVS:
+        # Each random half must hold at least one USV to carry a density.
+        if rows.size >= 2:
             for _draw in range(n_draws):
                 shuffled = rng.permutation(rows)
                 half_a, half_b = shuffled[: rows.size // 2], shuffled[rows.size // 2:]

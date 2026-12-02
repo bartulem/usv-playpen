@@ -337,6 +337,74 @@ def reduced_model_features(settings: dict, target: str, require_selection_file: 
     return selected
 
 
+def behaviour_history_design(events: dict, per_session: dict, feature_names: list, n_lags: int) -> dict:
+    """
+    Description
+    -----------
+    The behavioural history of every USV, as the cohort behaviour controls read it: one row per USV with
+    a full history, ``n_lags`` columns per feature ending at the frame before onset.
+
+    This is the behaviour block of :func:`nested_design` on its own, shared with the day-level
+    population assembly so a population's control inputs are built exactly as each unit's were. USVs
+    without a full history are dropped and counted per session.
+
+    Parameters
+    ----------
+    events (dict)
+        ``vocalization_start``, ``session_index`` and ``session_ids``, as the vocal-event assemblers
+        return them.
+    per_session (dict)
+        Per session ``feature_time_series``, ``feature_names``, ``fps`` and ``n_frames``.
+    feature_names (list)
+        The behavioural features, in order. Selected by name, since per-session column order differs.
+    n_lags (int)
+        History length in frames.
+
+    Returns
+    -------
+    history (dict)
+        ``behaviour`` ``(n_kept, n_features * n_lags)``, ``kept`` (index into the event set, in session
+        order) and ``per_session`` (``n_events_vocal_decoding``, ``n_events_with_full_history``,
+        ``n_dropped_short_history``).
+    """
+
+    if not feature_names:
+        msg = "behaviour_history_design needs at least one behavioural feature."
+        raise ValueError(msg)
+
+    behaviour_parts, keep_parts = [], []
+    bookkeeping: dict = {}
+    for slot, session_id in enumerate(events["session_ids"]):
+        session = per_session[session_id]
+        available = list(session["feature_names"])
+        missing = [name for name in feature_names if name not in available]
+        if missing:
+            msg = (f"{session_id}: behaviour control features {missing} are not in the assembled "
+                   f"feature set. Available: {available}.")
+            raise ValueError(msg)
+        # By name, never by position: per-session column order differs.
+        columns = [available.index(name) for name in feature_names]
+        series = np.asarray(session["feature_time_series"], dtype=np.float64)[:, columns]
+
+        rows = np.flatnonzero(events["session_index"] == slot)
+        # The frame before onset, the convention the cohort behaviour control is fitted at.
+        frames = onset_history_anchor_frames(events["vocalization_start"][rows], session["fps"])
+        usable = (frames >= n_lags - 1) & (frames < session["n_frames"])
+        kept_rows, kept_frames = rows[usable], frames[usable]
+
+        behaviour_parts.append(lagged_design(series, kept_frames, n_lags)
+                               if kept_frames.size else np.empty((0, len(columns) * n_lags)))
+        keep_parts.append(kept_rows)
+        bookkeeping[session_id] = {"n_events_vocal_decoding": int(rows.size),
+                                   "n_events_with_full_history": int(kept_rows.size),
+                                   "n_dropped_short_history": int(rows.size - kept_rows.size)}
+
+    kept = (np.concatenate(keep_parts) if keep_parts else np.empty(0, dtype=np.int64))
+    behaviour = (np.vstack(behaviour_parts) if behaviour_parts
+                 else np.empty((0, len(feature_names) * n_lags)))
+    return {"behaviour": behaviour, "kept": kept, "per_session": bookkeeping}
+
+
 def nested_design(events: dict, per_session: dict, feature_names: list, n_lags: int,
                   sigma_floor: float) -> dict:
     """
@@ -383,34 +451,9 @@ def nested_design(events: dict, per_session: dict, feature_names: list, n_lags: 
         msg = "nested_design needs at least one behavioural feature."
         raise ValueError(msg)
 
-    behaviour_parts, keep_parts = [], []
-    bookkeeping: dict = {}
-    for slot, session_id in enumerate(events["session_ids"]):
-        session = per_session[session_id]
-        available = list(session["feature_names"])
-        missing = [name for name in feature_names if name not in available]
-        if missing:
-            msg = (f"{session_id}: behaviour control features {missing} are not in the assembled "
-                   f"feature set. Available: {available}.")
-            raise ValueError(msg)
-        # By name, never by position: per-session column order differs.
-        columns = [available.index(name) for name in feature_names]
-        series = np.asarray(session["feature_time_series"], dtype=np.float64)[:, columns]
-
-        rows = np.flatnonzero(events["session_index"] == slot)
-        # The frame before onset, the convention the cohort behaviour control is fitted at.
-        frames = onset_history_anchor_frames(events["vocalization_start"][rows], session["fps"])
-        usable = (frames >= n_lags - 1) & (frames < session["n_frames"])
-        kept_rows, kept_frames = rows[usable], frames[usable]
-
-        behaviour_parts.append(lagged_design(series, kept_frames, n_lags)
-                               if kept_frames.size else np.empty((0, len(columns) * n_lags)))
-        keep_parts.append(kept_rows)
-        bookkeeping[session_id] = {"n_events_vocal_decoding": int(rows.size),
-                                   "n_events_with_full_history": int(kept_rows.size),
-                                   "n_dropped_short_history": int(rows.size - kept_rows.size)}
-
-    kept = (np.concatenate(keep_parts) if keep_parts else np.empty(0, dtype=np.int64))
+    history = behaviour_history_design(events, per_session, feature_names, n_lags)
+    kept = history["kept"]
+    bookkeeping = history["per_session"]
     # The count is standardised per recording session, over the kept events of all its blocks.
     counts = np.asarray(events["counts"], dtype=np.float64)[kept]
     recording = np.asarray(events["recording_index"])[kept]
@@ -426,8 +469,7 @@ def nested_design(events: dict, per_session: dict, feature_names: list, n_lags: 
     for entry in bookkeeping.values():
         entry.setdefault("count_mean", 0.0)
         entry.setdefault("count_sd", float(sigma_floor))
-    stack = (lambda parts, width: np.vstack(parts) if parts else np.empty((0, width)))  # noqa: E731
-    return {"behaviour": stack(behaviour_parts, len(feature_names) * n_lags),
+    return {"behaviour": history["behaviour"],
             "neural": neural[:, None],
             "positions": np.asarray(events["positions"], dtype=np.float64)[kept],
             "session_index": np.asarray(events["session_index"])[kept],

@@ -4591,15 +4591,20 @@ divergence (nats) of torus occupancy, computed with the identity decoder's own k
 (``vocal_decoding.tuning_surface`` grid and bandwidth); the divergence of the acoustic-category
 frequencies, with the counts; the share of the session's USVs that fall in cells the pool's occupancy
 masks at decode time (``decode_grid_min_occupancy``); and the session's partner condition, read off the
-session list it came from. Two yardsticks accompany every divergence, each over
-``repertoire.yardstick_draws`` random draws: the divergence between two random halves of the session
-itself, and between a random subset of the pool of the session's size and the rest of the pool, which is
-the sampling noise at the comparison's own sizes under a shared repertoire. The divergence between whole
-days is the scale of genuinely different repertoires. A day with fewer than two vocal sessions is skipped
-and recorded; units tested on blocks of a single session never join a population, since a population's
-columns must be present in every held-out session. The USVs a day contributes are the ones every unit
-recorded on it is scored on, through the one per-session selection the per-unit vocal-event assembler
-uses (``neural_design_assembly.session_focal_vocalizations``).
+session list it came from.
+
+Two yardsticks accompany every divergence, each over ``repertoire.yardstick_draws`` random draws: the
+divergence between two random halves of the session itself, and between a random subset of the pool of
+the session's size and the rest of the pool, which is the sampling noise at the comparison's own sizes
+under a shared repertoire. The divergence between whole days is the scale of genuinely different
+repertoires.
+
+A day with fewer than two vocal sessions is skipped and recorded; units tested on blocks of a single
+session never join a population, since a population's columns must be present in every held-out
+session. The USVs a day contributes are the ones every unit recorded on it is scored on, through the one
+per-session selection the per-unit vocal-event assembler uses
+(``neural_design_assembly.session_focal_vocalizations``). Every directory and file the stages write is
+named in the population settings' ``output`` block; the names below are the shipped ones.
 
 .. code-block:: bash
 
@@ -4616,6 +4621,28 @@ fraction and the category counts) and two figures: ``repertoire_similarity.png``
 map per day, and each session's occupancy divergence against its yardstick and the between-day scale) and
 ``repertoire_between_days.png`` (the between-day divergence matrices). The readings are reported beside
 every population score; no session is excluded on them.
+
+The ``assemble`` stage builds, once per day, what every population decoder reads: the day's USVs; its
+members (the units recorded in every one of the day's vocal sessions, so each held-out session sees the
+same columns; a unit missing a session, or tested on blocks, is set aside with its reason); every
+member's spike count in the analysis window around every USV; and both cohort behaviour controls applied
+from the fold that did not see the day, on the USVs with a full behavioural history: the torus control's
+predicted position and the categorical control's base-rate-free log evidence.
+
+Every array comes through the per-unit code paths (the shared per-session USV selection, the shared
+behaviour-history block of the nested design, the same window lookup), and ``assembly.check_units_per_day``
+members per day (``--check-units-per-day`` overrides it) are compared row by row with what their own
+result files store: USVs, counts, kept rows, and both controls' outputs within
+``assembly.control_position_tolerance`` and ``assembly.control_evidence_tolerance``. A mismatch fails the
+stage. The assembly is written to ``assembly/<rec_date>.pkl`` and reused by later stages while the
+neural-modeling settings hash matches; ``assembly_summary.csv`` has one row per day:
+
+.. code-block:: bash
+
+    python -m usv_playpen.neural_modeling.main_neural_population_dispatcher assemble \
+        --results-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date> \
+        --output-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date>/population \
+        --exclude-recording-days 20250909 --check-units-per-day 3
 
 Figures
 ~~~~~~~
@@ -4668,7 +4695,109 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
 
 The population content decoding (``main_neural_population_dispatcher``) reads this file for the run it
 builds on, unchanged, and its own knobs from a second file,
-``_parameter_settings/neural_population_settings.json`` (``--population-settings-path``):
+``_parameter_settings/neural_population_settings.json`` (``--population-settings-path``). Its four blocks
+follow, in the order the file reads.
+
+**output** — the directories and files the population stages write under ``--output-directory``.
+
+.. code-block:: json
+
+    "output": {
+        "repertoire_directory": "repertoire",
+        "assembly_directory": "assembly",
+        "similarity_table": "repertoire_similarity.csv",
+        "similarity_figure": "repertoire_similarity.png",
+        "between_days_figure": "repertoire_between_days.png",
+        "between_days_file": "between_days.pkl",
+        "assembly_summary": "assembly_summary.csv"
+    }
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 16 40
+   :class: settings-glance
+
+   * - Setting
+     - Default
+     - Options
+   * - :ref:`repertoire_directory <np-output-repertoire-directory>`
+     - ``'repertoire'``
+     - folder name
+   * - :ref:`assembly_directory <np-output-assembly-directory>`
+     - ``'assembly'``
+     - folder name
+   * - :ref:`similarity_table <np-output-similarity-table>`
+     - ``'repertoire_similarity.csv'``
+     - file name
+   * - :ref:`similarity_figure <np-output-similarity-figure>`
+     - ``'repertoire_similarity.png'``
+     - file name
+   * - :ref:`between_days_figure <np-output-between-days-figure>`
+     - ``'repertoire_between_days.png'``
+     - file name
+   * - :ref:`between_days_file <np-output-between-days-file>`
+     - ``'between_days.pkl'``
+     - file name
+   * - :ref:`assembly_summary <np-output-assembly-summary>`
+     - ``'assembly_summary.csv'``
+     - file name
+
+.. _np-output-repertoire-directory:
+
+``repertoire_directory``
+   Folder, under the output directory, of the ``repertoire`` stage's per-day pickles and its between-day file.
+
+   :Options: a folder name
+   :Default: ``'repertoire'``
+
+.. _np-output-assembly-directory:
+
+``assembly_directory``
+   Folder, under the output directory, of the ``assemble`` stage's per-day assemblies.
+
+   :Options: a folder name
+   :Default: ``'assembly'``
+   :Notes: a stored assembly is reused by every later stage while the neural-modeling settings hash matches.
+
+.. _np-output-similarity-table:
+
+``similarity_table``
+   The cohort-wide repertoire-similarity table, one row per session.
+
+   :Options: a file name
+   :Default: ``'repertoire_similarity.csv'``
+
+.. _np-output-similarity-figure:
+
+``similarity_figure``
+   The figure of each session's occupancy map and divergence strip, one row per day.
+
+   :Options: a file name
+   :Default: ``'repertoire_similarity.png'``
+
+.. _np-output-between-days-figure:
+
+``between_days_figure``
+   The figure of the between-day divergence matrices.
+
+   :Options: a file name
+   :Default: ``'repertoire_between_days.png'``
+
+.. _np-output-between-days-file:
+
+``between_days_file``
+   The between-day divergences and the skipped days, inside ``repertoire_directory``.
+
+   :Options: a file name
+   :Default: ``'between_days.pkl'``
+
+.. _np-output-assembly-summary:
+
+``assembly_summary``
+   The ``assemble`` stage's summary, one row per day.
+
+   :Options: a file name
+   :Default: ``'assembly_summary.csv'``
 
 **repertoire** — the repertoire-similarity yardsticks.
 
@@ -4679,9 +4808,180 @@ builds on, unchanged, and its own knobs from a second file,
         "seed": 0
     }
 
-``yardstick_draws`` — random draws behind each yardstick (two random halves of a session; a subset of the
-pool of the session's size against the rest of the pool), summarised by their median and interquartile
-range. ``seed`` — the generator seed those draws come from.
+.. list-table::
+   :header-rows: 1
+   :widths: 44 16 40
+   :class: settings-glance
+
+   * - Setting
+     - Default
+     - Options
+   * - :ref:`yardstick_draws <np-repertoire-yardstick-draws>`
+     - ``50``
+     - number of draws
+   * - :ref:`seed <np-repertoire-seed>`
+     - ``0``
+     - integer seed
+
+.. _np-repertoire-yardstick-draws:
+
+``yardstick_draws``
+   Random draws behind each yardstick, summarised by their median and interquartile range.
+
+   :Options: a number of draws
+   :Default: ``50``
+   :Notes: the two yardsticks are two random halves of a session, and a subset of the pool of the session's size against the rest of the pool.
+
+.. _np-repertoire-seed:
+
+``seed``
+   Seed of the generator the yardstick draws come from.
+
+   :Options: an integer seed
+   :Default: ``0``
+
+**assembly** — the ``assemble`` stage's check of the day assembly against the units' own result files.
+
+.. code-block:: json
+
+    "assembly": {
+        "check_units_per_day": 3,
+        "control_position_tolerance": 1e-09,
+        "control_evidence_tolerance": 0.0001
+    }
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 16 40
+   :class: settings-glance
+
+   * - Setting
+     - Default
+     - Options
+   * - :ref:`check_units_per_day <np-assembly-check-units-per-day>`
+     - ``3``
+     - number of units, ``0`` skips the check
+   * - :ref:`control_position_tolerance <np-assembly-control-position-tolerance>`
+     - ``1e-09``
+     - torus units
+   * - :ref:`control_evidence_tolerance <np-assembly-control-evidence-tolerance>`
+     - ``0.0001``
+     - nats
+
+.. _np-assembly-check-units-per-day:
+
+``check_units_per_day``
+   How many members of each day are compared with their own result files.
+
+   :Options: a number of units; ``0`` skips the check
+   :Default: ``3``
+   :Notes: the first members in cohort order whose result files exist; ``--check-units-per-day`` overrides it for one run.
+
+.. _np-assembly-control-position-tolerance:
+
+``control_position_tolerance``
+   Largest absolute difference allowed between a rebuilt torus-control prediction and the stored one.
+
+   :Options: a distance in torus units
+   :Default: ``1e-09``
+   :Notes: both are float64 through one code path, so the tolerance only absorbs floating-point reordering.
+
+.. _np-assembly-control-evidence-tolerance:
+
+``control_evidence_tolerance``
+   Largest absolute difference allowed between a rebuilt categorical log evidence and the stored one.
+
+   :Options: a difference in nats
+   :Default: ``0.0001``
+   :Notes: the stored evidence is kept in float32.
+
+**figures** — the layout of the repertoire figures.
+
+.. code-block:: json
+
+    "figures": {
+        "map_inches": 1.3,
+        "strip_inches": 2.4,
+        "text_size": 5,
+        "yardstick_color": "#B8B8B8",
+        "between_day_color": "#8B1A1A",
+        "hollow_face_color": "#FFFFFF"
+    }
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 16 40
+   :class: settings-glance
+
+   * - Setting
+     - Default
+     - Options
+   * - :ref:`map_inches <np-figures-map-inches>`
+     - ``1.3``
+     - inches
+   * - :ref:`strip_inches <np-figures-strip-inches>`
+     - ``2.4``
+     - inches
+   * - :ref:`text_size <np-figures-text-size>`
+     - ``5``
+     - points
+   * - :ref:`yardstick_color <np-figures-yardstick-color>`
+     - ``'#B8B8B8'``
+     - hex colour
+   * - :ref:`between_day_color <np-figures-between-day-color>`
+     - ``'#8B1A1A'``
+     - hex colour
+   * - :ref:`hollow_face_color <np-figures-hollow-face-color>`
+     - ``'#FFFFFF'``
+     - hex colour
+
+.. _np-figures-map-inches:
+
+``map_inches``
+   Side of one session's occupancy map.
+
+   :Options: inches
+   :Default: ``1.3``
+
+.. _np-figures-strip-inches:
+
+``strip_inches``
+   Width of the divergence strip beside a day's maps.
+
+   :Options: inches
+   :Default: ``2.4``
+
+.. _np-figures-text-size:
+
+``text_size``
+   Size of the map titles, strip labels and matrix labels.
+
+   :Options: points
+   :Default: ``5``
+
+.. _np-figures-yardstick-color:
+
+``yardstick_color``
+   Colour of the yardstick's interquartile range on the strips.
+
+   :Options: a hex colour
+   :Default: ``'#B8B8B8'``
+
+.. _np-figures-between-day-color:
+
+``between_day_color``
+   Colour of the dashed between-day median on the strips.
+
+   :Options: a hex colour
+   :Default: ``'#8B1A1A'``
+
+.. _np-figures-hollow-face-color:
+
+``hollow_face_color``
+   Face colour of a hollow marker (a session of the muted-partner condition).
+
+   :Options: a hex colour
+   :Default: ``'#FFFFFF'``
 
 **paths** — where the run reads every input: the session data tree, the unit catalog, the session lists, the behavioural selection results and the fitted behaviour controls.
 

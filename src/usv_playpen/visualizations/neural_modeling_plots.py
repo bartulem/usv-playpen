@@ -4362,18 +4362,6 @@ def unit_brain_areas(catalog_path: str, unit_uids: list) -> dict:
     return {uid: by_uid[uid] for uid in unit_uids}
 
 
-#: Side of one occupancy map in the repertoire figure, in inches.
-REPERTOIRE_MAP_INCHES = 1.3
-#: Width of the divergence strip beside a day's maps, in inches.
-REPERTOIRE_STRIP_INCHES = 2.4
-#: Where the yardstick's interquartile range is drawn.
-REPERTOIRE_YARDSTICK_COLOR = "#B8B8B8"
-#: The between-day scale, drawn as a dashed line on every strip.
-REPERTOIRE_BETWEEN_DAY_COLOR = "#8B1A1A"
-#: Text size of the map titles and strip labels.
-REPERTOIRE_TEXT_SIZE = 5
-
-
 def condition_style(condition: str) -> tuple[str, bool]:
     """
     Description
@@ -4431,7 +4419,8 @@ def condition_short_label(condition: str) -> str:
     return label
 
 
-def repertoire_similarity_figure(similarities: dict, days: dict, between: dict, output_path) -> pathlib.Path:
+def repertoire_similarity_figure(similarities: dict, days: dict, between: dict, output_path: str | pathlib.Path,
+                                 style: dict) -> pathlib.Path:
     """
     Description
     -----------
@@ -4455,6 +4444,11 @@ def repertoire_similarity_figure(similarities: dict, days: dict, between: dict, 
         ``between_day_divergence(...)`` output.
     output_path (str | pathlib.Path)
         Where the PNG goes.
+    style (dict)
+        The population settings' ``figures`` block: ``map_inches`` (side of one occupancy map),
+        ``strip_inches`` (width of the divergence strip), ``text_size`` (map titles and strip labels),
+        ``yardstick_color`` (the yardstick's interquartile range), ``between_day_color`` (the dashed
+        between-day line) and ``hollow_face_color`` (the face of a hollow marker).
 
     Returns
     -------
@@ -4462,6 +4456,7 @@ def repertoire_similarity_figure(similarities: dict, days: dict, between: dict, 
         The written file.
     """
 
+    map_inches, strip_inches, text_size = style["map_inches"], style["strip_inches"], style["text_size"]
     rec_dates = sorted(similarities)
     n_sessions = max(len(similarities[rec_date]["session_ids"]) for rec_date in rec_dates)
     between_median = between["off_diagonal_median"]["js_occupancy"]
@@ -4472,11 +4467,11 @@ def repertoire_similarity_figure(similarities: dict, days: dict, between: dict, 
                 + ([between_median] if np.isfinite(between_median) else []))
     x_limit = (0.0, 1.15 * upper if upper > 0 else 1.0)
 
-    width = n_sessions * REPERTOIRE_MAP_INCHES + REPERTOIRE_STRIP_INCHES + 0.9
-    height = len(rec_dates) * REPERTOIRE_MAP_INCHES + 0.6
+    width = n_sessions * map_inches + strip_inches + 0.9
+    height = len(rec_dates) * map_inches + 0.6
     figure = plt.figure(figsize=(width, height))
     grid = GridSpec(len(rec_dates), n_sessions + 1, figure=figure,
-                    width_ratios=[1.0] * n_sessions + [REPERTOIRE_STRIP_INCHES / REPERTOIRE_MAP_INCHES],
+                    width_ratios=[1.0] * n_sessions + [strip_inches / map_inches],
                     left=0.9 / width, right=1.0 - 0.1 / width, bottom=0.45 / height, top=1.0 - 0.15 / height,
                     wspace=0.35, hspace=0.9)
     for row, rec_date in enumerate(rec_dates):
@@ -4493,9 +4488,9 @@ def repertoire_similarity_figure(similarities: dict, days: dict, between: dict, 
             yardstick = entry["pool_subsample"]["js_occupancy"]["median"]
             axis.set_title(f"{session_id[-6:]} \u00b7 {condition_short_label(entry['condition'])} \u00b7 n {entry['n_usvs']}\n"
                            f"JS {entry['js_occupancy']:.3f} ({yardstick:.3f}) \u00b7 masked {100 * entry['masked_fraction']:.1f}%",
-                           fontsize=REPERTOIRE_TEXT_SIZE, color=TEXT_COLOR, pad=2)
+                           fontsize=text_size, color=TEXT_COLOR, pad=2)
             if column == 0:
-                axis.set_ylabel(f"{rec_date}\n{days[rec_date]['mouse_id']}", fontsize=REPERTOIRE_TEXT_SIZE + 1,
+                axis.set_ylabel(f"{rec_date}\n{days[rec_date]['mouse_id']}", fontsize=text_size + 1,
                                 color=TEXT_COLOR)
 
         strip = figure.add_subplot(grid[row, n_sessions])
@@ -4503,28 +4498,29 @@ def repertoire_similarity_figure(similarities: dict, days: dict, between: dict, 
             entry = similarity["per_session"][session_id]
             yardstick = entry["pool_subsample"]["js_occupancy"]
             if np.isfinite(yardstick["q25"]) and np.isfinite(yardstick["q75"]):
-                strip.plot([yardstick["q25"], yardstick["q75"]], [position, position], color=REPERTOIRE_YARDSTICK_COLOR,
+                strip.plot([yardstick["q25"], yardstick["q75"]], [position, position], color=style["yardstick_color"],
                            linewidth=3.0, solid_capstyle="butt", zorder=1)
                 strip.plot([yardstick["median"]], [position], marker="|", color=REFERENCE_COLOR, markersize=5,
                            linestyle="none", zorder=2)
             color, hollow = condition_style(entry["condition"])
             strip.plot([entry["js_occupancy"]], [position], marker="o", markersize=4,
-                       markerfacecolor="#FFFFFF" if hollow else color, markeredgecolor=color, linestyle="none",
+                       markerfacecolor=style["hollow_face_color"] if hollow else color, markeredgecolor=color,
+                       linestyle="none",
                        zorder=3)
-            strip.text(x_limit[1], position, f" {session_id[-6:]}", fontsize=REPERTOIRE_TEXT_SIZE, color=TEXT_COLOR,
+            strip.text(x_limit[1], position, f" {session_id[-6:]}", fontsize=text_size, color=TEXT_COLOR,
                        va="center", ha="left", clip_on=False)
         if np.isfinite(between_median):
-            strip.axvline(between_median, color=REPERTOIRE_BETWEEN_DAY_COLOR, linestyle="--", linewidth=0.7, zorder=0)
+            strip.axvline(between_median, color=style["between_day_color"], linestyle="--", linewidth=0.7, zorder=0)
         strip.set_xlim(*x_limit)
         strip.set_ylim(-0.7, len(similarity["session_ids"]) - 0.3)
         strip.set_yticks([])
-        strip.tick_params(axis="x", labelsize=REPERTOIRE_TEXT_SIZE, colors=TEXT_COLOR, length=2, pad=1)
+        strip.tick_params(axis="x", labelsize=text_size, colors=TEXT_COLOR, length=2, pad=1)
         for side in ("top", "right", "left"):
             strip.spines[side].set_visible(False)
         if row == len(rec_dates) - 1:
             strip.set_xlabel("JS divergence of torus occupancy, session vs the day's other sessions (nats)\n"
                              "grey: pool-subsample yardstick (IQR, median tick) \u00b7 dashed: median between days",
-                             fontsize=REPERTOIRE_TEXT_SIZE, color=TEXT_COLOR)
+                             fontsize=text_size, color=TEXT_COLOR)
         else:
             strip.set_xticklabels([])
     output_path = pathlib.Path(output_path)
@@ -4534,7 +4530,7 @@ def repertoire_similarity_figure(similarities: dict, days: dict, between: dict, 
     return output_path
 
 
-def repertoire_between_days_figure(between: dict, output_path) -> pathlib.Path:
+def repertoire_between_days_figure(between: dict, output_path: str | pathlib.Path, style: dict) -> pathlib.Path:
     """
     Description
     -----------
@@ -4547,6 +4543,8 @@ def repertoire_between_days_figure(between: dict, output_path) -> pathlib.Path:
         ``between_day_divergence(...)`` output.
     output_path (str | pathlib.Path)
         Where the PNG goes.
+    style (dict)
+        The population settings' ``figures`` block; ``text_size`` is read.
 
     Returns
     -------
@@ -4554,6 +4552,7 @@ def repertoire_between_days_figure(between: dict, output_path) -> pathlib.Path:
         The written file.
     """
 
+    text_size = style["text_size"]
     days = between["days"]
     side = max(2.2, 0.32 * len(days) + 0.8)
     figure, axes = plt.subplots(1, 2, figsize=(2 * side + 0.6, side + 0.5))
@@ -4569,14 +4568,14 @@ def repertoire_between_days_figure(between: dict, output_path) -> pathlib.Path:
                 value = matrix[i, j]
                 if i != j:
                     axis.text(j, i, f"{value:.3f}" if np.isfinite(value) else "n/a", ha="center", va="center",
-                              fontsize=REPERTOIRE_TEXT_SIZE - 1,
+                              fontsize=text_size - 1,
                               color="#FFFFFF" if np.isfinite(value) and value < 0.5 * upper else TEXT_COLOR)
         axis.set_xticks(range(len(days)))
         axis.set_yticks(range(len(days)))
-        axis.set_xticklabels(days, rotation=90, fontsize=REPERTOIRE_TEXT_SIZE, color=TEXT_COLOR)
-        axis.set_yticklabels(days, fontsize=REPERTOIRE_TEXT_SIZE, color=TEXT_COLOR)
+        axis.set_xticklabels(days, rotation=90, fontsize=text_size, color=TEXT_COLOR)
+        axis.set_yticklabels(days, fontsize=text_size, color=TEXT_COLOR)
         axis.tick_params(length=0, pad=1)
-        axis.set_title(f"JS divergence between days, {title} (nats)", fontsize=REPERTOIRE_TEXT_SIZE + 1,
+        axis.set_title(f"JS divergence between days, {title} (nats)", fontsize=text_size + 1,
                        color=TEXT_COLOR)
     figure.tight_layout()
     output_path = pathlib.Path(output_path)

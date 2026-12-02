@@ -2089,6 +2089,7 @@ def _repertoire_similarity(rng, grid_n: int, session_ids: list, conditions: list
     """
 
     def density():
+        """A random density over the grid."""
         weights = rng.random(grid_n * grid_n)
         return weights / weights.sum()
 
@@ -2107,6 +2108,10 @@ def _repertoire_similarity(rng, grid_n: int, session_ids: list, conditions: list
             "session_densities": {session_id: density() for session_id in session_ids},
             "day_density": density(), "day_category_counts": np.array([150, 160]),
             "day_category_frequencies": np.array([150 / 310, 160 / 310])}
+
+
+REPERTOIRE_STYLE = {"map_inches": 1.3, "strip_inches": 2.4, "text_size": 5, "yardstick_color": "#B8B8B8",
+                    "between_day_color": "#8B1A1A", "hollow_face_color": "#FFFFFF"}
 
 
 class TestRepertoireFigures:
@@ -2142,14 +2147,17 @@ class TestRepertoireFigures:
                    "off_diagonal_median": {"js_occupancy": 0.03, "js_category": 0.004}}
         n_figures_before = len(plt.get_fignums())
         path = neural_modeling_plots.repertoire_similarity_figure(similarities, days, between,
-                                                                  tmp_path / "figures" / "repertoire.png")
+                                                                  tmp_path / "figures" / "repertoire.png",
+                                                                  REPERTOIRE_STYLE)
         assert path.exists()
         assert path.stat().st_size > 0
         assert len(plt.get_fignums()) == n_figures_before
-        matrix_path = neural_modeling_plots.repertoire_between_days_figure(between, tmp_path / "between.png")
+        matrix_path = neural_modeling_plots.repertoire_between_days_figure(between, tmp_path / "between.png",
+                                                                           REPERTOIRE_STYLE)
         assert matrix_path.exists()
         assert matrix_path.stat().st_size > 0
         # a between-day table with no finite category divergence still draws
         between["js_category"] = np.full((2, 2), np.nan)
         between["off_diagonal_median"]["js_category"] = float("nan")
-        assert neural_modeling_plots.repertoire_between_days_figure(between, tmp_path / "between_nan.png").exists()
+        assert neural_modeling_plots.repertoire_between_days_figure(between, tmp_path / "between_nan.png",
+                                                                    REPERTOIRE_STYLE).exists()

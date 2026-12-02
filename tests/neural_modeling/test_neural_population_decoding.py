@@ -13,6 +13,13 @@ another repertoire diverges far above its pool-subsample yardstick while session
 category divergence of disjoint repertoires reaches log 2, the masked fraction follows); the between-day
 matrices; the table rows; and the ``repertoire`` stage end to end (manifest check, day skipped for one
 vocal session, excluded day, artifacts, table and figures written under ``tmp_path``, and the command line).
+
+The day assembly: population membership (every vocal session of the day, no block units); the per-session
+kinematics, standardised session by session; every member's spike counts, equal to the per-unit assembler's;
+the behaviour-history block shared with the nested design; both controls' outputs on the kept USVs (the
+controls stood in by stubs); the whole assembly; the comparison with a unit's result file, passing on an
+artifact built from the assembly and failing on a perturbed count; and the ``assemble`` stage end to end,
+including the cache reuse under the same settings and the failure on a disagreeing unit.
 """
 
 from __future__ import annotations
@@ -31,35 +38,58 @@ import polars as pls
 import pytest
 
 from tests.neural_modeling.test_neural_design_assembly import (
+    _behaviour_frame,
     _load_settings,
+    _write_behaviour,
     _write_session,
 )
 from usv_playpen.modeling.modeling_metadata import compute_settings_sha256
 from usv_playpen.neural_modeling import (
     main_neural_population_dispatcher as driver,
 )
+from usv_playpen.neural_modeling import neural_population_decoding as population
 from usv_playpen.neural_modeling.main_neural_cohort_dispatcher import (
     MANIFEST_NAME,
 )
 from usv_playpen.neural_modeling.neural_design_assembly import (
+    assemble_unit_sessions,
     assemble_unit_vocal_events,
 )
+from usv_playpen.neural_modeling.neural_nested_decoding import (
+    behaviour_history_design,
+    nested_design,
+)
 from usv_playpen.neural_modeling.neural_population_decoding import (
-    MIN_SPLIT_HALF_USVS,
+    assemble_day,
+    assemble_day_kinematics,
     assemble_day_vocalizations,
     between_day_divergence,
     category_frequencies,
+    check_assembly_against_unit,
+    day_control_outputs,
+    day_spike_counts,
     day_vocal_sessions,
     jensen_shannon_divergence,
     masked_fraction,
     occupancy_density,
+    population_units,
     repertoire_similarity,
     session_conditions,
     similarity_rows,
 )
 from usv_playpen.neural_modeling.neural_vocal_decoding import torus_grid
+from usv_playpen.neural_modeling.neural_vocal_occurrence import counts_in_windows
 
-POPULATION = {"repertoire": {"yardstick_draws": 6, "seed": 0}}
+POPULATION = {
+    "output": {"repertoire_directory": "repertoire", "assembly_directory": "assembly",
+               "similarity_table": "repertoire_similarity.csv", "similarity_figure": "repertoire_similarity.png",
+               "between_days_figure": "repertoire_between_days.png", "between_days_file": "between_days.pkl",
+               "assembly_summary": "assembly_summary.csv"},
+    "repertoire": {"yardstick_draws": 6, "seed": 0},
+    "assembly": {"check_units_per_day": 1, "control_position_tolerance": 1e-9, "control_evidence_tolerance": 1e-4},
+    "figures": {"map_inches": 1.3, "strip_inches": 2.4, "text_size": 5, "yardstick_color": "#B8B8B8",
+                "between_day_color": "#8B1A1A", "hollow_face_color": "#FFFFFF"},
+}
 GRID_N = 12
 BANDWIDTH = 0.05
 PERIOD = 1.0
@@ -402,7 +432,7 @@ class TestRepertoireSimilarity:
         """Below the split-half floor the within-session yardstick is NaN; a session as large as its pool
         has no pool subsample to compare with."""
         rng = np.random.default_rng(4)
-        events = _planted_events(rng, n_shared=MIN_SPLIT_HALF_USVS - 1, n_other=MIN_SPLIT_HALF_USVS - 1)
+        events = _planted_events(rng, n_shared=1, n_other=1)
         similarity = repertoire_similarity(events, _settings(), POPULATION, CONDITIONS, [1.0, 2.0], rng)
         first = similarity["per_session"]["20250101_100000"]
         assert np.isnan(first["split_half"]["js_occupancy"]["median"])
@@ -615,3 +645,464 @@ class TestRunRepertoire:
         assert driver.main() == 0
         assert pls.read_csv(output / "repertoire_similarity.csv").height == 2
         assert driver.load_population_settings()["repertoire"]["yardstick_draws"] == 50
+
+
+UNIT_A = "imec0_cl0001_ch001_good"
+UNIT_B = "imec0_cl0002_ch002_good"
+DAY_SESSIONS = ("20250101_100000", "20250101_110000")
+N_FRAMES = 300
+FPS = 10.0
+
+
+def _write_day_with_kinematics(root, rng) -> dict:
+    """
+    Description
+    -----------
+    Two sessions of one day with behavioural features, male USVs late enough to carry a 4 s history at
+    10 fps (40 frames), and two units' spike files.
+
+    Parameters
+    ----------
+    root (pathlib.Path)
+        Where the session trees go.
+    rng (numpy.random.Generator)
+        Draws the positions and spikes.
+
+    Returns
+    -------
+    spikes (dict)
+        ``{(session_id, unit_id): sorted spike seconds}``.
+    """
+
+    spikes = {}
+    for seed, session_id in enumerate(DAY_SESSIONS):
+        starts = 5.0 + 1.0 * np.arange(12)
+        positions = _cluster(rng, starts.size, (0.4, 0.5), 0.1)
+        usvs = [(float(start), float(start) + 0.08, "male", float(x), float(y))
+                for start, (x, y) in zip(starts, positions, strict=True)]
+        # one early USV without a full history, kept by the vocal assembler and dropped by the history rule
+        usvs.insert(0, (1.0, 1.08, "male", 0.2, 0.2))
+        spikes_a = np.sort(rng.uniform(0.0, N_FRAMES / FPS, 150))
+        _write_session(root, session_id, UNIT_A, n_frames=N_FRAMES, frame_rate=FPS, usvs=usvs, spike_seconds=spikes_a)
+        spikes_b = np.sort(rng.uniform(0.0, N_FRAMES / FPS, 60))
+        np.save(root / session_id / "ephys" / "imec0" / "cluster_data" / f"{UNIT_B}.npy",
+                np.vstack([spikes_b, spikes_b * FPS]))
+        _write_behaviour(root, session_id, _behaviour_frame(seed, N_FRAMES))
+        spikes[(session_id, UNIT_A)] = spikes_a
+        spikes[(session_id, UNIT_B)] = spikes_b
+    return spikes
+
+
+def _day_cohort() -> list:
+    """
+    Description
+    -----------
+    Four records of the day: two members, one unit missing a session, one block unit.
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    -------
+    cohort (list)
+        The records.
+    """
+
+    return [_record(f"male_20250101_{UNIT_A}", 20250101, "male", list(DAY_SESSIONS)),
+            _record(f"male_20250101_{UNIT_B}", 20250101, "male", list(DAY_SESSIONS)),
+            _record("male_20250101_imec0_cl0003_ch003_good", 20250101, "male", [DAY_SESSIONS[0]]),
+            _record("male_20250101_imec0_cl0004_ch004_good", 20250101, "male", [f"{DAY_SESSIONS[0]}#block0"],
+                    block_split={"n_blocks": 5})]
+
+
+def _stub_controls(monkeypatch, n_lags: int, held_out_day: str = "20250101") -> None:
+    """
+    Description
+    -----------
+    Replace the behaviour controls with deterministic stand-ins: one feature per target, a torus
+    prediction read off the design, and flat category evidence.
+
+    Parameters
+    ----------
+    monkeypatch (pytest.MonkeyPatch)
+        The fixture.
+    n_lags (int)
+        History length the stubs declare.
+    held_out_day (str)
+        The day the stub artifacts carry a fold for.
+
+    Returns
+    -------
+    None
+    """
+
+    def fake_load(_settings, target):
+        """A control artifact with one fold for the held-out day."""
+        return {"target": target, "features": ["self.speed"] if target == "manifold" else ["self.speed", "other.speed"],
+                "n_lags": n_lags, "settings_sha256": f"control-{target}",
+                "coefficients": {held_out_day: {}}, "classes": np.array([1.0, 2.0, 3.0, 4.0])}
+
+    def fake_features(_settings, target, _require_selection_file=True):
+        """The stub controls' frozen features."""
+        return ["self.speed"] if target == "manifold" else ["self.speed", "other.speed"]
+
+    def fake_predictions(_artifact, day, design, _settings):
+        """A torus prediction read off the design, so it is checkable."""
+        assert day == held_out_day
+        return np.column_stack([np.mod(design[:, 0], 1.0), np.mod(design[:, -1], 1.0)])
+
+    def fake_evidence(_artifact, day, design, _settings):
+        """Flat category evidence, tilted by the design so it is checkable."""
+        assert day == held_out_day
+        evidence = np.tile([0.1, 0.2, 0.3, 0.4], (design.shape[0], 1))
+        evidence[:, 0] += 0.01 * np.mod(design[:, 0], 1.0)
+        return evidence / evidence.sum(axis=1, keepdims=True)
+
+    monkeypatch.setattr(population, "load_control_model", fake_load)
+    monkeypatch.setattr(population, "reduced_model_features", fake_features)
+    monkeypatch.setattr(population, "control_predictions", fake_predictions)
+    monkeypatch.setattr(population, "category_control_evidence", fake_evidence)
+
+
+class TestPopulationUnits:
+    """Which units join a day's population."""
+
+    def test_members_are_recorded_in_every_vocal_session_and_the_rest_are_named(self):
+        """A unit missing a session and a block unit are set aside with their reasons."""
+        cohort = _day_cohort()
+        day = day_vocal_sessions(cohort, 20250101)
+        units = population_units(cohort, day)
+        assert [record["unit_uid"] for record in units["members"]] == [f"male_20250101_{UNIT_A}", f"male_20250101_{UNIT_B}"]
+        assert units["dropped"] == {"male_20250101_imec0_cl0003_ch003_good": "missing_sessions",
+                                    "male_20250101_imec0_cl0004_ch004_good": "block_unit"}
+        assert day["n_block_units"] == 1
+
+
+class TestAssembleDayKinematics:
+    """The per-session z-scored features a day's controls read."""
+
+    def test_each_session_is_standardised_as_the_unit_assembler_standardises_it(self, tmp_path):
+        """Role-named columns, the frame rate and count read off the files, and every array equal to what
+        the per-unit assembler hands a unit of the day under its per-session standardisation -- the claim
+        the controls' inputs rest on."""
+        _write_day_with_kinematics(tmp_path, np.random.default_rng(0))
+        settings = _settings()
+        day = {"rec_date": "20250101", "mouse_id": "male", "vocal_sessions": list(DAY_SESSIONS)}
+        per_session = assemble_day_kinematics(day, str(tmp_path), settings["kinematic_features"])
+        assert list(per_session) == list(DAY_SESSIONS)
+        encoding = settings["kinematic_encoding"]
+        unit_sessions = assemble_unit_sessions(_day_cohort()[0], str(tmp_path), settings["kinematic_features"],
+                                               encoding["history_pre_seconds"], encoding["clean_post_seconds"],
+                                               settings["vocalizations"]["clean_against"],
+                                               settings["vocalizations"], standardise="per_session")
+        for session_id, entry in per_session.items():
+            assert entry["fps"] == pytest.approx(FPS)
+            assert entry["n_frames"] == N_FRAMES
+            assert "self.speed" in entry["feature_names"]
+            assert "other.speed" in entry["feature_names"]
+            assert entry["feature_names"] == list(unit_sessions[session_id]["feature_names"])
+            np.testing.assert_array_equal(entry["feature_time_series"], unit_sessions[session_id]["feature_time_series"])
+            assert entry["fps"] == unit_sessions[session_id]["fps"]
+            assert entry["n_frames"] == unit_sessions[session_id]["n_frames"]
+        with pytest.raises(FileNotFoundError, match="no behavioural features"):
+            assemble_day_kinematics({**day, "vocal_sessions": ["20250101_120000"]}, str(tmp_path),
+                                    settings["kinematic_features"])
+
+
+class TestDaySpikeCounts:
+    """Every member's counts around every USV."""
+
+    def test_counts_equal_the_window_lookup_per_unit_and_session(self, tmp_path):
+        """The matrix row of a unit equals the per-unit assembler's counts, and the spike totals per
+        session are the files' sizes."""
+        rng = np.random.default_rng(1)
+        spikes = _write_day_with_kinematics(tmp_path, rng)
+        settings = _settings()
+        cohort = _day_cohort()
+        day = day_vocal_sessions(cohort, 20250101)
+        events = assemble_day_vocalizations(day, str(tmp_path), settings, 0.05)
+        members = population_units(cohort, day)["members"]
+        counts, totals = day_spike_counts(members, events, str(tmp_path), 0.05, 0.1)
+        assert counts.shape == (2, events["positions"].shape[0])
+        assert totals.tolist() == [[150, 150], [60, 60]]
+        for row, record in enumerate(members):
+            unit_events = assemble_unit_vocal_events(record, str(tmp_path), settings, 0.05, 0.1)
+            np.testing.assert_array_equal(counts[row], unit_events["counts"])
+            for slot, session_id in enumerate(DAY_SESSIONS):
+                usvs = np.flatnonzero(events["session_index"] == slot)
+                expected = counts_in_windows(spikes[(session_id, record["unit_id"])],
+                                             events["vocalization_start"][usvs] - 0.05, 0.1)
+                np.testing.assert_array_equal(counts[row, usvs], expected)
+
+
+class TestBehaviourHistoryDesign:
+    """The behaviour block shared by the nested design and the day assembly."""
+
+    def test_the_nested_design_behaviour_block_is_the_shared_history(self):
+        """Same rows kept, same columns, same bookkeeping; the nested design only adds the neural column."""
+        n_per_session, n_sessions, n_lags = 6, 2, 5
+        events = {"vocalization_start": np.concatenate([np.arange(n_per_session) * 1.0 + 1.0 for _ in range(n_sessions)]),
+                  "session_index": np.repeat(np.arange(n_sessions), n_per_session),
+                  "recording_index": np.repeat(np.arange(n_sessions), n_per_session),
+                  "counts": np.tile(np.arange(n_per_session, dtype=float), n_sessions),
+                  "positions": np.tile(np.linspace(0.0, 0.9, n_per_session)[:, None], (n_sessions, 2)),
+                  "region_labels": np.tile(np.arange(n_per_session, dtype=float), n_sessions),
+                  "session_ids": ["s0", "s1"]}
+        names = ["a", "b"]
+        per_session = {}
+        for sid in events["session_ids"]:
+            series = np.zeros((80, 2))
+            for column in range(2):
+                series[:, column] = column * 1000 + np.arange(80)
+            per_session[sid] = {"feature_time_series": series, "feature_names": names, "fps": 10.0, "n_frames": 80}
+        history = behaviour_history_design(events, per_session, names, n_lags)
+        design = nested_design(events, per_session, names, n_lags, 0.05)
+        np.testing.assert_array_equal(history["behaviour"], design["behaviour"])
+        np.testing.assert_array_equal(history["kept"], design["kept"])
+        assert history["behaviour"].shape[1] == 2 * n_lags
+        for sid in events["session_ids"]:
+            for key in ("n_events_vocal_decoding", "n_events_with_full_history", "n_dropped_short_history"):
+                assert history["per_session"][sid][key] == design["per_session"][sid][key]
+        # the first USV of each session (onset at 1.0 s = frame 10, history anchor frame 9 > n_lags - 1) is kept;
+        # a shorter history would be dropped
+        short = dict(events)
+        short["vocalization_start"] = events["vocalization_start"] - 0.8
+        assert behaviour_history_design(short, per_session, names, n_lags)["per_session"]["s0"]["n_dropped_short_history"] == 1
+        with pytest.raises(ValueError, match="at least one behavioural feature"):
+            behaviour_history_design(events, per_session, [], n_lags)
+
+
+class TestDayControlOutputs:
+    """Both controls applied to a day's kept USVs."""
+
+    def test_the_outputs_cover_the_kept_usvs_on_each_control_features(self, tmp_path, monkeypatch):
+        """The history length comes from the camera rate; one early USV per session is dropped; the torus
+        prediction and the category evidence are returned per kept USV."""
+        _write_day_with_kinematics(tmp_path, np.random.default_rng(2))
+        settings = _settings()
+        day = {"rec_date": "20250101", "mouse_id": "male", "vocal_sessions": list(DAY_SESSIONS)}
+        events = assemble_day_vocalizations(day, str(tmp_path), settings, 0.05)
+        per_session = assemble_day_kinematics(day, str(tmp_path), settings["kinematic_features"])
+        n_lags = int(np.floor(settings["kinematic_encoding"]["history_pre_seconds"] * FPS))
+        _stub_controls(monkeypatch, n_lags)
+        control = day_control_outputs(events, per_session, settings, "20250101")
+        assert control["n_lags"] == n_lags == 40
+        assert control["kept"].size == events["positions"].shape[0] - 2
+        for session_id in DAY_SESSIONS:
+            assert control["per_session"][session_id]["n_dropped_short_history"] == 1
+        assert control["manifold"]["predicted_positions"].shape == (control["kept"].size, 2)
+        assert control["manifold"]["features"] == ["self.speed"]
+        assert control["manifold"]["settings_sha256"] == "control-manifold"
+        assert control["multinomial"]["log_evidence"].shape == (control["kept"].size, 4)
+        assert control["multinomial"]["classes"] == [1.0, 2.0, 3.0, 4.0]
+        assert control["multinomial"]["features"] == ["self.speed", "other.speed"]
+        np.testing.assert_allclose(np.exp(control["multinomial"]["log_evidence"]).sum(axis=1), 1.0)
+        # a camera-rate disagreement between sessions is refused
+        per_session[DAY_SESSIONS[1]] = {**per_session[DAY_SESSIONS[1]], "fps": 12.0}
+        with pytest.raises(ValueError, match="history lengths"):
+            day_control_outputs(events, per_session, settings, "20250101")
+
+
+def _artifact_from_assembly(assembly: dict, row: int) -> dict:
+    """
+    Description
+    -----------
+    A unit result file holding exactly what the assembly says about one member, in the stored layout.
+
+    Parameters
+    ----------
+    assembly (dict)
+        Output of ``assemble_day``.
+    row (int)
+        The member's row.
+
+    Returns
+    -------
+    artifact (dict)
+        ``identity``, ``vocal_occurrence`` with ``usv_events``, and the two nested sections.
+    """
+
+    events = assembly["events"]
+    control = assembly["control"]
+    labelled = np.isfinite(events["category_labels"][control["kept"]])
+    categories = sorted(set(events["category_labels"][control["kept"]][labelled].tolist()))
+    columns = [control["multinomial"]["classes"].index(value) for value in categories]
+    return {"identity": {"unit_uid": assembly["unit_uids"][row], "vocal_sessions": list(events["session_ids"])},
+            "vocal_occurrence": {"usv_events": {"session_index": events["session_index"].copy(),
+                                                "onset_seconds": events["vocalization_start"].copy(),
+                                                "offset_seconds": events["vocalization_stop"].copy(),
+                                                "category": events["category_labels"].copy(),
+                                                "positions": events["positions"].copy(),
+                                                "counts": assembly["counts"][row].copy()}},
+            "nested_vocal_decoding_manifold": {"kept": control["kept"].copy(),
+                                               "control_predicted_positions": control["manifold"]["predicted_positions"].copy()},
+            "nested_vocal_decoding_multinomial": {"kept": control["kept"].copy(), "labelled": labelled,
+                                                  "categories": categories,
+                                                  "control_log_evidence": control["multinomial"]["log_evidence"][labelled][:, columns]
+                                                  .astype(np.float32)}}
+
+
+class TestAssembleDayAndCheck:
+    """The whole day assembly and its comparison with a unit's result file."""
+
+    def test_the_assembly_reproduces_a_unit_file_and_catches_a_perturbed_count(self, tmp_path, monkeypatch):
+        """An artifact built from the assembly passes every check; a changed count, a changed prediction
+        and a non-member each fail where they should."""
+        _write_day_with_kinematics(tmp_path, np.random.default_rng(3))
+        settings = _settings()
+        _stub_controls(monkeypatch, 40)
+        assembly = assemble_day(_day_cohort(), 20250101, str(tmp_path), settings)
+        assert assembly["unit_uids"] == [f"male_20250101_{UNIT_A}", f"male_20250101_{UNIT_B}"]
+        assert assembly["units"][0]["unit_id"] == UNIT_A
+        assert assembly["counts"].shape == (2, assembly["events"]["positions"].shape[0])
+        assert assembly["spikes_per_session"].shape == (2, 2)
+        assert assembly["window"] == {"pre_offset_seconds": 0.05, "width_seconds": 0.1}
+        assert set(assembly["dropped"].values()) == {"missing_sessions", "block_unit"}
+        # the synthetic summaries carry no category column, so no USV is labelled
+        assert np.all(np.isnan(assembly["events"]["category_labels"]))
+
+        artifact = _artifact_from_assembly(assembly, 1)
+        report = check_assembly_against_unit(assembly, artifact, 1e-9, 1e-4, 1.0)
+        assert report["passed"]
+        assert report["member"]
+        assert report["n_checked"] == 5
+        assert report["control_manifold"]["max_abs_diff"] == 0.0
+
+        perturbed = _artifact_from_assembly(assembly, 1)
+        perturbed["vocal_occurrence"]["usv_events"]["counts"][0] += 1.0
+        report = check_assembly_against_unit(assembly, perturbed, 1e-9, 1e-4, 1.0)
+        assert not report["passed"]
+        assert not report["counts"]["passed"]
+        assert report["usv_events"]["passed"]
+        assert report["counts"]["max_abs_diff"] == 1.0
+
+        shifted = _artifact_from_assembly(assembly, 0)
+        shifted["nested_vocal_decoding_manifold"]["control_predicted_positions"][0, 0] += 1e-6
+        report = check_assembly_against_unit(assembly, shifted, 1e-9, 1e-4, 1.0)
+        assert not report["control_manifold"]["passed"]
+        assert report["control_manifold"]["max_abs_diff"] == pytest.approx(1e-6)
+        # a prediction carried across the wrap seam is compared by distance, not by raw coordinate
+        across = _artifact_from_assembly(assembly, 0)
+        positions = across["nested_vocal_decoding_manifold"]["control_predicted_positions"]
+        positions[0, 0] = np.mod(positions[0, 0] + 1.0 - 5e-10, 1.0)
+        report = check_assembly_against_unit(assembly, across, 1e-9, 1e-4, 1.0)
+        assert report["control_manifold"]["passed"]
+
+        stranger = _artifact_from_assembly(assembly, 0)
+        stranger["identity"]["unit_uid"] = "someone_else"
+        report = check_assembly_against_unit(assembly, stranger, 1e-9, 1e-4, 1.0)
+        assert not report["member"]
+        assert not report["passed"]
+
+        # sections that did not run allow no check and do not fail it
+        unrun = _artifact_from_assembly(assembly, 0)
+        unrun["vocal_occurrence"] = {"ran": False, "reason": "not_vocal_testable"}
+        unrun["nested_vocal_decoding_manifold"] = {"ran": False, "reason": "too_few_spikes"}
+        unrun["nested_vocal_decoding_multinomial"] = {"ran": False, "reason": "too_few_spikes"}
+        report = check_assembly_against_unit(assembly, unrun, 1e-9, 1e-4, 1.0)
+        assert report["passed"]
+        assert report["n_checked"] == 0
+
+
+class TestRunAssemble:
+    """The ``assemble`` stage end to end."""
+
+    def _prepare(self, tmp_path, monkeypatch) -> tuple:
+        """
+        Description
+        -----------
+        A day with kinematics under ``tmp_path/data``, a manifest under ``tmp_path/run``, stubbed controls,
+        and one member's result file written from a first assembly.
+
+        Parameters
+        ----------
+        tmp_path (pathlib.Path)
+            The test's directory.
+        monkeypatch (pytest.MonkeyPatch)
+            The fixture.
+
+        Returns
+        -------
+        prepared (tuple)
+            ``(data_root, results_directory, settings, cohort)``.
+        """
+
+        data_root = tmp_path / "data"
+        _write_day_with_kinematics(data_root, np.random.default_rng(4))
+        settings = _settings()
+        settings["paths"]["data_root"] = str(data_root)
+        _stub_controls(monkeypatch, 40)
+        cohort = _day_cohort()
+        results = tmp_path / "run"
+        results.mkdir()
+        (results / MANIFEST_NAME).write_text(json.dumps({"settings_sha256": compute_settings_sha256(settings),
+                                                          "settings_path": "settings.json", "created_utc": "now",
+                                                          "n_units": len(cohort), "summary": {}, "units": cohort}))
+        assembly = assemble_day(cohort, 20250101, str(data_root), settings)
+        with (results / f"{assembly['unit_uids'][0]}.pkl").open("wb") as handle:
+            pickle.dump(_artifact_from_assembly(assembly, 0), handle)
+        return data_root, results, settings, cohort
+
+    def test_the_stage_assembles_checks_caches_and_summarises(self, tmp_path, monkeypatch):
+        """First run assembles and checks the one member with a file; the second run reuses the stored
+        assembly; the summary carries both."""
+        data_root, results, settings, _cohort = self._prepare(tmp_path, monkeypatch)
+        output = tmp_path / "population"
+        lines: list = []
+        summary_path = driver.run_assemble(str(results), str(output), settings, POPULATION, str(data_root),
+                                           check_units_per_day=2, message_output=lines.append)
+        summary = pls.read_csv(summary_path)
+        assert summary.height == 1
+        first = summary.row(0, named=True)
+        assert first["status"] == "assembled"
+        assert first["n_members"] == 2
+        assert first["n_dropped_block"] == 1
+        assert first["n_dropped_missing_sessions"] == 1
+        assert first["n_lags"] == 40
+        assert first["checked_units"] == 1
+        assert first["checks_passed"] == 1
+        assert first["n_kept"] == first["n_events"] - 2
+        assert (output / "assembly" / "20250101.pkl").exists()
+        with (output / "assembly" / "20250101.pkl").open("rb") as handle:
+            stored = pickle.load(handle)
+        assert stored["provenance"]["settings_sha256"] == compute_settings_sha256(settings)
+        assert stored["provenance"]["population_settings_sha256"] == compute_settings_sha256(POPULATION)
+
+        again: list = []
+        driver.run_assemble(str(results), str(output), settings, POPULATION, str(data_root),
+                            check_units_per_day=0, message_output=again.append)
+        second = pls.read_csv(summary_path).row(0, named=True)
+        assert second["status"] == "cached"
+        assert second["checked_units"] == 0
+        assert driver.load_day_assembly(str(output), "20250101", settings, "assembly") is not None
+        other = copy.deepcopy(settings)
+        other["vocal_decoding"]["tuning_surface"]["grid_n"] = GRID_N + 1
+        assert driver.load_day_assembly(str(output), "20250101", other, "assembly") is None
+
+    def test_a_disagreeing_unit_fails_the_stage_after_the_summary_is_written(self, tmp_path, monkeypatch):
+        """The check is the acceptance test of the assembly: a stored file that disagrees stops the stage."""
+        data_root, results, settings, _cohort = self._prepare(tmp_path, monkeypatch)
+        unit_path = results / f"male_20250101_{UNIT_A}.pkl"
+        with unit_path.open("rb") as handle:
+            artifact = pickle.load(handle)
+        artifact["vocal_occurrence"]["usv_events"]["counts"][3] += 2.0
+        with unit_path.open("wb") as handle:
+            pickle.dump(artifact, handle)
+        output = tmp_path / "population"
+        with pytest.raises(RuntimeError, match=r"disagree with their result files.*counts"):
+            driver.run_assemble(str(results), str(output), settings, POPULATION, str(data_root),
+                                check_units_per_day=1, message_output=lambda _line: None)
+        assert (output / "assembly_summary.csv").exists()
+
+    def test_the_command_line_runs_the_assemble_stage(self, tmp_path, monkeypatch):
+        """The stage and its check count come from the arguments."""
+        data_root, results, settings, _cohort = self._prepare(tmp_path, monkeypatch)
+        settings_path = tmp_path / "settings.json"
+        settings_path.write_text(json.dumps(settings))
+        output = tmp_path / "population"
+        monkeypatch.setattr(sys, "argv", ["prog", "assemble", "--results-directory", str(results),
+                                          "--output-directory", str(output), "--settings-path", str(settings_path),
+                                          "--data-root", str(data_root), "--check-units-per-day", "0"])
+        assert driver.main() == 0
+        assert pls.read_csv(output / "assembly_summary.csv").row(0, named=True)["checked_units"] == 0

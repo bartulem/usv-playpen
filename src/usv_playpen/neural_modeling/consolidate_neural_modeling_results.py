@@ -843,7 +843,7 @@ def _area_report(frame: pls.DataFrame, q: float, draws: dict) -> dict:
     return report
 
 
-def split_excluded_days(cohort: list, excluded_recording_days) -> tuple[list, dict]:
+def split_excluded_days(cohort: list, excluded_recording_days: tuple | list) -> tuple[list, dict]:
     """
     Description
     -----------
@@ -872,7 +872,7 @@ def split_excluded_days(cohort: list, excluded_recording_days) -> tuple[list, di
 
 
 def consolidate(cohort: list, artifacts: dict, settings: dict,
-                excluded_recording_days=()) -> tuple[pls.DataFrame, dict]:
+                excluded_recording_days: tuple | list = ()) -> tuple[pls.DataFrame, dict]:
     """
     Description
     -----------

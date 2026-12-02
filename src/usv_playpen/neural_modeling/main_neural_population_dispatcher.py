@@ -6,10 +6,20 @@ Stages (``python -m usv_playpen.neural_modeling.main_neural_population_dispatche
 
 - ``repertoire`` -- the repertoire similarity across each day's sessions
   (:func:`neural_population_decoding.repertoire_similarity`), the measurement every population decoder
-  is read against. Writes ``repertoire/<rec_date>.pkl`` per day (the day, its USVs, the similarity and
-  the provenance), ``repertoire/between_days.pkl`` (the between-day divergences), the cohort-wide table
-  ``repertoire_similarity.csv`` and the figures ``repertoire_similarity.png`` and
-  ``repertoire_between_days.png``.
+  is read against. Writes one pickle per day (the day, its USVs, the similarity and the provenance) and
+  the between-day divergences into the ``output.repertoire_directory``, the cohort-wide table
+  ``output.similarity_table`` and the figures ``output.similarity_figure`` and
+  ``output.between_days_figure``.
+- ``assemble`` -- the day assembly every population decoder reads
+  (:func:`neural_population_decoding.assemble_day`): the day's USVs, its members, every member's spike
+  count per USV and both behaviour controls' held-out-day outputs per USV. Written once per day into
+  ``output.assembly_directory`` and reused by later stages while the neural-modeling settings hash
+  matches. ``assembly.check_units_per_day`` members with result files (``--check-units-per-day``
+  overrides it) are compared row by row with what those files store
+  (:func:`neural_population_decoding.check_assembly_against_unit`); a mismatch fails the stage. Writes
+  ``output.assembly_summary``.
+
+Every directory and file name the stages write is read from the population settings' ``output`` block.
 
 The run's cohort manifest is read from ``--results-directory`` and checked against the neural-modeling
 settings (``--settings-path``), exactly as the consolidation does, so a day's sessions and USVs are the
@@ -28,6 +38,8 @@ import json
 import pathlib
 import pickle
 import sys
+import time
+from collections.abc import Callable
 
 import numpy as np
 import polars as pls
@@ -41,20 +53,17 @@ from ..visualizations.neural_modeling_plots import (
 from .consolidate_neural_modeling_results import split_excluded_days
 from .main_neural_cohort_dispatcher import MANIFEST_NAME, load_manifest
 from .main_neural_encoding_dispatcher import load_settings
-from .neural_artifacts import build_provenance
+from .neural_artifacts import build_provenance, read_unit_artifact
 from .neural_population_decoding import (
+    assemble_day,
     assemble_day_vocalizations,
     between_day_divergence,
+    check_assembly_against_unit,
     day_vocal_sessions,
     repertoire_similarity,
     session_conditions,
     similarity_rows,
 )
-
-#: The stages this driver runs.
-STAGES = ("repertoire",)
-#: Where a run's repertoire artifacts go, under the output directory.
-REPERTOIRE_DIRECTORY = "repertoire"
 
 
 def load_population_settings(settings_path: str | None = None) -> dict:
@@ -81,7 +90,8 @@ def load_population_settings(settings_path: str | None = None) -> dict:
         return json.load(settings_file)
 
 
-def population_provenance(settings: dict, population_settings: dict, excluded_recording_days) -> dict:
+def population_provenance(settings: dict, population_settings: dict,
+                          excluded_recording_days: tuple | list) -> dict:
     """
     Description
     -----------
@@ -111,7 +121,8 @@ def population_provenance(settings: dict, population_settings: dict, excluded_re
 
 
 def run_repertoire(results_directory: str, output_directory: str, settings: dict, population_settings: dict,
-                   data_root: str, excluded_recording_days=(), message_output=print) -> pathlib.Path:
+                   data_root: str, excluded_recording_days: tuple | list = (),
+                   message_output: Callable = print) -> pathlib.Path:
     """
     Description
     -----------
@@ -143,7 +154,7 @@ def run_repertoire(results_directory: str, output_directory: str, settings: dict
     Returns
     -------
     table_path (pathlib.Path)
-        The written ``repertoire_similarity.csv``.
+        The written similarity table (``output.similarity_table``).
     """
 
     manifest = load_manifest(str(pathlib.Path(results_directory) / MANIFEST_NAME), settings)
@@ -170,7 +181,8 @@ def run_repertoire(results_directory: str, output_directory: str, settings: dict
                             if assembled else [np.empty(0)])
     categories = sorted(set(labels[np.isfinite(labels)].tolist()))
 
-    repertoire_directory = pathlib.Path(output_directory) / REPERTOIRE_DIRECTORY
+    output = population_settings["output"]
+    repertoire_directory = pathlib.Path(output_directory) / output["repertoire_directory"]
     repertoire_directory.mkdir(parents=True, exist_ok=True)
     rows: list = []
     similarities: dict = {}
@@ -194,7 +206,7 @@ def run_repertoire(results_directory: str, output_directory: str, settings: dict
     between = between_day_divergence({rec_date: similarity["day_density"] for rec_date, similarity in similarities.items()},
                                      {rec_date: similarity["day_category_frequencies"]
                                       for rec_date, similarity in similarities.items()})
-    with atomic_output_path(repertoire_directory / "between_days.pkl") as temporary, \
+    with atomic_output_path(repertoire_directory / output["between_days_file"]) as temporary, \
             pathlib.Path(temporary).open("wb") as handle:
         pickle.dump({"between": between, "skipped": skipped, "categories": categories, "provenance": provenance},
                     handle, protocol=pickle.HIGHEST_PROTOCOL)
@@ -202,17 +214,200 @@ def run_repertoire(results_directory: str, output_directory: str, settings: dict
         message_output(f"between days: median js occupancy {between['off_diagonal_median']['js_occupancy']:.4f}, "
                        f"median js category {between['off_diagonal_median']['js_category']:.4f}")
 
-    table_path = pathlib.Path(output_directory) / "repertoire_similarity.csv"
+    table_path = pathlib.Path(output_directory) / output["similarity_table"]
     # An empty frame has no schema to write a header from, so a run that measured no day leaves an empty file.
     (pls.DataFrame(rows) if rows else pls.DataFrame()).write_csv(table_path)
     if similarities:
         repertoire_similarity_figure({rec_date: similarities[rec_date] for rec_date in similarities},
                                      {rec_date: assembled[rec_date][0] for rec_date in similarities}, between,
-                                     pathlib.Path(output_directory) / "repertoire_similarity.png")
-        repertoire_between_days_figure(between, pathlib.Path(output_directory) / "repertoire_between_days.png")
+                                     pathlib.Path(output_directory) / output["similarity_figure"],
+                                     population_settings["figures"])
+        repertoire_between_days_figure(between, pathlib.Path(output_directory) / output["between_days_figure"],
+                                       population_settings["figures"])
     message_output(f"wrote {table_path} ({len(rows)} sessions over {len(similarities)} days; "
                    f"{len(skipped)} day(s) skipped)")
     return table_path
+
+
+def assembly_path(output_directory: str, rec_date: str, assembly_directory: str) -> pathlib.Path:
+    """
+    Description
+    -----------
+    Where a day's assembly lives.
+
+    Parameters
+    ----------
+    output_directory (str)
+        The population output directory.
+    rec_date (str)
+        The recording day.
+    assembly_directory (str)
+        The assemblies' folder under the output directory (``output.assembly_directory``).
+
+    Returns
+    -------
+    path (pathlib.Path)
+        ``<output_directory>/<assembly_directory>/<rec_date>.pkl``.
+    """
+
+    return pathlib.Path(output_directory) / assembly_directory / f"{rec_date}.pkl"
+
+
+def load_day_assembly(output_directory: str, rec_date: str, settings: dict, assembly_directory: str) -> dict | None:
+    """
+    Description
+    -----------
+    A day's stored assembly, when it exists and was built under these neural-modeling settings.
+
+    The assembly depends on the per-unit run's settings alone (its events, window, features and
+    controls), so the settings hash is the whole cache key.
+
+    Parameters
+    ----------
+    output_directory (str)
+        The population output directory.
+    rec_date (str)
+        The recording day.
+    settings (dict)
+        The whole neural-modeling settings dict.
+    assembly_directory (str)
+        The assemblies' folder under the output directory (``output.assembly_directory``).
+
+    Returns
+    -------
+    assembly (dict | None)
+        The stored assembly, or None when there is none or it is stale.
+    """
+
+    path = assembly_path(output_directory, rec_date, assembly_directory)
+    if not path.exists():
+        return None
+    with path.open("rb") as handle:
+        stored = pickle.load(handle)
+    if stored["provenance"]["settings_sha256"] != compute_settings_sha256(settings):
+        return None
+    return stored
+
+
+def run_assemble(results_directory: str, output_directory: str, settings: dict, population_settings: dict,
+                 data_root: str, excluded_recording_days: tuple | list = (), check_units_per_day: int | None = None,
+                 message_output: Callable = print) -> pathlib.Path:
+    """
+    Description
+    -----------
+    Assemble every recording day of a finished run (or reuse a stored assembly built under the same
+    settings), compare a few members with their own result files, and write the summary table.
+
+    Parameters
+    ----------
+    results_directory (str)
+        The run's output directory, holding ``cohort_manifest.json`` and the unit result files.
+    output_directory (str)
+        Where the population artifacts go.
+    settings (dict)
+        The whole neural-modeling settings dict the run was planned under.
+    population_settings (dict)
+        The population settings dict.
+    data_root (str)
+        The ``Data`` root.
+    excluded_recording_days (iterable)
+        Recording days left out, ``YYYYMMDD``.
+    check_units_per_day (int | None)
+        How many members per day are compared with their result files (the first ones in cohort order
+        whose files exist); 0 skips the check, None takes ``assembly.check_units_per_day``.
+    message_output (Callable)
+        Where progress lines go.
+
+    Returns
+    -------
+    summary_path (pathlib.Path)
+        The written assembly summary (``output.assembly_summary``).
+
+    Raises
+    ------
+    RuntimeError
+        If any checked member disagrees with its result file.
+    """
+
+    manifest = load_manifest(str(pathlib.Path(results_directory) / MANIFEST_NAME), settings)
+    kept, left_out = split_excluded_days(manifest["units"], excluded_recording_days)
+    for day, uids in left_out.items():
+        message_output(f"recording day {day} left out: {len(uids)} units")
+    provenance = population_provenance(settings, population_settings, excluded_recording_days)
+    output = population_settings["output"]
+    checks = population_settings["assembly"]
+    n_checked_units = checks["check_units_per_day"] if check_units_per_day is None else check_units_per_day
+    rows: list = []
+    failures: list = []
+    for rec_date in sorted({str(record["rec_date"]) for record in kept}):
+        started = time.perf_counter()
+        stored = load_day_assembly(output_directory, rec_date, settings, output["assembly_directory"])
+        if stored is None:
+            day = day_vocal_sessions(kept, rec_date)
+            if len(day["vocal_sessions"]) < 2:
+                message_output(f"{rec_date}: {len(day['vocal_sessions'])} vocal session(s), skipped")
+                rows.append({"rec_date": rec_date, "mouse_id": day["mouse_id"], "status": "skipped",
+                             "n_sessions": len(day["vocal_sessions"])})
+                continue
+            assembly = assemble_day(kept, rec_date, data_root, settings)
+            assembly["provenance"] = provenance
+            path = assembly_path(output_directory, rec_date, output["assembly_directory"])
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with atomic_output_path(path) as temporary, pathlib.Path(temporary).open("wb") as handle:
+                pickle.dump(assembly, handle, protocol=pickle.HIGHEST_PROTOCOL)
+            status = "assembled"
+        else:
+            assembly = stored
+            status = "cached"
+
+        reports = []
+        for unit_uid in assembly["unit_uids"]:
+            if len(reports) >= n_checked_units:
+                break
+            artifact = read_unit_artifact(results_directory, unit_uid)
+            if not artifact:
+                continue
+            report = check_assembly_against_unit(assembly, artifact, checks["control_position_tolerance"],
+                                                 checks["control_evidence_tolerance"],
+                                                 settings["vocalizations"]["torus_period"])
+            reports.append(report)
+            if not report["passed"]:
+                failures.append((rec_date, report))
+        dropped = assembly["dropped"]
+        row = {"rec_date": rec_date, "mouse_id": assembly["day"]["mouse_id"], "status": status,
+               "n_sessions": len(assembly["events"]["session_ids"]),
+               "n_events": int(assembly["events"]["positions"].shape[0]),
+               "n_kept": int(np.asarray(assembly["control"]["kept"]).size),
+               "n_units_on_day": assembly["day"]["n_units"], "n_members": len(assembly["unit_uids"]),
+               "n_dropped_block": sum(1 for reason in dropped.values() if reason == "block_unit"),
+               "n_dropped_missing_sessions": sum(1 for reason in dropped.values() if reason == "missing_sessions"),
+               "n_lags": assembly["control"]["n_lags"],
+               "checked_units": len(reports),
+               "checks_passed": int(sum(1 for report in reports if report["passed"])),
+               "max_abs_diff_control_manifold": max([report["control_manifold"]["max_abs_diff"]
+                                                     for report in reports if "control_manifold" in report
+                                                     and report["control_manifold"]["checked"]] or [float("nan")]),
+               "max_abs_diff_control_multinomial": max([report["control_multinomial"]["max_abs_diff"]
+                                                        for report in reports if "control_multinomial" in report
+                                                        and report["control_multinomial"]["checked"]] or [float("nan")]),
+               "seconds": time.perf_counter() - started}
+        rows.append(row)
+        message_output(f"{rec_date} ({row['mouse_id']}): {status}, {row['n_sessions']} sessions, {row['n_events']} USVs "
+                       f"({row['n_kept']} with a full history), {row['n_members']} members of {row['n_units_on_day']} units "
+                       f"(dropped: {row['n_dropped_block']} block, {row['n_dropped_missing_sessions']} missing sessions), "
+                       f"checks {row['checks_passed']}/{row['checked_units']}, {row['seconds']:.0f} s")
+    summary_path = pathlib.Path(output_directory) / output["assembly_summary"]
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    (pls.DataFrame(rows) if rows else pls.DataFrame()).write_csv(summary_path)
+    message_output(f"wrote {summary_path}")
+    if failures:
+        detail = "; ".join(f"{rec_date} {report['unit_uid']}: "
+                           + ", ".join(name for name, check in report.items()
+                                       if isinstance(check, dict) and check["checked"] and not check["passed"])
+                           for rec_date, report in failures)
+        msg = f"{len(failures)} checked unit(s) disagree with their result files: {detail}"
+        raise RuntimeError(msg)
+    return summary_path
 
 
 def main() -> int:
@@ -231,8 +426,9 @@ def main() -> int:
         Process exit status.
     """
 
+    stages = ("repertoire", "assemble")
     parser = argparse.ArgumentParser(description="Population content decoding by unit category, per recording day.")
-    parser.add_argument("stage", choices=STAGES)
+    parser.add_argument("stage", choices=stages)
     parser.add_argument("--results-directory", dest="results_directory", required=True,
                         help="the cohort run's output directory, holding its manifest and result files")
     parser.add_argument("--output-directory", dest="output_directory", required=True)
@@ -245,6 +441,9 @@ def main() -> int:
     parser.add_argument("--exclude-recording-days", dest="excluded_recording_days", nargs="*", default=(),
                         metavar="YYYYMMDD",
                         help="recording days left out, recorded beside the provenance")
+    parser.add_argument("--check-units-per-day", dest="check_units_per_day", type=int, default=None,
+                        help="assemble: members per day compared with their own result files (0 skips; default "
+                             "assembly.check_units_per_day of the population settings)")
     args = parser.parse_args()
 
     settings = load_settings(args.settings_path)
@@ -253,6 +452,9 @@ def main() -> int:
     if args.stage == "repertoire":
         run_repertoire(args.results_directory, args.output_directory, settings, population_settings, data_root,
                        args.excluded_recording_days)
+    elif args.stage == "assemble":
+        run_assemble(args.results_directory, args.output_directory, settings, population_settings, data_root,
+                     args.excluded_recording_days, args.check_units_per_day)
     return 0
 
 
