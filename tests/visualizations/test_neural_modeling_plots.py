@@ -2062,3 +2062,94 @@ class TestOnsetNestedRow:
         assert len(figure.axes) == 3
         assert figure.axes[2].get_title(loc="left") == "Separating onsets from quiet"
         plt.close(figure)
+
+
+def _repertoire_similarity(rng, grid_n: int, session_ids: list, conditions: list) -> dict:
+    """
+    Description
+    -----------
+    A ``repertoire_similarity`` output over ``grid_n`` cells for a day of the given sessions, with one
+    density per session and finite yardsticks.
+
+    Parameters
+    ----------
+    rng (numpy.random.Generator)
+        Draws the densities and readings.
+    grid_n (int)
+        Cells per dimension.
+    session_ids (list)
+        The day's sessions.
+    conditions (list)
+        One condition label per session.
+
+    Returns
+    -------
+    similarity (dict)
+        Shaped like the population module's output.
+    """
+
+    def density():
+        weights = rng.random(grid_n * grid_n)
+        return weights / weights.sum()
+
+    per_session = {}
+    for slot, (session_id, condition) in enumerate(zip(session_ids, conditions, strict=True)):
+        per_session[session_id] = {
+            "slot": slot, "condition": condition, "n_usvs": 100 + slot, "n_pool_usvs": 300,
+            "js_occupancy": 0.01 * (slot + 1), "js_category": 0.002 * (slot + 1), "category_counts": [50, 50 + slot],
+            "masked_fraction": 0.01 * slot,
+            "split_half": {"js_occupancy": {"median": 0.004, "q25": 0.003, "q75": 0.005},
+                           "js_category": {"median": 0.001, "q25": 0.0005, "q75": 0.002}},
+            "pool_subsample": {"js_occupancy": {"median": 0.005, "q25": 0.004, "q75": 0.006},
+                               "js_category": {"median": 0.001, "q25": 0.0005, "q75": 0.002}}}
+    return {"session_ids": list(session_ids), "categories": [1.0, 2.0], "grid_n": grid_n, "kde_bandwidth": 0.03,
+            "decode_grid_min_occupancy": 0.5, "yardstick_draws": 5, "per_session": per_session,
+            "session_densities": {session_id: density() for session_id in session_ids},
+            "day_density": density(), "day_category_counts": np.array([150, 160]),
+            "day_category_frequencies": np.array([150 / 310, 160 / 310])}
+
+
+class TestRepertoireFigures:
+    """The population analysis's repertoire-similarity figures."""
+
+    def test_the_condition_style_follows_the_visualization_settings(self):
+        """The intact condition draws filled in its settings colour, the muted one hollow, an unknown label
+        in the reference grey."""
+        intact_color, intact_hollow = neural_modeling_plots.condition_style(
+            "ephys_courtship_intact_partners_sessions_list")
+        mute_color, mute_hollow = neural_modeling_plots.condition_style("ephys_courtship_mute_female_sessions_list")
+        assert intact_color.startswith("#")
+        assert len(intact_color) == 7
+        assert not intact_hollow
+        assert mute_hollow
+        assert mute_color == intact_color
+        assert neural_modeling_plots.condition_style("something_else") == (neural_modeling_plots.REFERENCE_COLOR, False)
+        assert neural_modeling_plots.condition_short_label("ephys_courtship_mute_female_sessions_list") == "mute_female"
+        assert neural_modeling_plots.condition_short_label("plain") == "plain"
+
+    def test_the_similarity_figure_draws_every_session_map_and_a_strip_per_day(self, tmp_path):
+        """Two days of unequal session counts: one map per session, one strip per day, the file written."""
+        rng = np.random.default_rng(0)
+        similarities = {
+            "20250101": _repertoire_similarity(rng, 6, ["20250101_100000", "20250101_110000", "20250101_120000"],
+                                               ["ephys_courtship_intact_partners_sessions_list"] * 2
+                                               + ["ephys_courtship_mute_female_sessions_list"]),
+            "20250202": _repertoire_similarity(rng, 6, ["20250202_100000", "20250202_110000"],
+                                               ["ephys_courtship_intact_partners_sessions_list"] * 2)}
+        days = {"20250101": {"mouse_id": "m1"}, "20250202": {"mouse_id": "m2"}}
+        between = {"days": ["20250101", "20250202"], "js_occupancy": np.array([[0.0, 0.03], [0.03, 0.0]]),
+                   "js_category": np.array([[0.0, 0.004], [0.004, 0.0]]),
+                   "off_diagonal_median": {"js_occupancy": 0.03, "js_category": 0.004}}
+        n_figures_before = len(plt.get_fignums())
+        path = neural_modeling_plots.repertoire_similarity_figure(similarities, days, between,
+                                                                  tmp_path / "figures" / "repertoire.png")
+        assert path.exists()
+        assert path.stat().st_size > 0
+        assert len(plt.get_fignums()) == n_figures_before
+        matrix_path = neural_modeling_plots.repertoire_between_days_figure(between, tmp_path / "between.png")
+        assert matrix_path.exists()
+        assert matrix_path.stat().st_size > 0
+        # a between-day table with no finite category divergence still draws
+        between["js_category"] = np.full((2, 2), np.nan)
+        between["off_diagonal_median"]["js_category"] = float("nan")
+        assert neural_modeling_plots.repertoire_between_days_figure(between, tmp_path / "between_nan.png").exists()

@@ -10,7 +10,8 @@ torus. The statistic is the gain, the log posterior minus the log prior at the U
 nats per event. A non-negative amplitude calibration, tuned by inner leave-one-session-out on the
 training sessions, scales the depth of the surface.
 
-Exports the bases (:func:`fourier_basis`, :func:`bump_basis`), the fold context
+Exports the bases (:func:`fourier_basis`, :func:`bump_basis`), the grid geometry (:func:`torus_grid`,
+:func:`torus_cell_index`, :func:`torus_occupancy`), the fold context
 (:func:`decoding_context`, :func:`basis_context`), the fit and scorer (:func:`poisson_tuning_fit`,
 :func:`score_events`, :func:`tuned_amplitude`), the statistic :func:`decode_gain`, and the descriptors
 (:func:`bump_basis_gain`, :func:`left_tail_anti_alignment`, :func:`flagged_descriptors`).
@@ -213,6 +214,37 @@ def torus_grid(grid_n: int, period: float) -> tuple[np.ndarray, float]:
     """
 
     return flat_torus_grid(grid_n, period=period), (period / grid_n) ** 2
+
+
+def torus_cell_index(positions: np.ndarray, grid_n: int, period: float) -> np.ndarray:
+    """
+    Description
+    -----------
+    The index, in :func:`torus_grid` order, of the grid cell each position falls in.
+
+    The grid lists dimension 1 as the slow index, so a position in column ``ix`` of dimension 1 and row
+    ``iy`` of dimension 2 sits at ``ix * grid_n + iy``. Positions on the upper edge of the period are
+    clipped into the last cell rather than wrapped, matching the floor-based binning the decoder's truth
+    cells have always used.
+
+    Parameters
+    ----------
+    positions (np.ndarray)
+        ``(n_events, 2)`` torus positions in ``[0, period)``.
+    grid_n (int)
+        Cells per dimension.
+    period (float)
+        Per-axis wrap period of the torus.
+
+    Returns
+    -------
+    cells (np.ndarray)
+        ``(n_events,)`` cell indices.
+    """
+
+    ix = np.clip(np.floor(positions[:, 0] / period * grid_n), 0, grid_n - 1).astype(int)
+    iy = np.clip(np.floor(positions[:, 1] / period * grid_n), 0, grid_n - 1).astype(int)
+    return ix * grid_n + iy
 
 
 def poisson_tuning_fit(basis: np.ndarray, counts: np.ndarray, ridge: float, n_steps: int,
@@ -453,9 +485,7 @@ def decoding_context(positions: np.ndarray, session_index: np.ndarray, settings:
     rows_by_session = {int(s): np.flatnonzero(session_index == s) for s in sessions}
     recording = np.asarray(session_index if recording_index is None else recording_index)
 
-    ix = np.clip(np.floor(positions[:, 0] / period * grid_n), 0, grid_n - 1).astype(int)
-    iy = np.clip(np.floor(positions[:, 1] / period * grid_n), 0, grid_n - 1).astype(int)
-    truth_cell = ix * grid_n + iy
+    truth_cell = torus_cell_index(positions, grid_n, period)
 
     folds = []
     for held_out in sessions:

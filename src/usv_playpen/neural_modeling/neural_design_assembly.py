@@ -10,7 +10,9 @@ pipeline's own loaders and column utilities, and does the frame bookkeeping the 
 - vocal frames      — frames inside the recorded animal's own USVs, with no cleanliness condition;
 - per-USV events    — one row per analysed USV with its torus position, acoustic region, silent gap
                       and the unit's spike count in the peri-onset window, plus quiet tiles of the same
-                      width as the negative class;
+                      width as the negative class; which USVs of a session enter is decided once, by
+                      ``session_focal_vocalizations``, so a population assembled over a day sees the
+                      same USVs as every unit recorded on it;
 - blocks            — a unit recorded in one session is tested on contiguous time blocks of it, each
                       standing in for a session (``<session>#block<i>``); every assembler clips what it
                       returns to the block's window.
@@ -1041,6 +1043,108 @@ def clean_window_mask(onsets: np.ndarray, all_starts: np.ndarray, all_stops: np.
     return ~overlaps.any(axis=1)
 
 
+def session_focal_vocalizations(data_root: str, source_id: str, track_names: list, recorded_mouse_id: str,
+                                settings: dict, pre_offset: float) -> dict:
+    """
+    Description
+    -----------
+    Which USVs of one recording session the vocal-decoding analyses may score, and the guard spans
+    that decide quietness -- the one definition shared by every unit recorded in the session and by a
+    population assembled over its day.
+
+    The analysed set is the session's USV summary with noise and squeaks dropped
+    (``filter_vocalizations``, scope ``analysed``), restricted to the emitter
+    ``vocalizations.vocal_emitter`` names, resolved from the recorded mouse's id. Each USV carries its
+    torus position (``vocalizations.usv_manifold_column_names``) and its acoustic category
+    (``vocalizations.category_column``, NaN where the summary has no such column; the same column
+    labels the regions of the nested decoding's macro score and the target of the categorical identity
+    decoder). Two per-USV masks say which survive: ``finite`` (a torus position is present) and
+    ``clean`` (no vocalization of the ``vocalizations.clean_against`` emitters overlaps the
+    ``pre_offset`` window before onset, applied only when
+    ``vocal_decoding.require_clean_prevocal_bool``). The guard spans are the ``guard``-scope
+    vocalizations of those same emitters, which the quiet tiles are laid against.
+
+    Parameters
+    ----------
+    data_root (str)
+        The ``Data`` root.
+    source_id (str)
+        The recording session's directory basename (a block's source session, never the block id).
+    track_names (list)
+        The session's ``track_names``, as ``session_timebase`` returns them.
+    recorded_mouse_id (str)
+        The recorded, probe-bearing animal; must appear in ``track_names``.
+    settings (dict)
+        The whole neural-modeling settings dict; ``vocalizations`` and ``vocal_decoding`` are read.
+    pre_offset (float)
+        How far before onset the spike window starts, in seconds; the clean filter's reach.
+
+    Returns
+    -------
+    vocalizations (dict)
+        ``starts``, ``stops``, ``positions`` (``(n, 2)``), ``region_labels``, ``category_labels``,
+        ``finite``, ``clean`` over the analysed emitter USVs in temporal order, and ``guard_starts``,
+        ``guard_stops`` over the guard set.
+    """
+
+    decoding = settings["vocal_decoding"]
+    position_columns = settings["vocalizations"]["usv_manifold_column_names"]
+    # One summary column defines the acoustic category everywhere: the regions of the nested decoding's
+    # macro score and the target of the categorical identity decoder.
+    region_column = settings["vocalizations"]["category_column"]
+    category_column = settings["vocalizations"]["category_column"]
+    vocal_emitter = settings["vocalizations"]["vocal_emitter"]
+    clean_against = settings["vocalizations"]["clean_against"]
+
+    # Resolved by name from the recorded mouse's id; an empty list for 'all' means no filter.
+    focal_names = emitter_names(track_names, recorded_mouse_id, vocal_emitter)
+
+    usv = load_session_usvs(data_root, source_id)
+    missing = [column for column in position_columns if column not in usv.columns]
+    if missing:
+        msg = (f"{source_id}: usv_summary is missing the torus position column(s) {missing}. "
+               f"Available columns: {usv.columns}.")
+        raise KeyError(msg)
+
+    # `clean_against` governs the tile guard and the prevocal filter alike.
+    guard_names = emitter_names(track_names, recorded_mouse_id, clean_against)
+    guard_table = filter_vocalizations(usv, settings["vocalizations"], "guard")
+    guard = guard_table if not guard_names else guard_table.filter(
+        guard_table["emitter"].is_in(guard_names))
+    all_starts = guard["start"].to_numpy().astype(np.float64)
+    all_stops = guard["stop"].to_numpy().astype(np.float64)
+    analysed = filter_vocalizations(usv, settings["vocalizations"], "analysed")
+    focal = analysed.filter(analysed["emitter"].is_in(focal_names)) if focal_names else analysed
+    focal_starts = focal["start"].to_numpy().astype(np.float64)
+    focal_stops = focal["stop"].to_numpy().astype(np.float64)
+    focal_positions = focal.select(position_columns).to_numpy().astype(np.float64)
+
+    # The region label is carried with the events so the nested decoding's macro score uses
+    # exactly the events scored here; NaN where the summary has no such column.
+    focal_regions = (focal[region_column].to_numpy().astype(np.float64)
+                     if region_column in focal.columns
+                     else np.full(focal_starts.size, np.nan))
+    # The acoustic category is the target of the multinomial identity decoder; NaN where the
+    # summary has no such column, which the categorical decoder drops and counts.
+    focal_categories = (focal[category_column].to_numpy().astype(np.float64)
+                        if category_column in focal.columns
+                        else np.full(focal_starts.size, np.nan))
+
+    # The gap covariate `start[i] - stop[i-1]` needs rows in temporal order.
+    if focal_starts.size > 1 and np.any(np.diff(focal_starts) < 0):
+        msg = f"{source_id}: usv_summary rows are not ordered by start time."
+        raise ValueError(msg)
+
+    finite = np.isfinite(focal_positions).all(axis=1)
+    clean = (clean_window_mask(focal_starts, all_starts, all_stops, pre_offset)
+             if decoding["require_clean_prevocal_bool"]
+             else np.ones(focal_starts.size, dtype=bool))
+    return {"starts": focal_starts, "stops": focal_stops, "positions": focal_positions,
+            "region_labels": focal_regions, "category_labels": focal_categories,
+            "finite": finite, "clean": clean,
+            "guard_starts": all_starts, "guard_stops": all_stops}
+
+
 def assemble_unit_vocal_events(unit: dict, data_root: str, settings: dict, pre_offset: float,
                                width: float) -> dict:
     """
@@ -1095,16 +1199,9 @@ def assemble_unit_vocal_events(unit: dict, data_root: str, settings: dict, pre_o
 
     decoding = settings["vocal_decoding"]
     encoding = settings["kinematic_encoding"]
-    position_columns = settings["vocalizations"]["usv_manifold_column_names"]
     tiles_cap = decoding["max_quiet_tiles_per_session"]
     history_pre_seconds = encoding["history_pre_seconds"]
     clean_post_seconds = encoding["clean_post_seconds"]
-    # One summary column defines the acoustic category everywhere: the regions of the nested decoding's
-    # macro score and the target of the categorical identity decoder.
-    region_column = settings["vocalizations"]["category_column"]
-    category_column = settings["vocalizations"]["category_column"]
-    vocal_emitter = settings["vocalizations"]["vocal_emitter"]
-    clean_against = settings["vocalizations"]["clean_against"]
     rng = np.random.default_rng(settings["inference"]["shuffle_seed"])
 
     session_ids: list[str] = []
@@ -1122,53 +1219,19 @@ def assemble_unit_vocal_events(unit: dict, data_root: str, settings: dict, pre_o
         duration = n_frames / frame_rate
         window = session_window(unit, session_id, n_frames, frame_rate, history_pre_seconds)
         window_low, window_high = window[0] / frame_rate, window[1] / frame_rate
-        # Resolved by name from the unit's `mouse_id`; an empty list for 'all' means no filter.
-        focal_names = emitter_names(track_names, unit["mouse_id"], vocal_emitter)
-
         # `counts_in_windows` bisects, so the train must be sorted.
         spike_seconds, _spike_frames = load_unit_spike_frames(data_root, source_id, unit["unit_id"])
         spike_seconds = np.sort(spike_seconds)
 
-        usv = load_session_usvs(data_root, source_id)
-        missing = [column for column in position_columns if column not in usv.columns]
-        if missing:
-            msg = (f"{session_id}: usv_summary is missing the torus position column(s) {missing}. "
-                   f"Available columns: {usv.columns}.")
-            raise KeyError(msg)
-
-        # `clean_against` governs the tile guard and the prevocal filter alike.
-        guard_names = emitter_names(track_names, unit["mouse_id"], clean_against)
-        guard_table = filter_vocalizations(usv, settings["vocalizations"], "guard")
-        guard = guard_table if not guard_names else guard_table.filter(
-            guard_table["emitter"].is_in(guard_names))
-        all_starts = guard["start"].to_numpy().astype(np.float64)
-        all_stops = guard["stop"].to_numpy().astype(np.float64)
-        analysed = filter_vocalizations(usv, settings["vocalizations"], "analysed")
-        focal = analysed.filter(analysed["emitter"].is_in(focal_names)) if focal_names else analysed
-        focal_starts = focal["start"].to_numpy().astype(np.float64)
-        focal_stops = focal["stop"].to_numpy().astype(np.float64)
-        focal_positions = focal.select(position_columns).to_numpy().astype(np.float64)
-
-        # The region label is carried with the events so the nested decoding's macro score uses
-        # exactly the events scored here; NaN where the summary has no such column.
-        focal_regions = (focal[region_column].to_numpy().astype(np.float64)
-                         if region_column in focal.columns
-                         else np.full(focal_starts.size, np.nan))
-        # The acoustic category is the target of the multinomial identity decoder; NaN where the
-        # summary has no such column, which the categorical decoder drops and counts.
-        focal_categories = (focal[category_column].to_numpy().astype(np.float64)
-                            if category_column in focal.columns
-                            else np.full(focal_starts.size, np.nan))
-
-        # The gap covariate `start[i] - stop[i-1]` needs rows in temporal order.
-        if focal_starts.size > 1 and np.any(np.diff(focal_starts) < 0):
-            msg = f"{session_id}: usv_summary rows are not ordered by start time."
-            raise ValueError(msg)
-
-        finite = np.isfinite(focal_positions).all(axis=1)
-        clean = (clean_window_mask(focal_starts, all_starts, all_stops, pre_offset)
-                 if decoding["require_clean_prevocal_bool"]
-                 else np.ones(focal_starts.size, dtype=bool))
+        # The one definition of which USVs of a session enter, shared with the day-level population
+        # assembly; the guard spans come back with it for the quiet tiles below.
+        vocalizations = session_focal_vocalizations(data_root, source_id, track_names, unit["mouse_id"],
+                                                    settings, pre_offset)
+        all_starts, all_stops = vocalizations["guard_starts"], vocalizations["guard_stops"]
+        focal_starts, focal_stops = vocalizations["starts"], vocalizations["stops"]
+        focal_positions = vocalizations["positions"]
+        focal_regions, focal_categories = vocalizations["region_labels"], vocalizations["category_labels"]
+        finite, clean = vocalizations["finite"], vocalizations["clean"]
         # A block keeps the USVs whose onset lies in its window; a session keeps every USV.
         is_block = BLOCK_TAG in session_id
         inside = ((focal_starts >= window_low) & (focal_starts < window_high) if is_block

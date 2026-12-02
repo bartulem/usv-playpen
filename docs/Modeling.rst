@@ -4572,6 +4572,51 @@ each nested test removes over the units on which it was tested, category and sub
 correlation of the z-scores of the quiet, transfer, occurrence, identity and both nested tests, and the
 settings hashes found among the unit files).
 
+Population content decoding
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+``main_neural_population_dispatcher`` asks, for one recording day at a time, how well the simultaneously
+recorded units of one category decode vocal content as a population, relative to the behaviour-only
+prediction. It runs over a finished cohort run: the run's ``cohort_manifest.json`` is read from
+``--results-directory`` and checked against the neural-modeling settings exactly as the consolidation
+does, so a day's sessions and USVs are the run's. The analysis's own knobs live in a second settings
+file, ``_parameter_settings/neural_population_settings.json`` (``--population-settings-path``), because
+the settings hash of ``neural_modeling_settings.json`` identifies the per-unit run and a block added to it
+would make every finished run's manifest unreadable; both hashes are recorded in every artifact the
+driver writes. ``--exclude-recording-days`` leaves whole days out, as the consolidation does.
+
+Its first stage, ``repertoire``, measures how alike a day's sessions are in what the male vocalized, since
+every spike decoder is held out by session and a held-out session faces a prior and a training set built
+from the day's others. Per session, against the pool of the day's other sessions: the Jensen-Shannon
+divergence (nats) of torus occupancy, computed with the identity decoder's own kernel density
+(``vocal_decoding.tuning_surface`` grid and bandwidth); the divergence of the acoustic-category
+frequencies, with the counts; the share of the session's USVs that fall in cells the pool's occupancy
+masks at decode time (``decode_grid_min_occupancy``); and the session's partner condition, read off the
+session list it came from. Two yardsticks accompany every divergence, each over
+``repertoire.yardstick_draws`` random draws: the divergence between two random halves of the session
+itself, and between a random subset of the pool of the session's size and the rest of the pool, which is
+the sampling noise at the comparison's own sizes under a shared repertoire. The divergence between whole
+days is the scale of genuinely different repertoires. A day with fewer than two vocal sessions is skipped
+and recorded; units tested on blocks of a single session never join a population, since a population's
+columns must be present in every held-out session. The USVs a day contributes are the ones every unit
+recorded on it is scored on, through the one per-session selection the per-unit vocal-event assembler
+uses (``neural_design_assembly.session_focal_vocalizations``).
+
+.. code-block:: bash
+
+    python -m usv_playpen.neural_modeling.main_neural_population_dispatcher repertoire \
+        --results-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date> \
+        --output-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date>/population \
+        --exclude-recording-days 20250909
+
+The stage writes ``repertoire/<rec_date>.pkl`` per day (the day's sessions and USVs, every reading and
+both yardsticks, each session's density, and the provenance), ``repertoire/between_days.pkl`` (the
+between-day matrices and the skipped days), the table ``repertoire_similarity.csv`` (one row per session:
+both divergences beside their yardsticks' medians and the ratio to the pool-subsample median, the masked
+fraction and the category counts) and two figures: ``repertoire_similarity.png`` (each session's occupancy
+map per day, and each session's occupancy divergence against its yardstick and the between-day scale) and
+``repertoire_between_days.png`` (the between-day divergence matrices). The readings are reported beside
+every population score; no session is excluded on them.
+
 Figures
 ~~~~~~~
 ``neural-modeling-figures`` draws one page per unit from its result file
@@ -4620,6 +4665,23 @@ enter (``cohort``), the shared predictor and vocalization definitions
 and the inference shared by all of them (``inference``) last.
 
 How the dispatchers run a unit and the cohort is described under :ref:`modeling-neural`.
+
+The population content decoding (``main_neural_population_dispatcher``) reads this file for the run it
+builds on, unchanged, and its own knobs from a second file,
+``_parameter_settings/neural_population_settings.json`` (``--population-settings-path``):
+
+**repertoire** — the repertoire-similarity yardsticks.
+
+.. code-block:: json
+
+    "repertoire": {
+        "yardstick_draws": 50,
+        "seed": 0
+    }
+
+``yardstick_draws`` — random draws behind each yardstick (two random halves of a session; a subset of the
+pool of the session's size against the rest of the pool), summarised by their median and interquartile
+range. ``seed`` — the generator seed those draws come from.
 
 **paths** — where the run reads every input: the session data tree, the unit catalog, the session lists, the behavioural selection results and the fitted behaviour controls.
 
