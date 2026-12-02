@@ -4661,12 +4661,30 @@ fit needs). The populations are the consolidation table's categories (``populati
 decoded whole and, for ``populations.content_branch_categories``, restricted to the members whose
 ``populations.content_branch_columns`` entry contains ``populations.content_branch_token``.
 
+The categorical twin runs beside the torus decoder on the same columns, with the USV's category (the
+four-category map of the identity decoder's categorical target) as the target. It is a ridge multinomial
+logistic regression: reduced is the categorical control's base-rate-free log evidence per class, entering
+with fitted coefficients under the nested decoding's light ridge (the control recalibrated on the day's
+other sessions, as the torus control's embedding is), and full adds the member columns at ``decoder.l2_reg``;
+the fit minimises the weighted mean negative log-likelihood plus the ridge, the torus estimator's
+per-observation form, under the same equal-category weights, by L-BFGS (``decoder.multinomial_max_iter``
+iterations at most, stopping when no gradient entry exceeds ``decoder.multinomial_gradient_tolerance``;
+the full fit starts from the reduced fit with the members at zero). The statistic is the added
+class-balanced held-out log-score, the mean log probability of the true class within each class averaged
+over the classes holding at least ``nested_vocal_decoding.min_region_events`` scored USVs, the twin of the
+macro von Mises score; the event-weighted log-score, the balanced accuracy and the confusion matrix (true by
+decoded) are reported beside it. A USV without a category neither trains nor scores the categorical model
+(the torus fit keeps it at the median weight). The no-behaviour model is the intercepts alone, which under
+balanced weights predict every class alike. Both targets share one assembly, one set of null draws and one
+set of matched draws, and every table carries a ``target`` column (``manifold`` or ``multinomial``).
+
 The ``probe`` stage is the measurement behind that policy, kept as a descriptor: on one day's stored
 assembly (``--rec-date``), every population is decoded at the shipped ridge, at every ridge of
 ``decoder.ridge_grid`` and with the ridge tuned per fold by an inner rotation over the training sessions on
-the same added score (ties to the larger ridge). ``--cohort-table`` names the consolidation table that
-gives each member its category. The stage writes ``ridge_probe_<rec_date>.csv``, one row per population and
-policy, the shipped ridge's row flagged:
+the same added score (ties to the larger ridge) on the torus, and at the shipped ridge and every ridge of
+the grid on the categories (no tuned arm). ``--cohort-table`` names the consolidation table that gives each
+member its category. The stage writes ``ridge_probe_<rec_date>.csv``, one row per population, target and
+policy, the shipped ridge's rows flagged:
 
 .. code-block:: bash
 
@@ -4677,33 +4695,43 @@ policy, the shipped ridge's row flagged:
         --rec-date 20250919
 
 The ``decode`` stage is the analysis itself, one day at a time on the stored assembly at the shipped
-ridge. It scores every population alone (each category, each content-branch subset, and the non-carrier
-categories of ``populations.non_carrier_categories`` as one population), every member of a listed
-category together (``All``), and ``All`` without each category in turn; a category's unique contribution
-is ``All`` minus ``All`` without it. Beside nats per USV every score is read in nats per spike, over the
-population's mean summed window count per USV, since selectivity and firing rate are entangled across the
-categories.
+ridge, on both targets. It scores every population alone (each category, each content-branch subset, and
+the non-carrier categories of ``populations.non_carrier_categories`` as one population), every member of a
+listed category together (``All``), and ``All`` without each category in turn; a category's unique
+contribution is ``All`` minus ``All`` without it. Beside nats per USV every score is read in nats per
+spike, over the population's mean summed window count per USV, since selectivity and firing rate are
+entangled across the categories.
 
-The null is the within-session circular shift of the spike trains with the control's prediction and the
-USV positions held fixed: per draw every member's train is shifted (the lag uniform over the project's
-shift range, ``inference.shuffle_guard_seconds`` from each end), the window counts recounted, the columns
-re-standardised and the full model refitted; ``decoder.null_draws`` draws seeded by ``decoder.seed``, the
-empirical one-sided p. The primary form gives every member of a session the same lag, which keeps the
-population's internal correlations and breaks only its alignment to the USVs; the independent-lag form,
-one lag per member, is reported beside it as the noise-correlation diagnostic. Every population is scored
-under the same draws, so the unique contribution carries a null of its own, the difference of two sets'
-draws.
+The null is the within-session circular shift of the spike trains with the controls' outputs and the USV
+positions and categories held fixed: per draw every member's train is shifted (the lag uniform over the
+project's shift range, ``inference.shuffle_guard_seconds`` from each end), the window counts recounted,
+the columns re-standardised and the full models refitted on both targets; ``decoder.null_draws`` draws
+seeded by ``decoder.seed``, the empirical one-sided p. The primary form gives every member of a session the
+same lag, which keeps the population's internal correlations and breaks only its alignment to the USVs;
+the independent-lag form, one lag per member, is reported beside it as the noise-correlation diagnostic.
+Every population is scored under the same draws, so the unique contribution carries a null of its own,
+the difference of two sets' draws.
 
 The matched curves decode random subsets of each category at sizes from ``matched.min_size`` up by
 ``matched.size_ratio`` to the smallest focal category of the day (the focal categories are
 ``populations.content_branch_categories``), ``matched.draws`` draws per size, as plain draws and as
 rate-matched draws whose members follow the focal members' distribution over ``matched.rate_quantiles``
 quantile bins of mean window count (a pick whose target bin is exhausted takes the nearest bin, and the
-share of such picks is reported); median and quartiles of both readings per size. ``--drop-sessions``
-leaves vocal sessions of the day out before decoding, so a session the ``repertoire`` stage flagged is
-scored with and without; the outputs then carry a ``_without_<sessions>`` tag. The stage writes the day's
-pickle (every score, null distribution and curve, with the provenance), ``population_decode_<rec_date>.csv``
-(one row per population and per unique contribution) and ``matched_curves_<rec_date>.csv``:
+share of such picks is reported); median and quartiles of both readings per size and target, every draw's
+members kept. ``--drop-sessions`` leaves vocal sessions of the day out before decoding, so a session the
+``repertoire`` stage flagged is scored with and without; the outputs then carry a ``_without_<sessions>``
+tag.
+
+The day's pickle keeps what a figure of the day reads without a refit, beside every score: the full null
+draws of every set on both targets; every model's held-out predictions (the torus positions, the class
+log probabilities) and its fitted map per fold (coefficients and intercept, the torus concentration);
+the reduced and no-behaviour outputs of both controls; every matched draw with the rows of its members;
+the kept USVs with their session, time, position, category and both controls' outputs (``events``); every
+member with its category, its content-branch flag, its rate per session, the sessions in which its spread
+sat at the floor, and what it decodes alone on both targets (``members``); the seconds each phase took;
+and the assembly's provenance beside the run's. The stage writes that pickle,
+``population_decode_<rec_date>.csv`` (one row per population, target and kind, alone or unique) and
+``matched_curves_<rec_date>.csv`` (one row per category, size, variant and target):
 
 .. code-block:: bash
 
@@ -4895,7 +4923,7 @@ follow, in the order the file reads.
 .. _np-output-decode-file:
 
 ``decode_file``
-   The ``decode`` stage's pickle for one day: every population's scores and null draws, the unique contributions, the matched curves and the provenance.
+   The ``decode`` stage's pickle for one day: every population's scores, held-out predictions, fitted maps and null draws on both targets, the unique contributions, the matched curves with their draws, the USVs, the members and the provenance.
 
    :Options: a file name carrying ``{rec_date}``
    :Default: ``'population_decode_{rec_date}.pkl'``
@@ -4904,7 +4932,7 @@ follow, in the order the file reads.
 .. _np-output-decode-table:
 
 ``decode_table``
-   The ``decode`` stage's table for one day, one row per population and per unique contribution.
+   The ``decode`` stage's table for one day, one row per population, target and kind (alone, or a category's unique contribution).
 
    :Options: a file name carrying ``{rec_date}``
    :Default: ``'population_decode_{rec_date}.csv'``
@@ -4912,7 +4940,7 @@ follow, in the order the file reads.
 .. _np-output-matched-table:
 
 ``matched_table``
-   The ``decode`` stage's matched-curve table for one day, one row per category, size and draw variant.
+   The ``decode`` stage's matched-curve table for one day, one row per category, size, draw variant and target.
 
    :Options: a file name carrying ``{rec_date}``
    :Default: ``'matched_curves_{rec_date}.csv'``
@@ -5191,7 +5219,9 @@ follow, in the order the file reads.
         "l2_reg": 1.0,
         "ridge_grid": [0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0],
         "null_draws": 1000,
-        "seed": 0
+        "seed": 0,
+        "multinomial_max_iter": 500,
+        "multinomial_gradient_tolerance": 1e-6
     }
 
 .. list-table::
@@ -5214,15 +5244,21 @@ follow, in the order the file reads.
    * - :ref:`seed <np-decoder-seed>`
      - ``0``
      - integer
+   * - :ref:`multinomial_max_iter <np-decoder-multinomial-max-iter>`
+     - ``500``
+     - positive integer
+   * - :ref:`multinomial_gradient_tolerance <np-decoder-multinomial-gradient-tolerance>`
+     - ``1e-6``
+     - positive number
 
 .. _np-decoder-l2-reg:
 
 ``l2_reg``
-   The ridge on the z-scored member columns, the same for every population; the control's four columns keep ``nested_vocal_decoding.l2_reg``.
+   The ridge on the z-scored member columns, the same for every population and both targets; the controls' columns keep ``nested_vocal_decoding.l2_reg``.
 
    :Options: a positive number
    :Default: ``1.0``
-   :Notes: the value every population score is reported at. Set from the one-day probe on two days: within 0.004 nats of every carrier's best grid value on both, while a ridge of a tenth or less lets a population of over a hundred units without content score below the control on a three-session day. The probe always decodes at this value too, whether or not the grid holds it.
+   :Notes: the value every population score is reported at. Set from the one-day torus probe on two days: within 0.004 nats of every carrier's best grid value on both, while a ridge of a tenth or less lets a population of over a hundred units without content score below the control on a three-session day. The probe always decodes at this value too, whether or not the grid holds it. On the categories the same value applies to the multinomial fit's per-observation objective, and the probe's categorical grid curve is its descriptor there.
 
 .. _np-decoder-ridge-grid:
 
@@ -5236,11 +5272,11 @@ follow, in the order the file reads.
 .. _np-decoder-null-draws:
 
 ``null_draws``
-   Draws of the circular-shift null per population and lag scheme in the ``decode`` stage.
+   Draws of the circular-shift null per population and lag scheme in the ``decode`` stage, shared by both targets.
 
    :Options: a non-negative integer
    :Default: ``1000``
-   :Notes: the empirical p floors at ``1 / (null_draws + 1)``; the per-unit tests use the same count (``inference.n_shuffles``). Every draw refits every population's full model, closed form, so the stage stays within minutes per day.
+   :Notes: the empirical p floors at ``1 / (null_draws + 1)``; the per-unit tests use the same count (``inference.n_shuffles``). Every draw refits every population's full model on both targets: the torus fit is closed form, the multinomial fit takes tens of milliseconds even at a few hundred columns, so the stage stays within the hour per day.
 
 .. _np-decoder-seed:
 
@@ -5249,6 +5285,24 @@ follow, in the order the file reads.
 
    :Options: an integer
    :Default: ``0``
+
+.. _np-decoder-multinomial-max-iter:
+
+``multinomial_max_iter``
+   The iteration cap of the L-BFGS fit of the categorical twin's multinomial model.
+
+   :Options: a positive integer
+   :Default: ``500``
+   :Notes: a fit that reaches the cap before the gradient tolerance is recorded as not converged in its fold's record and still scored; on the synthetic and the measured sizes the fits converge in a few dozen iterations.
+
+.. _np-decoder-multinomial-gradient-tolerance:
+
+``multinomial_gradient_tolerance``
+   The fit stops when no entry of the objective's gradient exceeds this value.
+
+   :Options: a positive number
+   :Default: ``1e-6``
+   :Notes: on the per-observation objective (a weighted mean over USVs plus the ridge) this tolerance leaves held-out log-scores within about ``1e-7`` nats of a fit run to machine precision, at a fifth of its cost.
 
 **matched** — the matched-size and rate-matched curves of the ``decode`` stage.
 

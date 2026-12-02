@@ -436,7 +436,8 @@ def run_probe(output_directory: str, settings: dict, population_settings: dict, 
     Description
     -----------
     The one-day ridge probe on a stored assembly: every population of the day at the shipped ridge, at
-    every ridge of the grid and with the ridge tuned per fold, written as one table.
+    every ridge of the grid and with the ridge tuned per fold on the torus, and at the shipped ridge and
+    every ridge of the grid on the categories, written as one table.
 
     Parameters
     ----------
@@ -477,9 +478,14 @@ def run_probe(output_directory: str, settings: dict, population_settings: dict, 
         curve = " ".join(f"{l2_reg:g}:{scores['added']:+.4f}" + ("*" if l2_reg == entry["l2_reg"] else "")
                          for l2_reg, scores in entry["fixed"].items())
         tuned = entry["tuned"]
-        message_output(f"  {name} ({entry['n_units']} units): added by ridge {curve} (* shipped) | tuned "
+        message_output(f"  {name} ({entry['n_units']} units): torus added by ridge {curve} (* shipped) | tuned "
                        f"{tuned['added']:+.4f} (ridges {tuned['ridges']}) | control over none "
                        f"{tuned['behaviour_over_no_behaviour']:+.4f}")
+        categories = " ".join(f"{l2_reg:g}:{scores['added']:+.4f}" + ("*" if l2_reg == entry["l2_reg"] else "")
+                              for l2_reg, scores in entry["multinomial"].items())
+        first = next(iter(entry["multinomial"].values()))
+        message_output(f"    categories added by ridge {categories} | control over none "
+                       f"{first['behaviour_over_no_behaviour']:+.4f}")
     rows = probe_rows(rec_date, probe)
     table_path = pathlib.Path(output_directory) / output["ridge_probe_table"].format(rec_date=rec_date)
     pls.DataFrame(rows).write_csv(table_path)
@@ -493,9 +499,11 @@ def run_decode(output_directory: str, settings: dict, population_settings: dict,
     """
     Description
     -----------
-    One day's population content decoding on its stored assembly at the shipped ridge: every population
-    alone with its common-lag shift null and the independent-lag diagnostic, each category's unique
-    contribution, and the matched-size and rate-matched curves; written as one pickle and two tables.
+    One day's population content decoding on its stored assembly at the shipped ridge, on both targets:
+    every population alone with its common-lag shift null and the independent-lag diagnostic, each
+    category's unique contribution, the matched-size and rate-matched curves, and what a figure of the day
+    reads (the USVs, the members, every model's held-out predictions and fitted maps); written as one
+    pickle and two tables.
 
     With ``dropped_sessions`` the day is decoded without those sessions, so a session the ``repertoire``
     stage flagged can be scored with and without; the outputs then carry a ``_without_<sessions>`` tag.
@@ -547,8 +555,8 @@ def run_decode(output_directory: str, settings: dict, population_settings: dict,
     decode = decode_populations(assembly, spike_times, members, settings, population_settings, message_output)
     decode["rec_date"] = rec_date
     decode["dropped_sessions"] = dropped
-    decode["session_ids"] = list(assembly["events"]["session_ids"])
     decode["unit_uids"] = list(assembly["unit_uids"])
+    decode["assembly_provenance"] = assembly["provenance"]
     decode["provenance"] = population_provenance(settings, population_settings, excluded_recording_days)
     file_path = pathlib.Path(output_directory) / output["decode_file"].format(rec_date=tag)
     with atomic_output_path(file_path) as temporary, pathlib.Path(temporary).open("wb") as handle:

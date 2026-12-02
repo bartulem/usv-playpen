@@ -54,7 +54,9 @@
     "l2_reg": 1.0,
     "ridge_grid": [0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0],
     "null_draws": 1000,
-    "seed": 0
+    "seed": 0,
+    "multinomial_max_iter": 500,
+    "multinomial_gradient_tolerance": 1e-6
   },
   "matched": {
     "min_size": 2,

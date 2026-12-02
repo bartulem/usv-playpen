@@ -28,6 +28,14 @@ the fixed-ridge scores (a population of units tuned to torus position adds over 
 of untuned units adds nothing of the kind); the per-fold ridge tuning (ridges from the grid, the inner curve
 per fold, the two-session day's block rotation); the probe and its rows; and the ``probe`` stage end to end
 on a stored assembly, with its refusals and its command line.
+The categorical twin: the ridge multinomial fit (its gradient against finite differences, its refusals, equal
+classes from intercepts alone under balanced weights, a planted column read), the class-balanced log-score,
+balanced accuracy and confusion counts (unlabelled USVs skipped), and the category scores on the synthetic
+day (tuned members decode the quadrant above the control, untuned ones do not, an informative control raises
+the reduced model, unlabelled USVs leave the categorical fit while the torus keeps them). The save roster:
+the event table and the member table a day's file carries, with each member's alone scores on both targets.
+The decode stage carries both targets through the nulls, the unique contributions, the matched curves and
+the tables.
 """
 
 from __future__ import annotations
@@ -51,6 +59,7 @@ from tests.neural_modeling.test_neural_design_assembly import (
     _write_behaviour,
     _write_session,
 )
+from usv_playpen.modeling.manifold_metric import inverse_region_frequency_weights
 from usv_playpen.modeling.modeling_metadata import compute_settings_sha256
 from usv_playpen.neural_modeling import (
     main_neural_population_dispatcher as driver,
@@ -72,23 +81,36 @@ from usv_playpen.neural_modeling.neural_nested_decoding import (
 )
 from usv_playpen.neural_modeling.neural_population_decoding import (
     ablation_sets,
+    added_category_over_reduced,
     assemble_day,
     assemble_day_kinematics,
     assemble_day_vocalizations,
+    balanced_accuracy,
     between_day_divergence,
     category_frequencies,
+    category_scores,
     check_assembly_against_unit,
+    class_codes,
+    confusion_counts,
+    day_baselines,
     day_control_outputs,
     day_spike_counts,
     day_vocal_sessions,
     decode_populations,
     decode_rows,
     drop_sessions,
+    event_log_score,
+    event_table,
+    fit_multinomial,
     jensen_shannon_divergence,
+    macro_log_score,
     masked_fraction,
     matched_curves,
     matched_rows,
     matched_sizes,
+    member_table,
+    multinomial_log_probabilities,
+    multinomial_objective,
     null_summary,
     occupancy_density,
     population_design,
@@ -128,7 +150,8 @@ POPULATION = {
                                                "Transformer OR": "transformation_branches",
                                                "Buffer USV": "subclasses"},
                     "content_branch_token": "content", "non_carrier_categories": ["Buffer POSE", "None"]},
-    "decoder": {"l2_reg": 1.0, "ridge_grid": [0.01, 1.0, 100.0], "null_draws": 8, "seed": 0},
+    "decoder": {"l2_reg": 1.0, "ridge_grid": [0.01, 1.0, 100.0], "null_draws": 8, "seed": 0,
+                "multinomial_max_iter": 500, "multinomial_gradient_tolerance": 1e-6},
     "matched": {"min_size": 2, "size_ratio": 2.0, "draws": 3, "rate_quantiles": 3, "seed": 0},
 }
 SYNTHETIC_DURATION = 100.0
@@ -1343,6 +1366,10 @@ class TestPopulationDesign:
         np.testing.assert_array_equal(design["positions"], assembly["events"]["positions"])
         np.testing.assert_array_equal(design["region_labels"], assembly["events"]["category_labels"])
         assert design["unit_rows"].tolist() == [0, 1, 7]
+        assert design["log_evidence"].shape == (n, 4)
+        assert design["classes"] == [1.0, 2.0, 3.0, 4.0]
+        np.testing.assert_array_equal(design["class_codes"], assembly["events"]["category_labels"].astype(int) - 1)
+        assert design["session_ids"] == assembly["events"]["session_ids"]
         empty = population_design(assembly, np.array([], dtype=np.int64), 0.05)
         assert empty["neural"].shape == (n, 0)
         # a member silent in a session gets a constant column there, through the floor
@@ -1372,6 +1399,12 @@ class TestPopulationScores:
         assert len(tuned["per_fold"]) == 3
         assert tuned["min_leave_one_fold_out"] > 0.0
         assert tuned["reduced"] == pytest.approx(null["reduced"])
+        assert tuned["predicted"].shape == (450, 2)
+        assert len(tuned["coefficients"]) == 3
+        assert tuned["coefficients"][0]["coefficients"].shape == (10, 4)
+        assert tuned["coefficients"][0]["intercept"].shape == (4,)
+        assert [fold["held_out_session"] for fold in tuned["per_fold"]] == assembly["events"]["session_ids"]
+        assert tuned["kappa"] > null["kappa"]
         # the ridge acts on the member columns only, so the behaviour baseline is one per day
         heavy = population_scores(tuned_design, nested, 100.0)
         assert heavy["reduced"] == pytest.approx(tuned["reduced"])
@@ -1408,6 +1441,198 @@ class TestPopulationScores:
             tuned_population_scores(design, nested, [], 5)
 
 
+class TestMultinomial:
+    """The ridge multinomial fit behind the categorical twin."""
+
+    def test_the_gradient_matches_finite_differences_and_bad_input_is_refused(self):
+        """The analytic gradient agrees with central differences; the fit checks its shapes and signs."""
+        rng = np.random.default_rng(21)
+        matrix = np.hstack([np.ones((40, 1)), rng.standard_normal((40, 3))])
+        codes = rng.integers(0, 4, 40)
+        weights = rng.uniform(0.5, 1.5, 40)
+        penalties = np.array([0.01, 1.0, 1.0, 0.5])
+        flat = 0.3 * rng.standard_normal(16)
+        value, gradient = multinomial_objective(flat, matrix, codes, weights, penalties, 4)
+        numeric = np.empty_like(flat)
+        for index in range(flat.size):
+            step = np.zeros_like(flat)
+            step[index] = 1e-6
+            numeric[index] = (multinomial_objective(flat + step, matrix, codes, weights, penalties, 4)[0]
+                              - multinomial_objective(flat - step, matrix, codes, weights, penalties, 4)[0]) / 2e-6
+        np.testing.assert_allclose(gradient, numeric, atol=1e-6)
+        assert value > 0.0
+        start = np.zeros((4, 4))
+        fit = fit_multinomial(matrix, codes, weights, penalties, 4, start, 500, 1e-8)
+        assert fit["converged"]
+        assert np.abs(multinomial_objective(fit["coefficients"].ravel(), matrix, codes, weights, penalties, 4)[1]).max() < 1e-7
+        probabilities = np.exp(multinomial_log_probabilities(matrix, fit["coefficients"]))
+        np.testing.assert_allclose(probabilities.sum(axis=1), 1.0)
+        with pytest.raises(ValueError, match=r"one class in 0\.\.3"):
+            fit_multinomial(matrix, codes - 1, weights, penalties, 4, start, 500, 1e-8)
+        with pytest.raises(ValueError, match="one positive value per row"):
+            fit_multinomial(matrix, codes, -weights, penalties, 4, start, 500, 1e-8)
+        with pytest.raises(ValueError, match="one non-negative value per column"):
+            fit_multinomial(matrix, codes, weights, penalties[:3], 4, start, 500, 1e-8)
+        with pytest.raises(ValueError, match="the start must be"):
+            fit_multinomial(matrix, codes, weights, penalties, 4, np.zeros((3, 4)), 500, 1e-8)
+        with pytest.raises(ValueError, match="rows"):
+            fit_multinomial(matrix[:0], codes[:0], weights[:0], penalties, 4, start, 500, 1e-8)
+
+    def test_intercepts_alone_under_balanced_weights_give_equal_classes_and_a_planted_column_is_read(self):
+        """With inverse-frequency weights the intercept-only fit predicts every class alike; a column that
+        separates one class gets a coefficient favouring that class; the class codes follow the control's
+        class order and leave unknown labels at -1."""
+        rng = np.random.default_rng(22)
+        codes = np.repeat(np.arange(4), [10, 20, 30, 40])
+        weights = inverse_region_frequency_weights(codes.astype(np.float64) + 1.0)
+        matrix = np.ones((100, 1))
+        fit = fit_multinomial(matrix, codes, weights, np.array([0.01]), 4, np.zeros((1, 4)), 500, 1e-8)
+        probabilities = np.exp(multinomial_log_probabilities(matrix, fit["coefficients"]))
+        np.testing.assert_allclose(probabilities, 0.25, atol=1e-4)
+        column = (codes == 2).astype(np.float64) + 0.1 * rng.standard_normal(100)
+        planted = fit_multinomial(np.hstack([matrix, column[:, None]]), codes, weights, np.array([0.01, 0.1]), 4,
+                                  np.zeros((2, 4)), 500, 1e-8)
+        assert planted["coefficients"][1].argmax() == 2
+        assert class_codes(np.array([3.0, 1.0, np.nan, 7.0, 2.0]), [1.0, 2.0, 3.0, 4.0]).tolist() == [2, 0, -1, -1, 1]
+
+    def test_the_class_balanced_scores_read_the_true_class_and_skip_what_is_unlabelled(self):
+        """Macro log-score averages classes with equal weight above the minimum, the event-weighted one does
+        not; balanced accuracy and the confusion counts follow the most probable class; -1 rows are skipped."""
+        log_probabilities = np.log(np.array([[0.7, 0.1, 0.1, 0.1], [0.1, 0.7, 0.1, 0.1], [0.1, 0.1, 0.7, 0.1],
+                                             [0.1, 0.1, 0.7, 0.1], [0.25, 0.25, 0.25, 0.25], [0.7, 0.1, 0.1, 0.1]]))
+        codes = np.array([0, 1, 2, 3, 3, -1])
+        expected = np.mean([np.log(0.7), np.log(0.7), np.log(0.7), np.mean([np.log(0.1), np.log(0.25)])])
+        assert macro_log_score(log_probabilities, codes, 1) == pytest.approx(expected)
+        assert macro_log_score(log_probabilities, codes, 2) == pytest.approx(np.mean([np.log(0.1), np.log(0.25)]))
+        assert np.isnan(macro_log_score(log_probabilities, codes, 3))
+        assert event_log_score(log_probabilities, codes) == pytest.approx(
+            np.mean([np.log(0.7)] * 3 + [np.log(0.1), np.log(0.25)]))
+        assert balanced_accuracy(log_probabilities, codes) == pytest.approx(0.75)
+        counts = confusion_counts(log_probabilities, codes, 4)
+        assert counts.sum() == 5
+        assert counts[2, 2] == 1
+        assert counts[3, 2] == 1
+        assert counts[3, 0] == 1
+        assert np.isnan(balanced_accuracy(log_probabilities, np.full(6, -1)))
+
+
+class TestCategoryScores:
+    """The categorical twin on the synthetic day."""
+
+    def test_tuned_units_decode_the_category_and_untuned_units_do_not(self):
+        """Members tuned to torus position raise the class-balanced log-score of the quadrant above the
+        control's, with a balanced accuracy above chance; untuned members add nothing of the kind; the
+        reduced fit is one per day; a heavier ridge lowers the added score; the per-fold records carry the
+        session and the fit's convergence."""
+        assembly = _synthetic_assembly(np.random.default_rng(23))
+        settings = _settings()
+        nested = nested_settings(settings)
+        decoder = POPULATION["decoder"]
+        tuned_design = population_design(assembly, np.arange(6), nested["sigma_floor"])
+        null_design = population_design(assembly, np.arange(6, 12), nested["sigma_floor"])
+        baselines = day_baselines(tuned_design, nested, decoder)
+        tuned = category_scores(tuned_design, nested, decoder, 1.0, baselines["multinomial"]["reduced"],
+                                baselines["multinomial"]["no_behaviour"])
+        null = category_scores(null_design, nested, decoder, 1.0, baselines["multinomial"]["reduced"],
+                               baselines["multinomial"]["no_behaviour"])
+        assert tuned["added"] > 0.1
+        assert tuned["balanced_accuracy"]["full"] > 0.4
+        assert abs(null["added"]) < 0.05
+        assert abs(null["balanced_accuracy"]["full"] - 0.25) < 0.1
+        assert tuned["reduced"] == pytest.approx(null["reduced"])
+        # the synthetic control's evidence is flat, so it adds nothing over the intercepts
+        assert abs(tuned["behaviour_over_no_behaviour"]) < 0.02
+        # intercepts alone under weights balanced over the whole day: near, not exactly, equal classes per fold
+        assert tuned["no_behaviour"] == pytest.approx(-np.log(4.0), abs=0.02)
+        assert tuned["confusion"]["full"].sum() == 450
+        assert np.trace(tuned["confusion"]["full"]) > np.trace(null["confusion"]["full"])
+        assert tuned["n_events"] == 450
+        assert tuned["classes_scored"] == [0, 1, 2, 3]
+        assert tuned["log_probabilities"].shape == (450, 4)
+        assert len(tuned["per_fold"]) == 3
+        assert [fold["held_out_session"] for fold in tuned["per_fold"]] == assembly["events"]["session_ids"]
+        assert all(fold["converged"] for fold in tuned["per_fold"])
+        assert tuned["min_leave_one_fold_out"] > 0.0
+        heavy = category_scores(tuned_design, nested, decoder, 1000.0, baselines["multinomial"]["reduced"],
+                                baselines["multinomial"]["no_behaviour"])
+        assert heavy["added"] < tuned["added"]
+        assert heavy["reduced"] == pytest.approx(tuned["reduced"])
+        assert added_category_over_reduced(tuned_design, tuned_design["neural"], nested, decoder, 1.0,
+                                           baselines["multinomial"]["reduced"]) == pytest.approx(tuned["added"])
+        with pytest.raises(ValueError, match="ridges must be positive"):
+            category_scores(tuned_design, nested, decoder, 0.0)
+
+    def test_an_informative_control_raises_the_reduced_model_and_unlabelled_usvs_are_left_out(self):
+        """Log evidence that points at the true class makes the control beat the intercepts; USVs without a
+        class neither train nor score the categorical model while the torus side keeps them."""
+        rng = np.random.default_rng(24)
+        assembly = _synthetic_assembly(rng)
+        codes = (assembly["events"]["category_labels"] - 1).astype(int)
+        evidence = 1.5 * np.eye(4)[codes] + 0.5 * rng.standard_normal((450, 4))
+        assembly["control"]["multinomial"]["log_evidence"] = evidence - np.log(np.exp(evidence).sum(axis=1))[:, None]
+        assembly["events"]["category_labels"] = assembly["events"]["category_labels"].copy()
+        assembly["events"]["category_labels"][:20] = np.nan
+        settings = _settings()
+        nested = nested_settings(settings)
+        decoder = POPULATION["decoder"]
+        design = population_design(assembly, np.arange(6), nested["sigma_floor"])
+        assert (design["class_codes"] == -1).sum() == 20
+        baselines = day_baselines(design, nested, decoder)
+        assert baselines["multinomial"]["behaviour_over_no_behaviour"] > 0.2
+        assert baselines["multinomial"]["reduced"]["balanced_accuracy"] > 0.5
+        assert np.isnan(baselines["multinomial"]["reduced"]["log_probabilities"][:20]).all()
+        scores = category_scores(design, nested, decoder, 1.0, baselines["multinomial"]["reduced"],
+                                 baselines["multinomial"]["no_behaviour"])
+        assert scores["n_events"] == 430
+        assert scores["confusion"]["full"].sum() == 430
+        assert scores["added"] > 0.0
+        torus = population_scores(design, nested, 1.0, baselines["manifold"]["reduced_predicted"])
+        assert torus["predicted"].shape == (450, 2)
+        assert np.isfinite(torus["predicted"]).all()
+        assert np.isfinite(baselines["manifold"]["reduced_kappa"])
+        assert baselines["manifold"]["reduced_kappa"] > 0.0
+
+
+class TestSaveRoster:
+    """What a day's file keeps for the figures."""
+
+    def test_the_event_table_and_the_member_table_mirror_the_assembly(self):
+        """Every kept USV with its session, position, category code and both controls' outputs; every member
+        with its category, rate per session, floored sessions and what it decodes alone on both targets."""
+        assembly = _synthetic_assembly(np.random.default_rng(25))
+        assembly["counts"][7, assembly["events"]["session_index"] == 1] = 0.0
+        settings = _settings()
+        nested = nested_settings(settings)
+        decoder = POPULATION["decoder"]
+        events = event_table(assembly)
+        assert events["kept"].shape == (450,)
+        assert events["session_id"].tolist()[:2] == [assembly["events"]["session_ids"][0]] * 2
+        assert events["classes"] == [1.0, 2.0, 3.0, 4.0]
+        np.testing.assert_array_equal(events["class_codes"], assembly["events"]["category_labels"].astype(int) - 1)
+        assert events["control_predicted_positions"].shape == (450, 2)
+        assert events["control_log_evidence"].shape == (450, 4)
+        assert events["window"] == assembly["window"]
+        assert events["n_lags"] == 40
+        members = population_members(_synthetic_table(assembly), assembly, POPULATION)
+        baselines = day_baselines(population_design(assembly, np.arange(12), nested["sigma_floor"]), nested, decoder)
+        records = member_table(assembly, members, nested, decoder, baselines)
+        assert [record["unit_uid"] for record in records] == assembly["unit_uids"]
+        assert [record["category"] for record in records] == ["Transformer OR"] * 6 + ["None"] * 5 + ["Buffer USV"]
+        assert [record["content_branch"] for record in records] == [True] * 4 + [False] * 7 + [True]
+        assert records[7]["floored_sessions"] == [assembly["events"]["session_ids"][1]]
+        assert records[0]["floored_sessions"] == []
+        assert len(records[0]["mean_count_per_session"]) == 3
+        assert records[0]["spikes_per_usv"] == pytest.approx(assembly["counts"][0].mean())
+        assert records[0]["spikes_per_session"] == [300, 300, 300]
+        alone = records[0]["alone"]
+        assert set(alone) == {"manifold", "multinomial"}
+        assert alone["manifold"]["l2_reg"] > alone["manifold"]["nested_l2_reg"] - 0.05
+        assert np.isfinite(alone["multinomial"]["l2_reg"])
+        tuned_alone = np.mean([record["alone"]["manifold"]["l2_reg"] for record in records[:6]])
+        null_alone = np.mean([record["alone"]["manifold"]["l2_reg"] for record in records[6:]])
+        assert tuned_alone > null_alone
+
+
 class TestRidgeProbe:
     """The one-day probe and its rows."""
 
@@ -1423,22 +1648,31 @@ class TestRidgeProbe:
                      if value["n_units"]}
         assert max(baselines.values()) == pytest.approx(min(baselines.values()))
         assert set(entry["fixed"]) == {0.01, 1.0, 100.0}
+        assert set(entry["multinomial"]) == {0.01, 1.0, 100.0}
         assert entry["l2_reg"] == 1.0
         assert entry["tuned"]["n_units"] == 4
+        assert entry["multinomial"][1.0]["n_units"] == 4
+        assert entry["multinomial"][1.0]["added"] > entry["multinomial"][100.0]["added"]
         rows = probe_rows("20250101", probe)
         frame = pls.DataFrame(rows)
-        assert frame.filter(pls.col("population") == "Transformer AND")["policy"].to_list() == ["none"]
-        or_rows = frame.filter(pls.col("population") == "Transformer OR")
+        assert frame.filter(pls.col("population") == "Transformer AND")["policy"].to_list() == ["none", "none"]
+        or_rows = frame.filter((pls.col("population") == "Transformer OR") & (pls.col("target") == "manifold"))
         assert or_rows["policy"].to_list() == ["0.01", "1", "100", "tuned"]
         assert or_rows["shipped"].to_list() == [False, True, False, False]
         assert or_rows.filter(pls.col("policy") == "tuned")["ridges"].to_list()[0].count("|") == 2
-        assert set(frame.columns) >= {"rec_date", "population", "n_units", "policy", "shipped", "added", "reduced",
-                                      "full", "no_behaviour", "min_leave_one_fold_out", "n_folds", "n_events"}
+        category_rows = frame.filter((pls.col("population") == "Transformer OR") & (pls.col("target") == "multinomial"))
+        assert category_rows["policy"].to_list() == ["0.01", "1", "100"]
+        assert category_rows["shipped"].to_list() == [False, True, False]
+        assert np.isfinite(category_rows["balanced_accuracy"].to_numpy()).all()
+        assert np.isnan(or_rows["balanced_accuracy"].to_numpy()).all()
+        assert set(frame.columns) >= {"rec_date", "population", "n_units", "target", "policy", "shipped", "added",
+                                      "reduced", "full", "no_behaviour", "min_leave_one_fold_out", "balanced_accuracy",
+                                      "n_folds", "n_events"}
 
     def test_a_shipped_ridge_outside_the_grid_is_decoded_too(self):
         """The policy value is always among the fixed ridges, and its row alone is flagged."""
         population = copy.deepcopy(POPULATION)
-        population["decoder"] = {"l2_reg": 0.5, "ridge_grid": [0.01, 100.0]}
+        population["decoder"] = dict(POPULATION["decoder"], l2_reg=0.5, ridge_grid=[0.01, 100.0])
         assembly = _synthetic_assembly(np.random.default_rng(5))
         members = population_members(_synthetic_table(assembly), assembly, population)
         probe = ridge_probe(assembly, {"Transformer OR": members["Transformer OR"]}, _settings(), population)
@@ -1446,7 +1680,8 @@ class TestRidgeProbe:
         assert list(entry["fixed"]) == [0.01, 0.5, 100.0]
         assert entry["fixed"][0.5]["l2_reg"] == 0.5
         frame = pls.DataFrame(probe_rows("20250101", probe))
-        assert frame.filter(pls.col("shipped"))["policy"].to_list() == ["0.5"]
+        assert frame.filter(pls.col("shipped"))["policy"].to_list() == ["0.5", "0.5"]
+        assert frame.filter(pls.col("shipped"))["target"].to_list() == ["manifold", "multinomial"]
 
 
 class TestRunProbe:
@@ -1489,9 +1724,10 @@ class TestRunProbe:
         path = driver.run_probe(str(output), settings, POPULATION, str(table_path), "20250101", message_output=lines.append)
         assert path == output / "ridge_probe_20250101.csv"
         frame = pls.read_csv(path)
-        assert frame.filter(pls.col("population") == "Transformer OR (content)").height == 4
+        assert frame.filter(pls.col("population") == "Transformer OR (content)").height == 7
         assert frame.filter((pls.col("population") == "Transformer OR") & (pls.col("policy") == "tuned"))["added"][0] > 0.05
-        assert any(line.startswith("  Transformer OR (6 units): added by ridge") for line in lines)
+        assert any(line.startswith("  Transformer OR (6 units): torus added by ridge") for line in lines)
+        assert any(line.startswith("    categories added by ridge") for line in lines)
         with pytest.raises(FileNotFoundError, match="run the assemble stage first"):
             driver.run_probe(str(output), settings, POPULATION, str(table_path), "20250202", message_output=lambda _l: None)
 
@@ -1581,26 +1817,35 @@ class TestShiftNull:
         trains = _synthetic_spike_times(assembly, rng)
         nested = nested_settings(_settings())
         sets = {"tuned": np.arange(6), "null": np.arange(6, 12)}
+        decoder = POPULATION["decoder"]
         reference = population_design(assembly, np.arange(12), nested["sigma_floor"])
-        reduced_predicted = reduced_predictions(reference, nested, 1)
-        reduced_score = pooled_macro_score(reduced_predicted, reference["positions"], reference["region_labels"], nested)
-        nulls = shift_null_draws(assembly, trains, sets, nested, 1.0, reduced_score, 20, 20.0, 0, common_lag=True)
+        baselines = day_baselines(reference, nested, decoder)
+        assert baselines["manifold"]["reduced"] == pytest.approx(pooled_macro_score(
+            reduced_predictions(reference, nested, 1), reference["positions"], reference["region_labels"], nested))
+        nulls = shift_null_draws(assembly, trains, sets, nested, decoder, baselines, 20, 20.0, 0, common_lag=True)
         assert set(nulls) == {"tuned", "null"}
-        assert all(value.shape == (20,) and np.all(np.isfinite(value)) for value in nulls.values())
+        assert all(set(value) == {"manifold", "multinomial"} for value in nulls.values())
+        assert all(draws.shape == (20,) and np.all(np.isfinite(draws))
+                   for value in nulls.values() for draws in value.values())
         observed = {name: population_scores(population_design(assembly, rows, nested["sigma_floor"]), nested, 1.0,
-                                            reduced_predicted)["added"] for name, rows in sets.items()}
-        tuned = null_summary(observed["tuned"], nulls["tuned"])
+                                            baselines["manifold"]["reduced_predicted"])["added"]
+                    for name, rows in sets.items()}
+        tuned = null_summary(observed["tuned"], nulls["tuned"]["manifold"])
         assert tuned["at_floor"]
         assert tuned["p"] == pytest.approx(1.0 / 21.0)
         assert tuned["z"] > 3.0
         assert tuned["n_draws"] == 20
-        untuned = null_summary(observed["null"], nulls["null"])
+        untuned = null_summary(observed["null"], nulls["null"]["manifold"])
         assert abs(untuned["z"]) < 4.0
-        again = shift_null_draws(assembly, trains, sets, nested, 1.0, reduced_score, 20, 20.0, 0, common_lag=True)
-        np.testing.assert_array_equal(again["tuned"], nulls["tuned"])
-        independent = shift_null_draws(assembly, trains, sets, nested, 1.0, reduced_score, 20, 20.0, 0,
+        categorical = category_scores(population_design(assembly, np.arange(6), nested["sigma_floor"]), nested, decoder,
+                                      1.0, baselines["multinomial"]["reduced"], baselines["multinomial"]["no_behaviour"])
+        assert null_summary(categorical["added"], nulls["tuned"]["multinomial"])["at_floor"]
+        again = shift_null_draws(assembly, trains, sets, nested, decoder, baselines, 20, 20.0, 0, common_lag=True)
+        np.testing.assert_array_equal(again["tuned"]["manifold"], nulls["tuned"]["manifold"])
+        np.testing.assert_array_equal(again["tuned"]["multinomial"], nulls["tuned"]["multinomial"])
+        independent = shift_null_draws(assembly, trains, sets, nested, decoder, baselines, 20, 20.0, 0,
                                        common_lag=False)
-        assert not np.array_equal(independent["tuned"], nulls["tuned"])
+        assert not np.array_equal(independent["tuned"]["manifold"], nulls["tuned"]["manifold"])
         empty = null_summary(0.1, np.array([np.nan]))
         assert np.isnan(empty["p"])
         assert empty["n_draws"] == 0
@@ -1674,10 +1919,10 @@ class TestMatchedCurves:
         population = copy.deepcopy(POPULATION)
         population["populations"]["content_branch_categories"] = ["Transformer OR"]
         nested = nested_settings(_settings())
+        decoder = POPULATION["decoder"]
         reference = population_design(assembly, np.arange(12), nested["sigma_floor"])
-        reduced_score = pooled_macro_score(reduced_predictions(reference, nested, 1), reference["positions"],
-                                           reference["region_labels"], nested)
-        matched = matched_curves(assembly, members, population, nested, 1.0, reduced_score, np.random.default_rng(0))
+        baselines = day_baselines(reference, nested, decoder)
+        matched = matched_curves(assembly, members, population, nested, decoder, baselines, np.random.default_rng(0))
         assert matched["sizes"] == [2, 4, 6]
         assert matched["n_draws"] == 3
         assert matched["reference_bins"].shape == (6,)
@@ -1687,21 +1932,26 @@ class TestMatchedCurves:
         assert matched["curves"]["Transformer AND"] == {}
         for variant in ("plain", "rate_matched"):
             entry = matched["curves"]["Transformer OR"][4][variant]
-            assert entry["added"].shape == (3,)
-            assert np.all(np.isfinite(entry["added"]))
+            assert entry["members"].shape == (3, 4)
+            assert all(set(draw.tolist()) <= set(range(6)) and len(set(draw.tolist())) == 4 for draw in entry["members"])
             assert np.all(entry["spikes_per_usv"] > 0.0)
-            np.testing.assert_allclose(entry["nats_per_spike"], entry["added"] / entry["spikes_per_usv"])
+            for target in ("manifold", "multinomial"):
+                assert entry[target]["added"].shape == (3,)
+                assert np.all(np.isfinite(entry[target]["added"]))
+                np.testing.assert_allclose(entry[target]["nats_per_spike"], entry[target]["added"] / entry["spikes_per_usv"])
         assert matched["curves"]["Transformer OR"][4]["plain"]["fallback_share"] == 0.0
         assert 0.0 <= matched["curves"]["Transformer OR"][4]["rate_matched"]["fallback_share"] <= 1.0
-        assert (np.median(matched["curves"]["Transformer OR"][4]["plain"]["added"])
-                > np.median(matched["curves"]["None"][4]["plain"]["added"]))
+        for target in ("manifold", "multinomial"):
+            assert (np.median(matched["curves"]["Transformer OR"][4]["plain"][target]["added"])
+                    > np.median(matched["curves"]["None"][4]["plain"][target]["added"]))
         rows = matched_rows("20250101", matched)
         frame = pls.DataFrame(rows)
-        assert frame.height == 2 * (3 + 2)
+        assert frame.height == 2 * 2 * (3 + 2)
         assert set(frame["variant"].to_list()) == {"plain", "rate_matched"}
-        assert set(frame.columns) >= {"rec_date", "population", "n_units", "variant", "n_draws", "added_median",
-                                      "added_q25", "added_q75", "nats_per_spike_median", "spikes_per_usv_mean",
-                                      "fallback_share"}
+        assert set(frame["target"].to_list()) == {"manifold", "multinomial"}
+        assert set(frame.columns) >= {"rec_date", "population", "n_units", "variant", "target", "n_draws",
+                                      "added_median", "added_q25", "added_q75", "nats_per_spike_median",
+                                      "spikes_per_usv_mean", "fallback_share"}
 
 
 class TestDropSessions:
@@ -1755,33 +2005,55 @@ class TestDecodePopulations:
         lines: list = []
         decode = decode_populations(assembly, trains, members, _settings(), POPULATION, lines.append)
         assert decode["l2_reg"] == 1.0
-        assert decode["behaviour_over_no_behaviour"] > 0.0
+        assert decode["manifold"]["behaviour_over_no_behaviour"] > 0.0
+        assert decode["manifold"]["reduced_predicted"].shape == (450, 2)
+        assert decode["multinomial"]["reduced"]["log_probabilities"].shape == (450, 4)
+        assert decode["multinomial"]["no_behaviour"]["score"] == pytest.approx(-np.log(4.0), abs=0.02)
         assert decode["n_events"] == 450
+        assert decode["classes"] == [1.0, 2.0, 3.0, 4.0]
+        assert decode["session_ids"] == assembly["events"]["session_ids"]
         sets = decode["sets"]
         assert sets["Transformer AND"] == {"unit_rows": sets["Transformer AND"]["unit_rows"], "n_units": 0}
         tuned = sets["Transformer OR"]
         assert tuned["n_units"] == 6
-        assert tuned["scores"]["l2_reg"] == 1.0
-        assert tuned["nats_per_spike"] == pytest.approx(tuned["scores"]["added"] / tuned["spikes_per_usv"])
-        assert tuned["common_lag"]["at_floor"]
-        assert tuned["common_lag"]["null"].shape == (8,)
-        assert tuned["independent_lag"]["n_draws"] == 8
-        assert abs(sets["Buffer POSE + None"]["common_lag"]["z"]) < 4.0
+        for target in ("manifold", "multinomial"):
+            assert tuned[target]["scores"]["l2_reg"] == 1.0
+            assert tuned[target]["nats_per_spike"] == pytest.approx(tuned[target]["scores"]["added"]
+                                                                    / tuned["spikes_per_usv"])
+            assert tuned[target]["common_lag"]["at_floor"]
+            assert tuned[target]["common_lag"]["null"].shape == (8,)
+            assert tuned[target]["independent_lag"]["n_draws"] == 8
+            assert abs(sets["Buffer POSE + None"][target]["common_lag"]["z"]) < 4.0
+        assert tuned["manifold"]["scores"]["predicted"].shape == (450, 2)
+        assert tuned["multinomial"]["scores"]["log_probabilities"].shape == (450, 4)
+        assert len(tuned["manifold"]["scores"]["coefficients"]) == 3
         unique = decode["unique"]
-        assert unique["Transformer OR"]["added"] == pytest.approx(sets["All"]["scores"]["added"]
-                                                                   - sets["All without Transformer OR"]["scores"]["added"])
-        np.testing.assert_allclose(unique["Transformer OR"]["null"],
-                                   sets["All"]["common_lag"]["null"] - sets["All without Transformer OR"]["common_lag"]["null"])
-        assert unique["Transformer OR"]["added"] > 0.05
-        assert np.isnan(unique["Transformer AND"]["added"])
+        for target in ("manifold", "multinomial"):
+            assert unique["Transformer OR"][target]["added"] == pytest.approx(
+                sets["All"][target]["scores"]["added"] - sets["All without Transformer OR"][target]["scores"]["added"])
+            np.testing.assert_allclose(unique["Transformer OR"][target]["null"],
+                                       sets["All"][target]["common_lag"]["null"]
+                                       - sets["All without Transformer OR"][target]["common_lag"]["null"])
+            assert unique["Transformer OR"][target]["added"] > (0.05 if target == "manifold" else 0.02)
+            assert np.isnan(unique["Transformer AND"][target]["added"])
+        assert unique["Transformer AND"]["n_units"] == 0
         assert decode["matched"]["sizes"] == []  # the single Buffer USV member caps the focal sizes below min_size
+        assert len(decode["members"]) == 12
+        assert decode["events"]["kept"].shape == (450,)
+        assert set(decode["timing"]) == {"observed_seconds", "null_seconds", "matched_seconds", "members_seconds"}
         rows = decode_rows("20250101", decode)
         frame = pls.DataFrame(rows)
-        assert frame.filter(pls.col("kind") == "unique").height == 5
-        assert frame.filter(pls.col("kind") == "alone").height == len(sets)
-        or_row = frame.filter((pls.col("population") == "Transformer OR") & (pls.col("kind") == "alone"))
+        assert frame.filter(pls.col("kind") == "unique").height == 10
+        assert frame.filter(pls.col("kind") == "alone").height == 2 * len(sets)
+        or_row = frame.filter((pls.col("population") == "Transformer OR") & (pls.col("kind") == "alone")
+                              & (pls.col("target") == "manifold"))
         assert or_row["common_lag_p"][0] == pytest.approx(1.0 / 9.0)
         assert or_row["independent_lag_n_draws"][0] == 8
+        assert np.isnan(or_row["balanced_accuracy"][0])
+        category_row = frame.filter((pls.col("population") == "Transformer OR") & (pls.col("kind") == "alone")
+                                    & (pls.col("target") == "multinomial"))
+        assert category_row["balanced_accuracy"][0] > 0.4
+        assert np.isfinite(category_row["event_weighted_added"][0])
         assert np.isnan(frame.filter(pls.col("population") == "Transformer AND")["added"][0])
         assert any("unique Transformer OR" in line for line in lines)
         empty_members = {name: np.empty(0, dtype=np.int64) for name in members}
@@ -1849,9 +2121,11 @@ class TestRunDecode:
         assert "population_settings_sha256" in decode["provenance"]
         assert decode["rec_date"] == "20250101"
         assert decode["dropped_sessions"] == []
-        assert decode["sets"]["Transformer OR"]["common_lag"]["at_floor"]
+        assert decode["assembly_provenance"]["settings_sha256"] == compute_settings_sha256(settings)
+        assert decode["sets"]["Transformer OR"]["manifold"]["common_lag"]["at_floor"]
+        assert decode["sets"]["Transformer OR"]["multinomial"]["common_lag"]["at_floor"]
         frame = pls.read_csv(output / "population_decode_20250101.csv")
-        assert frame.filter(pls.col("kind") == "unique").height == 5
+        assert frame.filter(pls.col("kind") == "unique").height == 10
         assert (output / "matched_curves_20250101.csv").exists()
         assert any(line.startswith("wrote") for line in lines)
         dropped = driver.run_decode(str(output), settings, POPULATION, str(table_path), "20250101", str(tmp_path),
@@ -1861,7 +2135,8 @@ class TestRunDecode:
             partial = pickle.load(handle)
         assert partial["session_ids"] == ["20250101_100000", "20250101_120000"]
         assert partial["dropped_sessions"] == ["20250101_110000"]
-        assert len(partial["sets"]["Transformer OR"]["scores"]["per_fold"]) == 2
+        assert len(partial["sets"]["Transformer OR"]["manifold"]["scores"]["per_fold"]) == 2
+        assert len(partial["events"]["per_session"]) == 2
         with pytest.raises(FileNotFoundError, match="run the assemble stage first"):
             driver.run_decode(str(output), settings, POPULATION, str(table_path), "20250202", str(tmp_path),
                               message_output=lambda _l: None)

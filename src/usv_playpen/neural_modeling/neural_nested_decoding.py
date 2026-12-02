@@ -767,7 +767,8 @@ def check_settings(settings: dict) -> None:
 
 def _fit_predict(behaviour: np.ndarray, neural: np.ndarray | None, positions: np.ndarray,
                  weights: np.ndarray, train: np.ndarray, test: np.ndarray,
-                 n_lags: int, n_features: int, settings: dict) -> np.ndarray:
+                 n_lags: int, n_features: int, settings: dict,
+                 with_coefficients: bool = False) -> np.ndarray | tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Description
     -----------
@@ -775,7 +776,8 @@ def _fit_predict(behaviour: np.ndarray, neural: np.ndarray | None, positions: np
 
     ``neural`` of None gives the reduced model (behaviour alone); passing the column gives the full
     model. Both use the same estimator and penalty policy, so the pair differs in exactly the neural
-    column.
+    column. With ``with_coefficients`` the fitted map is returned beside the predictions, so a caller
+    that persists the fit (the population decoding) needs no second estimator.
 
     Parameters
     ----------
@@ -793,11 +795,15 @@ def _fit_predict(behaviour: np.ndarray, neural: np.ndarray | None, positions: np
         Design shape.
     settings (dict)
         The ``nested_vocal_decoding`` block.
+    with_coefficients (bool)
+        Also return the fitted coefficients and intercept.
 
     Returns
     -------
     predictions (np.ndarray)
-        ``(len(test), 2)`` predicted torus coordinates.
+        ``(len(test), 2)`` predicted torus coordinates; with ``with_coefficients`` the tuple
+        ``(predictions, coefficients, intercept)``, the coefficients ``(n_columns, 4)`` onto the embedded
+        target and the intercept ``(4,)``.
     """
 
     design = behaviour if neural is None else np.hstack([behaviour, neural])
@@ -810,7 +816,10 @@ def _fit_predict(behaviour: np.ndarray, neural: np.ndarray | None, positions: np
         learning_rate=settings["learning_rate"], max_iter=settings["max_iter"], tol=settings["tol"],
         random_state=settings["random_state"])
     estimator.fit(design[train], positions[train], sample_weight=weights[train])
-    return estimator.predict(design[test], snap=False)
+    predictions = estimator.predict(design[test], snap=False)
+    if with_coefficients:
+        return predictions, np.asarray(estimator.coef_, dtype=np.float64), np.asarray(estimator.intercept_, dtype=np.float64)
+    return predictions
 
 
 def reduced_predictions(design: dict, settings: dict, n_lags: int) -> np.ndarray:
