@@ -18,6 +18,10 @@ Stages (``python -m usv_playpen.neural_modeling.main_neural_population_dispatche
   overrides it) are compared row by row with what those files store
   (:func:`neural_population_decoding.check_assembly_against_unit`); a mismatch fails the stage. Writes
   ``output.assembly_summary``.
+- ``probe`` -- the one-day ridge probe (:func:`neural_population_decoding.ridge_probe`) on a stored
+  assembly (``--rec-date``): every population of the day (``--cohort-table`` names the consolidation
+  table that gives each member its category) decoded at every ridge of ``decoder.ridge_grid`` and with
+  the ridge tuned per fold. Writes ``output.ridge_probe_table`` for the day.
 
 Every directory and file name the stages write is read from the population settings' ``output`` block.
 
@@ -60,7 +64,10 @@ from .neural_population_decoding import (
     between_day_divergence,
     check_assembly_against_unit,
     day_vocal_sessions,
+    population_members,
+    probe_rows,
     repertoire_similarity,
+    ridge_probe,
     session_conditions,
     similarity_rows,
 )
@@ -410,6 +417,63 @@ def run_assemble(results_directory: str, output_directory: str, settings: dict, 
     return summary_path
 
 
+def run_probe(output_directory: str, settings: dict, population_settings: dict, cohort_table: str, rec_date: str,
+              message_output: Callable = print) -> pathlib.Path:
+    """
+    Description
+    -----------
+    The one-day ridge probe on a stored assembly: every population of the day at the shipped ridge, at
+    every ridge of the grid and with the ridge tuned per fold, written as one table.
+
+    Parameters
+    ----------
+    output_directory (str)
+        The population output directory, holding the day's assembly.
+    settings (dict)
+        The whole neural-modeling settings dict the run was planned under.
+    population_settings (dict)
+        The population settings dict.
+    cohort_table (str)
+        The consolidation's ``neural_cohort_table.csv``, which gives each member its category.
+    rec_date (str)
+        The recording day.
+    message_output (Callable)
+        Where progress lines go.
+
+    Returns
+    -------
+    table_path (pathlib.Path)
+        The written probe table (``output.ridge_probe_table`` for the day).
+    """
+
+    output = population_settings["output"]
+    assembly = load_day_assembly(output_directory, rec_date, settings, output["assembly_directory"])
+    if assembly is None:
+        msg = (f"no assembly of {rec_date} under these settings in {output_directory}; run the assemble stage "
+               f"first.")
+        raise FileNotFoundError(msg)
+    table = pls.read_csv(configure_path(cohort_table), infer_schema_length=10000)
+    members = population_members(table, assembly, population_settings)
+    message_output(f"{rec_date}: " + ", ".join(f"{name} {np.asarray(rows).size}" for name, rows in members.items()))
+    started = time.perf_counter()
+    probe = ridge_probe(assembly, members, settings, population_settings)
+    for name, entry in probe.items():
+        if entry["n_units"] == 0:
+            message_output(f"  {name}: no members")
+            continue
+        curve = " ".join(f"{l2_reg:g}:{scores['added']:+.4f}" + ("*" if l2_reg == entry["l2_reg"] else "")
+                         for l2_reg, scores in entry["fixed"].items())
+        tuned = entry["tuned"]
+        message_output(f"  {name} ({entry['n_units']} units): added by ridge {curve} (* shipped) | tuned "
+                       f"{tuned['added']:+.4f} (ridges {tuned['ridges']}) | control over none "
+                       f"{tuned['behaviour_over_no_behaviour']:+.4f}")
+    rows = probe_rows(rec_date, probe)
+    table_path = pathlib.Path(output_directory) / output["ridge_probe_table"].format(rec_date=rec_date)
+    pls.DataFrame(rows).write_csv(table_path)
+    message_output(f"wrote {table_path} ({len(rows)} rows, {time.perf_counter() - started:.0f} s)")
+    return table_path
+
+
 def main() -> int:
     """
     Description
@@ -426,7 +490,7 @@ def main() -> int:
         Process exit status.
     """
 
-    stages = ("repertoire", "assemble")
+    stages = ("repertoire", "assemble", "probe")
     parser = argparse.ArgumentParser(description="Population content decoding by unit category, per recording day.")
     parser.add_argument("stage", choices=stages)
     parser.add_argument("--results-directory", dest="results_directory", required=True,
@@ -444,6 +508,10 @@ def main() -> int:
     parser.add_argument("--check-units-per-day", dest="check_units_per_day", type=int, default=None,
                         help="assemble: members per day compared with their own result files (0 skips; default "
                              "assembly.check_units_per_day of the population settings)")
+    parser.add_argument("--rec-date", dest="rec_date", default=None, metavar="YYYYMMDD",
+                        help="probe: the recording day whose stored assembly is probed")
+    parser.add_argument("--cohort-table", dest="cohort_table", default=None,
+                        help="probe: the consolidation's neural_cohort_table.csv giving each member its category")
     args = parser.parse_args()
 
     settings = load_settings(args.settings_path)
@@ -455,6 +523,10 @@ def main() -> int:
     elif args.stage == "assemble":
         run_assemble(args.results_directory, args.output_directory, settings, population_settings, data_root,
                      args.excluded_recording_days, args.check_units_per_day)
+    elif args.stage == "probe":
+        if args.rec_date is None or args.cohort_table is None:
+            parser.error("probe needs --rec-date and --cohort-table")
+        run_probe(args.output_directory, settings, population_settings, args.cohort_table, args.rec_date)
     return 0
 
 

@@ -20,6 +20,14 @@ the behaviour-history block shared with the nested design; both controls' output
 controls stood in by stubs); the whole assembly; the comparison with a unit's result file, passing on an
 artifact built from the assembly and failing on a perturbed count; and the ``assemble`` stage end to end,
 including the cache reuse under the same settings and the failure on a disagreeing unit.
+
+The decoder, on a synthetic day whose assembly is built in memory: the populations read off a consolidation
+table (whole categories and content-branch subsets, missing rows and categories refused); the population
+design (four control columns, one z-scored column per member within each session, an empty population);
+the fixed-ridge scores (a population of units tuned to torus position adds over the control, a population
+of untuned units adds nothing of the kind); the per-fold ridge tuning (ridges from the grid, the inner curve
+per fold, the two-session day's block rotation); the probe and its rows; and the ``probe`` stage end to end
+on a stored assembly, with its refusals and its command line.
 """
 
 from __future__ import annotations
@@ -58,6 +66,7 @@ from usv_playpen.neural_modeling.neural_design_assembly import (
 from usv_playpen.neural_modeling.neural_nested_decoding import (
     behaviour_history_design,
     nested_design,
+    nested_settings,
 )
 from usv_playpen.neural_modeling.neural_population_decoding import (
     assemble_day,
@@ -72,10 +81,16 @@ from usv_playpen.neural_modeling.neural_population_decoding import (
     jensen_shannon_divergence,
     masked_fraction,
     occupancy_density,
+    population_design,
+    population_members,
+    population_scores,
     population_units,
+    probe_rows,
     repertoire_similarity,
+    ridge_probe,
     session_conditions,
     similarity_rows,
+    tuned_population_scores,
 )
 from usv_playpen.neural_modeling.neural_vocal_decoding import torus_grid
 from usv_playpen.neural_modeling.neural_vocal_occurrence import counts_in_windows
@@ -84,11 +99,18 @@ POPULATION = {
     "output": {"repertoire_directory": "repertoire", "assembly_directory": "assembly",
                "similarity_table": "repertoire_similarity.csv", "similarity_figure": "repertoire_similarity.png",
                "between_days_figure": "repertoire_between_days.png", "between_days_file": "between_days.pkl",
-               "assembly_summary": "assembly_summary.csv"},
+               "assembly_summary": "assembly_summary.csv", "ridge_probe_table": "ridge_probe_{rec_date}.csv"},
     "repertoire": {"yardstick_draws": 6, "seed": 0},
     "assembly": {"check_units_per_day": 1, "control_position_tolerance": 1e-9, "control_evidence_tolerance": 1e-4},
     "figures": {"map_inches": 1.3, "strip_inches": 2.4, "text_size": 5, "yardstick_color": "#B8B8B8",
                 "between_day_color": "#8B1A1A", "hollow_face_color": "#FFFFFF"},
+    "populations": {"categories": ["Transformer AND", "Transformer OR", "Buffer USV", "Buffer POSE", "None"],
+                    "content_branch_categories": ["Transformer AND", "Transformer OR", "Buffer USV"],
+                    "content_branch_columns": {"Transformer AND": "transformation_branches",
+                                               "Transformer OR": "transformation_branches",
+                                               "Buffer USV": "subclasses"},
+                    "content_branch_token": "content"},
+    "decoder": {"l2_reg": 1.0, "ridge_grid": [0.01, 1.0, 100.0]},
 }
 GRID_N = 12
 BANDWIDTH = 0.05
@@ -172,6 +194,8 @@ def _settings() -> dict:
     settings = copy.deepcopy(_load_settings())
     settings["vocal_decoding"]["tuning_surface"]["grid_n"] = GRID_N
     settings["vocal_decoding"]["tuning_surface"]["kde_bandwidth"] = BANDWIDTH
+    # the synthetic days are small, so a region clears the macro score's minimum at a few USVs
+    settings["nested_vocal_decoding"]["min_region_events"] = 5
     return settings
 
 
@@ -1106,3 +1130,312 @@ class TestRunAssemble:
                                           "--data-root", str(data_root), "--check-units-per-day", "0"])
         assert driver.main() == 0
         assert pls.read_csv(output / "assembly_summary.csv").row(0, named=True)["checked_units"] == 0
+
+
+def _synthetic_assembly(rng, n_sessions: int = 3, n_per_session: int = 150, n_tuned: int = 6, n_null: int = 6) -> dict:
+    """
+    Description
+    -----------
+    A day assembly built in memory: USVs uniform on the torus, labelled by quadrant; a control that predicts
+    the true position with wrapped noise; ``n_tuned`` members whose counts peak at a position of their own,
+    and ``n_null`` members whose counts ignore position.
+
+    Parameters
+    ----------
+    rng (numpy.random.Generator)
+        Draws everything.
+    n_sessions (int)
+        Sessions of the day.
+    n_per_session (int)
+        USVs per session.
+    n_tuned (int)
+        Members tuned to torus position.
+    n_null (int)
+        Members not tuned to it.
+
+    Returns
+    -------
+    assembly (dict)
+        Shaped like ``assemble_day`` output; tuned members come first in ``unit_uids``.
+    """
+
+    n_events = n_sessions * n_per_session
+    positions = rng.random((n_events, 2))
+    categories = 1.0 + 2.0 * (positions[:, 0] >= 0.5) + (positions[:, 1] >= 0.5)
+    session_index = np.repeat(np.arange(n_sessions), n_per_session)
+    starts = np.concatenate([5.0 + 0.5 * np.arange(n_per_session) for _ in range(n_sessions)])
+    centres = rng.random((n_tuned, 2))
+    difference = np.abs(positions[:, None, :] - centres[None, :, :])
+    distance = np.sqrt((np.minimum(difference, 1.0 - difference) ** 2).sum(axis=2))
+    tuned_rates = 0.5 + 6.0 * np.exp(-distance ** 2 / (2.0 * 0.12 ** 2))
+    counts = np.vstack([rng.poisson(tuned_rates.T), rng.poisson(2.0, size=(n_null, n_events))]).astype(np.float64)
+    predicted = np.mod(positions + 0.15 * rng.standard_normal((n_events, 2)), 1.0)
+    unit_uids = [f"male_20250101_imec0_cl{index:04d}_ch001_good" for index in range(n_tuned + n_null)]
+    return {"day": {"rec_date": "20250101", "mouse_id": "male", "vocal_sessions": [f"20250101_{100000 + 10000 * s}" for s in range(n_sessions)],
+                    "n_units": n_tuned + n_null, "n_block_units": 0},
+            "events": {"positions": positions, "category_labels": categories, "region_labels": categories,
+                       "vocalization_start": starts, "vocalization_stop": starts + 0.08, "session_index": session_index,
+                       "session_ids": [f"20250101_{100000 + 10000 * s}" for s in range(n_sessions)], "per_session": {}},
+            "unit_uids": unit_uids,
+            "units": [{"unit_uid": uid, "unit_id": uid.split("_", 2)[2], "brain_area": "PAG", "cluster_group": "good", "somatic": True}
+                      for uid in unit_uids],
+            "dropped": {}, "counts": counts, "spikes_per_session": np.full((n_tuned + n_null, n_sessions), 300),
+            "window": {"pre_offset_seconds": 0.05, "width_seconds": 0.1},
+            "control": {"n_lags": 40, "kept": np.arange(n_events), "per_session": {},
+                        "manifold": {"predicted_positions": predicted, "features": ["head-head"], "settings_sha256": "c"},
+                        "multinomial": {"log_evidence": np.full((n_events, 4), np.log(0.25)), "classes": [1.0, 2.0, 3.0, 4.0],
+                                        "features": ["head-head"], "settings_sha256": "c"}}}
+
+
+def _synthetic_table(assembly: dict, n_tuned: int = 6) -> pls.DataFrame:
+    """
+    Description
+    -----------
+    A consolidation table for the synthetic assembly: the tuned members are Transformer OR (four on the
+    content branch, two onset-only), the untuned ones None, plus one Buffer USV row with a content subclass.
+
+    Parameters
+    ----------
+    assembly (dict)
+        Output of ``_synthetic_assembly``.
+    n_tuned (int)
+        Tuned members, listed first.
+
+    Returns
+    -------
+    table (pls.DataFrame)
+        ``unit_uid``, ``category``, ``transformation_branches``, ``subclasses``.
+    """
+
+    uids = assembly["unit_uids"]
+    rows = []
+    for index, uid in enumerate(uids):
+        if index < n_tuned:
+            rows.append({"unit_uid": uid, "category": "Transformer OR",
+                         "transformation_branches": "content" if index < 4 else "onset", "subclasses": "content"})
+        elif index == len(uids) - 1:
+            rows.append({"unit_uid": uid, "category": "Buffer USV", "transformation_branches": "",
+                         "subclasses": "onset+content_beyond_behavior"})
+        else:
+            rows.append({"unit_uid": uid, "category": "None", "transformation_branches": "", "subclasses": ""})
+    rows.append({"unit_uid": "male_20250101_imec0_cl0999_ch001_good", "category": "Buffer POSE",
+                 "transformation_branches": "", "subclasses": ""})
+    return pls.DataFrame(rows)
+
+
+class TestPopulationMembers:
+    """The populations read off the consolidation table."""
+
+    def test_whole_categories_and_content_branches(self):
+        """Each listed category appears, empty or not; the content subsets follow the configured column."""
+        assembly = _synthetic_assembly(np.random.default_rng(0))
+        members = population_members(_synthetic_table(assembly), assembly, POPULATION)
+        assert set(members) == {"Transformer AND", "Transformer AND (content)", "Transformer OR", "Transformer OR (content)",
+                                "Buffer USV", "Buffer USV (content)", "Buffer POSE", "None"}
+        assert members["Transformer OR"].tolist() == [0, 1, 2, 3, 4, 5]
+        assert members["Transformer OR (content)"].tolist() == [0, 1, 2, 3]
+        assert members["None"].tolist() == [6, 7, 8, 9, 10]
+        assert members["Buffer USV"].tolist() == [11]
+        assert members["Buffer USV (content)"].tolist() == [11]
+        assert members["Transformer AND"].size == 0
+        assert members["Buffer POSE"].size == 0
+
+    def test_a_member_without_a_row_or_a_category_is_refused(self):
+        """Every member is a corrected unit of the run, so a gap is a bookkeeping error."""
+        assembly = _synthetic_assembly(np.random.default_rng(0))
+        table = _synthetic_table(assembly)
+        with pytest.raises(ValueError, match="no row in the consolidation table"):
+            population_members(table.filter(pls.col("unit_uid") != assembly["unit_uids"][0]), assembly, POPULATION)
+        blank = table.with_columns(pls.when(pls.col("unit_uid") == assembly["unit_uids"][0]).then(None)
+                                   .otherwise(pls.col("category")).alias("category"))
+        with pytest.raises(ValueError, match="carry no category"):
+            population_members(blank, assembly, POPULATION)
+
+
+class TestPopulationDesign:
+    """The population's nested design."""
+
+    def test_columns_are_the_embedded_control_and_one_zscored_count_per_member(self):
+        """Four control columns, one column per member standardised within each session, kept rows only."""
+        assembly = _synthetic_assembly(np.random.default_rng(1))
+        design = population_design(assembly, np.array([0, 1, 7]), 0.05)
+        n = assembly["events"]["positions"].shape[0]
+        assert design["behaviour"].shape == (n, 4)
+        assert design["neural"].shape == (n, 3)
+        assert design["feature_names"] == ["control.cos1", "control.sin1", "control.cos2", "control.sin2"]
+        np.testing.assert_allclose(design["behaviour"][:, 0] ** 2 + design["behaviour"][:, 1] ** 2, 1.0)
+        for session in np.unique(design["session_index"]):
+            rows = design["session_index"] == session
+            np.testing.assert_allclose(design["neural"][rows].mean(axis=0), 0.0, atol=1e-12)
+            np.testing.assert_allclose(design["neural"][rows].std(axis=0), 1.0, atol=1e-12)
+        np.testing.assert_array_equal(design["positions"], assembly["events"]["positions"])
+        np.testing.assert_array_equal(design["region_labels"], assembly["events"]["category_labels"])
+        assert design["unit_rows"].tolist() == [0, 1, 7]
+        empty = population_design(assembly, np.array([], dtype=np.int64), 0.05)
+        assert empty["neural"].shape == (n, 0)
+        # a member silent in a session gets a constant column there, through the floor
+        assembly["counts"][7, assembly["events"]["session_index"] == 0] = 0.0
+        floored = population_design(assembly, np.array([7]), 0.05)
+        assert np.all(floored["neural"][design["session_index"] == 0] == 0.0)
+
+
+class TestPopulationScores:
+    """The decoder at a fixed ridge and with the ridge tuned."""
+
+    def test_tuned_units_add_over_the_control_and_untuned_units_do_not(self):
+        """Position-tuned members raise the pooled macro score above the control's; untuned members do not
+        come near it; the control itself beats no behaviour."""
+        assembly = _synthetic_assembly(np.random.default_rng(2))
+        nested = nested_settings(_settings())
+        tuned_design = population_design(assembly, np.arange(6), nested["sigma_floor"])
+        null_design = population_design(assembly, np.arange(6, 12), nested["sigma_floor"])
+        tuned = population_scores(tuned_design, nested, 1.0)
+        null = population_scores(null_design, nested, 1.0)
+        assert tuned["added"] > 0.05
+        assert null["added"] < tuned["added"] / 4.0
+        assert abs(null["added"]) < 0.05
+        assert tuned["behaviour_over_no_behaviour"] > 0.0
+        assert tuned["n_units"] == 6
+        assert tuned["l2_reg"] == 1.0
+        assert len(tuned["per_fold"]) == 3
+        assert tuned["min_leave_one_fold_out"] > 0.0
+        assert tuned["reduced"] == pytest.approx(null["reduced"])
+        # the ridge acts on the member columns only, so the behaviour baseline is one per day
+        heavy = population_scores(tuned_design, nested, 100.0)
+        assert heavy["reduced"] == pytest.approx(tuned["reduced"])
+        assert heavy["behaviour_over_no_behaviour"] == pytest.approx(tuned["behaviour_over_no_behaviour"])
+        assert heavy["added"] < tuned["added"]
+        with pytest.raises(ValueError, match="ridges must be positive"):
+            population_scores(tuned_design, nested, 0.0)
+
+    def test_the_ridge_is_tuned_per_fold_on_the_inner_rotation(self):
+        """Every fold picks a grid value from an inner curve over its training sessions; the tuned score of
+        the tuned population stays positive; a two-session day tunes on the single training session's blocks."""
+        assembly = _synthetic_assembly(np.random.default_rng(3))
+        nested = nested_settings(_settings())
+        grid = [0.01, 1.0, 100.0]
+        design = population_design(assembly, np.arange(6), nested["sigma_floor"])
+        tuned = tuned_population_scores(design, nested, grid, 5)
+        assert tuned["added"] > 0.05
+        assert len(tuned["per_fold"]) == 3
+        for fold in tuned["per_fold"]:
+            assert fold["l2_reg"] in grid
+            assert fold["tuned"]
+            assert set(fold["inner_curve"]) == set(grid)
+            assert all(np.isfinite(value) for value in fold["inner_curve"].values())
+            assert fold["l2_reg"] == max(l2 for l2, value in fold["inner_curve"].items()
+                                         if value == max(fold["inner_curve"].values()))
+        assert tuned["ridges"] == [fold["l2_reg"] for fold in tuned["per_fold"]]
+        assert tuned["n_units"] == 6
+        two = _synthetic_assembly(np.random.default_rng(4), n_sessions=2)
+        two_design = population_design(two, np.arange(6), nested["sigma_floor"])
+        two_tuned = tuned_population_scores(two_design, nested, grid, 5)
+        assert len(two_tuned["per_fold"]) == 2
+        assert all(fold["tuned"] for fold in two_tuned["per_fold"])
+        with pytest.raises(ValueError, match="ridge grid is empty"):
+            tuned_population_scores(design, nested, [], 5)
+
+
+class TestRidgeProbe:
+    """The one-day probe and its rows."""
+
+    def test_the_probe_covers_every_population_at_every_ridge_and_tuned(self):
+        """Empty populations are recorded, not decoded; the rows carry one line per policy."""
+        assembly = _synthetic_assembly(np.random.default_rng(5))
+        members = population_members(_synthetic_table(assembly), assembly, POPULATION)
+        probe = ridge_probe(assembly, members, _settings(), POPULATION)
+        assert probe["Transformer AND"] == {"n_units": 0}
+        entry = probe["Transformer OR (content)"]
+        assert entry["n_units"] == 4
+        baselines = {name: value["tuned"]["behaviour_over_no_behaviour"] for name, value in probe.items()
+                     if value["n_units"]}
+        assert max(baselines.values()) == pytest.approx(min(baselines.values()))
+        assert set(entry["fixed"]) == {0.01, 1.0, 100.0}
+        assert entry["l2_reg"] == 1.0
+        assert entry["tuned"]["n_units"] == 4
+        rows = probe_rows("20250101", probe)
+        frame = pls.DataFrame(rows)
+        assert frame.filter(pls.col("population") == "Transformer AND")["policy"].to_list() == ["none"]
+        or_rows = frame.filter(pls.col("population") == "Transformer OR")
+        assert or_rows["policy"].to_list() == ["0.01", "1", "100", "tuned"]
+        assert or_rows["shipped"].to_list() == [False, True, False, False]
+        assert or_rows.filter(pls.col("policy") == "tuned")["ridges"].to_list()[0].count("|") == 2
+        assert set(frame.columns) >= {"rec_date", "population", "n_units", "policy", "shipped", "added", "reduced",
+                                      "full", "no_behaviour", "min_leave_one_fold_out", "n_folds", "n_events"}
+
+    def test_a_shipped_ridge_outside_the_grid_is_decoded_too(self):
+        """The policy value is always among the fixed ridges, and its row alone is flagged."""
+        population = copy.deepcopy(POPULATION)
+        population["decoder"] = {"l2_reg": 0.5, "ridge_grid": [0.01, 100.0]}
+        assembly = _synthetic_assembly(np.random.default_rng(5))
+        members = population_members(_synthetic_table(assembly), assembly, population)
+        probe = ridge_probe(assembly, {"Transformer OR": members["Transformer OR"]}, _settings(), population)
+        entry = probe["Transformer OR"]
+        assert list(entry["fixed"]) == [0.01, 0.5, 100.0]
+        assert entry["fixed"][0.5]["l2_reg"] == 0.5
+        frame = pls.DataFrame(probe_rows("20250101", probe))
+        assert frame.filter(pls.col("shipped"))["policy"].to_list() == ["0.5"]
+
+
+class TestRunProbe:
+    """The ``probe`` stage on a stored assembly."""
+
+    def _store(self, tmp_path, settings) -> tuple:
+        """
+        Description
+        -----------
+        A synthetic assembly pickled where the stage looks for it, and its consolidation table as CSV.
+
+        Parameters
+        ----------
+        tmp_path (pathlib.Path)
+            The test's directory.
+        settings (dict)
+            The neural-modeling settings the assembly records.
+
+        Returns
+        -------
+        stored (tuple)
+            ``(output_directory, table_path)``.
+        """
+
+        assembly = _synthetic_assembly(np.random.default_rng(6))
+        assembly["provenance"] = {"settings_sha256": compute_settings_sha256(settings)}
+        output = tmp_path / "population"
+        (output / "assembly").mkdir(parents=True)
+        with (output / "assembly" / "20250101.pkl").open("wb") as handle:
+            pickle.dump(assembly, handle)
+        table_path = tmp_path / "neural_cohort_table.csv"
+        _synthetic_table(assembly).write_csv(table_path)
+        return output, table_path
+
+    def test_the_stage_writes_the_probe_table(self, tmp_path):
+        """One table per day, every population and policy, read back as CSV."""
+        settings = _settings()
+        output, table_path = self._store(tmp_path, settings)
+        lines: list = []
+        path = driver.run_probe(str(output), settings, POPULATION, str(table_path), "20250101", message_output=lines.append)
+        assert path == output / "ridge_probe_20250101.csv"
+        frame = pls.read_csv(path)
+        assert frame.filter(pls.col("population") == "Transformer OR (content)").height == 4
+        assert frame.filter((pls.col("population") == "Transformer OR") & (pls.col("policy") == "tuned"))["added"][0] > 0.05
+        assert any(line.startswith("  Transformer OR (6 units): added by ridge") for line in lines)
+        with pytest.raises(FileNotFoundError, match="run the assemble stage first"):
+            driver.run_probe(str(output), settings, POPULATION, str(table_path), "20250202", message_output=lambda _l: None)
+
+    def test_the_command_line_needs_the_day_and_the_table(self, tmp_path, monkeypatch):
+        """The stage runs from the arguments and refuses to start without them."""
+        settings = _settings()
+        output, table_path = self._store(tmp_path, settings)
+        settings_path = tmp_path / "settings.json"
+        settings_path.write_text(json.dumps(settings))
+        population_path = tmp_path / "population.json"
+        population_path.write_text(json.dumps(POPULATION))
+        base = ["prog", "probe", "--results-directory", str(tmp_path), "--output-directory", str(output),
+                "--settings-path", str(settings_path), "--population-settings-path", str(population_path)]
+        monkeypatch.setattr(sys, "argv", [*base, "--rec-date", "20250101", "--cohort-table", str(table_path)])
+        assert driver.main() == 0
+        assert (output / "ridge_probe_20250101.csv").exists()
+        monkeypatch.setattr(sys, "argv", [*base, "--rec-date", "20250101"])
+        with pytest.raises(SystemExit):
+            driver.main()

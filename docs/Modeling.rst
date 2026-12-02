@@ -4644,6 +4644,38 @@ neural-modeling settings hash matches; ``assembly_summary.csv`` has one row per 
         --output-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date>/population \
         --exclude-recording-days 20250909 --check-units-per-day 3
 
+The decoder is the nested decoding's point-regression form widened from one neuron to a population:
+reduced is the torus control's predicted position, embedded as four sine/cosine columns; full adds one
+column per member, its spike count in the window z-scored within each session (a raw count would carry
+the session through rate drift, and the ridge is scale-dependent); the statistic is the added pooled macro
+von Mises log-score of full over reduced across the day's leave-one-session-out folds, one concentration
+fitted on the pooled residuals, with what the control adds over no behaviour reported beside it. The
+population's ridge acts on the member columns alone (they are scaled so the estimator's uniform ridge,
+``nested_vocal_decoding.l2_reg``, equals the wanted one on them), so the control's four columns keep the
+nested decoding's ridge and the behaviour baseline is one and the same for every population of a day. That
+ridge is fixed at ``decoder.l2_reg`` for every population: on the z-scored member columns the carriers'
+added score is flat from a thousandth to one and collapses above ten, while large populations without
+content overfit at small values on a three-session day, and tuning the ridge per fold protects those at the
+carriers' expense there (the inner rotation trains on one session and shrinks harder than the two-session
+fit needs). The populations are the consolidation table's categories (``populations.categories``), each
+decoded whole and, for ``populations.content_branch_categories``, restricted to the members whose
+``populations.content_branch_columns`` entry contains ``populations.content_branch_token``.
+
+The ``probe`` stage is the measurement behind that policy, kept as a descriptor: on one day's stored
+assembly (``--rec-date``), every population is decoded at the shipped ridge, at every ridge of
+``decoder.ridge_grid`` and with the ridge tuned per fold by an inner rotation over the training sessions on
+the same added score (ties to the larger ridge). ``--cohort-table`` names the consolidation table that
+gives each member its category. The stage writes ``ridge_probe_<rec_date>.csv``, one row per population and
+policy, the shipped ridge's row flagged:
+
+.. code-block:: bash
+
+    python -m usv_playpen.neural_modeling.main_neural_population_dispatcher probe \
+        --results-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date> \
+        --output-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date>/population \
+        --cohort-table /mnt/falkner/Bartul/neural_modeling/cohort_<date>/consolidated/neural_cohort_table.csv \
+        --rec-date 20250919
+
 Figures
 ~~~~~~~
 ``neural-modeling-figures`` draws one page per unit from its result file
@@ -4695,7 +4727,7 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
 
 The population content decoding (``main_neural_population_dispatcher``) reads this file for the run it
 builds on, unchanged, and its own knobs from a second file,
-``_parameter_settings/neural_population_settings.json`` (``--population-settings-path``). Its four blocks
+``_parameter_settings/neural_population_settings.json`` (``--population-settings-path``). Its six blocks
 follow, in the order the file reads.
 
 **output** — the directories and files the population stages write under ``--output-directory``.
@@ -4709,7 +4741,8 @@ follow, in the order the file reads.
         "similarity_figure": "repertoire_similarity.png",
         "between_days_figure": "repertoire_between_days.png",
         "between_days_file": "between_days.pkl",
-        "assembly_summary": "assembly_summary.csv"
+        "assembly_summary": "assembly_summary.csv",
+        "ridge_probe_table": "ridge_probe_{rec_date}.csv"
     }
 
 .. list-table::
@@ -4741,6 +4774,9 @@ follow, in the order the file reads.
    * - :ref:`assembly_summary <np-output-assembly-summary>`
      - ``'assembly_summary.csv'``
      - file name
+   * - :ref:`ridge_probe_table <np-output-ridge-probe-table>`
+     - ``'ridge_probe_{rec_date}.csv'``
+     - file name with ``{rec_date}``
 
 .. _np-output-repertoire-directory:
 
@@ -4798,6 +4834,14 @@ follow, in the order the file reads.
 
    :Options: a file name
    :Default: ``'assembly_summary.csv'``
+
+.. _np-output-ridge-probe-table:
+
+``ridge_probe_table``
+   The ``probe`` stage's table for one day; ``{rec_date}`` is replaced by the day.
+
+   :Options: a file name carrying ``{rec_date}``
+   :Default: ``'ridge_probe_{rec_date}.csv'``
 
 **repertoire** — the repertoire-similarity yardsticks.
 
@@ -4982,6 +5026,117 @@ follow, in the order the file reads.
 
    :Options: a hex colour
    :Default: ``'#FFFFFF'``
+
+**populations** — which units form a population, read off the consolidation table.
+
+.. code-block:: json
+
+    "populations": {
+        "categories": ["Transformer AND", "Transformer OR", "Buffer USV", "Buffer POSE", "None"],
+        "content_branch_categories": ["Transformer AND", "Transformer OR", "Buffer USV"],
+        "content_branch_columns": {
+            "Transformer AND": "transformation_branches",
+            "Transformer OR": "transformation_branches",
+            "Buffer USV": "subclasses"
+        },
+        "content_branch_token": "content"
+    }
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 16 40
+   :class: settings-glance
+
+   * - Setting
+     - Default
+     - Options
+   * - :ref:`categories <np-populations-categories>`
+     - the five categories
+     - list of category labels
+   * - :ref:`content_branch_categories <np-populations-content-branch-categories>`
+     - the three with a content branch
+     - subset of ``categories``
+   * - :ref:`content_branch_columns <np-populations-content-branch-columns>`
+     - see above
+     - category to table column
+   * - :ref:`content_branch_token <np-populations-content-branch-token>`
+     - ``'content'``
+     - substring of the column's value
+
+.. _np-populations-categories:
+
+``categories``
+   The consolidation categories decoded as populations, each over the day's members carrying that label.
+
+   :Options: a list of the labels the consolidation assigns
+   :Default: ``["Transformer AND", "Transformer OR", "Buffer USV", "Buffer POSE", "None"]``
+   :Notes: a category without members on a day is recorded as empty and not decoded.
+
+.. _np-populations-content-branch-categories:
+
+``content_branch_categories``
+   The categories also decoded restricted to their content-branch members.
+
+   :Options: a subset of ``categories``
+   :Default: ``["Transformer AND", "Transformer OR", "Buffer USV"]``
+
+.. _np-populations-content-branch-columns:
+
+``content_branch_columns``
+   For each content-branch category, the table column whose value marks a content member.
+
+   :Options: ``category -> column name`` of the consolidation table
+   :Default: ``transformation_branches`` for the two transformers, ``subclasses`` for Buffer USV
+
+.. _np-populations-content-branch-token:
+
+``content_branch_token``
+   The substring of the column's value that marks a content member.
+
+   :Options: a string
+   :Default: ``'content'``
+
+**decoder** — the population decoder's ridge.
+
+.. code-block:: json
+
+    "decoder": {
+        "l2_reg": 1.0,
+        "ridge_grid": [0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
+    }
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 16 40
+   :class: settings-glance
+
+   * - Setting
+     - Default
+     - Options
+   * - :ref:`l2_reg <np-decoder-l2-reg>`
+     - ``1.0``
+     - positive number
+   * - :ref:`ridge_grid <np-decoder-ridge-grid>`
+     - ``[0.001, ..., 1000.0]``
+     - list of ridge values
+
+.. _np-decoder-l2-reg:
+
+``l2_reg``
+   The ridge on the z-scored member columns, the same for every population; the control's four columns keep ``nested_vocal_decoding.l2_reg``.
+
+   :Options: a positive number
+   :Default: ``1.0``
+   :Notes: the value every population score is reported at. Set from the one-day probe on two days: within 0.004 nats of every carrier's best grid value on both, while a ridge of a tenth or less lets a population of over a hundred units without content score below the control on a three-session day. The probe always decodes at this value too, whether or not the grid holds it.
+
+.. _np-decoder-ridge-grid:
+
+``ridge_grid``
+   The ridge values the probe decodes at, and the per-fold tuning chooses among.
+
+   :Options: a list of positive numbers
+   :Default: ``[0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]``
+   :Notes: a descriptor of the ridge surface and the grid of the tuned robustness arm, not the reported policy. The tuning scores every value by an inner rotation over a fold's training sessions on the added score and takes the best, the larger value on a tie.
 
 **paths** — where the run reads every input: the session data tree, the unit catalog, the session lists, the behavioural selection results and the fitted behaviour controls.
 

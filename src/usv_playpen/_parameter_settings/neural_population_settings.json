@@ -6,7 +6,8 @@
     "similarity_figure": "repertoire_similarity.png",
     "between_days_figure": "repertoire_between_days.png",
     "between_days_file": "between_days.pkl",
-    "assembly_summary": "assembly_summary.csv"
+    "assembly_summary": "assembly_summary.csv",
+    "ridge_probe_table": "ridge_probe_{rec_date}.csv"
   },
   "repertoire": {
     "yardstick_draws": 50,
@@ -24,5 +25,29 @@
     "yardstick_color": "#B8B8B8",
     "between_day_color": "#8B1A1A",
     "hollow_face_color": "#FFFFFF"
+  },
+  "populations": {
+    "categories": [
+      "Transformer AND",
+      "Transformer OR",
+      "Buffer USV",
+      "Buffer POSE",
+      "None"
+    ],
+    "content_branch_categories": [
+      "Transformer AND",
+      "Transformer OR",
+      "Buffer USV"
+    ],
+    "content_branch_columns": {
+      "Transformer AND": "transformation_branches",
+      "Transformer OR": "transformation_branches",
+      "Buffer USV": "subclasses"
+    },
+    "content_branch_token": "content"
+  },
+  "decoder": {
+    "l2_reg": 1.0,
+    "ridge_grid": [0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
   }
 }
