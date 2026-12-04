@@ -2816,6 +2816,7 @@ def _build_split_clusters_layout(
             "root_directory":    str(session_root),
             "headstage_sn":      "23240370",
             "session_start_end": se,
+            "file_duration_samples": se[1] - se[0],
             "tracking_start_end": [float("nan"), float("nan")] if tracking_nan else se,
         }
     }

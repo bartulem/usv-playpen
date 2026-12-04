@@ -85,6 +85,7 @@ from usv_playpen.processing.modify_files import (
     read_broadband_session_list,
     unit_phasor,
     validate_broadband_output,
+    validate_session_boundaries,
 )
 
 
@@ -1932,11 +1933,11 @@ def test_concatenate_binary_files_without_any_source_meta_raises(tmp_path, proce
     """
     Description
     -----------
-    A probe folder holding a ``.bin`` without its ``.meta`` contributes no
-    recording, and with no ``.meta`` anywhere to serve as the template of the
-    concatenated ``.meta`` the method must raise a ``FileNotFoundError`` that
-    names the file pattern, the probe folder and the session searched, before
-    any concatenated ``.meta`` or changepoints JSON is written.
+    A recording ``.bin`` without a ``.meta`` of its own name is refused: the
+    method must raise a ``FileNotFoundError`` that names the recording and
+    the ``.meta`` it expected, before any concatenated ``.meta`` or
+    changepoints JSON is written. A ``.meta`` with a misspelled name in the
+    same folder is listed in the message and does not stand in for it.
 
     Parameters
     ----------
@@ -1958,11 +1959,12 @@ def test_concatenate_binary_files_without_any_source_meta_raises(tmp_path, proce
     imec_dir = root / "ephys" / "imec0"
     imec_dir.mkdir(parents=True)
     _write_synthetic_binary(imec_dir, "20250101_120000.imec0", _headstage_sn(), n_samples_per_channel=16)
-    (imec_dir / "20250101_120000.imec0.ap.meta").unlink()
+    (imec_dir / "20250101_120000.imec0.ap.meta").rename(imec_dir / "20250101_120000imec0.ap.meta")
 
-    with pytest.raises(FileNotFoundError, match=r"no '\*ap\.bin' with a sibling \.meta under 'ephys/imec0'") as raised:
+    with pytest.raises(FileNotFoundError, match=r"has no \.meta of the same name \(20250101_120000\.imec0\.ap\.meta\)") as raised:
         _make_operator([str(root)], processing_settings, []).concatenate_binary_files()
     assert str(root) in str(raised.value)
+    assert "20250101_120000imec0.ap.meta" in str(raised.value)
     ephys_base = tmp_path / "EPHYS" / "20250101_imec0"
     assert not (ephys_base / "concatenated_20250101_imec0.ap.meta").exists()
     assert not (ephys_base / "changepoints_info_20250101_imec0.json").exists()
@@ -2526,6 +2528,76 @@ def test_decide_camera_artifacts_corrects_over_the_day_and_pools_the_excess():
     # once the family-wise rate is raised to 0.05
     decide_camera_artifacts(records=records, gate_alpha=0.05, noise_excess_fraction=0.5)
     assert records[4]['gated']
+
+
+def _boundaries_entry(session_start, session_end, file_duration_samples):
+    """One changepoints entry holding only the fields ``validate_session_boundaries`` reads."""
+    return {"session_start_end": [session_start, session_end], "file_duration_samples": file_duration_samples}
+
+
+def test_validate_session_boundaries_accepts_one_complete_concatenation():
+    """
+    Description
+    -----------
+    Sessions that follow one another from sample zero, each as long as its
+    recording, are accepted in any key order, with or without the sort's
+    sample count, as long as the sort ends within the last session.
+    """
+
+    boundaries = {"b": _boundaries_entry(100, 250, 150), "a": _boundaries_entry(0, 100, 100)}
+    validate_session_boundaries(binary_files_info=boundaries, changepoints_file=pathlib.Path("changepoints.json"))
+    validate_session_boundaries(binary_files_info=boundaries, changepoints_file=pathlib.Path("changepoints.json"), n_sorted_samples=250)
+
+
+@pytest.mark.parametrize(
+    ("boundaries", "n_sorted_samples", "message"),
+    [
+        ({"a": _boundaries_entry(np.nan, np.nan, np.nan), "b": _boundaries_entry(100, 250, 150)}, None, "was not part of the concatenation"),
+        ({"a": _boundaries_entry(0, 100, 90)}, None, "but its recording has 90 samples"),
+        ({"a": _boundaries_entry(0, 100, 100), "b": _boundaries_entry(140, 290, 150)}, None, "starts at sample 140"),
+        ({"a": _boundaries_entry(0, 100, 100), "b": _boundaries_entry(0, 150, 150)}, None, "starts at sample 0"),
+        ({"a": _boundaries_entry(0, 100, 100)}, 101, "holds more than the listed sessions"),
+    ],
+)
+def test_validate_session_boundaries_refuses_an_incomplete_or_inconsistent_file(boundaries, n_sorted_samples, message):
+    """
+    Description
+    -----------
+    A changepoints file is refused when a session has no boundaries (it was
+    synchronized but never concatenated), when a session's span differs from
+    its recording length, when the sessions leave a gap or overlap (an entry
+    left over from another concatenation), or when the sort holds spikes
+    beyond the last listed session.
+    """
+
+    with pytest.raises(ValueError, match=message):
+        validate_session_boundaries(binary_files_info=boundaries, changepoints_file=pathlib.Path("changepoints.json"), n_sorted_samples=n_sorted_samples)
+
+
+def test_concatenate_binary_files_refuses_a_session_whose_meta_is_misnamed(tmp_path, processing_settings, mocker):
+    """
+    Description
+    -----------
+    With two sessions of one day, a misnamed ``.meta`` in the second must stop
+    the concatenation; the session is not skipped, so no changepoints JSON
+    describing a one-session day is written.
+    """
+
+    mocker.patch("usv_playpen.processing.modify_files.smart_wait")
+
+    headstage_sn = _headstage_sn()
+    roots = []
+    for session in ("20250101_120000", "20250101_130000"):
+        root = tmp_path / "Data" / session
+        (root / "ephys" / "imec0").mkdir(parents=True)
+        _write_synthetic_binary(root / "ephys" / "imec0", f"{session}.imec0", headstage_sn, n_samples_per_channel=16)
+        roots.append(str(root))
+    second = tmp_path / "Data" / "20250101_130000" / "ephys" / "imec0"
+    (second / "20250101_130000.imec0.ap.meta").rename(second / "20250101_130000imec0.ap.meta")
+
+    with pytest.raises(FileNotFoundError, match=r"has no \.meta of the same name"):
+        _make_operator(roots, processing_settings, []).concatenate_binary_files()
+    assert not (tmp_path / "EPHYS" / "20250101_imec0" / "changepoints_info_20250101_imec0.json").exists()
 
 
 def test_split_clusters_to_sessions_excludes_camera_artifact_clusters(tmp_path, processing_settings, mocker):

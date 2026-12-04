@@ -437,6 +437,10 @@ Concatenate e-phys files
 ~~~~~~~~~~~~~~~~~~~~~~~~
 To run the concatenation of e-phys files (ap.bin), you need to list *all* the root directories of interest *in order you want them to be concatenated*, select *Concatenate e-phys files*, click *Next* and then *Process*:
 
+.. note::
+
+   Every recording (``*.ap.bin``) must have a ``.meta`` file of exactly the same name next to it. A recording without one is refused with an error naming it and the ``.meta`` files found in its folder; it is not skipped, because leaving a session out would shift the boundaries of every session after it.
+
 .. figure:: https://raw.githubusercontent.com/bartulem/usv-playpen/refs/heads/main/docs/media/processing_step_2.png
    :align: center
    :alt: Processing Step 2
@@ -501,6 +505,10 @@ In the *changepoints* JSON file, the concatenation process will modify all lines
 Split clusters to sessions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 After spike sorting and post-sorting curation are complete, you can split the spikes of individual clusters back to the original sessions. To do this, even if you recorded multiple sessions in one day, **it is sufficient to put only one root directory for that day**, e.g., the first one. The script will find EPHYS root directory, and split spikes from all probes into sessions based on the inputs in the changepoints JSON file. Select *Split clusters to sessions*, click *Next* and then *Process*:
+
+.. note::
+
+   Before any spike is split, the changepoints file is checked to describe one complete concatenation: every session has its start, end and recording length, the sessions follow one another from sample zero without a gap or an overlap, and the sort holds no spike beyond the end of the last session. A file that fails (for example, a session that was synchronized but never concatenated) is refused with an error naming the session; re-run the concatenation with every session of the recording day.
 
 .. figure:: https://raw.githubusercontent.com/bartulem/usv-playpen/refs/heads/main/docs/media/processing_step_3.png
    :align: center

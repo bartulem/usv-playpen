@@ -971,6 +971,69 @@ def camera_locked_spike_statistics(spike_samples: np.ndarray,
             'n_artifact_estimated': float(max(n_window - chance * n_framed, 0.0))}
 
 
+def validate_session_boundaries(binary_files_info: dict,
+                                changepoints_file: pathlib.Path,
+                                n_sorted_samples: int | None = None) -> None:
+    """
+    Description
+    -----------
+    Checks that a changepoints file describes one complete concatenation
+    before spikes are split by it. Every session must have a session start
+    and end and a recording length, the length must equal end minus start,
+    and the sessions, ordered by their start, must follow one another from
+    sample zero without a gap or an overlap. When the last spike sample of
+    the sort is given, it must lie before the end of the last session.
+
+    A file that fails describes something other than the concatenated
+    recording that was sorted: a session that was synchronized but never
+    concatenated, an entry left over from an earlier concatenation, or a
+    sort of a recording with more sessions than are listed. Splitting by
+    such a file would assign spikes to the wrong session without any error.
+
+    Parameters
+    ----------
+    binary_files_info (dict)
+        Content of the changepoints file: one entry per session, with
+        ``session_start_end`` and ``file_duration_samples``.
+    changepoints_file (pathlib.Path)
+        Path of the changepoints file, named in the error message.
+    n_sorted_samples (int / None)
+        Largest spike sample of the sort plus one; None skips that check.
+
+    Returns
+    -------
+    None
+    """
+
+    for session_key, session_info in binary_files_info.items():
+        boundaries = [*session_info['session_start_end'], session_info['file_duration_samples']]
+        if any(value is None or np.isnan(value) for value in boundaries):
+            msg = (f"{changepoints_file}: session '{session_key}' has no session start/end or recording length "
+                   f"(session_start_end {session_info['session_start_end']}, file_duration_samples "
+                   f"{session_info['file_duration_samples']}); it was not part of the concatenation. Re-run the concatenation "
+                   f"with every session of the recording day.")
+            raise ValueError(msg)
+        if int(boundaries[1]) - int(boundaries[0]) != int(boundaries[2]):
+            msg = (f"{changepoints_file}: session '{session_key}' spans samples {boundaries[0]} to {boundaries[1]} "
+                   f"but its recording has {boundaries[2]} samples. Re-run the concatenation.")
+            raise ValueError(msg)
+
+    expected_start = 0
+    for session_key in sorted(binary_files_info, key=lambda key: binary_files_info[key]['session_start_end'][0]):
+        session_start, session_end = binary_files_info[session_key]['session_start_end']
+        if int(session_start) != expected_start:
+            msg = (f"{changepoints_file}: session '{session_key}' starts at sample {session_start}, but the sessions before it "
+                   f"end at sample {expected_start}; the listed sessions do not make up one concatenated recording. "
+                   f"Re-run the concatenation with every session of the recording day.")
+            raise ValueError(msg)
+        expected_start = int(session_end)
+
+    if n_sorted_samples is not None and n_sorted_samples > expected_start:
+        msg = (f"{changepoints_file}: the sort holds spikes up to sample {n_sorted_samples - 1}, but the listed sessions end at "
+               f"sample {expected_start}; the sorted recording holds more than the listed sessions.")
+        raise ValueError(msg)
+
+
 def decide_camera_artifacts(records: list[dict],
                             gate_alpha: float,
                             noise_excess_fraction: float) -> None:
@@ -1174,16 +1237,20 @@ class Operator:
                 self.message_output(f"Working on getting spike times from clusters in: {ephys_dir}, started at {datetime.now()}.")
 
                 # load the changepoint .json file
-                with pathlib.Path(first_match_or_raise(
-                        root=ephys_dir,
-                        pattern='changepoints_info_*.json',
-                        label="ephys changepoints_info JSON",
-                    )).open(
-                ) as binary_info_input_file:
+                changepoints_file = pathlib.Path(first_match_or_raise(
+                    root=ephys_dir,
+                    pattern='changepoints_info_*.json',
+                    label="ephys changepoints_info JSON",
+                ))
+                with changepoints_file.open() as binary_info_input_file:
                     binary_files_info = json.load(binary_info_input_file)
 
                     for session_key in binary_files_info:
                         binary_files_info[session_key]['root_directory'] = configure_path(pa=binary_files_info[session_key]['root_directory'])
+
+                # the changepoints file must describe one complete concatenation
+                # (checked against the sort's last spike further below)
+                validate_session_boundaries(binary_files_info=binary_files_info, changepoints_file=changepoints_file)
 
                 # get info about session start
                 se_dict = {}
@@ -1226,6 +1293,9 @@ class Operator:
                 phy_curation_bool = (ks_dir / 'cluster_info.tsv').is_file()
                 spike_clusters = np.load(ks_dir / 'spike_clusters.npy')
                 spike_times = np.load(ks_dir / 'spike_times.npy')
+                if spike_times.size:
+                    validate_session_boundaries(binary_files_info=binary_files_info, changepoints_file=changepoints_file,
+                                                n_sorted_samples=int(spike_times.max()) + 1)
 
                 if phy_curation_bool:
                     cluster_info = pls.read_csv(source=str(ks_dir / 'cluster_info.tsv'),
@@ -1477,6 +1547,14 @@ class Operator:
                         # session's .meta. `.bin` is always the final suffix here,
                         # so swapping it for `.meta` is exact.
                         one_meta = one_file.with_name(one_file.name[:-len(".bin")] + ".meta") if one_file.name.endswith(".bin") else one_file.with_suffix(".meta")
+                        # A recording without a .meta of its own name is refused, not
+                        # skipped: skipping it would concatenate the day without that
+                        # session and shift every later session's boundaries.
+                        if one_file.is_file() and not one_meta.is_file():
+                            other_meta_files = sorted(path.name for path in ephys_probe_dir.glob("*.meta"))
+                            msg = (f"{one_file} has no .meta of the same name ({one_meta.name}); .meta files in that folder: "
+                                   f"{other_meta_files if other_meta_files else 'none'}. Rename or restore the .meta before concatenating.")
+                            raise FileNotFoundError(msg)
                         if one_file.is_file() and one_meta.is_file():
                             if template_meta_file is None:
                                 template_meta_file = one_meta
