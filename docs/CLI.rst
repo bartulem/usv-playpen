@@ -1563,6 +1563,40 @@ The options below override the JSON for the extraction and the unconstrained swe
       --smoothing-sd                         Standard deviation (in bins) of the Gaussian smoothing
                                              applied to ratemaps and shuffle distributions; ``0`` disables.
 
+``compute-spike-cross-correlations``
+``compute-spike-cross-correlations`` is the command-line interface for computing spike-time cross-correlograms between all pairs of units of one recording day and testing them for putative monosynaptic coupling (see the *Compute spike cross-correlations* section of :doc:`Analyze` for the method and for every setting). It has no GUI counterpart. One invocation covers one recording day, so a cohort is run as one job per day.
+
+.. code-block:: text
+
+    usage: compute-spike-cross-correlations [-h] --session-root DIRECTORY... --output-directory DIRECTORY
+                                            [--catalog-path TEXT] [--min-spikes INTEGER]
+                                            [--require-somatic | --no-require-somatic]
+                                            [--max-sync-spike-2 FLOAT] [--fdr-q FLOAT] [--n-draws INTEGER]
+
+    required arguments:
+      --session-root                         Session root directory; give it once per session of the
+                                             recording day (all sessions that were sorted together).
+      --output-directory                     Directory the pair table, correlograms and summary are
+                                             written to; created if missing.
+
+    optional arguments:
+      -h, --help                             Show this help message and exit.
+      --catalog-path                         Path to the unit catalog CSV.
+      --min-spikes                           Minimum number of spikes over the day for a unit to enter.
+      --require-somatic / --no-require-somatic
+                                             Keep only units the catalog marks as somatic.
+      --max-sync-spike-2                     Drop units whose catalog sync_spike_2 is at or above this value.
+      --fdr-q                                False-discovery rate of the Benjamini-Hochberg procedure.
+      --n-draws                              Number of interval-jitter draws per coupled directed pair.
+
+Every option that is given overrides its key in the ``spike_cross_correlations`` block of *analyses_settings.json* for that run; the settings without an option (the curation labels, the brain areas, the bin width and the test thresholds) are changed in that file. For example, for a day of two sessions:
+
+.. code-block:: bash
+
+    compute-spike-cross-correlations --session-root /mnt/falkner/Bartul/Data/20250101_120000 \
+                                     --session-root /mnt/falkner/Bartul/Data/20250101_130000 \
+                                     --output-directory /mnt/falkner/Bartul/EPHYS/spike_cross_correlations
+
 Visualize
 ---------
 

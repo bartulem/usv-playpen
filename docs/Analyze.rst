@@ -2172,3 +2172,397 @@ in ``usv_playpen.analyses.decode_usv_bout_occupancy``.
    silent pre-window; this one describes the respiratory rhythm. Both are correct for their own
    analysis, and the tuning curves now carry their own IBI-based ``ibi_bout_onset`` block for
    per-unit bout-onset statistics.
+
+Compute spike cross-correlations
+---------------------------------
+This analysis computes the **spike-time cross-correlogram** of every pair of units recorded on one
+day and tests each pair, in both directions, for **putative monosynaptic coupling**. It has no GUI
+entry: it is run from the command line with ``compute-spike-cross-correlations`` (see :doc:`CLI`),
+one recording day per invocation, and is implemented in
+``usv_playpen.analyses.spike_cross_correlations``.
+
+The correlogram of a pair is a histogram of the time differences between every spike of one unit
+(the reference) and every spike of the other (the target) within a short window. The lag is
+``t(target) - t(reference)`` everywhere, so a peak at a positive lag means the reference unit
+fires first. It is built directly from the sorted spike times, never from binned spike trains.
+Bins are a whole number of samples of the recording, so every bin holds the same number of
+possible lags; a bin width that is not a whole number of samples gives some bins more possible
+lags than others, which shows as a spurious excess at zero.
+
+A recording day is all the sessions that were spike-sorted together, so that a unit identifier
+means the same unit in each of them; sessions of two dates are refused. The run goes through
+these steps:
+
+#. **Units.** Every unit with one of the requested curation labels in any session is listed, and
+   the catalog filters that are switched on are applied. Units with fewer than ``min_spikes``
+   spikes over the day are dropped.
+#. **Probe alignment.** In every session the camera pulses are compared across the probes, and
+   the largest difference in samples is written to the summary. It is a report only: it shows
+   whether lags between units on different probes can be read at the sub-millisecond level.
+#. **Correlograms.** The correlogram of every remaining pair is computed per session and the
+   sessions are added.
+#. **Baseline.** The slow co-modulation of the two units is estimated by smoothing the
+   correlogram with a partially hollow Gaussian. The central bin is left out of the smoothing,
+   because pairs that share spikes on the same sample would otherwise lift the baseline of
+   every nearby lag.
+#. **Test.** Each pair gives two directed entries, one per presumed presynaptic unit. For an
+   entry, the short-latency bin with the smallest upper-tail Poisson probability against the
+   baseline is the peak, and that probability times the number of short-latency bins is the
+   entry's excitation p-value. The peak must come with a neighboring bin that is also above the
+   baseline, and it must exceed the largest count on the other side of zero, which separates a
+   directed connection from drive the two units share. The same is done on the lower tail for
+   inhibition. An entry whose baseline is so low that not even an empty bin could be significant
+   cannot show inhibition; it is marked untestable and left out of the correction.
+#. **Correction.** All excitation and inhibition p-values of the day go through one
+   Benjamini-Hochberg procedure. An entry is **coupled** when it is rejected there and passes
+   the neighboring-bin and direction conditions.
+#. **Checks on coupled entries.** The short-latency counts are compared with an interval-jitter
+   band, which removes all timing finer than the jitter window from the presynaptic unit, and
+   the sessions whose own short-latency excess has the same sign as the pooled result are
+   counted.
+
+The excitation test follows English et al. (2017, *Neuron* 96:505). The exclusion of the central
+bin from the baseline, the correction across all directed pairs and the reading of inhibition on
+the lower tail are additions made here.
+
+.. note::
+
+   Clusters made of a periodic electrical signal picked up by the probe (the camera
+   synchronization pulse, the mains supply) line up sharply at short lags whatever the true
+   relation between them. This analysis does not look for them: they are to be labeled as noise
+   in the curated sort, which keeps them out of the spike files it reads (see the
+   ``camera_artifact`` settings of the spike export in :doc:`Process`).
+
+Three files are written to the output directory, named after the recording date:
+
+* ``<date>_spike_cross_correlations_pairs.parquet`` — one row per **directed** pair: the two unit
+  identifiers and probes, spike counts, and for each of excitation and inhibition the lag, count
+  and baseline of the peak or trough, the p-value, the corrected q-value, the neighboring-bin
+  and direction results, the coupled label, the jitter result and the number of agreeing
+  sessions; the coupling strength (short-latency count above the baseline per presynaptic
+  spike); the synchrony and central-bin flags of the pair; and, with a catalog, the brain area
+  and spiking profile of both units and the distance between them.
+* ``<date>_spike_cross_correlations_correlograms.npz`` — the lag axis and the pooled and
+  per-session correlograms of every pair with a coupled entry, plus a fixed random sample of the
+  other pairs. Every other correlogram can be recomputed from the spike files.
+* ``<date>_spike_cross_correlations_summary.json`` — the settings of the run, the unit and pair
+  tallies, the units dropped by each catalog filter, the sampling rates, the bin width actually
+  used and the probe alignment.
+
+.. code-block:: json
+
+    "spike_cross_correlations": {
+      "seed": 0,
+      "unit_selection": {
+        "cluster_groups": ["good"],
+        "min_spikes": 100,
+        "catalog_path": "/mnt/falkner/Bartul/EPHYS/unit_catalog.csv",
+        "require_somatic": false,
+        "brain_areas": [],
+        "max_sync_spike_2": null
+      },
+      "probe_alignment": {
+        "camera_sync_bit_position": 6
+      },
+      "correlogram": {
+        "bin_width_s": 0.0004,
+        "half_window_s": 0.02
+      },
+      "monosynaptic": {
+        "kernel_sd_s": 0.01,
+        "kernel_truncation_sd": 3.0,
+        "hollow_fraction": 0.6,
+        "synaptic_lag_range_s": [0.0008, 0.0028],
+        "anticausal_span_s": 0.002,
+        "adjacent_bin_alpha": 0.01,
+        "causal_alpha": 0.01,
+        "synchrony_alpha": 0.01,
+        "zero_lag_excess_ratio": 2.0,
+        "fdr_q": 0.05,
+        "n_stored_uncoupled_pairs": 200,
+        "jitter": {
+          "window_s": 0.005,
+          "n_draws": 1000,
+          "band_level": 0.99
+        }
+      }
+    }
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 16 40
+   :class: settings-glance
+
+   * - Setting
+     - Default
+     - Options
+   * - :ref:`seed <ana-spike-cross-correlations-seed>`
+     - ``0``
+     - integer seed
+   * - :ref:`unit_selection.cluster_groups <ana-spike-cross-correlations-cluster-groups>`
+     - ``["good"]``
+     - list of curation labels
+   * - :ref:`unit_selection.min_spikes <ana-spike-cross-correlations-min-spikes>`
+     - ``100``
+     - integer >= 0
+   * - :ref:`unit_selection.catalog_path <ana-spike-cross-correlations-catalog-path>`
+     - path
+     - path to the unit catalog CSV, or ``""``
+   * - :ref:`unit_selection.require_somatic <ana-spike-cross-correlations-require-somatic>`
+     - ``false``
+     - ``true``, ``false``
+   * - :ref:`unit_selection.brain_areas <ana-spike-cross-correlations-brain-areas>`
+     - ``[]``
+     - list of area names; empty keeps every area
+   * - :ref:`unit_selection.max_sync_spike_2 <ana-spike-cross-correlations-max-sync-spike-2>`
+     - ``null``
+     - ``null``, or a number
+   * - :ref:`probe_alignment.camera_sync_bit_position <ana-spike-cross-correlations-camera-sync-bit-position>`
+     - ``6``
+     - bit position (integer >= 0)
+   * - :ref:`correlogram.bin_width_s <ana-spike-cross-correlations-bin-width-s>`
+     - ``0.0004``
+     - seconds > 0
+   * - :ref:`correlogram.half_window_s <ana-spike-cross-correlations-half-window-s>`
+     - ``0.02``
+     - seconds > 0
+   * - :ref:`monosynaptic.kernel_sd_s <ana-spike-cross-correlations-kernel-sd-s>`
+     - ``0.01``
+     - seconds > 0
+   * - :ref:`monosynaptic.kernel_truncation_sd <ana-spike-cross-correlations-kernel-truncation-sd>`
+     - ``3.0``
+     - standard deviations > 0
+   * - :ref:`monosynaptic.hollow_fraction <ana-spike-cross-correlations-hollow-fraction>`
+     - ``0.6``
+     - a fraction in ``[0, 1]``
+   * - :ref:`monosynaptic.synaptic_lag_range_s <ana-spike-cross-correlations-synaptic-lag-range-s>`
+     - ``[0.0008, 0.0028]``
+     - two positive lags (s), lower then upper
+   * - :ref:`monosynaptic.anticausal_span_s <ana-spike-cross-correlations-anticausal-span-s>`
+     - ``0.002``
+     - seconds > 0
+   * - :ref:`monosynaptic.adjacent_bin_alpha <ana-spike-cross-correlations-adjacent-bin-alpha>`
+     - ``0.01``
+     - a number in ``(0, 1)``
+   * - :ref:`monosynaptic.causal_alpha <ana-spike-cross-correlations-causal-alpha>`
+     - ``0.01``
+     - a number in ``(0, 1)``
+   * - :ref:`monosynaptic.synchrony_alpha <ana-spike-cross-correlations-synchrony-alpha>`
+     - ``0.01``
+     - a number in ``(0, 1)``
+   * - :ref:`monosynaptic.zero_lag_excess_ratio <ana-spike-cross-correlations-zero-lag-excess-ratio>`
+     - ``2.0``
+     - a positive number
+   * - :ref:`monosynaptic.fdr_q <ana-spike-cross-correlations-fdr-q>`
+     - ``0.05``
+     - a number in ``(0, 1)``
+   * - :ref:`monosynaptic.n_stored_uncoupled_pairs <ana-spike-cross-correlations-n-stored-uncoupled-pairs>`
+     - ``200``
+     - integer >= 0
+   * - :ref:`monosynaptic.jitter.window_s <ana-spike-cross-correlations-jitter-window-s>`
+     - ``0.005``
+     - seconds > 0
+   * - :ref:`monosynaptic.jitter.n_draws <ana-spike-cross-correlations-jitter-n-draws>`
+     - ``1000``
+     - integer > 0
+   * - :ref:`monosynaptic.jitter.band_level <ana-spike-cross-correlations-jitter-band-level>`
+     - ``0.99``
+     - a quantile in ``(0, 1)``
+
+.. _ana-spike-cross-correlations-seed:
+
+``seed``
+   Seed of the random number generator that draws the interval jitter and picks the stored sample of uncoupled pairs.
+
+   :Options: an integer
+   :Default: ``0``
+
+.. _ana-spike-cross-correlations-cluster-groups:
+
+``unit_selection.cluster_groups``
+   Which curation labels enter. A unit is listed when a spike file with one of these labels exists for it in any session of the day.
+
+   :Options: a list of curation labels (``good``, ``mua``)
+   :Default: ``["good"]``
+
+.. _ana-spike-cross-correlations-min-spikes:
+
+``unit_selection.min_spikes``
+   The fewest spikes, added over all sessions of the day, a unit needs to enter.
+
+   :Options: an integer >= 0
+   :Default: ``100``
+
+.. _ana-spike-cross-correlations-catalog-path:
+
+``unit_selection.catalog_path``
+   The unit catalog. It is required by the three catalog filters below, and when present it also adds each unit's brain area, spiking profile and the distance between the two units of a pair to the pair table.
+
+   :Options: path to the unit catalog CSV, or ``""`` for no catalog
+   :Default: ``/mnt/falkner/Bartul/EPHYS/unit_catalog.csv``
+   :Notes: re-keyed to the experimenter in use. With a filter switched on, a missing catalog, a missing column or no catalog row for the day raises an error; nothing is skipped silently.
+
+.. _ana-spike-cross-correlations-require-somatic:
+
+``unit_selection.require_somatic``
+   Keep only the units the catalog marks as somatic.
+
+   :Options:
+      * ``true`` — units that are not somatic, or not in the catalog, are dropped
+      * ``false`` — the somatic flag is not consulted
+   :Default: ``false``
+
+.. _ana-spike-cross-correlations-brain-areas:
+
+``unit_selection.brain_areas``
+   Keep only the units whose catalog brain area is in this list.
+
+   :Options: a list of area names as written in the catalog's ``brain_area`` column; an empty list keeps every area
+   :Default: ``[]``
+
+.. _ana-spike-cross-correlations-max-sync-spike-2:
+
+``unit_selection.max_sync_spike_2``
+   Drop the units whose catalog ``sync_spike_2`` (the fraction of their spikes that coincide with a spike of another unit) is at or above this value.
+
+   :Options: ``null`` (not consulted), or a number
+   :Default: ``null``
+
+.. _ana-spike-cross-correlations-camera-sync-bit-position:
+
+``probe_alignment.camera_sync_bit_position``
+   Position of the camera signal's bit in the stored synchronization channel, read to compare the camera pulses across probes. The stored channel is the SpikeGLX status word; its other bits are hardware error flags that can stay high or flicker, so only this bit is read.
+
+   :Options: an integer >= 0; bit 0 is the least significant
+   :Default: ``6``
+   :Notes: the same bit as ``camera_artifact.sync_bit_position`` of the spike export (see :doc:`Process`).
+
+.. _ana-spike-cross-correlations-bin-width-s:
+
+``correlogram.bin_width_s``
+   The requested bin width of the correlogram. It is rounded to a whole number of samples of the recording (12 samples, 0.39999 ms, at 30 kHz), so every bin holds the same number of possible lags; the width actually used is written to the summary.
+
+   :Options: a positive number of seconds
+   :Default: ``0.0004``
+
+.. _ana-spike-cross-correlations-half-window-s:
+
+``correlogram.half_window_s``
+   How far the tested correlogram reaches on each side of zero. The correlogram is computed wider than this by the reach of the smoothing kernel, so the baseline inside the tested window comes from counted lags only.
+
+   :Options: a positive number of seconds
+   :Default: ``0.02``
+
+.. _ana-spike-cross-correlations-kernel-sd-s:
+
+``monosynaptic.kernel_sd_s``
+   Standard deviation of the Gaussian that smooths the correlogram into its slow baseline.
+
+   :Options: a positive number of seconds
+   :Default: ``0.01``
+
+.. _ana-spike-cross-correlations-kernel-truncation-sd:
+
+``monosynaptic.kernel_truncation_sd``
+   The number of standard deviations at which the smoothing Gaussian is cut off. It also sets by how much the correlogram is computed wider than the tested window (30 ms on each side with the shipped values).
+
+   :Options: a positive number
+   :Default: ``3.0``
+
+.. _ana-spike-cross-correlations-hollow-fraction:
+
+``monosynaptic.hollow_fraction``
+   The fraction by which the central weight of the smoothing Gaussian is reduced, so that a bin contributes less to its own baseline.
+
+   :Options: a number in ``[0, 1]``; ``0`` is a plain Gaussian and ``1`` leaves a bin out of its own baseline
+   :Default: ``0.6``
+
+.. _ana-spike-cross-correlations-synaptic-lag-range-s:
+
+``monosynaptic.synaptic_lag_range_s``
+   The short-latency lags in which a connection is looked for, on the side of zero where the postsynaptic unit fires after the presynaptic one.
+
+   :Options: two positive lags in seconds, lower then upper
+   :Default: ``[0.0008, 0.0028]``
+   :Notes: with 0.4 ms bins these are bins 2 to 7 counted from zero; the Bonferroni step multiplies by that number of bins.
+
+.. _ana-spike-cross-correlations-anticausal-span-s:
+
+``monosynaptic.anticausal_span_s``
+   How far the other side of zero reaches for the direction comparison: the peak must exceed the largest count (and a trough undercut the smallest count) between minus this lag and zero, the central bin included.
+
+   :Options: a positive number of seconds
+   :Default: ``0.002``
+
+.. _ana-spike-cross-correlations-adjacent-bin-alpha:
+
+``monosynaptic.adjacent_bin_alpha``
+   The per-bin probability the peak (or trough) and one of its neighboring bins must both be below, so that a single extreme bin is not read as a connection.
+
+   :Options: a number in ``(0, 1)``
+   :Default: ``0.01``
+
+.. _ana-spike-cross-correlations-causal-alpha:
+
+``monosynaptic.causal_alpha``
+   The probability the comparison with the other side of zero must be below.
+
+   :Options: a number in ``(0, 1)``
+   :Default: ``0.01``
+
+.. _ana-spike-cross-correlations-synchrony-alpha:
+
+``monosynaptic.synchrony_alpha``
+   The per-bin probability used for the two per-pair flags: synchrony (two consecutive bins closer to zero than the short-latency range) and the central-bin excess.
+
+   :Options: a number in ``(0, 1)``
+   :Default: ``0.01``
+
+.. _ana-spike-cross-correlations-zero-lag-excess-ratio:
+
+``monosynaptic.zero_lag_excess_ratio``
+   The ratio of the central-bin count to its baseline at or above which a pair is flagged as sharing spikes on the same sample.
+
+   :Options: a positive number
+   :Default: ``2.0``
+   :Notes: the flag is reported and excludes nothing.
+
+.. _ana-spike-cross-correlations-fdr-q:
+
+``monosynaptic.fdr_q``
+   False-discovery rate of the Benjamini-Hochberg procedure that runs across all excitation and inhibition p-values of the day.
+
+   :Options: a number in ``(0, 1)``
+   :Default: ``0.05``
+
+.. _ana-spike-cross-correlations-n-stored-uncoupled-pairs:
+
+``monosynaptic.n_stored_uncoupled_pairs``
+   How many pairs without a coupled entry have their correlograms stored, drawn at random, for comparison with the coupled ones.
+
+   :Options: an integer >= 0
+   :Default: ``200``
+
+.. _ana-spike-cross-correlations-jitter-window-s:
+
+``monosynaptic.jitter.window_s``
+   Width of the interval-jitter window: each presynaptic spike is moved to a random sample of the window it lies in, which removes timing finer than this and keeps everything slower.
+
+   :Options: a positive number of seconds
+   :Default: ``0.005``
+
+.. _ana-spike-cross-correlations-jitter-n-draws:
+
+``monosynaptic.jitter.n_draws``
+   Number of jitter draws per coupled directed pair.
+
+   :Options: an integer > 0
+   :Default: ``1000``
+
+.. _ana-spike-cross-correlations-jitter-band-level:
+
+``monosynaptic.jitter.band_level``
+   The quantile, across draws, of the largest (and, mirrored, of the smallest) short-latency count that the observed count must exceed (or undercut) to count as above the jitter band.
+
+   :Options: a quantile in ``(0, 1)``
+   :Default: ``0.99``
