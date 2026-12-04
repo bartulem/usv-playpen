@@ -467,7 +467,7 @@ def test_shipped_semantic_palette_blocks_present():
 
 @pytest.mark.filterwarnings("ignore::RuntimeWarning")
 @pytest.mark.filterwarnings("ignore::UserWarning")
-def test_plot_behavioral_features_sei_and_light_theme_colour_branches():
+def test_plot_behavioral_features_sei_and_light_theme_color_branches():
     """
     Description
     -----------

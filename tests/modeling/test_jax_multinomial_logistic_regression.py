@@ -69,13 +69,13 @@ def _make_separable_3class(n_per_class=80, n_inputs=4, seed=0):
     """
 
     rng = np.random.default_rng(seed)
-    centres = np.array([
+    centers = np.array([
         [4.0, 0.0, 0.0, 0.0],
         [0.0, 4.0, 0.0, 0.0],
         [0.0, 0.0, 4.0, 0.0],
     ])
     X_chunks, y_chunks = [], []
-    for cls, c in enumerate(centres):
+    for cls, c in enumerate(centers):
         X_chunks.append(rng.normal(c, 0.4, size=(n_per_class, n_inputs)))
         y_chunks.append(np.full(n_per_class, cls))
     X = np.concatenate(X_chunks, axis=0).astype(np.float64)
@@ -139,14 +139,14 @@ def _make_imbalanced_3class(counts=(120, 60, 20), n_inputs=4, seed=2):
     """
 
     rng = np.random.default_rng(seed)
-    centres = np.array([
+    centers = np.array([
         [4.0, 0.0, 0.0, 0.0],
         [0.0, 4.0, 0.0, 0.0],
         [0.0, 0.0, 4.0, 0.0],
     ])
     X_chunks, y_chunks = [], []
     for cls, n in enumerate(counts):
-        X_chunks.append(rng.normal(centres[cls], 0.4, size=(n, n_inputs)))
+        X_chunks.append(rng.normal(centers[cls], 0.4, size=(n, n_inputs)))
         y_chunks.append(np.full(n, cls))
     X = np.concatenate(X_chunks, axis=0).astype(np.float64)
     y = np.concatenate(y_chunks, axis=0)
@@ -181,12 +181,12 @@ def _make_binary(n_per_class=80, n_inputs=4, seed=3):
     """
 
     rng = np.random.default_rng(seed)
-    centres = np.array([
+    centers = np.array([
         [4.0, 0.0, 0.0, 0.0],
         [0.0, 4.0, 0.0, 0.0],
     ])
     X_chunks, y_chunks = [], []
-    for cls, c in enumerate(centres):
+    for cls, c in enumerate(centers):
         X_chunks.append(rng.normal(c, 0.4, size=(n_per_class, n_inputs)))
         y_chunks.append(np.full(n_per_class, cls))
     X = np.concatenate(X_chunks, axis=0).astype(np.float64)
@@ -335,7 +335,7 @@ class TestBalancedPrediction:
         preds = model.predict(X, balanced=True)
         assert set(np.unique(preds)).issubset({0, 1, 2})
 
-    def test_balanced_log_odds_are_centred_under_class_weights(self):
+    def test_balanced_log_odds_are_centered_under_class_weights(self):
         """A class-weighted fit on pure-noise features gives balanced log-odds centered on zero.
 
         The softened inverse-frequency weights make the intercept absorb only half the log class ratio,
@@ -530,7 +530,7 @@ class TestSmoothnessBoundary:
         loss_0 = float(_multinomial_loss_static((jnp.zeros_like(W_j), b_j), *args))
         return loss_w - loss_0
 
-    def test_order2_penalises_edge_slopes(self):
+    def test_order2_penalizes_edge_slopes(self):
         """For order 2 the isolated smoothness penalty equals the reflective
         operator's value -- interior second-differences PLUS the two edge
         slopes -- and strictly exceeds the interior-only (open-boundary) value,

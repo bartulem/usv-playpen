@@ -52,7 +52,7 @@ from ._usv_io import (
     load_and_filter_usv_data,
 )
 from .mixture_model_utils import (
-    EMInitialisation,
+    EMInitialization,
     bootstrap_lrt,
     fit_log_gmm,
     fit_log_ig_mixture,
@@ -389,7 +389,7 @@ def compute_session_usv_intervals(
     return out
 
 
-def build_em_initialisation(interval_settings: dict) -> EMInitialisation:
+def build_em_initialization(interval_settings: dict) -> EMInitialization:
     """
     Description
     -----------
@@ -406,13 +406,13 @@ def build_em_initialisation(interval_settings: dict) -> EMInitialisation:
 
     Returns
     -------
-    em_init (mixture_model_utils.EMInitialisation)
+    em_init (mixture_model_utils.EMInitialization)
         The starting-point heuristics: KMeans restarts, starting degrees of
         freedom, starting-weight floor, restart quantile ranges, peak variance
         fraction and the histogram that seeds the tied-scale peaks.
     """
 
-    return EMInitialisation(
+    return EMInitialization(
         kmeans_n_init=interval_settings['em_init_kmeans_n_init'],
         start_nu=interval_settings['em_init_start_nu'],
         background_start_nu=interval_settings['em_init_background_start_nu'],
@@ -451,7 +451,7 @@ def fit_mixture_model_sweep(
     mode_grid_size_t: int,
     mode_span_scales_t: float,
     cv_t_n_init_offset: int,
-    em_init: EMInitialisation,
+    em_init: EMInitialization,
 ) -> pls.DataFrame:
     """
     Description
@@ -536,7 +536,7 @@ def fit_mixture_model_sweep(
         is heavier: the fold fits use ``max(1, cv_n_init - cv_t_n_init_offset)``
         restarts (settings ``cv_t_n_init_offset``, shipped 2). The floor of one
         keeps at least one restart.
-    em_init (mixture_model_utils.EMInitialisation)
+    em_init (mixture_model_utils.EMInitialization)
         Starting-point heuristics of every Student-t / inverse-Gaussian fit,
         in-sample, laddered and cross-validated (built from the settings
         ``em_init_*`` keys).
@@ -1254,7 +1254,7 @@ def fit_tied_peak_ladder_and_lrt(
     split_delta: float,
     mode_grid_size: int,
     mode_span_scales: float,
-    em_init: EMInitialisation,
+    em_init: EMInitialization,
 ) -> tuple[pls.DataFrame, pls.DataFrame, pls.DataFrame, pls.DataFrame, int, float]:
     """
     Description
@@ -1334,7 +1334,7 @@ def fit_tied_peak_ladder_and_lrt(
     mode_span_scales (float)
         Component scales the mode grid extends past the extreme locations
         (settings ``mode_span_scales_t``, shipped 6.0).
-    em_init (mixture_model_utils.EMInitialisation)
+    em_init (mixture_model_utils.EMInitialization)
         Starting-point heuristics of every tied-scale fit, ladder, observed test
         and bootstrap replicate (built from the settings ``em_init_*`` keys).
 
@@ -1725,7 +1725,7 @@ class InterUSVIntervalCalculator:
         cv_t_n_init_offset = cfg['cv_t_n_init_offset']
         # Starting-point heuristics of the custom EM fitters, passed explicitly to every
         # Student-t / inverse-Gaussian / tied-scale fit below (bootstrap replicates included).
-        em_init = build_em_initialisation(cfg)
+        em_init = build_em_initialization(cfg)
         # Serial dependence of consecutive intervals, fitted on every fitted pool: a median
         # spline and a bent median line of log(next) on log(current), with session-bootstrap
         # bands; the bent line's bend estimates the bout boundary from serial dependence alone.

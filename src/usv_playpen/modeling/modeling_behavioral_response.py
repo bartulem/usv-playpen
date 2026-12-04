@@ -514,7 +514,7 @@ def deep_silence_anchors(bout_onsets: np.ndarray,
     return anchor_frames[fits & ~touched]
 
 
-def summarise_history(values: np.ndarray,
+def summarize_history(values: np.ndarray,
                       anchor_frames: np.ndarray,
                       summary_frames: list[int]) -> np.ndarray:
     """
@@ -1274,7 +1274,7 @@ class BehavioralResponsePipeline(BoutParameterPipeline):
                     generic_key = f"other.{base_feature}"
                 else:
                     generic_key = base_feature
-                session_covariates[generic_key] = summarise_history(
+                session_covariates[generic_key] = summarize_history(
                     values=df[column].to_numpy().astype(float),
                     anchor_frames=anchor_frames,
                     summary_frames=self.covariate_summary_frames,
@@ -2170,8 +2170,8 @@ def derived_covariate_transform(covariates: np.ndarray,
             values = np.where(native > 0.0, np.log(np.where(native > 0.0, native, 1.0)), np.nan)
         finite = np.isfinite(values)
         spread = float(np.std(values[finite])) if np.any(finite) else 0.0
-        centre = float(np.mean(values[finite])) if np.any(finite) else 0.0
-        transformed[:, column] = (values - centre) / (spread if spread > 0.0 else 1.0)
+        center = float(np.mean(values[finite])) if np.any(finite) else 0.0
+        transformed[:, column] = (values - center) / (spread if spread > 0.0 else 1.0)
         logged.append(label)
     return transformed, logged
 
@@ -2297,8 +2297,8 @@ def yeo_johnson_covariates(covariates: np.ndarray,
         values = np.full(native.shape, np.nan, dtype=float)
         values[finite] = stats.yeojohnson(native[finite], lmbda=fitted)
         spread = float(np.std(values[finite]))
-        centre = float(np.mean(values[finite]))
-        transformed[:, column] = (values - centre) / (spread if spread > 0.0 else 1.0)
+        center = float(np.mean(values[finite]))
+        transformed[:, column] = (values - center) / (spread if spread > 0.0 else 1.0)
         lambdas[label] = float(fitted)
     return transformed, lambdas
 
@@ -2421,14 +2421,14 @@ def build_continuous_design_matrix(covariates: np.ndarray,
 
     log_duration = np.full(bout_duration.shape[0], 0.0, dtype=float)
     vocal_log = np.log(bout_duration[vocal_mask])
-    centre, spread = float(np.mean(vocal_log)), float(np.std(vocal_log))
+    center, spread = float(np.mean(vocal_log)), float(np.std(vocal_log))
     if spread <= 0.0:
         msg = (
             "Bout durations are all identical, so the duration slope is not "
             "identifiable; drop the duration term or widen the cohort."
         )
         raise ValueError(msg)
-    log_duration[vocal_mask] = (vocal_log - centre) / spread
+    log_duration[vocal_mask] = (vocal_log - center) / spread
 
     design = np.column_stack([
         np.ones(covariates.shape[0]),

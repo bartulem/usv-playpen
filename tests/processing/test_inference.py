@@ -201,7 +201,7 @@ def test_summarize_das_findings_handles_no_annotations(processing_settings,
     assert not list(tmp_path.glob("audio/*_usv_summary.csv"))
 
 
-def test_summarize_das_findings_skips_unrecognised_filename(processing_settings,
+def test_summarize_das_findings_skips_unrecognized_filename(processing_settings,
                                                              tmp_path, mocker):
     """A filename that doesn't match `<device>_..._<chXX>_annotations.csv`
     is logged + skipped instead of crashing the run with a KeyError."""

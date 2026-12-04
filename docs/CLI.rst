@@ -537,7 +537,7 @@ Process
       --consensus-remerge-min-agreeing-channels
                             Consensus re-merge: fire only when at least this many channels remain once dissenters are set aside.
       --consensus-remerge-max-depth
-                            Consensus re-merge: how many times a corrected interval may itself be re-examined; 0 reproduces the single-pass behaviour.
+                            Consensus re-merge: how many times a corrected interval may itself be re-examined; 0 reproduces the single-pass behavior.
       --consensus-remerge-min-gap-s
                             Consensus re-merge: narrowest gap (s) a cut may sit in; below the segmenter's own --segment-fillgap the gap was manufactured by the union, not found in the audio.
       --consensus-remerge-rescue-dissenting-channels
@@ -567,11 +567,11 @@ Process
       --noise-histogram-figure-size
                             Width and height (in) of the noise-rejection figure, e.g. --noise-histogram-figure-size 24 4.
       --noise-histogram-face-color
-                            Hex fill colour of the noise-rejection histograms.
+                            Hex fill color of the noise-rejection histograms.
       --noise-histogram-edge-color
-                            Hex edge colour of the noise-rejection histograms.
+                            Hex edge color of the noise-rejection histograms.
       --noise-histogram-cutoff-line-color
-                            Hex colour of the cutoff lines in the noise-rejection figure.
+                            Hex color of the cutoff lines in the noise-rejection figure.
 
 ``detect-usv-noise``
 ``detect-usv-noise`` flags the USV segments of a session that hold no vocalization at all and merges two columns into ``usv_summary.csv``: ``noise`` (true / false in every row; true excludes the segment) and ``noise_probability`` (the ensemble's probability in every row, so an analysis can separate confident noise from the uncertain band, or re-threshold, without re-running). The decision comes from the model bundle, not from an option: ``noise`` is true for confident noise and for the uncertain band (``noise_probability`` >= 0.14), whose confident decisions reach a held-out precision of 0.944 and recall of 0.955 (0.9% of segments uncertain; see *Produce noise labels* in :doc:`Process`). The step prints these numbers on every run.
@@ -671,7 +671,7 @@ Every input is rebuilt by the same function ``detect-usv-squeaks`` scores with; 
 
     optional arguments:
       -h, --help            Show this help message and exit.
-      --label-set           NAME LABELS_CSV SAMPLE_CSV of one label set (labelling-tool labels and their sample); repeat per set (replaces the label_sets setting).
+      --label-set           NAME LABELS_CSV SAMPLE_CSV of one label set (labeling-tool labels and their sample); repeat per set (replaces the label_sets setting).
       --label-override      NAME OVERRIDE_CSV: a review CSV (labels format) whose panels replace those of label set NAME; repeat per file (replaces the label_overrides setting).
       --pretrained / --no-pretrained
                             Initialize every member's trunk from the noise ensemble (detect_usv_noise.noise_model_path).
@@ -1496,7 +1496,7 @@ The options below override the JSON for the extraction and the unconstrained swe
                                   75% -> 70% -> 65% and p 0.0090 -> 0.0080 ->
                                   0.0070, at 38 and 57 minutes for a SINGLE pair.
                                   A high failure rate is not necessarily an
-                                  optimiser problem: it also arises when the
+                                  optimizer problem: it also arises when the
                                   larger K is simply not identifiable on the data.
       --bootstrap-lrt-n-jobs      Number of parallel workers for the bootstrap
                                   replicates and the serial-dependence resamples
@@ -1800,7 +1800,7 @@ Neuropixels
     optional arguments:
       -h, --help          Show this help message and exit.
       --meta-file         Path to the SpikeGLX *.ap.meta file. When given, runs headlessly (no GUI).
-      --output-format     Output artefact format (headless mode; default: kilosort_mat).
+      --output-format     Output artifact format (headless mode; default: kilosort_mat).
       --plot              After a headless conversion, show the probe-layout plot interactively.
       --save-plot         After a headless conversion, write the probe-layout plot to this path.
 

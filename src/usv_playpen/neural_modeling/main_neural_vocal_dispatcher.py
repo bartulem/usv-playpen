@@ -30,8 +30,8 @@ from datetime import datetime
 
 import numpy as np
 
-from .behaviour_control_model import (
-    apply_behaviour_control,
+from .behavior_control_model import (
+    apply_behavior_control,
     category_control_evidence,
     load_control_model,
     onset_control_log_odds,
@@ -40,7 +40,7 @@ from .deviance_metrics import area_under_roc
 from .main_neural_encoding_dispatcher import build_unit_record, load_settings
 from .neural_artifacts import read_unit_artifact, write_unit_section
 from .neural_category_decoding import (
-    category_behaviour_tilts,
+    category_behavior_tilts,
     category_codes,
     category_context,
     category_gain,
@@ -57,11 +57,11 @@ from .neural_design_assembly import (
 from .neural_nested_decoding import (
     NESTED_ONSET_SECTION,
     VOCAL_TARGETS,
-    behaviour_priors,
+    behavior_priors,
     nested_design,
     nested_scores,
     nested_settings,
-    no_behaviour_predictions,
+    no_behavior_predictions,
     onset_nested_design,
     pooled_macro_score,
     posterior_nested_gain,
@@ -93,7 +93,7 @@ from .neural_vocal_gating import (
 from .neural_vocal_occurrence import (
     nested_onset_statistic,
     occurrence_context,
-    onset_behaviour_tilts,
+    onset_behavior_tilts,
     vocal_occurrence_jitter_null,
     vocal_occurrence_statistic,
 )
@@ -141,7 +141,7 @@ def step_sections(step: str) -> list:
 _WORKER: dict = {}
 
 
-def initialise_worker(state: dict) -> None:
+def initialize_worker(state: dict) -> None:
     """
     Description
     -----------
@@ -184,7 +184,7 @@ def spawn_pool(n_workers: int, state: dict) -> ProcessPoolExecutor:
     """
 
     return ProcessPoolExecutor(max_workers=n_workers, mp_context=worker_process_context(),
-                               initializer=initialise_worker, initargs=(state,))
+                               initializer=initialize_worker, initargs=(state,))
 
 
 def parallel_draw_more(pool: ProcessPoolExecutor, chunk_function, n_workers: int):
@@ -530,7 +530,7 @@ def onset_nested_null_chunk(start: int, n_draws: int) -> np.ndarray:
 
 
 def onset_nested_payload(result: dict, design: dict, session_ids: list, null: np.ndarray, p_value: float,
-                         at_floor: bool, behaviour_control: dict) -> dict:
+                         at_floor: bool, behavior_control: dict) -> dict:
     """
     Description
     -----------
@@ -549,7 +549,7 @@ def onset_nested_payload(result: dict, design: dict, session_ids: list, null: np
         The shift null of ``added``.
     p_value, at_floor (float, bool)
         From the empirical test.
-    behaviour_control (dict)
+    behavior_control (dict)
         The control's ``features``, ``held_out_day`` and ``settings_sha256``.
 
     Returns
@@ -563,8 +563,8 @@ def onset_nested_payload(result: dict, design: dict, session_ids: list, null: np
                 for fold in result["per_fold"]]
     labels = np.asarray(design["labels"], dtype=np.float64)
     return {"target": "onset", "added": result["added"], "added_uncalibrated": result["added_uncalibrated"],
-            "behaviour_over_no_behaviour": result["behaviour_over_no_behaviour"],
-            "full_over_no_behaviour": result["full_over_no_behaviour"],
+            "behavior_over_no_behavior": result["behavior_over_no_behavior"],
+            "full_over_no_behavior": result["full_over_no_behavior"],
             "auroc": result["auroc"], "log_rate_ratio": result["log_rate_ratio"],
             "response_sign": result["response_sign"],
             "n_folds_positive": result["n_folds_positive"],
@@ -578,17 +578,17 @@ def onset_nested_payload(result: dict, design: dict, session_ids: list, null: np
             # and what the behavior prior alone scored
             "per_window_added": result["per_window_gain"],
             "per_window_probability": result["per_window_probability"],
-            "per_window_behaviour_over": result["per_window_behaviour_over"],
+            "per_window_behavior_over": result["per_window_behavior_over"],
             "null": null, "p": p_value, "at_floor": at_floor, "z": null_z(result["added"], null),
             "n_shuffles": int(np.isfinite(null).sum()), "null_kind": "block_jitter",
-            "behaviour_control": {"features": list(behaviour_control["features"]),
-                                  "held_out_day": behaviour_control["held_out_day"],
-                                  "settings_sha256": behaviour_control["settings_sha256"]}}
+            "behavior_control": {"features": list(behavior_control["features"]),
+                                  "held_out_day": behavior_control["held_out_day"],
+                                  "settings_sha256": behavior_control["settings_sha256"]}}
 
 
 def category_nested_payload(result: dict, session_ids: list, null: np.ndarray, p_value: float,
-                            at_floor: bool, behaviour_control: dict, categories: list,
-                            n_unlabelled: int) -> dict:
+                            at_floor: bool, behavior_control: dict, categories: list,
+                            n_unlabeled: int) -> dict:
     """
     Description
     -----------
@@ -606,11 +606,11 @@ def category_nested_payload(result: dict, session_ids: list, null: np.ndarray, p
         The permutation null of ``added``.
     p_value, at_floor (float, bool)
         From the empirical test.
-    behaviour_control (dict)
+    behavior_control (dict)
         The control's ``features``, ``held_out_day`` and ``settings_sha256``.
     categories (list)
         The raw category label of each code.
-    n_unlabelled (int)
+    n_unlabeled (int)
         Events dropped for having no category label.
 
     Returns
@@ -626,29 +626,29 @@ def category_nested_payload(result: dict, session_ids: list, null: np.ndarray, p
                 for fold in result["per_fold"]]
     detail = {key: result[key] for key in ("per_event_gain", "posterior_entropy", "mean_posterior_entropy",
                                            "log_posterior", "predicted_category", "n_prior_underflow",
-                                           "per_event_behaviour_over")
+                                           "per_event_behavior_over")
               if key in result}
     return {"target": "multinomial", "added": result["added"],
             "added_uncalibrated": result["added_uncalibrated"],
             "nats_per_spike": result["nats_per_spike"],
-            "behaviour_over_no_behaviour": result["behaviour_over_no_behaviour"],
-            "full_over_no_behaviour": result["full_over_no_behaviour"],
+            "behavior_over_no_behavior": result["behavior_over_no_behavior"],
+            "full_over_no_behavior": result["full_over_no_behavior"],
             "n_events": int(sum(fold["n_events"] for fold in per_fold)),
-            "n_masked": result["n_masked"], "n_unlabelled": int(n_unlabelled),
+            "n_masked": result["n_masked"], "n_unlabeled": int(n_unlabeled),
             "n_folds_positive": result["n_folds_positive"],
             "min_leave_one_fold_out": result["min_leave_one_fold_out"],
             "per_fold": per_fold, "alphas": result["alphas"], "ridges": result["ridges"],
             "kappas": result["kappas"], "categories": list(categories), **detail,
             "null": null, "p": p_value, "at_floor": at_floor, "z": null_z(result["added"], null),
             "n_permutations": int(np.isfinite(null).sum()),
-            "behaviour_control": {"features": list(behaviour_control["features"]),
-                                  "held_out_day": behaviour_control["held_out_day"],
-                                  "settings_sha256": behaviour_control["settings_sha256"]}}
+            "behavior_control": {"features": list(behavior_control["features"]),
+                                  "held_out_day": behavior_control["held_out_day"],
+                                  "settings_sha256": behavior_control["settings_sha256"]}}
 
 
-def posterior_nested_payload(posterior: dict, regression: dict, no_behaviour: float, session_ids: list,
+def posterior_nested_payload(posterior: dict, regression: dict, no_behavior: float, session_ids: list,
                              null: np.ndarray, p_value: float, at_floor: bool,
-                             behaviour_control: dict) -> dict:
+                             behavior_control: dict) -> dict:
     """
     Description
     -----------
@@ -661,7 +661,7 @@ def posterior_nested_payload(posterior: dict, regression: dict, no_behaviour: fl
         From ``posterior_nested_gain`` on the observed pass, with detail.
     regression (dict)
         From ``nested_scores``: the point-regression form, observed only.
-    no_behaviour (float)
+    no_behavior (float)
         The regression ladder's first rung, pooled macro score of the no-behavior model.
     session_ids (list)
         Session id per slot, to name each fold's held-out session.
@@ -669,8 +669,8 @@ def posterior_nested_payload(posterior: dict, regression: dict, no_behaviour: fl
         The permutation null of ``added``.
     p_value, at_floor (float, bool)
         From the empirical test.
-    behaviour_control (dict)
-        From ``apply_behaviour_control``: the control's features, held-out day and settings hash.
+    behavior_control (dict)
+        From ``apply_behavior_control``: the control's features, held-out day and settings hash.
 
     Returns
     -------
@@ -686,12 +686,12 @@ def posterior_nested_payload(posterior: dict, regression: dict, no_behaviour: fl
     detail = {key: posterior[key] for key in ("per_event_gain", "decode_error", "posterior_entropy",
                                                "mean_decode_error", "mean_posterior_entropy",
                                                "overdispersion_index", "decoded_positions",
-                                               "per_event_behaviour_over") if key in posterior}
+                                               "per_event_behavior_over") if key in posterior}
     return {"target": "manifold", "added": posterior["added"],
             "added_uncalibrated": posterior["added_uncalibrated"],
             "nats_per_spike": posterior["nats_per_spike"],
-            "behaviour_over_no_behaviour": posterior["behaviour_over_no_behaviour"],
-            "full_over_no_behaviour": posterior["full_over_no_behaviour"],
+            "behavior_over_no_behavior": posterior["behavior_over_no_behavior"],
+            "full_over_no_behavior": posterior["full_over_no_behavior"],
             "n_events": int(sum(fold["n_events"] for fold in per_fold)),
             "n_masked": posterior["n_masked"], "n_folds_positive": posterior["n_folds_positive"],
             "min_leave_one_fold_out": posterior["min_leave_one_fold_out"],
@@ -701,17 +701,17 @@ def posterior_nested_payload(posterior: dict, regression: dict, no_behaviour: fl
             "n_permutations": int(np.isfinite(null).sum()),
             # the point-regression form: a fine-position descriptor, observed only, with no null
             "point_regression": {"added": regression["added"], "reduced": regression["reduced"],
-                                 "full": regression["full"], "no_behaviour": no_behaviour,
-                                 "behaviour_over_no_behaviour": regression["reduced"] - no_behaviour,
+                                 "full": regression["full"], "no_behavior": no_behavior,
+                                 "behavior_over_no_behavior": regression["reduced"] - no_behavior,
                                  "n_events": regression["n_events"],
                                  "n_regions_scored": regression["n_regions_scored"],
                                  "min_leave_one_fold_out": regression["min_leave_one_fold_out"],
                                  "per_fold": [{"held_out_session": session_ids[int(fold["held_out"])],
                                                "n_events": fold["n_events"], "added": fold["added"]}
                                               for fold in regression["per_fold"]]},
-            "behaviour_control": {"features": list(behaviour_control["features"]),
-                                  "held_out_day": behaviour_control["held_out_day"],
-                                  "settings_sha256": behaviour_control["settings_sha256"]}}
+            "behavior_control": {"features": list(behavior_control["features"]),
+                                  "held_out_day": behavior_control["held_out_day"],
+                                  "settings_sha256": behavior_control["settings_sha256"]}}
 
 
 def vocal_gating_feature_job(feature_index: int) -> tuple:
@@ -850,7 +850,7 @@ def vocalization_identity_payload(identity: dict, null: np.ndarray, p_value: flo
     finite_draws = int(np.isfinite(null).sum())
     exceed = int(np.sum(null >= identity["gain"]))
     # The scored events: every USV for the torus, the labeled ones for the categories.
-    n_scored = int(events["counts"].size) - (int(identity["n_unlabelled"]) if "n_unlabelled" in identity else 0)
+    n_scored = int(events["counts"].size) - (int(identity["n_unlabeled"]) if "n_unlabeled" in identity else 0)
     return {**identity, "null": null, "p": p_value, "at_floor": at_floor, "n_permutations": finite_draws,
             "exceed_count": exceed, "mid_p": (0.5 + exceed) / (1.0 + finite_draws),
             "z": null_z(identity["gain"], null), "n_events": n_scored,
@@ -1080,7 +1080,7 @@ def run_vocalization_identity(unit: dict, events: dict, settings: dict, target: 
         folds = category_context(codes, session_index, np.asarray(events["vocalization_start"])[kept],
                                  single_session_blocks, np.asarray(events["recording_index"])[kept])
         identity = category_gain(counts, codes, folds, decoding, with_detail=True)
-        identity.update({"categories": values.tolist(), "n_unlabelled": int((~kept).sum())})
+        identity.update({"categories": values.tolist(), "n_unlabeled": int((~kept).sum())})
         n_draws = decoding["discrimination_null"]["n_permutations_category_grain"]
         state = {"target": target, "counts": counts, "labels": codes, "folds": folds, "decoding": decoding,
                  "session_index": session_index, "seed": int(settings["inference"]["shuffle_seed"])}
@@ -1129,7 +1129,7 @@ def run_nested_vocal_decoding(unit: dict, events: dict, settings: dict, data_roo
     The unit's kinematics are assembled once, z-scored per session as the controls were fitted (the
     unit's own kinematic model pools its sessions; a control's inputs must be on the scale it was
     fitted on, and that scale is within-session because the nested tests are: see
-    ``behaviour_control_model``), and each target's design is built from them on its own control's
+    ``behavior_control_model``), and each target's design is built from them on its own control's
     features (the torus,
     categorical and onset controls were selected separately and use different features). The kinematic
     data are released before any null starts. Each target is then written as its own section,
@@ -1165,7 +1165,7 @@ def run_nested_vocal_decoding(unit: dict, events: dict, settings: dict, data_roo
     per_session = assemble_unit_sessions(unit, data_root, settings["kinematic_features"],
                                          encoding["history_pre_seconds"], encoding["clean_post_seconds"],
                                          settings["vocalizations"]["clean_against"],
-                                         settings["vocalizations"], standardise="per_session")
+                                         settings["vocalizations"], standardize="per_session")
     fps = per_session[unit["courtship_sessions"][0]]["fps"]
     history_lags = int(np.floor(encoding["history_pre_seconds"] * fps))
     designs = {target: nested_design(events, per_session, reduced_model_features(settings, target), history_lags,
@@ -1226,12 +1226,12 @@ def run_manifold_nested_decoding(unit: dict, events: dict, design: dict, setting
     # The behavior control is fitted at cohort scale and enters as its prediction.
     # `n_lags` changes with the block, which is why the swap returns both.
     control = load_control_model(settings, "manifold")
-    design, n_lags = apply_behaviour_control(design, control, str(unit["rec_date"]), settings)
+    design, n_lags = apply_behavior_control(design, control, str(unit["rec_date"]), settings)
 
     # The point-regression form: a fine-position descriptor, observed only, with no null.
     reduced_predicted = reduced_predictions(design, nested, n_lags)
     regression = nested_scores(design, nested, n_lags, reduced_predicted=reduced_predicted)
-    no_behaviour = pooled_macro_score(no_behaviour_predictions(design, nested, n_lags), design["positions"],
+    no_behavior = pooled_macro_score(no_behavior_predictions(design, nested, n_lags), design["positions"],
                                       design["region_labels"], nested)
 
     # The statistic: identity's decoder with behavior as the prior, on the kept events (those with a
@@ -1245,11 +1245,11 @@ def run_manifold_nested_decoding(unit: dict, events: dict, design: dict, setting
                              settings["vocalizations"]["torus_period"],
                              np.asarray(events["vocalization_start"])[design["kept"]],
                              int(settings["cohort"]["single_session_blocks"]), design["recording_index"])
-    kappas, priors = behaviour_priors(folds, design["behaviour_control"]["predicted_positions"],
+    kappas, priors = behavior_priors(folds, design["behavior_control"]["predicted_positions"],
                                       design["positions"], nested)
     posterior = posterior_nested_gain(counts, folds, decoding, priors, kappas, with_detail=True)
     message_output(f"  NESTED DECODING (manifold)  added {posterior['added']:+.5f} nats/event over "
-                   f"{counts.size} events | behavior over no behavior {posterior['behaviour_over_no_behaviour']:+.5f} "
+                   f"{counts.size} events | behavior over no behavior {posterior['behavior_over_no_behavior']:+.5f} "
                    f"| point regression {regression['added']:+.5f}")
 
     state = {"counts": counts, "folds": folds, "decoding": decoding, "priors": priors, "kappas": kappas,
@@ -1260,13 +1260,13 @@ def run_manifold_nested_decoding(unit: dict, events: dict, design: dict, setting
         p_value, at_floor, null = escalated_empirical_pvalue(posterior["added"], draw_more,
                                                              settings["inference"]["escalation_ladder"],
                                                              null, message_output)
-    payload = posterior_nested_payload(posterior, regression, no_behaviour, events["session_ids"], null,
-                                       p_value, at_floor, design["behaviour_control"])
+    payload = posterior_nested_payload(posterior, regression, no_behavior, events["session_ids"], null,
+                                       p_value, at_floor, design["behavior_control"])
     # Which USV events were scored (a full kinematic history), the control's prediction for each, and the
     # design's per-session drop counts, so every per-event array joins to the occurrence section's
     # `usv_events` and the control can be audited on this unit without a refit.
     payload.update({"kept": np.asarray(design["kept"]),
-                    "control_predicted_positions": np.asarray(design["behaviour_control"]["predicted_positions"]),
+                    "control_predicted_positions": np.asarray(design["behavior_control"]["predicted_positions"]),
                     "design_per_session": design["per_session"]})
     message_output(f"    null z {payload['z']:+.1f} | p {p_value:.4e}{' (at floor)' if at_floor else ''} "
                    f"| {null.size:,} draws")
@@ -1286,7 +1286,7 @@ def run_category_nested_decoding(unit: dict, events: dict, design: dict, setting
 
     The categorical control (fitted once at cohort scale, held out by day) gives each USV base-rate-free
     category probabilities. These tilt each fold's category prior with a concentration tuned on the
-    training sessions (``category_behaviour_tilts``), and the statistic is the categorical identity
+    training sessions (``category_behavior_tilts``), and the statistic is the categorical identity
     decoder under that prior (``category_nested_gain``). Events without a category label are dropped
     and counted. Written as ``nested_vocal_decoding_multinomial``.
 
@@ -1319,9 +1319,9 @@ def run_category_nested_decoding(unit: dict, events: dict, design: dict, setting
     section = target_section("nested_vocal_decoding", "multinomial")
     control = load_control_model(settings, "multinomial")
     held_out_day = str(unit["rec_date"])
-    evidence = category_control_evidence(control, held_out_day, design["behaviour"], settings)
+    evidence = category_control_evidence(control, held_out_day, design["behavior"], settings)
 
-    codes, labelled, values = category_codes(np.asarray(events["category_labels"])[design["kept"]])
+    codes, labeled, values = category_codes(np.asarray(events["category_labels"])[design["kept"]])
     classes = [float(c) for c in np.asarray(control["classes"])]
     absent = [float(v) for v in values if float(v) not in classes]
     if absent:
@@ -1329,22 +1329,22 @@ def run_category_nested_decoding(unit: dict, events: dict, design: dict, setting
                f"control, which was fitted on {classes}.")
         raise ValueError(msg)
     columns = [classes.index(float(v)) for v in values]
-    log_evidence = np.log(np.maximum(evidence[labelled][:, columns], 1e-300))
-    counts = np.asarray(events["counts"], dtype=np.float64)[design["kept"]][labelled]
+    log_evidence = np.log(np.maximum(evidence[labeled][:, columns], 1e-300))
+    counts = np.asarray(events["counts"], dtype=np.float64)[design["kept"]][labeled]
     insufficient = spike_floor_payload(counts, settings)
     if insufficient is not None:
         return write_not_run(output_directory, unit, section, insufficient, settings, message_output)
-    session_index = np.asarray(design["session_index"])[labelled]
-    times = np.asarray(events["vocalization_start"])[design["kept"]][labelled]
+    session_index = np.asarray(design["session_index"])[labeled]
+    times = np.asarray(events["vocalization_start"])[design["kept"]][labeled]
     folds = category_context(codes, session_index, times,
                              int(settings["cohort"]["single_session_blocks"]),
-                             np.asarray(design["recording_index"])[labelled])
-    kappas, tilts = category_behaviour_tilts(folds, codes, log_evidence,
-                                             nested["behaviour_prior"]["kappa_grid"])
+                             np.asarray(design["recording_index"])[labeled])
+    kappas, tilts = category_behavior_tilts(folds, codes, log_evidence,
+                                             nested["behavior_prior"]["kappa_grid"])
     result = category_nested_gain(counts, codes, folds, decoding, tilts, kappas, with_detail=True)
     message_output(f"  NESTED DECODING (multinomial)  added {result['added']:+.5f} nats/event over "
                    f"{counts.size} events | behavior over no behavior "
-                   f"{result['behaviour_over_no_behaviour']:+.5f} | kappas {result['kappas']}")
+                   f"{result['behavior_over_no_behavior']:+.5f} | kappas {result['kappas']}")
 
     state = {"counts": counts, "labels": codes, "folds": folds, "decoding": decoding, "tilts": tilts,
              "kappas": kappas, "session_index": session_index,
@@ -1355,13 +1355,13 @@ def run_category_nested_decoding(unit: dict, events: dict, design: dict, setting
         p_value, at_floor, null = escalated_empirical_pvalue(result["added"], draw_more,
                                                              settings["inference"]["escalation_ladder"],
                                                              null, message_output)
-    behaviour_control = {"features": control["features"], "held_out_day": held_out_day,
+    behavior_control = {"features": control["features"], "held_out_day": held_out_day,
                          "settings_sha256": control["settings_sha256"]}
     payload = category_nested_payload(result, events["session_ids"], null, p_value, at_floor,
-                                      behaviour_control, values.tolist(), int((~labelled).sum()))
+                                      behavior_control, values.tolist(), int((~labeled).sum()))
     # The scored subset (kept with a full history, then labeled), the control's log evidence for each
     # scored USV over the unit's categories, and the design's per-session drop counts.
-    payload.update({"kept": np.asarray(design["kept"]), "labelled": np.asarray(labelled),
+    payload.update({"kept": np.asarray(design["kept"]), "labeled": np.asarray(labeled),
                     "control_log_evidence": log_evidence, "design_per_session": design["per_session"]})
     message_output(f"    null z {payload['z']:+.1f} | p {p_value:.4e}{' (at floor)' if at_floor else ''} "
                    f"| {null.size:,} draws")
@@ -1382,7 +1382,7 @@ def run_onset_nested_decoding(unit: dict, events: dict, design: dict, settings: 
 
     The occurrence decoder's fixed equal prior is replaced, window by window, by the onset control's
     base-rate-free log-odds at a concentration tuned per fold on the training sessions alone
-    (``onset_behaviour_tilts``); the statistic is the class-balanced held-out gain of the posterior over
+    (``onset_behavior_tilts``); the statistic is the class-balanced held-out gain of the posterior over
     that prior (``nested_onset_statistic``), and the null is the occurrence shift null with the priors
     held in place.
 
@@ -1416,20 +1416,20 @@ def run_onset_nested_decoding(unit: dict, events: dict, design: dict, settings: 
     axis = settings["vocal_decoding"]["vocal_occurrence"]
     control = load_control_model(settings, "onset")
     held_out_day = str(unit["rec_date"])
-    log_odds = onset_control_log_odds(control, held_out_day, design["behaviour"], settings)
+    log_odds = onset_control_log_odds(control, held_out_day, design["behavior"], settings)
     windows = {"counts": design["counts"], "labels": design["labels"], "session_index": design["session_index"],
                "recording_index": design["recording_index"], "edges": design["edges"],
                "width": events["occurrence_windows"]["width"]}
     crossfit_blocks = int(settings["kinematic_encoding"]["calibration"]["n_blocks"])
     folds = occurrence_context(windows["labels"], windows["session_index"], windows["edges"],
                                int(settings["cohort"]["single_session_blocks"]))
-    kappas, log_priors = onset_behaviour_tilts(folds, windows["labels"], log_odds,
-                                               nested["behaviour_prior"]["kappa_grid"])
+    kappas, log_priors = onset_behavior_tilts(folds, windows["labels"], log_odds,
+                                               nested["behavior_prior"]["kappa_grid"])
     result = nested_onset_statistic(windows["counts"], windows["labels"], windows["recording_index"],
                                     windows["edges"], folds, axis, crossfit_blocks, log_priors, kappas)
     message_output(f"  NESTED DECODING (onset)  added {result['added']:+.6f} nats/window over "
                    f"{windows['counts'].size} windows | behavior over no behavior "
-                   f"{result['behaviour_over_no_behaviour']:+.6f} | kappas {result['kappas']}")
+                   f"{result['behavior_over_no_behavior']:+.6f} | kappas {result['kappas']}")
     state = {"occurrence_windows": windows, "spike_seconds": session_spike_seconds(events, data_root, unit),
              "durations": session_durations(events), "seed": int(settings["inference"]["shuffle_seed"]),
              "jitter_block_seconds": float(axis["null_jitter_block_seconds"]), "folds": folds, "axis": axis,
@@ -1440,10 +1440,10 @@ def run_onset_nested_decoding(unit: dict, events: dict, design: dict, settings: 
         p_value, at_floor, null = escalated_empirical_pvalue(result["added"], draw_more,
                                                              settings["inference"]["escalation_ladder"],
                                                              null, message_output)
-    behaviour_control = {"features": control["features"], "held_out_day": held_out_day,
+    behavior_control = {"features": control["features"], "held_out_day": held_out_day,
                          "settings_sha256": control["settings_sha256"]}
     payload = onset_nested_payload(result, design, events["session_ids"], null, p_value, at_floor,
-                                   behaviour_control)
+                                   behavior_control)
     # The control's base-rate-free log-odds per window and how well they alone separate the unit's windows,
     # the windows' identity, and the design's per-session drop counts.
     payload.update({"null_jitter_block_seconds": float(axis["null_jitter_block_seconds"]),

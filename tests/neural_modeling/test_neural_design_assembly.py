@@ -556,11 +556,11 @@ class TestSettingsInvariants:
             "category_surface", "discrimination_null", "record_overdispersion_index"}
         assert settings["vocalizations"]["vocal_target"] in ("manifold", "multinomial")
         assert set(settings["nested_vocal_decoding"]) == {
-            "behaviour_control", "reduced_model_features",
+            "behavior_control", "reduced_model_features",
             "category_control", "onset_control", "vm_score_mode", "min_region_events", "lambda_smooth", "l2_reg",
             "smoothness_derivative_order", "huber_delta", "learning_rate", "max_iter", "tol", "random_state",
             "sigma_floor", "prevocal_window_n_bins", "rate_transform",
-            "rate_basis", "statistic", "discrimination_null", "behaviour_prior"}
+            "rate_basis", "statistic", "discrimination_null", "behavior_prior"}
 
     def test_the_file_is_laid_out_in_pipeline_order(self):
         """
@@ -583,13 +583,13 @@ class TestSettingsInvariants:
         assert list(settings) == ["paths", "cohort", "kinematic_features", "vocalizations", "kinematic_encoding",
                                   "vocal_decoding", "nested_vocal_decoding", "vocal_gating", "inference"]
         assert set(settings["paths"]) == {"data_root", "catalog_path", "session_list_files",
-                                          "behaviour_selection_result_path", "behaviour_control_model_path"}
+                                          "behavior_selection_result_path", "behavior_control_model_path"}
         assert set(settings["inference"]) == {"n_shuffles", "shuffle_guard_seconds", "shuffle_seed",
                                               "screen_n_shuffles", "pvalue_method", "fdr_method", "fdr_q",
                                               "escalation_ladder", "include_single_session_units"}
         assert settings["vocalizations"]["usv_manifold_column_names"] == ["qlvm1", "qlvm2"]
 
-    def test_the_nested_decoding_matches_the_behavioural_model_where_it_must(self):
+    def test_the_nested_decoding_matches_the_behavioral_model_where_it_must(self):
         """The nested decoding is "the behavioral model plus the neuron", so the control has to be fitted
         and SCORED the way the behavioral model fits and scores it. A silent divergence here would make the reduced model suboptimal for
         the test, which biases the test toward passing -- the wrong direction for a positive result."""
@@ -655,7 +655,7 @@ class TestSettingsInvariants:
         assert "min_focal_usvs" not in settings["vocal_decoding"]
         assert "decorrelation_lag_seconds" not in settings["inference"]
 
-    def test_the_neural_kinematic_features_still_equal_the_behavioural_ones(self):
+    def test_the_neural_kinematic_features_still_equal_the_behavioral_ones(self):
         """The nested decoding asks whether a neuron adds beyond behavior, where "behavior" is the feature set the
         behavioral model fits. The neural settings own their copy so a neural run can diverge deliberately, but the
         shipped default has to match or the comparison silently stops meaning what it says."""
@@ -765,8 +765,8 @@ class TestQuietSideKeepsEverySession:
         # the `self.` role comes from the unit's own mouse, not a configured slot index
         assert seen["mouse"] == "male"
 
-    def test_per_session_standardisation_loads_each_session_alone(self, monkeypatch):
-        """``standardise='per_session'`` hands the loader one session at a time, so each session is
+    def test_per_session_standardization_loads_each_session_alone(self, monkeypatch):
+        """``standardize='per_session'`` hands the loader one session at a time, so each session is
         z-scored on its own statistics (the behavior controls' convention), and the results are merged."""
         seen = []
 
@@ -806,17 +806,17 @@ class TestQuietSideKeepsEverySession:
         unit = {"unit_id": self.UNIT, "mouse_id": "male", "courtship_sessions": ["s_rich", "s_thin"],
                 "vocal_sessions": ["s_rich"], "block_split": None}
         per_session = assemble_unit_sessions(unit, "/data", {}, 4.0, 2.0, "all", VOCAL_SETTINGS,
-                                             standardise="per_session")
+                                             standardize="per_session")
 
         assert seen == [["/data/s_rich"], ["/data/s_thin"]]
         assert sorted(per_session) == ["s_rich", "s_thin"]
 
-    def test_an_unknown_standardisation_is_refused(self):
+    def test_an_unknown_standardization_is_refused(self):
         """Only the two documented conventions exist; anything else is refused before any loading."""
         unit = {"unit_id": self.UNIT, "mouse_id": "male", "courtship_sessions": ["s_rich"],
                 "vocal_sessions": ["s_rich"], "block_split": None}
         with pytest.raises(ValueError, match="standardize must be one of"):
-            assemble_unit_sessions(unit, "/data", {}, 4.0, 2.0, "all", VOCAL_SETTINGS, standardise="unit")
+            assemble_unit_sessions(unit, "/data", {}, 4.0, 2.0, "all", VOCAL_SETTINGS, standardize="unit")
 
 
 class TestSelfAndPartnerAreResolvedByName:
@@ -957,9 +957,9 @@ class TestVocalizationFilter:
                           "noise": [True, False, False, False],
                           "squeak": [False, True, False, False]})
 
-    def test_analysed_scope_drops_both(self):
+    def test_analyzed_scope_drops_both(self):
         """The analyzed set excludes both noise and squeaks, so only genuine USVs are decoded."""
-        kept = filter_vocalizations(self.TABLE, VOCAL_SETTINGS, "analysed")
+        kept = filter_vocalizations(self.TABLE, VOCAL_SETTINGS, "analyzed")
         assert kept["start"].to_list() == [2.0, 3.0]
 
     def test_guard_keeps_squeaks_by_default(self):
@@ -976,7 +976,7 @@ class TestVocalizationFilter:
 
     def test_noise_is_dropped_from_the_guard_too(self):
         """A microphone artifact must never veto a genuinely silent frame."""
-        for scope in ("analysed", "guard"):
+        for scope in ("analyzed", "guard"):
             kept = filter_vocalizations(self.TABLE, VOCAL_SETTINGS, scope)
             assert 0.0 not in kept["start"].to_list()
 
@@ -984,14 +984,14 @@ class TestVocalizationFilter:
         """With both exclusion flags off neither scope removes a row, so the flags are the only thing
         that filters."""
         settings = {"exclude_noise": False, "exclude_squeaks": False, "squeaks_block_quiet": True}
-        for scope in ("analysed", "guard"):
+        for scope in ("analyzed", "guard"):
             assert filter_vocalizations(self.TABLE, settings, scope).height == 4
 
     def test_a_missing_column_raises_rather_than_silently_skipping(self):
         """An unfiltered run must never be indistinguishable from a filtered one in its numbers."""
         table = pls.DataFrame({"start": [0.0, 1.0]})
         with pytest.raises(KeyError, match="no such column"):
-            filter_vocalizations(table, VOCAL_SETTINGS, "analysed")
+            filter_vocalizations(table, VOCAL_SETTINGS, "analyzed")
 
     def test_an_unknown_scope_raises(self):
         """A misspelled scope must raise rather than default to one of the two filters."""
@@ -1002,7 +1002,7 @@ class TestVocalizationFilter:
         """Filtering must not reorder rows, since the assembler's start-order check and the gap
         covariate read the table in its stored order."""
         table = pls.DataFrame({"start": [5.0, 1.0, 9.0], "noise": [False] * 3, "squeak": [False] * 3})
-        assert filter_vocalizations(table, VOCAL_SETTINGS, "analysed")["start"].to_list() == [5.0, 1.0, 9.0]
+        assert filter_vocalizations(table, VOCAL_SETTINGS, "analyzed")["start"].to_list() == [5.0, 1.0, 9.0]
 
 
 class TestQuietAnchorEdgeCases:
@@ -1099,7 +1099,7 @@ class TestMissingInputFiles:
             load_session_usvs(str(tmp_path), "20250101_000000")
 
 
-def _write_behaviour(root: pathlib.Path, session_id: str, frame: pls.DataFrame) -> None:
+def _write_behavior(root: pathlib.Path, session_id: str, frame: pls.DataFrame) -> None:
     """
     Description
     -----------
@@ -1127,7 +1127,7 @@ def _write_behaviour(root: pathlib.Path, session_id: str, frame: pls.DataFrame) 
     )
 
 
-def _behaviour_frame(seed: int, n_frames: int) -> pls.DataFrame:
+def _behavior_frame(seed: int, n_frames: int) -> pls.DataFrame:
     """
     Description
     -----------
@@ -1196,7 +1196,7 @@ class TestBuildZscoredFeatureFrames:
                 usvs=[(5.0, 5.25, "male", 0.1, 0.2)],
                 spike_seconds=np.array([1.0]),
             )
-            frame = _behaviour_frame(slot, self.N_FRAMES)
+            frame = _behavior_frame(slot, self.N_FRAMES)
             if slot == 0:
                 frame = frame.with_columns(
                     pls.when(pls.int_range(pls.len()) == 3)
@@ -1204,7 +1204,7 @@ class TestBuildZscoredFeatureFrames:
                     .otherwise(pls.col("male.speed"))
                     .alias("male.speed")
                 )
-            _write_behaviour(tmp_path, session_id, frame)
+            _write_behavior(tmp_path, session_id, frame)
             frames[session_id] = frame
         return frames
 
@@ -1549,7 +1549,7 @@ class TestAssembleUnitSessions:
                 spike_seconds=np.array([1.0, 2.6, 7.3]),
             )
             if slot < len(self.SESSIONS):
-                frame = _behaviour_frame(slot, 200)
+                frame = _behavior_frame(slot, 200)
                 if slot == 0:
                     frame = frame.with_columns(
                         pls.when(pls.int_range(pls.len()) == 3)
@@ -1557,7 +1557,7 @@ class TestAssembleUnitSessions:
                         .otherwise(pls.col("male.speed"))
                         .alias("male.speed")
                     )
-                _write_behaviour(tmp_path, session_id, frame)
+                _write_behavior(tmp_path, session_id, frame)
                 frames[session_id] = frame
         unit = {
             "unit_id": self.UNIT,
@@ -1567,7 +1567,7 @@ class TestAssembleUnitSessions:
         }
         return unit, frames
 
-    def test_a_session_without_behavioural_features_is_refused_by_name(self, tmp_path):
+    def test_a_session_without_behavioral_features_is_refused_by_name(self, tmp_path):
         """
         Description
         -----------
@@ -1591,13 +1591,13 @@ class TestAssembleUnitSessions:
             assemble_unit_sessions(unit, str(tmp_path), settings["kinematic_features"], 1.0, 0.5, "all",
                                    settings["vocalizations"])
 
-    def test_per_session_standardisation_matches_the_control_side_build(self, tmp_path):
+    def test_per_session_standardization_matches_the_control_side_build(self, tmp_path):
         """
         Description
         -----------
         The nested decoding feeds the cohort behavior controls the unit's kinematics z-scored per
         session, because each control was fitted on sessions built one at a time. The unit-side arrays
-        under ``standardise='per_session'`` must therefore equal, column for column, what the control's
+        under ``standardize='per_session'`` must therefore equal, column for column, what the control's
         own assembly builds from that session alone; the pooled arrays (the unit's own kinematic model)
         must differ when the sessions' feature distributions differ. This is the cross-module check that
         would have caught the controls being applied on a scale they were not fitted on.
@@ -1615,8 +1615,8 @@ class TestAssembleUnitSessions:
         settings = _load_settings()
         common = (unit, str(tmp_path), settings["kinematic_features"], 1.0, 0.5, "all",
                   copy.deepcopy(settings["vocalizations"]))
-        per_session = assemble_unit_sessions(*common, standardise="per_session")
-        pooled = assemble_unit_sessions(*common, standardise="pooled")
+        per_session = assemble_unit_sessions(*common, standardize="per_session")
+        pooled = assemble_unit_sessions(*common, standardize="pooled")
         differs = False
         for session_id in self.SESSIONS:
             alone, _rates, _names, _suffixes = build_zscored_feature_frames(

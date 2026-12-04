@@ -19,7 +19,7 @@ contrast rather than crash it. Coverage:
 * The silence controls and the bout-offset forward window touch no
   vocalization of the predictor mouse, including the singletons and squeaks
   the bout list never shows (``windows_touch_vocalization``).
-* ``summarise_history`` — window means are exact and NaN-aware, and a window
+* ``summarize_history`` — window means are exact and NaN-aware, and a window
   with no finite sample yields NaN rather than zero.
 * ``forward_window_mean`` — the window is strictly forward of the anchor, and
   out-of-bounds samples are EXCLUDED rather than clamped.
@@ -102,7 +102,7 @@ with warnings.catch_warnings():
         inter_bout_quiet_anchors,
         normal_scores,
         select_covariate_columns,
-        summarise_history,
+        summarize_history,
         variance_explained_by_vocal_terms,
         windows_touch_vocalization,
         yeo_johnson_covariates,
@@ -456,14 +456,14 @@ class TestControlWindowsTouchNoVocalization:
         np.testing.assert_array_equal(starts, [1.0, 3.0])
 
 
-class TestSummariseHistory:
+class TestSummarizeHistory:
     """Covariates must describe the window BEFORE the anchor, exactly."""
 
     def test_means_are_exact_and_backward_looking(self):
         """A forward-looking covariate would leak the response into the control."""
 
         values = np.arange(1000, dtype=float)
-        summaries = summarise_history(values, np.array([500]), [10, 100])
+        summaries = summarize_history(values, np.array([500]), [10, 100])
 
         assert summaries[0, 0] == pytest.approx(np.mean(np.arange(490, 500)))
         assert summaries[0, 1] == pytest.approx(np.mean(np.arange(400, 500)))
@@ -473,7 +473,7 @@ class TestSummariseHistory:
 
         values = np.arange(1000, dtype=float)
         values[495:500] = np.nan
-        summaries = summarise_history(values, np.array([500]), [10])
+        summaries = summarize_history(values, np.array([500]), [10])
 
         assert summaries[0, 0] == pytest.approx(np.mean(np.arange(490, 495)))
 
@@ -481,7 +481,7 @@ class TestSummariseHistory:
         """The caller must be able to see that a row has no covariate."""
 
         values = np.full(1000, np.nan)
-        summaries = summarise_history(values, np.array([500]), [10])
+        summaries = summarize_history(values, np.array([500]), [10])
 
         assert np.isnan(summaries[0, 0])
 
@@ -1062,7 +1062,7 @@ class TestContinuousDesignMatrix:
         assert np.all(design[control, 1] == 0.0)
         assert np.all(design[control, 2] == 0.0)
 
-    def test_the_duration_slope_is_centred_so_vocal_is_the_average_bout(self):
+    def test_the_duration_slope_is_centered_so_vocal_is_the_average_bout(self):
         """Otherwise the step would be the effect of a zero-length bout."""
 
         cov, is_vocal, duration = self._rows()
@@ -1252,7 +1252,7 @@ class TestYeoJohnsonCovariates:
             {'neck_elevation': scaling})
         assert abs(float(stats.skew(transformed[:, 0]))) < 0.5
 
-    def test_output_is_standardised(self):
+    def test_output_is_standardized(self):
         """
         The transformed column has mean 0 and std 1 to 1e-9, so coefficients stay on a per-SD scale.
         """

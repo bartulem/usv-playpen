@@ -226,7 +226,7 @@ def write_qlvm_category_bundle(directory: Path, resolution: int = 20) -> Path:
         basins=label_grid.astype(np.int32),
         density=density,
     )
-    centres = {1: (0.25, 0.25), 2: (0.75, 0.25), 3: (0.25, 0.75), 4: (0.75, 0.75)}
+    centers = {1: (0.25, 0.25), 2: (0.75, 0.25), 3: (0.25, 0.75), 4: (0.75, 0.75)}
     descriptions = ["simple", "biphones", "intermediate", "complex"]
     nomenclature = {
         "grid_resolution": resolution,
@@ -236,7 +236,7 @@ def write_qlvm_category_bundle(directory: Path, resolution: int = 20) -> Path:
         "n_vocalizations": 400,
         "categories": [
             {"grid_label": label, "name": f"R-{label}", "description": descriptions[label - 1], "n_vocalizations": 100,
-             "share": 0.25, "uncertain_share": 0.0, "label_x": centres[label][0], "label_y": centres[label][1]}
+             "share": 0.25, "uncertain_share": 0.0, "label_x": centers[label][0], "label_y": centers[label][1]}
             for label in range(1, 5)
         ],
     }

@@ -79,7 +79,7 @@ class TestRaisedCosineValues:
         assert np.all(vals >= 0.0)
         assert np.all(vals <= 1.0)
 
-    def test_peak_at_centre(self):
+    def test_peak_at_center(self):
         """The bump attains its maximum of 1 at the center ``c``."""
 
         x = np.linspace(-5.0, 5.0, 1001)
@@ -131,7 +131,7 @@ class TestRaisedCosine:
         B = raised_cosine(neye=2, ncos=5, kpeaks=[0, 10], b=2, w=30, nbasis=8)
         assert B.shape == (30, 8)
 
-    def test_columns_normalised_to_unit_norm(self):
+    def test_columns_normalized_to_unit_norm(self):
         """The final step column-normalizes, so every populated basis
         column has unit L2 norm (zero-padded columns stay zero)."""
 
@@ -220,11 +220,11 @@ class TestLaplacianPyramid:
         B = laplacian_pyramid(width=64, levels=1, step=1.0, fwhm=4.0, normalize=False)
         n_checked = 0
         for column in B.T:
-            centre = int(np.argmax(column))
+            center = int(np.argmax(column))
             # only Gaussians centered on an interior frame (an edge center sits outside the window)
-            if column[centre] == pytest.approx(1.0, abs=1e-12) and 0 < centre < column.size - 1:
-                assert column[centre - 1] == pytest.approx(0.5, abs=1e-12)
-                assert column[centre + 1] == pytest.approx(0.5, abs=1e-12)
+            if column[center] == pytest.approx(1.0, abs=1e-12) and 0 < center < column.size - 1:
+                assert column[center - 1] == pytest.approx(0.5, abs=1e-12)
+                assert column[center + 1] == pytest.approx(0.5, abs=1e-12)
                 n_checked += 1
         assert n_checked > 10
 

@@ -437,7 +437,7 @@ def load_session_usvs(data_root: str, session_id: str, csv_sep: str = ",") -> pl
     return pls.read_csv(usv_path, separator=csv_sep, infer_schema_length=5000)
 
 
-VOCALIZATION_SCOPES = ("analysed", "guard")
+VOCALIZATION_SCOPES = ("analyzed", "guard")
 
 # How a unit's feature frames are z-scored. The scale follows the grain of the model that reads them:
 # - "pooled": across the unit's sessions together, for the unit's own kinematic models, whose one filter
@@ -448,7 +448,7 @@ VOCALIZATION_SCOPES = ("analysed", "guard")
 #   a session, and the behavior it is compared against is expressed relative to its own session too.
 #   A within-session scale also needs nothing from the control's training sessions, so a control is applied
 #   to a day it was not fitted on without carrying a scale to it.
-STANDARDISATIONS = ("pooled", "per_session")
+STANDARDIZATIONS = ("pooled", "per_session")
 
 
 def filter_vocalizations(usv_df: pls.DataFrame, vocal_settings: dict, scope: str) -> pls.DataFrame:
@@ -469,7 +469,7 @@ def filter_vocalizations(usv_df: pls.DataFrame, vocal_settings: dict, scope: str
     vocal_settings (dict)
         The ``vocalizations`` block, carrying the three exclusion flags.
     scope (str)
-        ``'analysed'`` for the USVs an analysis scores, ``'guard'`` for the set that decides
+        ``'analyzed'`` for the USVs an analysis scores, ``'guard'`` for the set that decides
         cleanliness.
 
     Returns
@@ -841,7 +841,7 @@ def assemble_unit_sessions(
         clean_post_seconds: float,
         clean_against,
         vocal_settings: dict,
-        standardise: str = "pooled",
+        standardize: str = "pooled",
 ) -> dict:
     """
     Description
@@ -854,7 +854,7 @@ def assemble_unit_sessions(
     the unit's own kinematic model is fitted on. Under ``'per_session'`` each session is z-scored on its
     own mean and spread, which is the scale of the cohort behavior controls and therefore what their
     inputs must be when a control is applied to the unit: the nested tests are within-session (see
-    ``STANDARDISATIONS``), so their behavior control is expressed relative to its own session.
+    ``STANDARDIZATIONS``), so their behavior control is expressed relative to its own session.
 
     For a unit tested on blocks of one session, every block shares that session's arrays and differs
     only in its ``window`` and in its quiet anchors, which are clipped to the window. The spike train and
@@ -891,13 +891,13 @@ def assemble_unit_sessions(
         track_names, window}}``, keyed by the unit's session or block identifiers.
     """
 
-    if standardise not in STANDARDISATIONS:
-        msg = f"standardize must be one of {STANDARDISATIONS}; got {standardise!r}."
+    if standardize not in STANDARDIZATIONS:
+        msg = f"standardize must be one of {STANDARDIZATIONS}; got {standardize!r}."
         raise ValueError(msg)
     # Blocks of one session load that session once.
     source_ids = list(dict.fromkeys(source_session(s) for s in unit["courtship_sessions"]))
     session_dirs = [f"{data_root}/{s}" for s in source_ids]
-    if standardise == "pooled":
+    if standardize == "pooled":
         feats, cam_fr, names, _suffixes = build_zscored_feature_frames(
             session_dirs=session_dirs, kinematic_features=kinematic_features,
             recorded_mouse_id=unit["mouse_id"],
@@ -1143,8 +1143,8 @@ def assemble_unit_vocal_events(unit: dict, data_root: str, settings: dict, pre_o
             guard_table["emitter"].is_in(guard_names))
         all_starts = guard["start"].to_numpy().astype(np.float64)
         all_stops = guard["stop"].to_numpy().astype(np.float64)
-        analysed = filter_vocalizations(usv, settings["vocalizations"], "analysed")
-        focal = analysed.filter(analysed["emitter"].is_in(focal_names)) if focal_names else analysed
+        analyzed = filter_vocalizations(usv, settings["vocalizations"], "analyzed")
+        focal = analyzed.filter(analyzed["emitter"].is_in(focal_names)) if focal_names else analyzed
         focal_starts = focal["start"].to_numpy().astype(np.float64)
         focal_stops = focal["stop"].to_numpy().astype(np.float64)
         focal_positions = focal.select(position_columns).to_numpy().astype(np.float64)

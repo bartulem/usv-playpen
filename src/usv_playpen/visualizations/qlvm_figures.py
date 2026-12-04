@@ -914,9 +914,9 @@ def aligned_correlation(features: np.ndarray, max_shift: int) -> np.ndarray:
         unit_rows (np.ndarray)
             ``(m, h * w)`` float32, one centered unit-norm row per image.
         """
-        centred = stack - stack.mean(axis=(1, 2), keepdims=True)
-        scale = np.maximum(np.sqrt((centred ** 2).sum(axis=(1, 2), keepdims=True)), 1e-12)
-        return (centred / scale).reshape(stack.shape[0], -1).astype(np.float32)
+        centered = stack - stack.mean(axis=(1, 2), keepdims=True)
+        scale = np.maximum(np.sqrt((centered ** 2).sum(axis=(1, 2), keepdims=True)), 1e-12)
+        return (centered / scale).reshape(stack.shape[0], -1).astype(np.float32)
 
     m, height, width = features.shape
     base = unit(features)
@@ -1069,13 +1069,13 @@ def aligned_category_mean(stack: np.ndarray, max_shift: int, iterations: int) ->
     stack = stack.astype(np.float32)
     template = stack.mean(axis=0)
     for _ in range(iterations):
-        centred = template - template.mean()
+        centered = template - template.mean()
         best = np.full(stack.shape[0], -np.inf)
         moved = np.empty_like(stack)
         for shift_f in range(-max_shift, max_shift + 1):
             for shift_t in range(-max_shift, max_shift + 1):
                 candidate = np.roll(stack, (shift_f, shift_t), axis=(1, 2))
-                score = candidate.reshape(stack.shape[0], -1) @ centred.ravel()
+                score = candidate.reshape(stack.shape[0], -1) @ centered.ravel()
                 better = score > best
                 best[better] = score[better]
                 moved[better] = candidate[better]
@@ -1608,7 +1608,7 @@ def category_examples(usvs: pls.DataFrame, label_grid: np.ndarray, cfg: dict, se
     Returns
     -------
     examples (list[tuple])
-        Per category ``(centre, picks, path)``: center ``(2,)``, picks
+        Per category ``(center, picks, path)``: center ``(2,)``, picks
         (pls.DataFrame) in spiral order, path ``(m, 2)`` absolute spiral positions.
     """
 
@@ -1623,11 +1623,11 @@ def category_examples(usvs: pls.DataFrame, label_grid: np.ndarray, cfg: dict, se
         density = periodic_density(rows, cols, resolution, overview["density_bandwidth"])
         density[label_grid != category] = -np.inf
         row, col = np.unravel_index(np.argmax(density), density.shape)
-        centre = np.array([(col + 0.5) / resolution, (row + 0.5) / resolution])
-        local, path_x, path_y = _pick_spiral_with_grid((points - centre + 0.5) % 1.0 - 0.5, n_per=overview["n_examples"], cx0=0.0,
+        center = np.array([(col + 0.5) / resolution, (row + 0.5) / resolution])
+        local, path_x, path_y = _pick_spiral_with_grid((points - center + 0.5) % 1.0 - 0.5, n_per=overview["n_examples"], cx0=0.0,
                                                        cy0=0.0, r_max=overview["spiral_radius"], labels_grid=None, xx=None, yy=None,
                                                        cluster_label=-1, n_turns=overview["spiral_turns"], rng=rng)
-        examples.append((centre, members[local.tolist()], (np.column_stack([path_x, path_y]) + centre) % 1.0))
+        examples.append((center, members[local.tolist()], (np.column_stack([path_x, path_y]) + center) % 1.0))
     return examples
 
 
@@ -1667,7 +1667,7 @@ def plot_qlvm_overview(usvs: pls.DataFrame, bundle: dict, roots: dict[str, pathl
         The figure.
     examples_table (pls.DataFrame)
         The example USVs: ``session_id``, ``row_index``, ``category``,
-        ``description``, ``spiral_order``, ``centre_x``, ``centre_y``.
+        ``description``, ``spiral_order``, ``center_x``, ``center_y``.
     """
 
     apply_plot_style()
@@ -1711,11 +1711,11 @@ def plot_qlvm_overview(usvs: pls.DataFrame, bundle: dict, roots: dict[str, pathl
     order = np.random.default_rng(seed).permutation(usvs.height)
     labels = usvs[QLVM_CATEGORY_COLUMN].to_numpy()
     axis.scatter(points[order, 0], points[order, 1], s=0.6, c=np.array(colors)[labels[order] - 1], linewidths=0, rasterized=True)
-    for centre, _, path in examples:
+    for center, _, path in examples:
         jumps = np.flatnonzero(np.abs(np.diff(path, axis=0)).max(axis=1) > 0.5) + 1
         for segment in np.split(path, jumps):
             axis.plot(segment[:, 0], segment[:, 1], color=style["text_color"], linewidth=0.8, zorder=4)
-        axis.scatter(*centre, s=40, color=style["figure_face"], edgecolor=style["text_color"], linewidth=1.0, zorder=5)
+        axis.scatter(*center, s=40, color=style["figure_face"], edgecolor=style["text_color"], linewidth=1.0, zorder=5)
     handles = [Line2D([], [], marker="o", linestyle="", markersize=7, color=colors[index],
                       label=f"{index + 1} {descriptions[index]} ({100.0 * float((labels == index + 1).mean()):.1f}%)")
                for index in range(n_categories)]
@@ -1724,7 +1724,7 @@ def plot_qlvm_overview(usvs: pls.DataFrame, bundle: dict, roots: dict[str, pathl
 
     thumbnails = top[3].subgridspec(n_categories, overview["n_examples"], wspace=0.04, hspace=0.12)
     records = []
-    for row, (centre, picks, _) in enumerate(examples):
+    for row, (center, picks, _) in enumerate(examples):
         for column in range(overview["n_examples"]):
             axis = fig.add_subplot(thumbnails[row, column])
             axis.set_xticks([])
@@ -1742,8 +1742,8 @@ def plot_qlvm_overview(usvs: pls.DataFrame, bundle: dict, roots: dict[str, pathl
             if column == 0:
                 axis.set_ylabel(f"{row + 1} {descriptions[row]}", fontsize=10, color=style["text_color"])
             records.append({"session_id": pick["session_id"], "row_index": int(pick["row_index"]), "category": row + 1,
-                            "description": descriptions[row], "spiral_order": column + 1, "centre_x": float(centre[0]),
-                            "centre_y": float(centre[1])})
+                            "description": descriptions[row], "spiral_order": column + 1, "center_x": float(center[0]),
+                            "center_y": float(center[1])})
 
     shuffle = np.random.default_rng(seed).permutation(usvs.height)
     for column, (name, label, scale) in enumerate(OVERVIEW_PROPERTIES):

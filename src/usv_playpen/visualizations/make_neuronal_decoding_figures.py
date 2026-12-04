@@ -52,7 +52,7 @@ apply_plot_style()
 CURVE_STYLES = ("-", "--", "-.", ":", (0, (5, 1, 1, 1, 1, 1)), (0, (7, 2)))
 
 
-def blend(colour: str, weight: float, background: str) -> str:
+def blend(color: str, weight: float, background: str) -> str:
     """
     Description
     -----------
@@ -76,7 +76,7 @@ def blend(colour: str, weight: float, background: str) -> str:
         The resulting hex color.
     """
 
-    front = [int(colour[1 + 2 * k:3 + 2 * k], 16) for k in range(3)]
+    front = [int(color[1 + 2 * k:3 + 2 * k], 16) for k in range(3)]
     back = [int(background[1 + 2 * k:3 + 2 * k], 16) for k in range(3)]
     return "#" + "".join(f"{round(weight * f + (1 - weight) * b):02x}" for f, b in zip(front, back, strict=False))
 
@@ -131,7 +131,7 @@ class NeuronalDecodingFigureMaker:
             self.__dict__[kw_arg] = kw_val
         self.root = pathlib.Path(resolve_experimenter_path(self.decoding_directory))
 
-    def _area_colour(self, area: str) -> str:
+    def _area_color(self, area: str) -> str:
         """
         Description
         -----------
@@ -334,7 +334,7 @@ class NeuronalDecodingFigureMaker:
 
         counts = [int(usvs) for _mouse, _session, usvs in focal_sessions]
         low, high = min(counts), max(counts)
-        focal_colour = self._area_colour(focal_area)
+        focal_color = self._area_color(focal_area)
 
         side = (main_panel_inches[1] - 2 * panel_gap_inches) / 3
         width = (page_margin_inches["left"] + main_panel_inches[0] + side_gap_inches + side
@@ -351,7 +351,7 @@ class NeuronalDecodingFigureMaker:
             weight = (opacity_range[0]
                       + (opacity_range[1] - opacity_range[0]) * (int(usvs) - low) / span)
             n_units = int(self._archive(session, focal_area)["ladder"][-1])
-            self._draw_curve(axis, curve, blend(focal_colour, weight, page_color), style, 1.4, 5.0,
+            self._draw_curve(axis, curve, blend(focal_color, weight, page_color), style, 1.4, 5.0,
                              label=f"{mouse}  ({n_units} units, {int(usvs)} USVs)")
 
         axis.set_xscale("log")
@@ -369,7 +369,7 @@ class NeuronalDecodingFigureMaker:
         marks = [Line2D([], [], marker="o", linestyle="none", markersize=5.0,
                         markerfacecolor=face, markeredgecolor=trace_color, markeredgewidth=0.5,
                         label=text)
-                 for face, text in ((focal_colour, "above its own shift null (99%)"),
+                 for face, text in ((focal_color, "above its own shift null (99%)"),
                                     (page_color, "within the null"))]
         axis.legend(handles=marks, fontsize=6, frameon=False, loc="lower right",
                     handlelength=1.0, labelspacing=0.15, borderpad=0.2, handletextpad=0.4)
@@ -379,7 +379,7 @@ class NeuronalDecodingFigureMaker:
 
         left = (page_margin_inches["left"] + main_panel_inches[0] + side_gap_inches) / width
         for index, (area, area_session, focal_session, note) in enumerate(comparisons):
-            area_colour = self._area_colour(area)
+            area_color = self._area_color(area)
             bottom = (page_margin_inches["bottom"]
                       + (2 - index) * (side + panel_gap_inches)) / height
             panel = figure.add_axes((left, bottom, side / width, side / height))
@@ -391,8 +391,8 @@ class NeuronalDecodingFigureMaker:
                        f"rung of {unit_counts}, so the panel would compare nothing.")
                 raise ValueError(msg)
             self._draw_curve(panel, self._curve(focal_session, focal_area, shared),
-                             focal_colour, "-", 1.0, 3.2)
-            self._draw_curve(panel, self._curve(area_session, area, shared), area_colour,
+                             focal_color, "-", 1.0, 3.2)
+            self._draw_curve(panel, self._curve(area_session, area, shared), area_color,
                              "-", 1.0, 3.2)
             panel.set_xscale("log")
             panel.set_xticks(list(unit_counts))
@@ -402,9 +402,9 @@ class NeuronalDecodingFigureMaker:
             for spine in ("top", "right"):
                 panel.spines[spine].set_visible(False)
             panel.text(0.03, 0.96, area, transform=panel.transAxes, fontsize=7, va="top",
-                       color=area_colour)
+                       color=area_color)
             panel.text(0.03, 0.855, focal_area, transform=panel.transAxes, fontsize=7, va="top",
-                       color=focal_colour)
+                       color=focal_color)
             panel.text(0.97, 0.04, note, transform=panel.transAxes, fontsize=5, ha="right",
                        va="bottom", color=trace_color)
             if index == len(comparisons) - 1:

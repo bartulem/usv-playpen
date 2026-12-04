@@ -5527,14 +5527,14 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         # Single global panel: vocal circle uses the project's
         # unassigned-gray because no specific brain area applies to
         # the all-pooled population.
-        unassigned_grey = self.visualizations_parameter_dict["unassigned_colors"][0]
+        unassigned_gray = self.visualizations_parameter_dict["unassigned_colors"][0]
 
         fig, ax = plt.subplots(figsize=tuple(self.visualizations_parameter_dict["neuronal_tuning_figures"]["overlap_venn_figsize_inches"]))
         self._draw_overlap_venn_on_ax(
             ax=ax,
             counts=counts,
             n_panel=n_eligible,
-            vocal_color=unassigned_grey,
+            vocal_color=unassigned_gray,
             panel_title=None,
             font_scale=1.0,
         )
@@ -5712,7 +5712,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         )
 
         region_colors = self._resolve_region_colors()
-        unassigned_grey = self.visualizations_parameter_dict["unassigned_colors"][0]
+        unassigned_gray = self.visualizations_parameter_dict["unassigned_colors"][0]
 
         fig, axes = plt.subplots(2, 4, figsize=tuple(self.visualizations_parameter_dict["neuronal_tuning_figures"]["per_region_venn_figsize_inches"]))
         axes_flat = axes.flat
@@ -5740,7 +5740,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             ax=axes_flat[7],
             counts=aggregate,
             n_panel=n_total,
-            vocal_color=unassigned_grey,
+            vocal_color=unassigned_gray,
             panel_title=f"All regions  (n={n_total})",
             font_scale=0.82,
         )
@@ -6606,7 +6606,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
 
     @staticmethod
     def _draw_event_ribbon(ax, bout_lo: np.ndarray, bout_hi: np.ndarray,
-                           unassigned_lo: np.ndarray, unassigned_hi: np.ndarray, colour: str,
+                           unassigned_lo: np.ndarray, unassigned_hi: np.ndarray, color: str,
                            low: float, high: float, *, unassigned_color: str,
                            min_width: float = 0.01) -> None:
         """
@@ -6647,7 +6647,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             if visible_stop <= visible_start:
                 continue
             ax.add_patch(Rectangle((visible_start, low), max(visible_stop - visible_start, min_width), high - low,
-                                   facecolor=colour, edgecolor="none", zorder=3))
+                                   facecolor=color, edgecolor="none", zorder=3))
         for start, stop in zip(unassigned_lo, unassigned_hi, strict=False):
             if stop >= window_lo and start <= window_hi:
                 ax.add_patch(Rectangle((start, low), max(stop - start, min_width), high - low,
@@ -6725,7 +6725,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
 
     @staticmethod
     def _draw_first_vs_later(ax, spike_times: np.ndarray, usv_starts: np.ndarray, runs: list,
-                             cfg: dict, colour: str, bout_cfg: dict) -> None:
+                             cfg: dict, color: str, bout_cfg: dict) -> None:
         """
         Description
         -----------
@@ -6815,13 +6815,13 @@ class NeuronalTuningFigureMaker(FeatureZoo):
                               for q, style in zip(sorted(bout_cfg["bout_density_levels"]), BOUT_DENSITY_STYLES, strict=False)]
 
             ax.imshow(density.T,
-                      cmap=LinearSegmentedColormap.from_list("density", ["#FFFFFF", colour]),
+                      cmap=LinearSegmentedColormap.from_list("density", ["#FFFFFF", color]),
                       origin="lower", aspect="equal", extent=(0, limit, 0, limit),
                       interpolation="bilinear", zorder=1)
         else:
             ax.text(0.03, 0.97, "no density: the bouts have no 2D spread", transform=ax.transAxes,
                     ha="left", va="top", fontsize=7, color=bout_cfg["dash_color"])
-        ax.scatter(later, first, s=16, facecolor=colour, edgecolor=bout_cfg["ink_color"], linewidth=0.3,
+        ax.scatter(later, first, s=16, facecolor=color, edgecolor=bout_cfg["ink_color"], linewidth=0.3,
                    zorder=2)
         ax.plot([0, limit], [0, limit], color=bout_cfg["ink_color"], linewidth=1.0, zorder=3)
         for _quantile, level, style in contour_styles:
@@ -6880,7 +6880,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         usv_starts, usv_stops = self._emitter_usv_times(emitter, usv_summary_df)
         bout_lo, bout_hi = ibi_bout_extents(usv_starts, usv_stops, threshold, minimum_usvs)
         runs = ibi_bout_runs(usv_starts, usv_stops, threshold, minimum_usvs)
-        colour = self._sex_color(payload["sex"])
+        color = self._sex_color(payload["sex"])
 
         emitters = [(e.strip() if e is not None else None)
                     for e in usv_summary_df["emitter"].to_list()]
@@ -6900,7 +6900,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         ax_session.set_xlim(0.0, duration)
         ax_session.set_ylim(-0.20 * top, top)
         self._draw_event_ribbon(ax_session, bout_lo, bout_hi, unassigned_lo, unassigned_hi,
-                                colour, -0.16 * top, -0.02 * top,
+                                color, -0.16 * top, -0.02 * top,
                                 unassigned_color=self.visualizations_parameter_dict["neuronal_tuning_figures"]["light_color"])
         ax_session.set_yticks([t for t in ax_session.get_yticks() if t >= 0])
         ax_session.set_ylim(-0.20 * top, top)
@@ -6911,7 +6911,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             f"{len(runs)} bouts   |   {self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_session_bin_seconds"]:g} s bins, "
             f"{self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_smooth_bins"]:g} bin Gaussian", fontsize=9, loc="left")
         ax_session.text(0.995, 0.95, "bouts", transform=ax_session.transAxes, ha="right",
-                        va="top", fontsize=self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_legend_fontsize"], color=colour)
+                        va="top", fontsize=self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_legend_fontsize"], color=color)
         ax_session.text(0.995, 0.95 - self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_legend_line_step"], "unassigned USVs",
                         transform=ax_session.transAxes, ha="right", va="top",
                         fontsize=self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_legend_fontsize"], color=self.visualizations_parameter_dict["neuronal_tuning_figures"]["light_color"])
@@ -6944,7 +6944,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         usv_row = (bout_row[0] - 0.02 * zoom_top - usv_row_height, bout_row[0] - 0.02 * zoom_top)
         zoom_bottom = usv_row[0] - 0.02 * zoom_top
         ax_zoom.set_ylim(zoom_bottom, zoom_top)
-        self._draw_event_ribbon(ax_zoom, bout_lo, bout_hi, np.empty(0), np.empty(0), colour,
+        self._draw_event_ribbon(ax_zoom, bout_lo, bout_hi, np.empty(0), np.empty(0), color,
                                 bout_row[0], bout_row[1],
                                 unassigned_color=self.visualizations_parameter_dict["neuronal_tuning_figures"]["light_color"])
         self._draw_usv_category_row(ax_zoom, emitter, usv_summary_df, usv_row[0], usv_row[1])
@@ -6965,7 +6965,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             ax_zoom.spines[side].set_visible(False)
 
         self._draw_first_vs_later(fig.add_subplot(outer[1, VOCAL_PAGE_COLUMNS - 1]), spikes,
-                                  usv_starts, runs, cfg, colour,
+                                  usv_starts, runs, cfg, color,
                                   self.visualizations_parameter_dict["neuronal_tuning_figures"])
 
     def _render_vocal_page(
@@ -7260,7 +7260,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             return
 
         spike_times = self._cluster_spike_times(cluster_data)
-        colour = self._sex_color(payload["sex"])
+        color = self._sex_color(payload["sex"])
         window_lo, window_hi = self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_trigger_window_seconds"]
         order = np.argsort(bout_hi - bout_lo)
         sorted_lo = bout_lo[order]
@@ -7273,7 +7273,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
                 if visible_stop <= visible_start:
                     continue
                 ax.add_patch(Rectangle((visible_start - anchor, row - 0.5), visible_stop - visible_start, 1.0,
-                                       facecolor=colour, edgecolor="none", zorder=1))
+                                       facecolor=color, edgecolor="none", zorder=1))
             in_window = spike_times[(spike_times >= anchor + window_lo)
                                     & (spike_times <= anchor + window_hi)] - anchor
             if in_window.size:
@@ -7294,13 +7294,13 @@ class NeuronalTuningFigureMaker(FeatureZoo):
                               / self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_trigger_bin_seconds"] for anchor in sorted_lo])
         smoothed = ndimage.gaussian_filter1d(per_bout, self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_trigger_smooth_bins"], axis=1,
                                              mode="nearest")
-        centres = edges[:-1] + self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_trigger_bin_seconds"] / 2.0
+        centers = edges[:-1] + self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_trigger_bin_seconds"] / 2.0
         mean_rate = smoothed.mean(axis=0)
         sem_rate = smoothed.std(axis=0, ddof=1) / np.sqrt(smoothed.shape[0])
         ax_rate = ax.twinx()
-        ax_rate.fill_between(centres, mean_rate - sem_rate, mean_rate + sem_rate,
+        ax_rate.fill_between(centers, mean_rate - sem_rate, mean_rate + sem_rate,
                              color=self.visualizations_parameter_dict["neuronal_tuning_figures"]["band_color"], alpha=0.55, linewidth=0, zorder=6)
-        ax_rate.plot(centres, mean_rate, color=self.visualizations_parameter_dict["neuronal_tuning_figures"]["ink_color"], linewidth=1.2, zorder=7)
+        ax_rate.plot(centers, mean_rate, color=self.visualizations_parameter_dict["neuronal_tuning_figures"]["ink_color"], linewidth=1.2, zorder=7)
         ax_rate.set_ylabel("mean firing rate (sp/s)", fontsize=8)
         ax_rate.set_xlim(window_lo, window_hi)
         ax.spines["top"].set_visible(False)

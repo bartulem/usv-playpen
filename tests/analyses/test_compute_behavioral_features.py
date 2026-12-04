@@ -48,7 +48,7 @@ class TestResolveFeatureLabel:
         assert FeatureZoo.resolve_feature_label('other.speed', 'male', 'female') == 'female speed'
         assert FeatureZoo.resolve_feature_label('self.neck_elevation', 'female', 'male') == 'female neck elevation'
 
-    def test_head_angle_relabelling(self):
+    def test_head_angle_relabeling(self):
         """``allo_roll``/``allo_pitch``/``allo_yaw``/``ego_yaw`` render as
         head roll/pitch/yaw; ego_yaw and allo_yaw share 'head yaw'."""
 

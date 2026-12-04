@@ -360,8 +360,8 @@ def estimate_line_noise(wav_path: str | pathlib.Path,
             sound_file.seek(int(window_start))
             window = sound_file.read(window_length, dtype="int16").astype(np.float64)
             for band_index, (low_hz, high_hz) in enumerate(search_bands_hz):
-                centre_hz = 0.5 * (low_hz + high_hz)
-                decimated = block_mean_phasors(window, centre_hz, sampling_rate, int(window_start), decimation)
+                center_hz = 0.5 * (low_hz + high_hz)
+                decimated = block_mean_phasors(window, center_hz, sampling_rate, int(window_start), decimation)
                 spectrum = np.fft.fftshift(np.fft.fft(decimated * hann, n=n_fft))
                 spectra[band_index] += np.abs(spectrum) ** 2
     main_lobe_hz = 2.0 * decimated_rate / n_decimated
@@ -370,9 +370,9 @@ def estimate_line_noise(wav_path: str | pathlib.Path,
     floor_bins = max(3, round(floor_window_hz / bin_hz) | 1)
     tones = []
     for band_index, (low_hz, high_hz) in enumerate(search_bands_hz):
-        centre_hz = 0.5 * (low_hz + high_hz)
+        center_hz = 0.5 * (low_hz + high_hz)
         power = spectra[band_index] / len(window_starts)
-        in_band = np.flatnonzero((frequency_offsets >= low_hz - centre_hz) & (frequency_offsets <= high_hz - centre_hz))
+        in_band = np.flatnonzero((frequency_offsets >= low_hz - center_hz) & (frequency_offsets <= high_hz - center_hz))
         context_low = max(0, int(in_band[0]) - floor_bins)
         context_high = min(n_fft, int(in_band[-1]) + floor_bins + 1)
         floor = median_filter(power[context_low:context_high], size=floor_bins, mode='nearest')[in_band - context_low]
@@ -388,7 +388,7 @@ def estimate_line_noise(wav_path: str | pathlib.Path,
                 continue
             if any(abs(peak - candidate['bin']) < separation_bins for candidate in candidates):
                 continue
-            frequency_hz = centre_hz + frequency_offsets[peak]
+            frequency_hz = center_hz + frequency_offsets[peak]
             if 0 < peak < n_fft - 1 and np.all(power[peak - 1:peak + 2] > 0):
                 left, middle, right = np.log(power[peak - 1:peak + 2])
                 curvature = left - 2 * middle + right
@@ -471,7 +471,7 @@ class _BroadbandChannelStream:
         self.n_blocks = -(-n_samples // block_length)
         block_starts = block_length * np.arange(self.n_blocks, dtype=np.float64)
         block_lengths = np.minimum(block_starts + block_length, n_samples) - block_starts
-        self.block_centres = block_starts + (block_lengths - 1) / 2
+        self.block_centers = block_starts + (block_lengths - 1) / 2
         self.raw_phasors = [np.zeros(self.n_blocks, dtype=np.complex128) for _ in self.tone_frequencies_hz]
         self.blocks_done = 0
         self.buffer = np.zeros(0, dtype=np.int16)
@@ -594,10 +594,10 @@ class _BroadbandChannelStream:
         segment = self.buffer[need_low - self.buffer_start:need_high - self.buffer_start].astype(np.float64)
         if self.tone_frequencies_hz:
             sample_index = np.arange(need_low, need_high, dtype=np.float64)
-            centres = self.block_centres[first_block:last_block + 1]
+            centers = self.block_centers[first_block:last_block + 1]
             for tone_index, frequency_hz in enumerate(self.tone_frequencies_hz):
                 envelope = self.smoothed_phasors(tone_index, first_block, last_block)
-                envelope_at_samples = np.interp(sample_index, centres, envelope.real) + 1j * np.interp(sample_index, centres, envelope.imag)
+                envelope_at_samples = np.interp(sample_index, centers, envelope.real) + 1j * np.interp(sample_index, centers, envelope.imag)
                 carrier = unit_phasor(frequency_hz, self.sampling_rate, need_low, need_high - need_low, sign=1)
                 segment -= 2.0 * (envelope_at_samples * carrier).real
 
@@ -2552,7 +2552,7 @@ def read_broadband_session_list(sessions_file: str | None = None,
     Builds the list of session roots for a broadband backfill, from either a
     plain sessions file (one session root per line; blank lines and lines
     starting with '#' are ignored) or a session table with ``dir`` and ``tag``
-    columns (e.g. ``noise_labelling/session_usv_counts.csv``), keeping the rows
+    columns (e.g. ``noise_labeling/session_usv_counts.csv``), keeping the rows
     whose ``tag`` equals ``tag``. Paths are passed through ``configure_path`` so
     the same list works on every OS. Order is preserved; duplicates are dropped.
 

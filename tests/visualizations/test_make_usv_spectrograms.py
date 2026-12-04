@@ -1758,7 +1758,7 @@ def test_pick_spiral_with_grid_periodic_snaps_across_the_seam():
     assert np.all((ys[finite] >= 0.0) & (ys[finite] < 1.0))
 
 
-def test_pick_category_samples_periodic_nearest_uses_the_circular_centre():
+def test_pick_category_samples_periodic_nearest_uses_the_circular_center():
     """
     Description
     -----------
@@ -1868,7 +1868,7 @@ def test_plot_umap_thumbnails_random(tmp_path):
 
 @pytest.mark.filterwarnings("ignore:This figure includes Axes that are not compatible with tight_layout:UserWarning")
 @pytest.mark.filterwarnings("ignore:Glyph .* missing from font:UserWarning")
-def test_plot_umap_thumbnails_conditional_map_colours_by_qlvm_category(tmp_path):
+def test_plot_umap_thumbnails_conditional_map_colors_by_qlvm_category(tmp_path):
     """qlvm_map='qlvm_duration' groups and colors its USVs by the regular map's
     qlvm_category (the only category column) and draws no category boundaries (the
     bundle partitions the regular map's torus only), saying so; the category-ID labels
@@ -1902,7 +1902,7 @@ def test_plot_umap_thumbnails_conditional_map_colours_by_qlvm_category(tmp_path)
 
 @pytest.mark.filterwarnings("ignore:This figure includes Axes that are not compatible with tight_layout:UserWarning")
 @pytest.mark.filterwarnings("ignore:Glyph .* missing from font:UserWarning")
-def test_plot_umap_thumbnails_conditional_map_centres_wrap_around_the_torus(tmp_path):
+def test_plot_umap_thumbnails_conditional_map_centers_wrap_around_the_torus(tmp_path):
     """
     Description
     -----------
@@ -2717,7 +2717,7 @@ def test_explorer_map_dropdown_uses_the_gui_display_names(default_qlvm_map):
     ("qlvm_map", "boundaries_enabled", "squeak_class_enabled"),
     [("qlvm", True, False), ("qlvm_duration", False, False), ("qlvm_squeak", False, True)],
 )
-def test_explorer_greys_out_controls_that_do_not_apply_to_the_map(qlvm_map, boundaries_enabled, squeak_class_enabled):
+def test_explorer_grays_out_controls_that_do_not_apply_to_the_map(qlvm_map, boundaries_enabled, squeak_class_enabled):
     """Boundaries is enabled only on the map the category bundle is defined on and Squeak
     class only on the squeaks map; a grayed-out Boundaries shows "none" whatever the
     remembered choice, while the remembered choices come back where they apply."""
@@ -2818,7 +2818,7 @@ def test_explorer_squeak_map_class_filter(squeak_class, expected_rows):
 
 
 @pytest.mark.parametrize("qlvm_map", ["qlvm", "qlvm_duration"])
-def test_explorer_colours_by_qlvm_category_and_draws_bundle_boundaries_on_the_regular_map(qlvm_map):
+def test_explorer_colors_by_qlvm_category_and_draws_bundle_boundaries_on_the_regular_map(qlvm_map):
     """Every USV map colors by the USVs' qlvm_category (conditional maps included);
     the boundaries are the category bundle's grid on the regular map only: there they
     add the haloed boundary layers, on a conditional map none are drawn and the chart

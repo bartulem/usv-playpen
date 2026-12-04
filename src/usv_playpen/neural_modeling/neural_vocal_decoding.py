@@ -535,9 +535,9 @@ def surface_rate(beta: np.ndarray, fold: dict, alpha: float, scored_counts: np.n
     # centered on the occupancy prior whichever prior the posterior uses: the center fixes what
     # `alpha` scales
     weights = fold["masked_prior"] * fold["cell_area"]
-    centre = float(np.sum(shape * weights) / max(float(np.sum(weights)), 1e-12))
+    center = float(np.sum(shape * weights) / max(float(np.sum(weights)), 1e-12))
     level = np.log(max(float(np.mean(scored_counts)), 1e-3))
-    return np.exp(np.clip(alpha * (shape - centre) + level, -10.0, 5.0))
+    return np.exp(np.clip(alpha * (shape - center) + level, -10.0, 5.0))
 
 
 def score_events(beta: np.ndarray, rows: np.ndarray, counts: np.ndarray, fold: dict,

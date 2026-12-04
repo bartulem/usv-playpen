@@ -477,13 +477,13 @@ def vocal_frame_correlations(features: np.ndarray, vocal: np.ndarray) -> np.ndar
     """
 
     values = np.asarray(features, dtype=np.float64)[np.asarray(vocal) > 0]
-    centred = values - values.mean(axis=0)
-    spread = np.sqrt(np.sum(centred ** 2, axis=0))
+    centered = values - values.mean(axis=0)
+    spread = np.sqrt(np.sum(centered ** 2, axis=0))
     correlation = np.full((values.shape[1], values.shape[1]), np.nan)
     varying = spread > 0
     if varying.any():
-        normalised = centred[:, varying] / spread[varying]
-        correlation[np.ix_(varying, varying)] = normalised.T @ normalised
+        normalized = centered[:, varying] / spread[varying]
+        correlation[np.ix_(varying, varying)] = normalized.T @ normalized
     return correlation
 
 
@@ -592,7 +592,7 @@ def gating_universe(unit: dict, data_root: str, per_session: dict, settings: dic
         # A block loads its source session and keeps the frames in its window.
         track_names, fps, n_frames = session_timebase(data_root, source_session(session_id))
         usv = filter_vocalizations(load_session_usvs(data_root, source_session(session_id)), vocal_settings,
-                                   "analysed")
+                                   "analyzed")
         # 'all' resolves to an empty list, meaning no emitter filter.
         focal_names = emitter_names(track_names, unit["mouse_id"], vocal_settings["vocal_emitter"])
         focal = usv.filter(usv["emitter"].is_in(focal_names)) if focal_names else usv

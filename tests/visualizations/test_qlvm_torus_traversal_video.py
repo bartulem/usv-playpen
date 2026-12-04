@@ -189,7 +189,7 @@ def test_make_video_writes_gif(tmp_path, qlvm_category_bundle):
 
 
 @pytest.mark.usefixtures("qlvm_category_bundle")
-def test_make_video_outlines_sit_on_the_bundle_pixel_centres(tmp_path, monkeypatch):
+def test_make_video_outlines_sit_on_the_bundle_pixel_centers(tmp_path, monkeypatch):
     """
     Description
     -----------

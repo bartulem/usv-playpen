@@ -51,7 +51,7 @@ def _make_euclidean_clusters(rng_seed: int = 0,
     """
     Description
     -----------
-    Build a (Y, labels, true_centres) fixture of four tight Gaussian
+    Build a (Y, labels, true_centers) fixture of four tight Gaussian
     blobs on the Euclidean plane plus a sparse noise label (label 0).
 
     Parameters
@@ -69,19 +69,19 @@ def _make_euclidean_clusters(rng_seed: int = 0,
         (4 * n_per_cluster + 30, 2) point coordinates.
     labels (np.ndarray)
         int64 cluster labels, 1-4 for the blobs and 0 for noise.
-    true_centres (dict)
+    true_centers (dict)
         Label -> (2,) blob center at the corners of [0.2, 0.8]^2.
     """
 
     rng = np.random.default_rng(rng_seed)
-    true_centres = {
+    true_centers = {
         1: np.array([0.20, 0.20]),
         2: np.array([0.80, 0.20]),
         3: np.array([0.20, 0.80]),
         4: np.array([0.80, 0.80]),
     }
     Y_chunks, label_chunks = [], []
-    for lbl, c in true_centres.items():
+    for lbl, c in true_centers.items():
         Y_chunks.append(rng.normal(loc=c, scale=scale, size=(n_per_cluster, 2)))
         label_chunks.append(np.full(n_per_cluster, lbl, dtype=np.int64))
     # Noise label 0 — sparse, should be dropped by default.
@@ -90,7 +90,7 @@ def _make_euclidean_clusters(rng_seed: int = 0,
 
     Y = np.concatenate(Y_chunks, axis=0)
     labels = np.concatenate(label_chunks, axis=0)
-    return Y, labels, true_centres
+    return Y, labels, true_centers
 
 
 def _make_torus_wrap_cluster(rng_seed: int = 0,
@@ -125,16 +125,16 @@ def _make_torus_wrap_cluster(rng_seed: int = 0,
         (n_per_cluster, 2) wrapped coordinates in ``[0, period)``.
     labels (np.ndarray)
         int64 labels, all 1.
-    true_centre (np.ndarray)
+    true_center (np.ndarray)
         (2,) true center, the origin.
     """
 
     rng = np.random.default_rng(rng_seed)
-    true_centre = np.array([0.0, 0.0])
-    raw = rng.normal(loc=true_centre, scale=scale, size=(n_per_cluster, 2))
+    true_center = np.array([0.0, 0.0])
+    raw = rng.normal(loc=true_center, scale=scale, size=(n_per_cluster, 2))
     wrapped = np.mod(raw, period)
     labels = np.ones(n_per_cluster, dtype=np.int64)
-    return wrapped, labels, true_centre
+    return wrapped, labels, true_center
 
 
 # derive_cluster_centers_empirically
@@ -143,12 +143,12 @@ def _make_torus_wrap_cluster(rng_seed: int = 0,
 class TestDeriveClusterCenters:
     """``derive_cluster_centers_empirically``: KDE-mode centers per label, wrap-aware on the torus."""
 
-    def test_euclidean_recovers_known_centres_and_drops_noise(self):
+    def test_euclidean_recovers_known_centers_and_drops_noise(self):
         """KDE-mode centers on tight Gaussian blobs should land within a
         small tolerance of the true centers, and label 0 should NOT appear
         in the returned dict when `drop_label=0` is passed."""
 
-        Y, labels, true_centres = _make_euclidean_clusters()
+        Y, labels, true_centers = _make_euclidean_clusters()
         out = derive_cluster_centers_empirically(
             Y, labels,
             drop_label=0,
@@ -156,10 +156,10 @@ class TestDeriveClusterCenters:
             grid_resolution=300, grid_margin_fraction=GRID_MARGIN
         )
 
-        assert set(out.keys()) == set(true_centres.keys()), (
-            f"expected labels {sorted(true_centres.keys())}, got {sorted(out.keys())}"
+        assert set(out.keys()) == set(true_centers.keys()), (
+            f"expected labels {sorted(true_centers.keys())}, got {sorted(out.keys())}"
         )
-        for lbl, c_true in true_centres.items():
+        for lbl, c_true in true_centers.items():
             c_est = out[lbl]
             assert c_est.shape == (2,)
             err = float(np.linalg.norm(c_est - c_true))
@@ -170,9 +170,9 @@ class TestDeriveClusterCenters:
         (provided it has enough points)."""
 
         rng = np.random.default_rng(0)
-        true_centres = {0: np.array([0.3, 0.3]), 1: np.array([0.7, 0.7])}
+        true_centers = {0: np.array([0.3, 0.3]), 1: np.array([0.7, 0.7])}
         Y_chunks, label_chunks = [], []
-        for lbl, c in true_centres.items():
+        for lbl, c in true_centers.items():
             Y_chunks.append(rng.normal(loc=c, scale=0.04, size=(400, 2)))
             label_chunks.append(np.full(400, lbl, dtype=np.int64))
         Y = np.concatenate(Y_chunks, axis=0)
@@ -269,7 +269,7 @@ class TestDeriveClusterCenters:
             f"wrap-aware error={wrap_aware_err:.4f}"
         )
 
-    def test_torus_seam_centre_matches_the_mid_cell_centre(self):
+    def test_torus_seam_center_matches_the_mid_cell_center(self):
         """A skewed (gamma-shaped) cluster must get the same center relative to its
         own position whether it sits mid-cell or straddles the 0/1 seam: the
         estimator is wrap-aware only if moving the cluster across the seam does not
@@ -282,10 +282,10 @@ class TestDeriveClusterCenters:
         offsets = []
         for base in (0.5, 0.97):
             Y = np.column_stack([(base + dx) % 1.0, (0.5 + dy) % 1.0])
-            centre = derive_cluster_centers_empirically(Y, np.ones(n), metric='torus', period=1.0,
+            center = derive_cluster_centers_empirically(Y, np.ones(n), metric='torus', period=1.0,
                                                         grid_resolution=400, max_points_per_label=n, grid_margin_fraction=GRID_MARGIN)[1.0]
-            assert 0.0 <= centre[0] < 1.0
-            offsets.append(((centre[0] - base + 0.5) % 1.0) - 0.5)
+            assert 0.0 <= center[0] < 1.0
+            offsets.append(((center[0] - base + 0.5) % 1.0) - 0.5)
         assert abs(offsets[0] - offsets[1]) < 0.005
 
     def test_validates_metric_and_period(self):
@@ -309,58 +309,58 @@ class TestDeriveClusterGeometry:
         """In adaptive mode each cluster's radius must equal
         `alpha * d_nn(i) / 2`."""
 
-        centres = {
+        centers = {
             'a': np.array([0.0, 0.0]),
             'b': np.array([1.0, 0.0]),
             'c': np.array([0.0, 3.0]),
         }
         alpha = 0.5
         geo = derive_cluster_geometry(
-            centres, alpha=alpha, mode='adaptive', metric='euclidean',
+            centers, alpha=alpha, mode='adaptive', metric='euclidean',
         )
         # Nearest neighbor distances: a->b=1, b->a=1, c->a=3.
         expected_dnn = {'a': 1.0, 'b': 1.0, 'c': 3.0}
         for k, dnn in expected_dnn.items():
-            assert geo[k]['nearest_neighbour_distance'] == pytest.approx(dnn)
+            assert geo[k]['nearest_neighbor_distance'] == pytest.approx(dnn)
             assert geo[k]['radius'] == pytest.approx(alpha * dnn / 2.0)
 
     def test_uniform_radius_is_global_minimum(self):
         """Uniform mode gives every cluster the same radius sized by the
         globally tightest pair: `alpha * min_i d_nn(i) / 2`."""
 
-        centres = {
+        centers = {
             'a': np.array([0.0, 0.0]),
             'b': np.array([1.0, 0.0]),
             'c': np.array([0.0, 3.0]),
         }
         alpha = 0.5
         geo = derive_cluster_geometry(
-            centres, alpha=alpha, mode='uniform', metric='euclidean',
+            centers, alpha=alpha, mode='uniform', metric='euclidean',
         )
         expected_radius = alpha * 1.0 / 2.0  # min d_nn is 1.0
-        radii = [geo[k]['radius'] for k in centres]
+        radii = [geo[k]['radius'] for k in centers]
         assert all(r == pytest.approx(expected_radius) for r in radii)
-        # `nearest_neighbour_distance` should still be the per-center raw
+        # `nearest_neighbor_distance` should still be the per-center raw
         # value for diagnostic purposes.
-        assert geo['c']['nearest_neighbour_distance'] == pytest.approx(3.0)
+        assert geo['c']['nearest_neighbor_distance'] == pytest.approx(3.0)
 
     def test_alpha_one_produces_tangent_no_overlap(self):
         """With `alpha = 1.0` every pair of adjacent circles is tangent
         (the sum of their radii equals their center-to-center distance);
         for any pair the sum of radii must not exceed the distance."""
 
-        centres = {
+        centers = {
             0: np.array([0.0, 0.0]),
             1: np.array([1.0, 0.0]),
             2: np.array([0.0, 1.0]),
             3: np.array([2.0, 2.0]),
         }
-        geo = derive_cluster_geometry(centres, alpha=1.0, mode='adaptive')
-        labels = list(centres.keys())
+        geo = derive_cluster_geometry(centers, alpha=1.0, mode='adaptive')
+        labels = list(centers.keys())
         for i, li in enumerate(labels):
             for j in range(i + 1, len(labels)):
                 lj = labels[j]
-                d = float(np.linalg.norm(centres[li] - centres[lj]))
+                d = float(np.linalg.norm(centers[li] - centers[lj]))
                 r_sum = geo[li]['radius'] + geo[lj]['radius']
                 assert r_sum <= d + 1e-9, (
                     f"pair {(li, lj)} overlap: d={d:.4f}, r_sum={r_sum:.4f}"
@@ -369,51 +369,51 @@ class TestDeriveClusterGeometry:
     def test_max_radius_clamps(self):
         """Per-cluster radii must be capped at `max_radius` when supplied."""
 
-        centres = {
+        centers = {
             'a': np.array([0.0, 0.0]),
             'b': np.array([10.0, 0.0]),
         }
         # Without cap the adaptive radius would be 0.5 * 10 / 2 = 2.5.
         geo = derive_cluster_geometry(
-            centres, alpha=0.5, mode='adaptive', max_radius=1.0,
+            centers, alpha=0.5, mode='adaptive', max_radius=1.0,
         )
         assert geo['a']['radius'] == pytest.approx(1.0)
         assert geo['b']['radius'] == pytest.approx(1.0)
-        # nearest_neighbour_distance is preserved verbatim even after clamp.
-        assert geo['a']['nearest_neighbour_distance'] == pytest.approx(10.0)
+        # nearest_neighbor_distance is preserved verbatim even after clamp.
+        assert geo['a']['nearest_neighbor_distance'] == pytest.approx(10.0)
 
-    def test_torus_metric_picks_wrap_neighbour(self):
+    def test_torus_metric_picks_wrap_neighbor(self):
         """On a unit torus the nearest neighbor of `(0.05, 0.5)` is
         `(0.95, 0.5)` (distance 0.10 via wrap), not `(0.5, 0.5)`
         (distance 0.45 on the canonical cell)."""
 
-        centres = {
+        centers = {
             'a': np.array([0.05, 0.5]),
             'b': np.array([0.50, 0.5]),
             'c': np.array([0.95, 0.5]),
         }
         geo = derive_cluster_geometry(
-            centres, alpha=1.0, mode='adaptive', metric='torus', period=1.0,
+            centers, alpha=1.0, mode='adaptive', metric='torus', period=1.0,
         )
         # On torus, a-c distance is 0.10; a-b is 0.45.
-        assert geo['a']['nearest_neighbour_distance'] == pytest.approx(0.10, abs=1e-9)
-        assert geo['c']['nearest_neighbour_distance'] == pytest.approx(0.10, abs=1e-9)
+        assert geo['a']['nearest_neighbor_distance'] == pytest.approx(0.10, abs=1e-9)
+        assert geo['c']['nearest_neighbor_distance'] == pytest.approx(0.10, abs=1e-9)
 
     def test_raises_on_invalid_alpha(self):
         """A zero or negative alpha would give zero or negative radii, so both are rejected up front."""
-        centres = {'a': np.array([0.0, 0.0]), 'b': np.array([1.0, 0.0])}
+        centers = {'a': np.array([0.0, 0.0]), 'b': np.array([1.0, 0.0])}
         with pytest.raises(ValueError, match='alpha must be > 0'):
-            derive_cluster_geometry(centres, alpha=0.0)
+            derive_cluster_geometry(centers, alpha=0.0)
         with pytest.raises(ValueError, match='alpha must be > 0'):
-            derive_cluster_geometry(centres, alpha=-0.5)
+            derive_cluster_geometry(centers, alpha=-0.5)
 
     def test_raises_on_invalid_mode(self):
         """Only 'adaptive' and 'uniform' radius modes exist; a typo must fail rather than fall through."""
-        centres = {'a': np.array([0.0, 0.0]), 'b': np.array([1.0, 0.0])}
+        centers = {'a': np.array([0.0, 0.0]), 'b': np.array([1.0, 0.0])}
         with pytest.raises(ValueError, match="mode must be 'adaptive' or 'uniform'"):
-            derive_cluster_geometry(centres, alpha=0.5, mode='quadratic')
+            derive_cluster_geometry(centers, alpha=0.5, mode='quadratic')
 
-    def test_raises_on_fewer_than_two_centres(self):
+    def test_raises_on_fewer_than_two_centers(self):
         """A single center has no nearest neighbor, so its radius is undefined and the helper must raise."""
         with pytest.raises(ValueError, match='needs at least 2 centers'):
             derive_cluster_geometry({'a': np.array([0.0, 0.0])}, alpha=0.5)

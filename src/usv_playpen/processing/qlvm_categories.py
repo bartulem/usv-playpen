@@ -301,9 +301,9 @@ def periodic_basins(change: np.ndarray, marker_sigma: float, marker_distance: in
     last = resolution - 1
     for index in range(resolution):
         for step in (-1, 0, 1):
-            neighbour = (index + step) % resolution
-            for first, second in ((tile_labels[index, last], tile_labels[neighbour, 0]),
-                                  (tile_labels[last, index], tile_labels[0, neighbour])):
+            neighbor = (index + step) % resolution
+            for first, second in ((tile_labels[index, last], tile_labels[neighbor, 0]),
+                                  (tile_labels[last, index], tile_labels[0, neighbor])):
                 if first and second and marker_of[first] != marker_of[second]:
                     low, high = sorted((marker_of[first], marker_of[second]))
                     marker_of[marker_of == high] = low
@@ -435,11 +435,11 @@ def join_basins(basins: np.ndarray, change: np.ndarray, basin_size: np.ndarray, 
         alive.discard(second)
         size[first] += size[second]
         for old in [pair for pair in ridge_sum if second in pair]:
-            neighbour = old[0] if old[1] == second else old[1]
+            neighbor = old[0] if old[1] == second else old[1]
             ridge_height, ridge_samples = ridge_sum.pop(old), ridge_count.pop(old)
-            if neighbour == first:
+            if neighbor == first:
                 continue
-            key = (min(first, neighbour), max(first, neighbour))
+            key = (min(first, neighbor), max(first, neighbor))
             ridge_sum[key] = ridge_sum[key] + ridge_height if key in ridge_sum else ridge_height
             ridge_count[key] = ridge_count[key] + ridge_samples if key in ridge_count else ridge_samples
     return None

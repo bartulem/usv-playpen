@@ -1578,7 +1578,7 @@ def _draw_selection_trajectory(ax, *, features: list, values: list, chance: floa
     is_minimization : bool
         True when lower values are better.
     category_color : Callable
-        ``feature -> hex colour`` (self / other / dyadic palette).
+        ``feature -> hex color`` (self / other / dyadic palette).
     pretty : Callable
         ``feature -> display label``.
     xlabel : str
@@ -4337,7 +4337,7 @@ def plot_manifold_selection_trajectory(
         arr = arr[np.isfinite(arr)]
         return float(np.mean(arr)) if arr.size else float('nan')
 
-    def _chance_value(metric_name: str, minimisation: bool) -> float:
+    def _chance_value(metric_name: str, minimization: bool) -> float:
         """
         Error metrics and log-likelihood scores (``vm_logscore``) anchor at
         the step-0 null-model baseline (pulled from the first selection step);
@@ -4358,7 +4358,7 @@ def plot_manifold_selection_trajectory(
             metric for the first step-0 candidate with a finite value, or NaN
             when there is none.
         """
-        if not minimisation and metric_name not in baseline_anchored_higher:
+        if not minimization and metric_name not in baseline_anchored_higher:
             return 0.0
         null_step = selection_steps[0] if selection_steps else None
         if null_step is not None:
@@ -4839,8 +4839,8 @@ def _resolve_atlas_tiles_and_categories(qlvm_map: str = QLVM_REGULAR_MAP,
     """
 
     store_path = resolve_consolidated_h5_path(SPECTROGRAMS_DIRECTORY)
-    centres = (np.arange(int(n_per_dim)) + 0.5) / int(n_per_dim)
-    grid_x, grid_y = np.meshgrid(centres, centres, indexing='ij')
+    centers = (np.arange(int(n_per_dim)) + 0.5) / int(n_per_dim)
+    grid_x, grid_y = np.meshgrid(centers, centers, indexing='ij')
     lattice = np.column_stack([grid_x.ravel(), grid_y.ravel()]).astype(np.float32)
     with h5py.File(store_path, 'r') as h5:
         if f'qlvm_models/{qlvm_map}' not in h5:
@@ -6264,10 +6264,10 @@ class DeepResultsVisualizer:
         white_inferno = ListedColormap(cmap_colors)
 
         # uniform grid centers on the unit cell
-        x_centres = (np.arange(nx) + 0.5) / nx * period
-        y_centres = (np.arange(ny) + 0.5) / ny * period
+        x_centers = (np.arange(nx) + 0.5) / nx * period
+        y_centers = (np.arange(ny) + 0.5) / ny * period
         # Row-major top-to-bottom: reverse y so figure-top = torus-top.
-        centres = [(cx, cy) for cy in y_centres for cx in x_centres]
+        centers = [(cx, cy) for cy in y_centers for cx in x_centers]
 
         # figure
         # No explicit ``dpi=`` here so the inline-notebook display
@@ -6295,7 +6295,7 @@ class DeepResultsVisualizer:
         tile_offsets = [(dx * period, dy * period)
                         for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
 
-        for idx, (cx, cy) in enumerate(centres):
+        for idx, (cx, cy) in enumerate(centers):
             col_idx = idx % nx
             # Reverse rows so figure-top is torus-top.
             row_idx = (ny - 1) - (idx // nx)
@@ -8918,12 +8918,12 @@ def plot_behavioral_response_forest(
                 value, low, high, unit = _reportable_effect(
                     term, likelihoods[feature], alpha)
                 significant = bool(corrected[features.index(feature)])
-                colour = female_color if significant else DYADIC_COLOR
-                axis.plot([low, high], [offset, offset], color=colour, linewidth=1.4,
+                color = female_color if significant else DYADIC_COLOR
+                axis.plot([low, high], [offset, offset], color=color, linewidth=1.4,
                           solid_capstyle='butt', zorder=2)
                 axis.plot(value, offset, marker='o', markersize=5.0, zorder=3,
-                          color=colour if significant else '#FFFFFF',
-                          markeredgecolor=colour, markeredgewidth=1.2)
+                          color=color if significant else '#FFFFFF',
+                          markeredgecolor=color, markeredgewidth=1.2)
 
             axis.set_xlim(*axis_limits[column * len(groups) + group_index])
             axis.axvline(0.0, color='#000000', linewidth=0.8, linestyle=':')
@@ -9008,11 +9008,11 @@ def _draw_behavioral_response_key(fig, grid, payload: dict, features: list,
     short, history = summary_widths[0], summary_widths[-1]
     window = float(settings['target_window_seconds'])
     schematic = panel.inset_axes([left_edge, cursor - 0.035 - 0.115, 0.92, 0.115])
-    for level, start, stop, colour, label in (
+    for level, start, stop, color, label in (
             (2, -history, 0.0, '#BDC3C7', f'long history, {history:g} s'),
             (1, -short, 0.0, DYADIC_COLOR, f'short history, {short:g} s'),
             (0, 0.0, window, female_color, 'response $y_i$, no further bout')):
-        schematic.barh(level, stop - start, left=start, height=0.62, color=colour,
+        schematic.barh(level, stop - start, left=start, height=0.62, color=color,
                        alpha=0.55, linewidth=0)
         schematic.text(stop + 0.10, level, label, fontsize=6.5, va='center', ha='left')
     schematic.axvline(0.0, color='#000000', linewidth=0.9, linestyle='--')
@@ -9158,7 +9158,7 @@ def plot_matched_divergence(
     fig = plt.figure(figsize=(2.1 * n_columns, 1.7 * sum(height_ratios)))
     grid = fig.add_gridspec(len(height_ratios), n_columns, height_ratios=height_ratios,
                             hspace=0.30, wspace=0.52)
-    colour_map = plt.get_cmap(_DIVERGING_CMAP)
+    color_map = plt.get_cmap(_DIVERGING_CMAP)
 
     for position, feature in enumerate(features):
         block, column = divmod(position, n_columns)
@@ -9201,13 +9201,13 @@ def plot_matched_divergence(
         # against every control curve averaged into those anchors' means. The
         # control total counts a silent period once per anchor it serves.
         control_total = int(np.sum(payload['pair_control_counts'][feature]))
-        for values, colour, label, count in ((vocal, female_color, 'vocal', vocal.shape[0]),
+        for values, color, label, count in ((vocal, female_color, 'vocal', vocal.shape[0]),
                                              (silence, DYADIC_COLOR, 'silence',
                                               control_total)):
             mean, low, high = band(values)
-            top.plot(time_axis, mean, color=colour, linewidth=1.1,
+            top.plot(time_axis, mean, color=color, linewidth=1.1,
                      label=f'{label} (N={count:,})')
-            top.fill_between(time_axis, low, high, color=colour, alpha=0.20, linewidth=0)
+            top.fill_between(time_axis, low, high, color=color, alpha=0.20, linewidth=0)
         top.axhline(0.0, color='#000000', linewidth=0.7, linestyle=':')
         top.axvline(0.0, color='#000000', linewidth=0.7, linestyle=':')
         top.set_title(_BEHAVIORAL_RESPONSE_NAMES[feature], fontsize=8, pad=10)
@@ -9230,16 +9230,16 @@ def plot_matched_divergence(
                 onset = time_axis[index - int(round(onset_run_seconds * camera_fps)) + 1]  # noqa: RUF046  int() kept: round() of a numpy float returns a float under numpy<2
 
         extent = np.nanmax(np.abs(mean[shown])) or 1.0
-        normaliser = Normalize(vmin=-extent, vmax=extent)
+        normalizer = Normalize(vmin=-extent, vmax=extent)
         vertices = np.column_stack([time_axis, mean])
         bottom.add_collection(LineCollection(
             np.stack([vertices[:-1], vertices[1:]], axis=1),
-            colors=colour_map(normaliser(0.5 * (mean[:-1] + mean[1:]))),
+            colors=color_map(normalizer(0.5 * (mean[:-1] + mean[1:]))),
             linewidth=1.3, zorder=3))
         bottom.fill_between(time_axis, low, np.minimum(high, 0.0), where=low < 0.0,
-                            color=colour_map(0.15), alpha=0.28, linewidth=0)
+                            color=color_map(0.15), alpha=0.28, linewidth=0)
         bottom.fill_between(time_axis, np.maximum(low, 0.0), high, where=high > 0.0,
-                            color=colour_map(0.85), alpha=0.28, linewidth=0)
+                            color=color_map(0.85), alpha=0.28, linewidth=0)
         bottom.axhline(0.0, color='#000000', linewidth=0.7, linestyle=':')
         bottom.axvline(0.0, color='#000000', linewidth=0.7, linestyle=':')
         bottom.set_ylabel('vocal - matched control\n(z-score)', fontsize=7)
@@ -9255,13 +9255,13 @@ def plot_matched_divergence(
         # approach into the anchor, which is not what the marker is claiming.
         after = shown & (time_axis > 0.0)
         peak = int(np.flatnonzero(after)[np.nanargmax(np.abs(mean[after]))])
-        peak_colour = colour_map(0.85 if mean[peak] > 0.0 else 0.15)
+        peak_color = color_map(0.85 if mean[peak] > 0.0 else 0.15)
         # Offset by half the marker's height in INCHES through a transform, so
         # the tip lands on the curve whatever the dpi and however the layout
         # resizes the axes.
         marker_size = 7.0
         bottom.plot(time_axis[peak], mean[peak], marker='^', markersize=marker_size,
-                    color=peak_colour, markeredgewidth=0.0, clip_on=False, zorder=5,
+                    color=peak_color, markeredgewidth=0.0, clip_on=False, zorder=5,
                     transform=offset_copy(bottom.transData, fig=fig, x=0.0,
                                           y=-0.5 * marker_size / 72.0, units='inches'))
         ticks = [tick for tick in bottom.get_xticks()
@@ -9273,13 +9273,13 @@ def plot_matched_divergence(
                                 for value in positions])
         for tick_label, value in zip(bottom.get_xticklabels(), positions, strict=False):
             if value == time_axis[peak]:
-                tick_label.set_color(peak_colour)
+                tick_label.set_color(peak_color)
 
         # One color key for the figure, in the first difference panel.
         if position == 0:
             key = bottom.inset_axes([0.05, 0.10, 0.045, 0.26])
             key.imshow(np.linspace(0.0, 1.0, 256).reshape(-1, 1), aspect='auto',
-                       cmap=colour_map, origin='lower')
+                       cmap=color_map, origin='lower')
             key.set_yticks([0, 255])
             key.set_yticklabels(['min', 'max'], fontsize=5.0)
             key.yaxis.tick_right()

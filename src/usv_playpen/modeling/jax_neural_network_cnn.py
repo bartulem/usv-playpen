@@ -1582,7 +1582,7 @@ class NeuralContinuousCNNRunner:
                     f"that would die in Phase 3."
                 )
                 raise RuntimeError(msg)
-            preflight_centres = derive_cluster_centers_empirically(
+            preflight_centers = derive_cluster_centers_empirically(
                 np.asarray(Y),
                 np.asarray(preflight_labels),
                 min_points_per_label=saliency_cfg['center_min_points_per_label'],
@@ -1593,10 +1593,10 @@ class NeuralContinuousCNNRunner:
                 metric=self.manifold_metric,
                 period=self.manifold_period,
             )
-            if len(preflight_centres) < 2:
+            if len(preflight_centers) < 2:
                 msg = (
                     f"saliency.segmentation='{preflight_seg}' produces only "
-                    f"{len(preflight_centres)} cluster center(s) on this "
+                    f"{len(preflight_centers)} cluster center(s) on this "
                     f"modeling pickle; need at least 2 for the alpha-gap "
                     f"radius rule. Check the label coverage. Failing now "
                     f"(before Phase 1)."
@@ -2428,7 +2428,7 @@ class NeuralContinuousCNNRunner:
             # Empirical centers from ALL Y + labels. The centers are a
             # property of the data labeling, not the trained model, so no
             # train/test leakage is introduced by pooling here.
-            centres = derive_cluster_centers_empirically(
+            centers = derive_cluster_centers_empirically(
                 np.asarray(Y),
                 labels_all_np,
                 min_points_per_label=saliency_cfg['center_min_points_per_label'],
@@ -2440,16 +2440,16 @@ class NeuralContinuousCNNRunner:
                 period=self.manifold_period,
             )
 
-            if len(centres) < 2:
+            if len(centers) < 2:
                 msg_0 = (
-                    f"saliency.segmentation='{segmentation}' produced only {len(centres)} "
+                    f"saliency.segmentation='{segmentation}' produced only {len(centers)} "
                     f"cluster center(s); need at least 2 for the alpha-gap radius rule. "
                     f"Check label coverage in the modeling pickle."
                 )
                 raise RuntimeError(msg_0)
 
             geometry = derive_cluster_geometry(
-                centres,
+                centers,
                 alpha=saliency_cfg['alpha'],
                 mode=saliency_cfg['radius_mode'],
                 metric=self.manifold_metric,
@@ -2474,7 +2474,7 @@ class NeuralContinuousCNNRunner:
                     str(int(k) if float(k).is_integer() else k): {
                         'centroid': np.asarray(v['centroid'], dtype=np.float64),
                         'radius': float(v['radius']),
-                        'nearest_neighbour_distance': float(v['nearest_neighbour_distance']),
+                        'nearest_neighbor_distance': float(v['nearest_neighbor_distance']),
                     }
                     for k, v in geometry.items()
                 },

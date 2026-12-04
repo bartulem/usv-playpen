@@ -340,8 +340,8 @@ def occurrence_log_posterior(counts: np.ndarray, rates: np.ndarray, levels: np.n
     """
 
     log_rates = np.log(rates)
-    centre = float(log_rates.mean())
-    tilted = np.exp(centre + alpha * (log_rates - centre))
+    center = float(log_rates.mean())
+    tilted = np.exp(center + alpha * (log_rates - center))
     expected = levels[:, None] * tilted[None, :]
     log_likelihood = counts[:, None] * np.log(expected) - expected
     log_joint = log_likelihood + (EQUAL_PRIOR_LOG if log_prior is None else np.asarray(log_prior, dtype=np.float64))
@@ -742,7 +742,7 @@ def onset_log_prior(log_odds: np.ndarray, kappa: float) -> np.ndarray:
     return np.column_stack([-np.logaddexp(0.0, tilted), -np.logaddexp(0.0, -tilted)])
 
 
-def onset_behaviour_tilts(folds: list, labels: np.ndarray, log_odds: np.ndarray, kappa_grid: list) -> tuple:
+def onset_behavior_tilts(folds: list, labels: np.ndarray, log_odds: np.ndarray, kappa_grid: list) -> tuple:
     """
     Description
     -----------
@@ -754,7 +754,7 @@ def onset_behaviour_tilts(folds: list, labels: np.ndarray, log_odds: np.ndarray,
     what the behavior alone buys over the equal prior, with no spikes involved -- and the best mean
     is kept; ties go to the first (smallest) candidate. The grid is non-negative, so the evidence can
     be declined but never inverted. A fold without inner splits takes the grid's first value. Mirrors
-    ``neural_category_decoding.category_behaviour_tilts``.
+    ``neural_category_decoding.category_behavior_tilts``.
 
     Parameters
     ----------
@@ -765,7 +765,7 @@ def onset_behaviour_tilts(folds: list, labels: np.ndarray, log_odds: np.ndarray,
     log_odds (np.ndarray)
         ``(n_windows,)`` log-odds of onset against quiet from the behavior control.
     kappa_grid (list)
-        Candidate concentrations, all ``>= 0`` (``nested_vocal_decoding.behaviour_prior.kappa_grid``).
+        Candidate concentrations, all ``>= 0`` (``nested_vocal_decoding.behavior_prior.kappa_grid``).
 
     Returns
     -------
@@ -815,10 +815,10 @@ def nested_onset_statistic(counts: np.ndarray, labels: np.ndarray, recording_ind
     behavior control has already tilted the prior.
 
     It is :func:`vocal_occurrence_statistic` with each fold's equal prior replaced by its tuned
-    behavior prior (:func:`onset_behaviour_tilts`), so ``added`` is the class-balanced mean of
-    ``log posterior(truth | neuron, behaviour) - log prior(truth | behaviour)`` over the held-out windows
-    of every fold. Reported beside it: ``behaviour_over_no_behaviour`` (``log prior(truth | behaviour)
-    - log 1/2``, what behavior alone buys) and ``full_over_no_behaviour`` (the sum). A block-jitter
+    behavior prior (:func:`onset_behavior_tilts`), so ``added`` is the class-balanced mean of
+    ``log posterior(truth | neuron, behavior) - log prior(truth | behavior)`` over the held-out windows
+    of every fold. Reported beside it: ``behavior_over_no_behavior`` (``log prior(truth | behavior)
+    - log 1/2``, what behavior alone buys) and ``full_over_no_behavior`` (the sum). A block-jitter
     surrogate of the spike train recounts the windows and leaves the priors in place, so the first is invariant
     under the null and only ``added`` is tested.
 
@@ -840,7 +840,7 @@ def nested_onset_statistic(counts: np.ndarray, labels: np.ndarray, recording_ind
     crossfit_blocks (int)
         Cross-fitting blocks for a held-out session's quiet level.
     log_priors (list)
-        One ``(n_windows, 2)`` log prior per fold, from :func:`onset_behaviour_tilts`.
+        One ``(n_windows, 2)`` log prior per fold, from :func:`onset_behavior_tilts`.
     kappas (list)
         The concentration each prior was built with.
 
@@ -849,26 +849,26 @@ def nested_onset_statistic(counts: np.ndarray, labels: np.ndarray, recording_ind
     result (dict)
         The keys of :func:`vocal_occurrence_statistic` with ``gain`` renamed ``added`` (and
         ``gain_uncalibrated`` ``added_uncalibrated``), each ``per_fold`` entry carrying its ``kappa``,
-        plus ``behaviour_over_no_behaviour``, ``full_over_no_behaviour`` and ``kappas``.
+        plus ``behavior_over_no_behavior``, ``full_over_no_behavior`` and ``kappas``.
     """
 
     full = vocal_occurrence_statistic(counts, labels, recording_index, event_times, folds, axis, crossfit_blocks,
                                       log_priors)
     truth = (np.asarray(labels, dtype=np.float64) > 0.5).astype(np.int64)
-    behaviour_over = np.full(truth.size, np.nan, dtype=np.float64)
+    behavior_over = np.full(truth.size, np.nan, dtype=np.float64)
     for fold, prior in zip(folds, log_priors, strict=True):
         test_rows = fold["test_rows"]
-        behaviour_over[test_rows] = prior[test_rows, truth[test_rows]] - EQUAL_PRIOR_LOG
-    scored = np.isfinite(behaviour_over)
-    behaviour_gain = class_balanced_mean(behaviour_over[scored], labels[scored]) if scored.any() else float("nan")
+        behavior_over[test_rows] = prior[test_rows, truth[test_rows]] - EQUAL_PRIOR_LOG
+    scored = np.isfinite(behavior_over)
+    behavior_gain = class_balanced_mean(behavior_over[scored], labels[scored]) if scored.any() else float("nan")
     per_fold = [{**entry, "kappa": float(kappa)} for entry, kappa in zip(full["per_fold"], kappas, strict=True)]
     for entry in per_fold:
         entry["added"] = entry.pop("gain")
     result = {key: value for key, value in full.items() if key not in ("gain", "gain_uncalibrated", "per_fold")}
     result.update({"added": full["gain"], "added_uncalibrated": full["gain_uncalibrated"], "per_fold": per_fold,
                    "kappas": [float(kappa) for kappa in kappas],
-                   "behaviour_over_no_behaviour": behaviour_gain,
-                   "full_over_no_behaviour": full["gain"] + behaviour_gain,
+                   "behavior_over_no_behavior": behavior_gain,
+                   "full_over_no_behavior": full["gain"] + behavior_gain,
                    # what the behavior prior alone scored per window, beside what the neuron added to it
-                   "per_window_behaviour_over": behaviour_over})
+                   "per_window_behavior_over": behavior_over})
     return result

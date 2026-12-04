@@ -196,7 +196,7 @@ class TestCircularMean:
         out = circular_mean(Y, metric='euclidean', period=100.0, weights=w)
         np.testing.assert_allclose(out, np.array([2.5, 2.5]))
 
-    def test_torus_recovers_seam_straddling_centre(self):
+    def test_torus_recovers_seam_straddling_center(self):
         """The circular mean of points straddling the wrap seam sits at
         the seam (~0.0), not at the arithmetic-mean antipode (~0.5)."""
 
@@ -835,14 +835,14 @@ class TestInverseRegionFrequencyWeights:
         factors = inverse_region_frequency_weights(labels)
         assert factors[labels == 0.0].sum() == pytest.approx(factors[labels == 1.0].sum())
 
-    def test_unlabelled_get_median_factor(self):
+    def test_unlabeled_get_median_factor(self):
         """NaN-region rows receive the median labeled factor (neither dropped
         nor over-weighted)."""
         labels = np.array([0.0, 0.0, 0.0, 1.0, np.nan])
         factors = inverse_region_frequency_weights(labels)
         assert factors[-1] == pytest.approx(np.median([1 / 3, 1 / 3, 1 / 3, 1.0]))
 
-    def test_all_unlabelled_is_uniform(self):
+    def test_all_unlabeled_is_uniform(self):
         """With no labeled rows the factors are all 1.0 (uniform -> no
         reweighting)."""
         factors = inverse_region_frequency_weights(np.full(6, np.nan))
@@ -913,7 +913,7 @@ class TestMacroRegionMean:
         assert macro_region_mean(values, np.full(3, np.nan), min_region_events=1) == pytest.approx(2.0)
         assert np.isnan(macro_region_mean(np.full(3, np.nan), None, min_region_events=1))
 
-    def test_min_region_events_and_unlabelled_rows(self):
+    def test_min_region_events_and_unlabeled_rows(self):
         """A region below `min_region_events` (counting finite values only) is
         dropped from the average, and unlabeled (NaN) rows belong to no
         region."""
@@ -935,14 +935,14 @@ class TestMacroRegionMean:
         labels = np.array([0.0] * 50 + [1.0] * 10)
         Yp[50:] = (Yp[50:] + 0.4) % 1.0
         dist = np.sqrt((signed_diff(Y, Yp, metric='torus', period=1.0) ** 2).sum(axis=1))
-        labelled = manifold_prediction_metrics(
+        labeled = manifold_prediction_metrics(
             Y, Yp, metric='torus', period=1.0, region_labels=labels, min_region_events=1)
-        assert labelled['euclidean_mae_macro'] == pytest.approx(
+        assert labeled['euclidean_mae_macro'] == pytest.approx(
             np.mean([dist[labels == 0].mean(), dist[labels == 1].mean()]))
-        assert labelled['euclidean_mae'] == pytest.approx(dist.mean())
-        assert labelled['euclidean_mae_macro'] > labelled['euclidean_mae']
-        unlabelled = manifold_prediction_metrics(Y, Yp, metric='torus', period=1.0, min_region_events=1)
-        assert unlabelled['euclidean_mae_macro'] == pytest.approx(unlabelled['euclidean_mae'])
+        assert labeled['euclidean_mae'] == pytest.approx(dist.mean())
+        assert labeled['euclidean_mae_macro'] > labeled['euclidean_mae']
+        unlabeled = manifold_prediction_metrics(Y, Yp, metric='torus', period=1.0, min_region_events=1)
+        assert unlabeled['euclidean_mae_macro'] == pytest.approx(unlabeled['euclidean_mae'])
 
 
 
@@ -1064,7 +1064,7 @@ class TestKnownAnswers:
         assert distance_correlation(dist_a, dist_a) == pytest.approx(1.0)
         assert distance_correlation(dist_a, np.zeros_like(dist_a)) == 0.0
 
-        def centre(m):
+        def center(m):
             """
             Description
             -----------
@@ -1083,7 +1083,7 @@ class TestKnownAnswers:
             """
             return m - m.mean(0, keepdims=True) - m.mean(1, keepdims=True) + m.mean()
 
-        ca, cb = centre(dist_a), centre(dist_b)
+        ca, cb = center(dist_a), center(dist_b)
         expected = np.sqrt((ca * cb).mean() / np.sqrt((ca * ca).mean() * (cb * cb).mean()))
         assert distance_correlation(dist_a, dist_b) == pytest.approx(expected, rel=1e-10)
 

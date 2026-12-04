@@ -194,7 +194,7 @@ class TestPerSessionAcf:
     """``_per_session_acf``: the FFT autocorrelation is normalized to
     ``acf[0] == 1``, NaN for a constant trace, and decays for a smooth series."""
 
-    def test_length_and_lag_zero_normalisation(self):
+    def test_length_and_lag_zero_normalization(self):
         """The ACF spans ``max_lag + 1`` lags and is normalized so that
         ``acf[0] == 1`` for any non-constant input."""
 

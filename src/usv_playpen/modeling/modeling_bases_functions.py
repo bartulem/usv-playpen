@@ -477,8 +477,8 @@ def resolve_temporal_basis(model_block: dict, history_frames: int) -> tuple[np.n
     lag_alpha = float(temporal_basis["l2_lag_alpha"])
     if lag_alpha > 0.0:
         frames_axis = np.arange(int(history_frames), dtype=np.float64)
-        centres = (frames_axis[:, None] * basis).sum(axis=0) / basis.sum(axis=0)
-        lag_fraction = np.clip((float(history_frames) - 1.0 - centres) / (float(history_frames) - 1.0), 0.0, 1.0)
+        centers = (frames_axis[:, None] * basis).sum(axis=0) / basis.sum(axis=0)
+        lag_fraction = np.clip((float(history_frames) - 1.0 - centers) / (float(history_frames) - 1.0), 0.0, 1.0)
         basis = basis / np.sqrt(1.0 + lag_alpha * lag_fraction ** 2)[None, :]
     effective_block["lambda_smooth_fixed"] = float(temporal_basis["lambda_smooth_fixed"])
     effective_block["l2_reg_fixed"] = float(temporal_basis["l2_reg_fixed"])

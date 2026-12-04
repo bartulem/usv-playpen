@@ -9,20 +9,20 @@ writes and refuses to run on an artifact that disagrees with its settings.
 the torus regression for ``"manifold"``, the behavioral modeling's multinomial logistic regression
 for ``"multinomial"`` and its two-class form for ``"onset"``, on the features frozen at
 ``nested_vocal_decoding.reduced_model_features[target]``, and writes it to
-``behaviour_control_model_path[target]`` with the days it left out (``--exclude-days``). Every unit runs
+``behavior_control_model_path[target]`` with the days it left out (``--exclude-days``). Every unit runs
 the nested decoding on all three, so all three controls must be fitted, one run each.
 
 ``select`` runs this package's own forward selection for the torus control. The shipped feature sets
-come from the behavioral modeling's selections instead (``paths.behaviour_selection_result_path``
+come from the behavioral modeling's selections instead (``paths.behavior_selection_result_path``
 points at them), so ``select`` takes an explicit ``--output`` and never writes onto that path. After a
 selection the settings' ``reduced_model_features`` must be updated by hand, so the behavior the
 neuron is measured against never changes as a side effect of a re-run.
 
 Usage:
-    python -m usv_playpen.neural_modeling.main_behaviour_control_dispatcher --stage fit --target manifold
-    python -m usv_playpen.neural_modeling.main_behaviour_control_dispatcher --stage fit --target multinomial
-    python -m usv_playpen.neural_modeling.main_behaviour_control_dispatcher --stage fit --target onset
-    python -m usv_playpen.neural_modeling.main_behaviour_control_dispatcher --stage select --output <file>
+    python -m usv_playpen.neural_modeling.main_behavior_control_dispatcher --stage fit --target manifold
+    python -m usv_playpen.neural_modeling.main_behavior_control_dispatcher --stage fit --target multinomial
+    python -m usv_playpen.neural_modeling.main_behavior_control_dispatcher --stage fit --target onset
+    python -m usv_playpen.neural_modeling.main_behavior_control_dispatcher --stage select --output <file>
 """
 
 from __future__ import annotations
@@ -35,10 +35,10 @@ import time
 
 import numpy as np
 
-from .behaviour_control_model import (
+from .behavior_control_model import (
     assemble_cohort,
     assemble_onset_cohort,
-    behaviour_history_lags,
+    behavior_history_lags,
     fit_category_control_models,
     fit_control_models,
     fit_onset_control_models,
@@ -139,7 +139,7 @@ def main(message_output=print) -> None:
         msg = "the select stage runs the torus control's selection; set vocal_target to 'manifold'."
         raise ValueError(msg)
     if arguments.stage == "select" and arguments.output is None:
-        msg = ("the select stage needs --output: paths.behaviour_selection_result_path names the "
+        msg = ("the select stage needs --output: paths.behavior_selection_result_path names the "
                "behavioral modeling's selection, which must not be overwritten.")
         raise ValueError(msg)
     # Resolve the feature set before the (slow) assembly, so a missing or drifted selection artifact
@@ -152,7 +152,7 @@ def main(message_output=print) -> None:
     # History length of the behavior design, in tracking frames: the per-unit side's
     # floor(history_pre_seconds * fps), 600 = 4 s at 150 fps. Recorded in the artifact, which the per-unit
     # nested decoding checks against the unit's own design.
-    n_lags = behaviour_history_lags(settings, directories)
+    n_lags = behavior_history_lags(settings, directories)
     message_output(f"{len(directories)} sessions listed"
           f"{f', excluding {list(arguments.exclude_days)}' if arguments.exclude_days else ''}",
           flush=True)
@@ -176,7 +176,7 @@ def main(message_output=print) -> None:
 
     if arguments.stage == "select":
         cache = pathlib.Path(arguments.design_cache if arguments.design_cache is not None
-                             else "behaviour_control_design.npy")
+                             else "behavior_control_design.npy")
         np.save(cache, cohort["design"])
         # The frozen list is scored alongside as an independent reference; the gap between the two
         # bounds the selection's optimism.
@@ -195,7 +195,7 @@ def main(message_output=print) -> None:
                   f"{selection['rejected']['paired_gain']:+.5f} "
                   f"+- {selection['rejected']['standard_error']:.5f}", flush=True)
         message_output(f"  pooled {selection['pooled_score']:+.5f}, no behavior "
-              f"{selection['no_behaviour_score']:+.5f}", flush=True)
+              f"{selection['no_behavior_score']:+.5f}", flush=True)
         if selection["external_reference"] is not None:
             message_output(f"  independent reference {selection['external_reference']['features']} pooled "
                   f"{selection['external_reference']['pooled']:+.5f} -- the gap to the selected model "
@@ -206,7 +206,7 @@ def main(message_output=print) -> None:
         return
 
     destination = (arguments.output if arguments.output is not None
-                   else settings["paths"]["behaviour_control_model_path"][target])
+                   else settings["paths"]["behavior_control_model_path"][target])
     if target == "onset":
         artifact = fit_onset_control_models(cohort, features, settings, n_lags)
         # The days left out of this fit, so the artifact says which days it can serve.
@@ -247,11 +247,11 @@ def main(message_output=print) -> None:
     message_output(f"\nFITTED {artifact['features']} over {len(artifact['coefficients'])} held-out days",
           flush=True)
     message_output(f"  behavior {artifact['held_out_score']:+.5f}   no behavior "
-          f"{artifact['no_behaviour_score']:+.5f}   difference "
-          f"{artifact['held_out_score'] - artifact['no_behaviour_score']:+.5f}", flush=True)
+          f"{artifact['no_behavior_score']:+.5f}   difference "
+          f"{artifact['held_out_score'] - artifact['no_behavior_score']:+.5f}", flush=True)
     for day, scores in sorted(artifact["per_day"].items()):
         message_output(f"    {day}  n={scores['n_vocalizations']:>6,}  "
-              f"{scores['behaviour'] - scores['no_behaviour']:+.5f}", flush=True)
+              f"{scores['behavior'] - scores['no_behavior']:+.5f}", flush=True)
     message_output(f"  -> {destination}", flush=True)
 
 

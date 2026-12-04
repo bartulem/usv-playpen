@@ -537,10 +537,10 @@ class PosePanel:
         self.strengths = trail_strength(ages, trail, self.trail_end_seconds)
         self.azimuth = resolve_azimuth(settings['camera'], poses[-1], self.names, self.nodes, self.sex_of)
         self.elevation = float(settings['camera']['elevation'])
-        self.centre = 0.5 * (np.nanmin(poses[..., :2].reshape(-1, 2), axis=0) + np.nanmax(poses[..., :2].reshape(-1, 2), axis=0))
+        self.center = 0.5 * (np.nanmin(poses[..., :2].reshape(-1, 2), axis=0) + np.nanmax(poses[..., :2].reshape(-1, 2), axis=0))
         self.poses = poses.copy()
-        self.poses[..., 0] -= self.centre[0]
-        self.poses[..., 1] -= self.centre[1]
+        self.poses[..., 0] -= self.center[0]
+        self.poses[..., 1] -= self.center[1]
         self.half_extent = float(np.nanmax(np.abs(self.poses[..., :2]))) + float(skeleton['margin_m'])
         self.z_top = float(np.nanmax(self.poses[..., 2])) + float(skeleton['z_margin_m'])
         self.box_zoom = float(layout['box_zoom'])
@@ -724,13 +724,13 @@ class PosePanel:
             raise ValueError(message)
         surfaces = self.settings['surfaces']
         limits = (ax_pose.get_xlim3d(), ax_pose.get_ylim3d(), ax_pose.get_zlim3d())
-        low, high = self.arena['low'] - self.centre, self.arena['high'] - self.centre
+        low, high = self.arena['low'] - self.center, self.arena['high'] - self.center
         floor_corners = np.array([[low[0], low[1], 0.0], [high[0], low[1], 0.0], [high[0], high[1], 0.0], [low[0], high[1], 0.0]])
         if self.arena['wall_axis'] == 'y':
-            at = self.arena['wall_at'] - self.centre[1]
+            at = self.arena['wall_at'] - self.center[1]
             base = np.array([[low[0], at, 0.0], [high[0], at, 0.0]])
         else:
-            at = self.arena['wall_at'] - self.centre[0]
+            at = self.arena['wall_at'] - self.center[0]
             base = np.array([[at, low[1], 0.0], [at, high[1], 0.0]])
         wall_corners = np.vstack([base, base[::-1] + np.array([0.0, 0.0, float(surfaces['wall_height_m'])])])
         artists: list[Any] = []
@@ -881,7 +881,7 @@ def add_feature_trace_panel(fig: Any, rect: tuple[float, float, float, float], r
     around the frame; its color fades from white at the ends to its full color at 0 (the animal's
     color, or the social color for the dyadic rows) following
     ``strength = (1 - |t| / span) ** fade_power``, and its width grows from ``line_width_end`` to
-    ``line_width_centre`` the same way. Both strips of a row share one y-range, the union of the two
+    ``line_width_center`` the same way. Both strips of a row share one y-range, the union of the two
     traces' ranges in the window padded by ``y_pad_fraction``; its extremes are written once, in the
     gap between the two columns, aligned with the strips' top and bottom edges. The feature's label
     sits at the left. Under the columns there is one time label but no ticks; the faint vertical
@@ -964,7 +964,7 @@ def add_feature_trace_panel(fig: Any, rect: tuple[float, float, float, float], r
                 points = np.column_stack([times, values])
                 segments = np.stack([points[:-1], points[1:]], axis=1)
                 colors = [blend_colors(social_color if row['social'] else sex_color[sex], layout['background_color'], float(value)) for value in mid]
-                widths = float(traces['line_width_end']) + (float(traces['line_width_centre']) - float(traces['line_width_end'])) * mid
+                widths = float(traces['line_width_end']) + (float(traces['line_width_center']) - float(traces['line_width_end'])) * mid
                 ax.add_collection(LineCollection(segments, colors=colors, linewidths=widths, capstyle='round', joinstyle='round'))
             if traces['zero_tick']:
                 ax.axvline(0.0, color=ink, linewidth=float(traces['zero_tick_width']), alpha=float(traces['zero_tick_alpha']), zorder=0)
@@ -1416,21 +1416,21 @@ class VocalPoseVideoMaker:
         colors = session['colors']
         draw_order = sorted(range(len(names)), key=lambda slot: session['sex_of'][names[slot]] == camera['top_sex'])
         window = poses[n_trail - 1:]
-        centre = 0.5 * (np.nanmin(window[..., :2].reshape(-1, 2), axis=0) + np.nanmax(window[..., :2].reshape(-1, 2), axis=0))
-        centred = poses.copy()
-        centred[..., 0] -= centre[0]
-        centred[..., 1] -= centre[1]
+        center = 0.5 * (np.nanmin(window[..., :2].reshape(-1, 2), axis=0) + np.nanmax(window[..., :2].reshape(-1, 2), axis=0))
+        centered = poses.copy()
+        centered[..., 0] -= center[0]
+        centered[..., 1] -= center[1]
         follow_seconds = float(video['follow_seconds'])
         targets = np.zeros((n_frames, 2))
         if follow_seconds >= 0:
             # Camera target: the center of the box around every keypoint of both animals, smoothed in time so the view glides.
-            outline = centred[n_trail:, :, :, :2].reshape(n_frames, -1, 2)
+            outline = centered[n_trail:, :, :, :2].reshape(n_frames, -1, 2)
             targets = 0.5 * (np.nanmin(outline, axis=1) + np.nanmax(outline, axis=1))
             if follow_seconds > 0:
                 targets = gaussian_filter1d(targets, sigma=follow_seconds * fps, axis=0, mode='nearest')
-        half_extent = max(float(np.nanmax(np.hypot(centred[i:i + n_trail + 1, ..., 0] - targets[i, 0], centred[i:i + n_trail + 1, ..., 1] - targets[i, 1])))
+        half_extent = max(float(np.nanmax(np.hypot(centered[i:i + n_trail + 1, ..., 0] - targets[i, 0], centered[i:i + n_trail + 1, ..., 1] - targets[i, 1])))
                           for i in range(n_frames)) + float(skeleton['margin_m'])
-        z_top = float(np.nanmax(centred[..., 2])) + float(skeleton['z_margin_m'])
+        z_top = float(np.nanmax(centered[..., 2])) + float(skeleton['z_margin_m'])
         azimuths = end_azimuth + float(video['degrees_per_second']) * (n_frames - 1 - np.arange(n_frames)) / fps
         ages = np.arange(n_trail, 0, -1) / fps
         strengths = trail_strength(ages, trail, 0.0)
@@ -1440,7 +1440,7 @@ class VocalPoseVideoMaker:
         frame_dir = mp4_path.parent / f'{mp4_path.stem}_frames'
         frame_dir.mkdir(parents=True, exist_ok=True)
         dpi, inches = int(video['dpi']), float(video['inches'])
-        job = {'poses': centred, 'targets': targets, 'n_trail': n_trail, 'fps': fps, 'azimuths': azimuths, 'elevation': elevation,
+        job = {'poses': centered, 'targets': targets, 'n_trail': n_trail, 'fps': fps, 'azimuths': azimuths, 'elevation': elevation,
                'colors': colors, 'nodes': nodes, 'draw_order': draw_order, 'half_extent': half_extent, 'z_top': z_top, 'shades': shades,
                'skeleton': skeleton, 'inches': inches, 'dpi': dpi, 'box_zoom': float(layout['box_zoom']),
                'background_color': layout['background_color'], 'content_threshold': layout['content_threshold'], 'frame_dir': str(frame_dir)}
@@ -1797,9 +1797,9 @@ def vocal_pose_view_picker_html(root_directory: str, visualizations_parameter_di
     last = int(np.floor(end_seconds * fps))
     first = last - round(float(window['history_seconds']) * fps)
     poses = session['tracks'][first:last + 1].copy()
-    centre = 0.5 * (np.nanmin(poses[..., :2].reshape(-1, 2), axis=0) + np.nanmax(poses[..., :2].reshape(-1, 2), axis=0))
-    poses[..., 0] -= centre[0]
-    poses[..., 1] -= centre[1]
+    center = 0.5 * (np.nanmin(poses[..., :2].reshape(-1, 2), axis=0) + np.nanmax(poses[..., :2].reshape(-1, 2), axis=0))
+    poses[..., 0] -= center[0]
+    poses[..., 1] -= center[1]
     male_side = male_side_azimuth(poses[-1], names, nodes, sex_of)
     heading = poses[-1, :, nodes.index('Nose'), :2] - poses[-1, :, nodes.index('TTI'), :2]
     heading = (heading / np.linalg.norm(heading, axis=1, keepdims=True)).mean(axis=0)

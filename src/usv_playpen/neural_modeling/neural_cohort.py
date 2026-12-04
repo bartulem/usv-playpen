@@ -179,7 +179,7 @@ def focal_usv_onsets(session_ids, data_root: str, mouse_by_session: dict,
             track_names, frame_rate, n_frames = session_timebase(data_root, session_id)
             # Only the USVs the analyses score (noise and squeaks excluded).
             usv = filter_vocalizations(load_session_usvs(data_root, session_id), vocal_settings,
-                                       "analysed")
+                                       "analyzed")
         except FileNotFoundError as error:
             # A listed session without its tracking or USV file is a data problem, not a silent animal:
             # swallowing it would count 0 USVs and drop the session from every vocal set unseen.

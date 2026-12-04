@@ -443,8 +443,8 @@ class TestSessionExposureOffsets:
         explain that drift with the only thing it has -- position -- and invents ~3 log units of
         modulation. Per-session exposure leaves position explaining within-session variation only."""
         generator = np.random.default_rng(7)
-        centres = np.array([[0.2, 0.5], [0.5, 0.5], [0.8, 0.5]])
-        positions = np.mod(np.repeat(centres, 400, axis=0)
+        centers = np.array([[0.2, 0.5], [0.5, 0.5], [0.8, 0.5]])
+        positions = np.mod(np.repeat(centers, 400, axis=0)
                            + generator.normal(scale=0.05, size=(1200, 2)), 1.0)
         sessions = np.repeat(np.arange(3), 400)
         counts = generator.poisson(np.array([0.3, 1.0, 6.0])[sessions]).astype(float)
@@ -499,11 +499,11 @@ class TestAmplitudeCalibration:
 
         shape = fold["grid_basis"] @ beta[:-1]
         weights = fold["masked_prior"] * fold["cell_area"]
-        centre = float(np.sum(shape * weights) / np.sum(weights))
+        center = float(np.sum(shape * weights) / np.sum(weights))
         level = np.log(counts[fold["test_rows"]].mean())
 
         for alpha in (0.25, 1.0, 1.5):
-            log_rate = alpha * (shape - centre) + level
+            log_rate = alpha * (shape - center) + level
             weighted_mean = float(np.sum(log_rate * weights) / np.sum(weights))
             assert weighted_mean == pytest.approx(level)
 

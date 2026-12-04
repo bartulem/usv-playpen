@@ -93,15 +93,15 @@ def _artifact(p: float = 1e-3, slope: float = 0.4, gating=None, null_draws: int 
             "vocalization_identity_manifold": {"p": p, "z": 8.0, "gain": 0.05, "target": "manifold",
                                                "n_permutations": 1000},
             "nested_vocal_decoding_manifold": {"p": p, "z": 7.0, "added": 0.02, "n_permutations": 1000,
-                                               "behaviour_over_no_behaviour": 0.01},
+                                               "behavior_over_no_behavior": 0.01},
             # The categorical target carries its own, distinct numbers, so a test reading the wrong
             # target would see them.
             "vocalization_identity_multinomial": {"p": 0.5, "z": 0.1, "gain": 0.001, "target": "multinomial",
                                                   "n_permutations": 5000},
             "nested_vocal_decoding_multinomial": {"p": 0.6, "z": -0.2, "added": -0.001, "n_permutations": 1000,
-                                                  "behaviour_over_no_behaviour": 0.03},
+                                                  "behavior_over_no_behavior": 0.03},
             "nested_vocal_decoding_onset": {"p": p, "z": 6.0, "added": 0.015, "n_shuffles": 1000,
-                                            "behaviour_over_no_behaviour": 0.02, "target": "onset"},
+                                            "behavior_over_no_behavior": 0.02, "target": "onset"},
             "vocal_gating": gating if gating is not None else {"ran": False, "reason": "no_vocal_tuning"}}
 
 
@@ -150,16 +150,16 @@ class TestUnitRow:
         multinomial = unit_row(_record("u"), artifact, "multinomial")
         assert manifold["p_identity"] == pytest.approx(2e-3)
         assert manifold["p_nested"] == pytest.approx(2e-3)
-        assert manifold["behaviour_gain"] == pytest.approx(0.01)
+        assert manifold["behavior_gain"] == pytest.approx(0.01)
         assert multinomial["p_identity"] == pytest.approx(0.5)
         assert multinomial["p_nested"] == pytest.approx(0.6)
-        assert multinomial["behaviour_gain"] == pytest.approx(0.03)
+        assert multinomial["behavior_gain"] == pytest.approx(0.03)
         assert multinomial["identity_target"] == "multinomial"
         for row in (manifold, multinomial):
             assert row["p_identity_manifold"] == pytest.approx(2e-3)
             assert row["p_identity_multinomial"] == pytest.approx(0.5)
             assert row["nested_effect_multinomial"] == pytest.approx(-0.001)
-            assert row["behaviour_gain_multinomial"] == pytest.approx(0.03)
+            assert row["behavior_gain_multinomial"] == pytest.approx(0.03)
 
     def test_null_z_is_undefined_for_a_constant_or_absent_null(self):
         """A z-score needs a null with spread."""
@@ -414,7 +414,7 @@ class TestConsolidate:
                      "nested_vocal_decoding_onset"):
             artifact[name] = {"ran": False, "reason": "not_vocal_testable"}
         _, report = consolidate([_record("u")], {"u": artifact}, SETTINGS)
-        assert report["PAG"]["transformation_where_behaviour_uninformative"] == 0
+        assert report["PAG"]["transformation_where_behavior_uninformative"] == 0
 
     def test_single_session_units_are_listed_but_not_corrected_by_default(self):
         """Excluded by default, admitted by the switch; listed either way."""
@@ -510,19 +510,19 @@ class TestCorrelationMatrix:
         assert entry["floor_requirement"] == pytest.approx(4 * (19 / 2001) / 0.05)
 
 
-class TestBehaviourModifier:
+class TestBehaviorModifier:
     """Units whose day the behavior control does not help are kept, flagged and counted."""
 
     def test_an_uninformative_control_is_flagged_not_dropped(self):
         """A transformation unit with a non-positive behavior gain stays a Transformer OR, is flagged, and is
         counted in the report."""
         informative, uninformative = _artifact(), _artifact()
-        uninformative["nested_vocal_decoding_manifold"]["behaviour_over_no_behaviour"] = -0.002
+        uninformative["nested_vocal_decoding_manifold"]["behavior_over_no_behavior"] = -0.002
         table, report = consolidate([_record("a"), _record("b")], {"a": informative, "b": uninformative},
                                     SETTINGS)
         assert table["category"].to_list() == ["Transformer OR", "Transformer OR"]
-        assert table["behaviour_informative"].to_list() == [True, False]
-        assert report["PAG"]["transformation_where_behaviour_uninformative"] == 1
+        assert table["behavior_informative"].to_list() == [True, False]
+        assert report["PAG"]["transformation_where_behavior_uninformative"] == 1
 
 
 class TestGapsAndCommandLine:

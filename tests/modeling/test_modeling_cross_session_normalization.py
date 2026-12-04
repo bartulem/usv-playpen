@@ -320,7 +320,7 @@ class TestZscorePooled:
         assert list(stats) == ['speed']
         assert out['sess1']['self.speed'].to_list() == pytest.approx([-1.0 / np.sqrt(2.0), 1.0 / np.sqrt(2.0)], rel=1e-6)
 
-    def test_constant_feature_is_centred_with_unit_scale(self):
+    def test_constant_feature_is_centered_with_unit_scale(self):
         """A constant feature (std 0) keeps its pooled mean and uses std 1, so
         every value z-scores to exactly 0 and the reported stats are
         {'mean': 5, 'std': 1}."""

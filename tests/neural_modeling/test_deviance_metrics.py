@@ -61,7 +61,7 @@ def _draw(n_frames=4000, n_draws=40, rate=0.08, seed=0):
     """
     Description
     -----------
-    Builds a frozen predictor plus a block of independent Bernoulli relabellings, the shape a shuffle
+    Builds a frozen predictor plus a block of independent Bernoulli relabelings, the shape a shuffle
     null scores.
 
     Parameters
@@ -69,7 +69,7 @@ def _draw(n_frames=4000, n_draws=40, rate=0.08, seed=0):
     n_frames (int)
         Number of frames.
     n_draws (int)
-        Number of independent relabellings (columns).
+        Number of independent relabelings (columns).
     rate (float)
         Spike probability of every relabeled frame.
     seed (int)
@@ -80,7 +80,7 @@ def _draw(n_frames=4000, n_draws=40, rate=0.08, seed=0):
     eta (np.ndarray)
         The predictor, Gaussian with standard deviation 1.2, shape ``(n_frames,)``.
     labels (np.ndarray)
-        The 0/1 relabellings as float, shape ``(n_frames, n_draws)``.
+        The 0/1 relabelings as float, shape ``(n_frames, n_draws)``.
     """
     generator = np.random.default_rng(seed)
     eta = generator.normal(size=n_frames) * 1.2

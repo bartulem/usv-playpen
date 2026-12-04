@@ -1896,13 +1896,13 @@ axis) is what the univariate pickles store as ``filter_shapes`` and
    * - :ref:`huber_delta <mhp-lin-huber-delta>`
      - ``1.0`` (manifold only)
      - float > 0, manifold units
-   * - :ref:`learning_rate <mhp-lin-optimiser>`
+   * - :ref:`learning_rate <mhp-lin-optimizer>`
      - ``0.005``
      - float > 0
-   * - :ref:`max_iter <mhp-lin-optimiser>`
+   * - :ref:`max_iter <mhp-lin-optimizer>`
      - ``20000``
      - integer > 0
-   * - :ref:`tol <mhp-lin-optimiser>`
+   * - :ref:`tol <mhp-lin-optimizer>`
      - ``1e-3``
      - float > 0
    * - :ref:`random_state <mhp-lin-random-state>`
@@ -2032,7 +2032,7 @@ axis) is what the univariate pickles store as ``filter_shapes`` and
    :Default: ``1.0``
    :Notes: read only on the euclidean metric; the torus solve is closed-form squared error and ignores it.
 
-.. _mhp-lin-optimiser:
+.. _mhp-lin-optimizer:
 
 ``learning_rate`` / ``max_iter`` / ``tol``
    The Adam optimizer of the iterative fits (the multinomial model, the euclidean coordinate regression): the initial step size (cosine-decayed to zero over ``max_iter`` steps, with a fixed global-norm gradient clip of ``1.0`` in both estimators), the step cap, and the parameter-change tolerance that ends the loop early.
@@ -2593,22 +2593,22 @@ are back-projected onto the frame axis for the stored ``filter_shapes``.
    * - :ref:`multinomial_max_iter <mgh-multinomial-max-iter>`
      - ``2000``
      - integer > 0
-   * - :ref:`emission_smoothness_derivative_order <mgh-emission-optimiser>`
+   * - :ref:`emission_smoothness_derivative_order <mgh-emission-optimizer>`
      - ``2``
      - ``1``, ``2``
-   * - :ref:`emission_huber_delta <mgh-emission-optimiser>`
+   * - :ref:`emission_huber_delta <mgh-emission-optimizer>`
      - ``1.0``
      - float > 0
-   * - :ref:`emission_learning_rate <mgh-emission-optimiser>`
+   * - :ref:`emission_learning_rate <mgh-emission-optimizer>`
      - ``0.001``
      - float > 0
-   * - :ref:`manifold_max_iter <mgh-emission-optimiser>`
+   * - :ref:`manifold_max_iter <mgh-emission-optimizer>`
      - ``5000``
      - integer > 0
-   * - :ref:`emission_tol <mgh-emission-optimiser>`
+   * - :ref:`emission_tol <mgh-emission-optimizer>`
      - ``0.0001``
      - float > 0
-   * - :ref:`emission_random_state <mgh-emission-optimiser>`
+   * - :ref:`emission_random_state <mgh-emission-optimizer>`
      - ``0``
      - any integer
    * - :ref:`init_kmeans_n_init <mgh-init-kmeans-n-init>`
@@ -2762,7 +2762,7 @@ are back-projected onto the frame axis for the stored ``filter_shapes``.
    :Options: a positive integer (not validated)
    :Default: ``2000``
 
-.. _mgh-emission-optimiser:
+.. _mgh-emission-optimizer:
 
 ``emission_smoothness_derivative_order`` / ``emission_huber_delta`` / ``emission_learning_rate`` / ``manifold_max_iter`` / ``emission_tol`` / ``emission_random_state``
    The optimizer of each state's *static-engine* emission.
@@ -4286,7 +4286,7 @@ The behavior controls
 The nested decoding measures each neuron against a behavior model of the USV, one per target, fitted
 once for the whole cohort and held out by recording day, so a unit's own USVs never train the model it is
 compared with. Their features are those the behavioral modeling's selections chose on the ephys
-courtship sessions (``paths.behaviour_selection_result_path``, frozen in
+courtship sessions (``paths.behavior_selection_result_path``, frozen in
 ``nested_vocal_decoding.reduced_model_features``). The onset axis has a control of the same kind
 (``--target onset``): the two-class model of the behavioral modeling's ``jax`` engine, fitted on the
 cohort's clean USV onsets that carry a torus position (the ones the units' occurrence windows hold) against the quiet tiles the per-unit occurrence decoder itself scores (its
@@ -4295,11 +4295,11 @@ any unit runs:
 
 .. code-block:: bash
 
-    python -m usv_playpen.neural_modeling.main_behaviour_control_dispatcher --stage fit --target manifold
-    python -m usv_playpen.neural_modeling.main_behaviour_control_dispatcher --stage fit --target multinomial
-    python -m usv_playpen.neural_modeling.main_behaviour_control_dispatcher --stage fit --target onset
+    python -m usv_playpen.neural_modeling.main_behavior_control_dispatcher --stage fit --target manifold
+    python -m usv_playpen.neural_modeling.main_behavior_control_dispatcher --stage fit --target multinomial
+    python -m usv_playpen.neural_modeling.main_behavior_control_dispatcher --stage fit --target onset
 
-Each run writes ``paths.behaviour_control_model_path[target]``; ``--n-workers`` (``6``)
+Each run writes ``paths.behavior_control_model_path[target]``; ``--n-workers`` (``6``)
 sets the processes and ``--exclude-days`` leaves recording days out. The behavior history is
 ``kinematic_encoding.history_pre_seconds`` at the sessions' camera rate (600 frames for 4 s at 150 fps), the
 same length the per-unit side builds; it is computed per session from that session's measured rate, and every listed session must give the same count. The per-unit decoding refuses a
@@ -4371,13 +4371,13 @@ Nested vocal decoding
 The nested decoding asks whether the neuron adds to what behavior already predicts about the USV. The
 day-held-out behavior control sets the prior: on the torus its predicted position, on categories its
 base-rate-free category probabilities raised to a concentration tuned per fold
-(``behaviour_prior.kappa_grid``). The identity decoder is then run under that prior, and the statistic,
+(``behavior_prior.kappa_grid``). The identity decoder is then run under that prior, and the statistic,
 ``added``, is the log posterior given the neuron and behavior minus the log prior given behavior, in
 nats per USV.
 
 Its null permutes counts against USVs within each session, the behavior prior traveling with its USV,
 ``nested_vocal_decoding.discrimination_null.n_permutations`` (1,000) times. The section also stores what
-behavior alone buys (``behaviour_over_no_behaviour``), which the consolidation carries as a modifier,
+behavior alone buys (``behavior_over_no_behavior``), which the consolidation carries as a modifier,
 and on the torus a regression-based descriptor of the same comparison (``point_regression``).
 
 Vocal gating
@@ -4499,7 +4499,7 @@ refit to recover:
   the identity and nested sections is indexed by.
 * ``vocalization_identity_<target>``: the decoded torus position per USV, or the full per-USV log posterior
   over categories with the predicted category and the training class counts per fold.
-* ``nested_vocal_decoding_<target>``: the ``kept`` (and, for categories, ``labelled``) masks into
+* ``nested_vocal_decoding_<target>``: the ``kept`` (and, for categories, ``labeled``) masks into
   ``usv_events``, the control's per-USV prediction (torus position or category log evidence), the
   behavior prior's own per-USV log-score, and the design's per-session drop counts.
 * ``nested_vocal_decoding_onset``: the control's log-odds per window and their AUROC on the unit's windows,
@@ -4591,13 +4591,13 @@ behavior control) read one settings file,
 ``_parameter_settings/neural_modeling_settings.json``. The dispatchers
 (``main_neural_encoding_dispatcher``, ``main_neural_vocal_dispatcher``,
 ``main_neural_cohort_dispatcher``) take ``--settings-path``, and
-``main_behaviour_control_dispatcher`` takes ``--settings``, to point at another copy
+``main_behavior_control_dispatcher`` takes ``--settings``, to point at another copy
 (default: the shipped file). Further flags: ``main_neural_encoding_dispatcher --single`` selects
 and fits once on one split (a quick look at one unit, not the cluster path);
 ``main_neural_vocal_dispatcher --only <step> ...`` runs a subset of the vocal steps (``vocal_occurrence``,
 ``vocalization_identity``, ``nested_vocal_decoding``, ``vocal_gating``); and
-``main_behaviour_control_dispatcher --design-cache <file>`` names where the ``select`` stage writes the
-assembled cohort design for its workers to memory-map (default ``behaviour_control_design.npy`` in the
+``main_behavior_control_dispatcher --design-cache <file>`` names where the ``select`` stage writes the
+assembled cohort design for its workers to memory-map (default ``behavior_control_design.npy`` in the
 working directory). Every key is read strictly (a missing key raises
 ``KeyError``); keys that name a design alternative (``selection_method``,
 ``calibration_grain``, ``vm_score_mode`` and the like) accept only the value the
@@ -4621,15 +4621,15 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
         "data_root": "/mnt/falkner/Bartul/Data",
         "catalog_path": "/mnt/falkner/Bartul/EPHYS/unit_catalog.csv",
         "session_list_files": ["/mnt/falkner/Bartul/modeling/input_files/ephys_courtship_intact_partners_sessions_list.txt", "/mnt/falkner/Bartul/modeling/input_files/ephys_courtship_mute_female_sessions_list.txt"],
-        "behaviour_selection_result_path": {
+        "behavior_selection_result_path": {
             "manifold": "/mnt/falkner/Bartul/modeling/model_selection_results/model_selection_final_ephys_male_all_partners_manifold_qlvm_session_20261031_084027Z.pkl",
             "multinomial": "/mnt/falkner/Bartul/modeling/model_selection_results/model_selection_final_ephys_male_all_partners_multinomial_qlvm_category_session_20261031_082614Z.pkl",
             "onset": "/mnt/falkner/Bartul/modeling/model_selection_results/model_selection_final_ephys_male_all_partners_individual_usv+overlap_session_20261103_000304Z.pkl"
         },
-        "behaviour_control_model_path": {
-            "manifold": "/mnt/falkner/Bartul/modeling/model_selection_results/behaviour_control_model_ephys_manifold.pkl",
-            "multinomial": "/mnt/falkner/Bartul/modeling/model_selection_results/behaviour_control_model_ephys_multinomial.pkl",
-            "onset": "/mnt/falkner/Bartul/modeling/model_selection_results/behaviour_control_model_ephys_onset.pkl"
+        "behavior_control_model_path": {
+            "manifold": "/mnt/falkner/Bartul/modeling/model_selection_results/behavior_control_model_ephys_manifold.pkl",
+            "multinomial": "/mnt/falkner/Bartul/modeling/model_selection_results/behavior_control_model_ephys_multinomial.pkl",
+            "onset": "/mnt/falkner/Bartul/modeling/model_selection_results/behavior_control_model_ephys_onset.pkl"
         }
     }
 
@@ -4650,10 +4650,10 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
    * - :ref:`session_list_files <nm-paths-session-list-files>`
      - two lists, see JSON above
      - list of paths to text files
-   * - :ref:`behaviour_selection_result_path <nm-paths-behaviour-selection-result-path>`
+   * - :ref:`behavior_selection_result_path <nm-paths-behavior-selection-result-path>`
      - one path per target, see JSON above
      - ``{'manifold': path, 'multinomial': path}``
-   * - :ref:`behaviour_control_model_path <nm-paths-behaviour-control-model-path>`
+   * - :ref:`behavior_control_model_path <nm-paths-behavior-control-model-path>`
      - one path per target, see JSON above
      - paths to the fitted artifacts
 
@@ -4682,19 +4682,19 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
    :Options: a list of paths to text files
    :Default: the intact-partner and the mute-female ephys lists (see the JSON above)
 
-.. _nm-paths-behaviour-selection-result-path:
+.. _nm-paths-behavior-selection-result-path:
 
-``behaviour_selection_result_path``
+``behavior_selection_result_path``
    Per control target (``'manifold'``, ``'multinomial'``, ``'onset'``), the selection whose feature set defines the behavior control, read back to check the frozen ``reduced_model_features`` against.
 
-   :Options: a dictionary with one path per target, each either a behavioral-modeling selection (its ``final_model_features``, read from the one step that carries it, the last accepted one; only the names are adopted, never the coefficients) or the pickle ``main_behaviour_control_dispatcher --stage select --output <file>`` writes
+   :Options: a dictionary with one path per target, each either a behavioral-modeling selection (its ``final_model_features``, read from the one step that carries it, the last accepted one; only the names are adopted, never the coefficients) or the pickle ``main_behavior_control_dispatcher --stage select --output <file>`` writes
    :Default: the behavioral modeling's manifold and multinomial selections on the ephys courtship sessions, both partner conditions pooled (see the JSON above)
    :Notes: the shipped selections chose ``head-head`` alone (manifold) and ``allo_yaw-head``, ``head-head``, ``other.speed``, ``self.back_pitch`` (multinomial). The ``'onset'`` entry names the behavioral ``individual``-mode onset selection on the ephys cohort run on the ``jax`` engine (run 2026-11-02; 100-fold screen, 18 of 19 features passed, then a 10-fold selection). The select stage never writes to this path.
 
-.. _nm-paths-behaviour-control-model-path:
+.. _nm-paths-behavior-control-model-path:
 
-``behaviour_control_model_path``
-   The cohort-fitted behavior-control artifact per control target (``main_behaviour_control_dispatcher --stage fit --target manifold``, ``--target multinomial`` and ``--target onset``).
+``behavior_control_model_path``
+   The cohort-fitted behavior-control artifact per control target (``main_behavior_control_dispatcher --stage fit --target manifold``, ``--target multinomial`` and ``--target onset``).
 
    :Options: a dictionary with one path per control target
    :Default: see the JSON above
@@ -4702,7 +4702,7 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
       * **All three needed** — every unit is decoded on both vocal targets and tested on the onset axis; ``--target`` defaults to ``vocalizations.vocal_target``.
       * **Onset rows** — the onset control is fitted on the occurrence decoder's two classes: the clean USV onsets above (label 1) and the quiet tiles of ``vocal_decoding`` (the spike window's width, tiled through the gaps between vocalizations of every emitter guard-banded by ``kinematic_encoding.history_pre_seconds`` and ``clean_post_seconds``, capped per session at ``max_quiet_tiles_per_session`` by a draw seeded with ``inference.shuffle_seed``; label 0). A tile's history ends at the frame before its center, ``edge + pre_offset_seconds``, so every window's history ends at its center and the classes differ only in the USV at the end.
       * **Agreement** — the decoding refuses an artifact fitted for the other target or on other features.
-      * **Rows** — the control is fitted on exactly the vocalization rows the per-unit analysis scores: the ``'analysed'`` set of ``vocalizations`` (noise and squeak rows removed) restricted to ``vocal_emitter`` (``'all'`` applies no emitter filter), with a vocalization dropped when one from the ``'guard'`` set intrudes on its ``spike_window.pre_offset_seconds`` pre-window.
+      * **Rows** — the control is fitted on exactly the vocalization rows the per-unit analysis scores: the ``'analyzed'`` set of ``vocalizations`` (noise and squeak rows removed) restricted to ``vocal_emitter`` (``'all'`` applies no emitter filter), with a vocalization dropped when one from the ``'guard'`` set intrudes on its ``spike_window.pre_offset_seconds`` pre-window.
       * **History end** — every behavior history, at fit and at application, ends at the frame before onset (``round(start × fps) − 1``).
       * **Old artifacts** — an artifact fitted before 2026-10-18 was trained on the unfiltered summary with histories one frame earlier than the unit side used, and must be refitted. The artifact's counts are stored as ``n_vocalizations`` (top level and per day); an older artifact's ``n_calls`` is read under that name.
 
@@ -5763,12 +5763,12 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
       * **Definition** — the index is the mean Pearson dispersion ``(count − expected)² / expected`` of the held-out events, where an event's expected count is the calibrated surface rate the decoder scored it with (the centered surface shape times the tuned amplitude, at the held-out session's mean-count level) read at the event's own grid cell, so an untuned Poisson unit gives about ``1``.
       * **Also stored** — the decoding also stores ``nats_per_spike`` (the summed finite per-event gain divided by the spikes of those same events) and ``min_leave_one_fold_out`` (the smallest pooled gain with one fold left out, over the folds whose left-out gain is finite).
 
-**nested_vocal_decoding** — does the neuron add information about a USV's identity beyond the cohort behavior control? Run on both targets for every unit, each against its own control (the kinematics are assembled once and each target's design is built on its own control's features), and, as ``nested_vocal_decoding_onset``, on the onset axis: the occurrence decoder's fixed equal prior is replaced by the onset control's base-rate-free log-odds at a concentration tuned per fold (``behaviour_prior.kappa_grid``), the statistic is what the neuron adds over that prior in nats per window, and the null is the occurrence block-jitter null with the priors held in place. The behavior control sets the decoder's prior (on the torus its predicted position, on categories its probabilities, tilted by a tuned concentration; ``category_control`` below), and the statistic is what the neuron adds under that prior, in nats per USV; on the torus, a REDUCED and a FULL torus regression (behavior alone, behavior plus the neuron's count) compared on the held-out macro von Mises log-score are kept as a descriptor (``point_regression``).
+**nested_vocal_decoding** — does the neuron add information about a USV's identity beyond the cohort behavior control? Run on both targets for every unit, each against its own control (the kinematics are assembled once and each target's design is built on its own control's features), and, as ``nested_vocal_decoding_onset``, on the onset axis: the occurrence decoder's fixed equal prior is replaced by the onset control's base-rate-free log-odds at a concentration tuned per fold (``behavior_prior.kappa_grid``), the statistic is what the neuron adds over that prior in nats per window, and the null is the occurrence block-jitter null with the priors held in place. The behavior control sets the decoder's prior (on the torus its predicted position, on categories its probabilities, tilted by a tuned concentration; ``category_control`` below), and the statistic is what the neuron adds under that prior, in nats per USV; on the torus, a REDUCED and a FULL torus regression (behavior alone, behavior plus the neuron's count) compared on the held-out macro von Mises log-score are kept as a descriptor (``point_regression``).
 
 .. code-block:: json
 
     "nested_vocal_decoding": {
-        "behaviour_control": "rich",
+        "behavior_control": "rich",
         "reduced_model_features": {
             "manifold": ["head-head", "other.ego_yaw"],
             "multinomial": ["allo_yaw-head", "head-head", "other.speed", "self.back_pitch", "self.speed"],
@@ -5813,7 +5813,7 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
         "rate_transform": "none",
         "rate_basis": "linear",
         "statistic": "posterior",
-        "behaviour_prior": {
+        "behavior_prior": {
             "form": "von_mises",
             "concentration": "train_tuned_inner_loso",
             "kappa_grid": [0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
@@ -5833,7 +5833,7 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
    * - Setting
      - Default
      - Options
-   * - :ref:`behaviour_control <nm-nested-behaviour-control>`
+   * - :ref:`behavior_control <nm-nested-behavior-control>`
      - ``'rich'``
      - ``'rich'`` (only value)
    * - :ref:`reduced_model_features <nm-nested-reduced-model-features>`
@@ -5860,19 +5860,19 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
    * - :ref:`smoothness_derivative_order <nm-nested-regressor-penalties>`
      - ``1``
      - finite-difference order
-   * - :ref:`huber_delta <nm-nested-optimiser>`
+   * - :ref:`huber_delta <nm-nested-optimizer>`
      - ``1.0``
      - torus units (inert)
-   * - :ref:`learning_rate <nm-nested-optimiser>`
+   * - :ref:`learning_rate <nm-nested-optimizer>`
      - ``0.001``
      - Adam step size (inert)
-   * - :ref:`max_iter <nm-nested-optimiser>`
+   * - :ref:`max_iter <nm-nested-optimizer>`
      - ``5000``
      - step cap (inert)
-   * - :ref:`tol <nm-nested-optimiser>`
+   * - :ref:`tol <nm-nested-optimizer>`
      - ``0.0001``
      - tolerance (inert)
-   * - :ref:`random_state <nm-nested-optimiser>`
+   * - :ref:`random_state <nm-nested-optimizer>`
      - ``0``
      - seed (inert)
    * - :ref:`sigma_floor <nm-nested-sigma-floor>`
@@ -5890,13 +5890,13 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
    * - :ref:`statistic <nm-nested-neuron-column>`
      - ``'posterior'``
      - ``'posterior'`` (only value)
-   * - :ref:`behaviour_prior.form <nm-nested-behaviour-prior>`
+   * - :ref:`behavior_prior.form <nm-nested-behavior-prior>`
      - ``'von_mises'``
      - ``'von_mises'``
-   * - :ref:`behaviour_prior.concentration <nm-nested-behaviour-prior>`
+   * - :ref:`behavior_prior.concentration <nm-nested-behavior-prior>`
      - ``'train_tuned_inner_loso'``
      - ``'train_tuned_inner_loso'``, ``'train_residuals'``
-   * - :ref:`behaviour_prior.kappa_grid <nm-nested-behaviour-prior>`
+   * - :ref:`behavior_prior.kappa_grid <nm-nested-behavior-prior>`
      - ``[0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0]``
      - list of concentrations
    * - :ref:`discrimination_null.method <nm-nested-discrimination-null>`
@@ -5909,9 +5909,9 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
      - ``'one_sided_upper'``
      - ``'one_sided_upper'`` (only value)
 
-.. _nm-nested-behaviour-control:
+.. _nm-nested-behavior-control:
 
-``behaviour_control``
+``behavior_control``
    Which behavior control the REDUCED model uses.
 
    :Options: ``'rich'`` — the full 4 s behavior window (the only implemented value)
@@ -5934,7 +5934,7 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
    :Options: the multinomial logistic regression on a 20-spline lag basis with the lag-varying ridge (``temporal_basis``), a focal loss (``focal_loss_gamma``) and the Adam solver settings
    :Default: see the JSON above
    :Notes:
-      * its probabilities enter each unit base-rate free and tilt the category prior with a concentration tuned per fold from ``behaviour_prior.kappa_grid``. Base-rate free means the prior the class-weighted fit absorbed (``effective_log_priors_``, the category frequencies as weighted in the loss) is removed from the logits, not the plain frequencies, which under the softened inverse-frequency weights would leave half the log frequency ratio as a tilt toward the rarer categories.
+      * its probabilities enter each unit base-rate free and tilt the category prior with a concentration tuned per fold from ``behavior_prior.kappa_grid``. Base-rate free means the prior the class-weighted fit absorbed (``effective_log_priors_``, the category frequencies as weighted in the loss) is removed from the logits, not the plain frequencies, which under the softened inverse-frequency weights would leave half the log frequency ratio as a tilt toward the rarer categories.
       * The B-spline basis is required, and under it ``resolve_temporal_basis`` takes the penalties from ``temporal_basis`` (``lambda_smooth_fixed``, ``l2_reg_fixed``, second-order smoothness). The behavioral block's top-level ``lambda_smooth_fixed``, ``l2_reg_fixed`` and ``smoothness_derivative_order`` would be overwritten, so they are not carried here.
       * The control is never tuned. ``tune_regularization_params`` stays an empty dict only because ``resolve_temporal_basis`` writes into it, and ``temporal_basis.lambda_smooth_decades_each_side`` is read by that function but has no effect without tuning.
 
@@ -5965,7 +5965,7 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
       * ``smoothness_derivative_order`` — finite-difference order of the smoothness penalty
    :Default: ``1.0``, ``0.01`` and ``1``
 
-.. _nm-nested-optimiser:
+.. _nm-nested-optimizer:
 
 ``huber_delta`` / ``learning_rate`` / ``max_iter`` / ``tol`` / ``random_state``
    The regressor's optimizer.
@@ -6010,9 +6010,9 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
    :Default: see the JSON above
    :Notes: the values are those of the behavioral ``binary_logistic`` block the onset selection ran with (basis, penalties, no tuning, plain cross-entropy, optimizer), so the control is fitted as the same model that selected its features; they equal ``category_control`` except for ``focal_loss_gamma``. The ``select`` stage of the control dispatcher does not run this target (its features come from the behavioral selection).
 
-.. _nm-nested-behaviour-prior:
+.. _nm-nested-behavior-prior:
 
-``behaviour_prior``
+``behavior_prior``
    The von Mises behavior prior of the posterior statistic.
 
    :Options:

@@ -93,7 +93,7 @@ def test_data_at_3d_matches_hand_computed_values():
     assert v[0] == pytest.approx(10.0 / 1e-6)
 
 
-def test_initial_guess_is_weighted_centre_of_mass_and_bounds_expand_by_max_distance():
+def test_initial_guess_is_weighted_center_of_mass_and_bounds_expand_by_max_distance():
     """
     Description
     -----------

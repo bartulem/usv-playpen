@@ -1182,7 +1182,7 @@ condition-scoped behavioral summaries. Each call returns the written path.
         out_dir=FIG_OUT_DIR,
     )
 
-    # Behavioural summaries (figure_condition reassigned at the top of EACH cell)
+    # Behavioral summaries (figure_condition reassigned at the top of EACH cell)
     figure_condition = "intact_female"
     beh_summary_path = tuning_maker.make_behavioral_tuning_summary_figure(
         triage_pkl_path=aggregator_pkl_path,
@@ -1394,7 +1394,7 @@ so they resolve on macOS (``/Volumes/falkner``) too.
         "acoustics"
     ]  # STFT band / window forwarded to the engine
 
-    # Group plotting colours (hex), read from visualizations_settings.json ->
+    # Group plotting colors (hex), read from visualizations_settings.json ->
     # coactivity_colors; retune them there.
     with (
         pathlib.Path.cwd().parent / "_parameter_settings" / "visualizations_settings.json"

@@ -2122,8 +2122,8 @@ class Create3DVideo:
                         event_plot_colors.append(self.brain_area_color_scheme['other'])
 
                 if len(self.visualizations_parameter_dict['make_behavioral_videos']['raster_special_units']) > 0:
-                    grey_hex = self.brain_area_color_scheme['other']
-                    self.brain_area_color_scheme = {one_key: (grey_hex if one_key not in change_brain_area_colors else one_value) for one_key, one_value in self.brain_area_color_scheme.items()}
+                    gray_hex = self.brain_area_color_scheme['other']
+                    self.brain_area_color_scheme = {one_key: (gray_hex if one_key not in change_brain_area_colors else one_value) for one_key, one_value in self.brain_area_color_scheme.items()}
 
                 left, bottom, width, height = raster_fig_position
                 ax[2] = fig.add_axes([left, bottom, width, height])

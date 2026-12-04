@@ -439,9 +439,9 @@ def test_classify_usv_squeak_rows_encoding(tmp_path):
     assert np.isnan(probabilities[3]).all()
     assert scores["usv_probability"].null_count() == 1
     for row, start, last in ((0, 0.10, 29), (1, 0.30, 36)):
-        first_centre = np.floor(start * SAMPLING_RATE) / SAMPLING_RATE
-        assert scores["squeak_start"][row] == pytest.approx(first_centre + 1.5 * HOP_S, abs=2e-6)
-        assert scores["squeak_end"][row] == pytest.approx(first_centre + (last + 0.5) * HOP_S, abs=2e-6)
+        first_center = np.floor(start * SAMPLING_RATE) / SAMPLING_RATE
+        assert scores["squeak_start"][row] == pytest.approx(first_center + 1.5 * HOP_S, abs=2e-6)
+        assert scores["squeak_end"][row] == pytest.approx(first_center + (last + 0.5) * HOP_S, abs=2e-6)
     assert scores["squeak_end"][0] > 0.15
     assert scores["squeak_start"].is_null().to_list() == [False, False, True, True, True]
     assert scores["squeak_end"].is_null().to_list() == [False, False, True, True, True]
@@ -456,9 +456,9 @@ def test_classify_usv_squeak_rows_fallback_extent(tmp_path):
     messages = []
     scores = squeaks.classify_usv_squeak_rows(root, summary, _stub_bundle(fallback=True), torch.device("cpu"), True, 64, messages.append)
     for row, start in ((0, 0.10), (1, 0.30)):
-        first_centre = np.floor(start * SAMPLING_RATE) / SAMPLING_RATE
-        assert scores["squeak_start"][row] == pytest.approx(first_centre + 6.5 * HOP_S, abs=2e-6)
-        assert scores["squeak_end"][row] == pytest.approx(first_centre + 7.5 * HOP_S, abs=2e-6)
+        first_center = np.floor(start * SAMPLING_RATE) / SAMPLING_RATE
+        assert scores["squeak_start"][row] == pytest.approx(first_center + 6.5 * HOP_S, abs=2e-6)
+        assert scores["squeak_end"][row] == pytest.approx(first_center + 7.5 * HOP_S, abs=2e-6)
     assert any("2 of 2 squeak-bearing" in message for message in messages)
 
 
@@ -470,7 +470,7 @@ def test_classify_usv_squeak_rows_needs_the_noise_column(tmp_path):
         squeaks.classify_usv_squeak_rows(root, summary, _stub_bundle(), torch.device("cpu"), True, 64, print)
 
 
-def test_squeak_audio_channels_honours_metadata_exclusion(tmp_path):
+def test_squeak_audio_channels_honors_metadata_exclusion(tmp_path):
     """Metadata-excluded channels are dropped only when exclusion is switched on; each reader serves
     its own memmap column, scaled like soundfile's PCM_16 reading."""
     root = _build_session(tmp_path, excluded_channels=["m_ch02", "s_ch01"])
@@ -716,7 +716,7 @@ def test_read_usv_squeak_labels_review_to_usv_with_empty_extents_clears_the_span
     assert table["reviewed"].to_list() == [False, True, False]
 
 
-def test_usv_squeak_frame_targets_mark_frame_centres_inside_spans():
+def test_usv_squeak_frame_targets_mark_frame_centers_inside_spans():
     """A frame is 1 when its center lies inside a labeled span (closed), in the context too."""
     window = {"x": np.zeros((3, 128, 20), dtype=np.float32), "read_start_s": 1.0}
     target = squeaks.usv_squeak_frame_targets([window], [json.dumps([[1.0 + 2 * HOP_S, 1.0 + 4.5 * HOP_S], [1.0 + 10 * HOP_S, 1.0 + 10 * HOP_S]])])[0]
@@ -900,7 +900,7 @@ def test_squeak_crop_window_widens_the_segment_only_when_needed():
     assert np.allclose(stop, [1.2, 1.2, 1.25 + 2 * dt, 0.1])
 
 
-def test_squeak_crop_frames_take_frame_centres_inside_the_extent_plus_context():
+def test_squeak_crop_frames_take_frame_centers_inside_the_extent_plus_context():
     """Extent frames are the frame centers inside [squeak_start, squeak_end]; two context frames are
     added and clipped to 0 .. n_frames - 1."""
     dt = squeaks.FRAME_DT_S
@@ -917,7 +917,7 @@ def test_squeak_crop_frames_take_frame_centres_inside_the_extent_plus_context():
     assert last.dtype == np.int64
 
 
-def test_squeak_crop_inputs_normalizes_per_crop_and_centres_the_crop():
+def test_squeak_crop_inputs_normalizes_per_crop_and_centers_the_crop():
     """
     The crop is min-max normalized on its own (the dB values outside it play no part), centered in the
     128-frame frame with (128 - width) // 2 zero columns on the left, and min-max normalized again; a

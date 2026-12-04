@@ -3947,25 +3947,25 @@ def plot_embedding_with_category_thumbnails(
     # plotted on its scatter.
     if annotate_cluster_ids:
         if cluster_centers_resolved:
-            cluster_id_centres = {
+            cluster_id_centers = {
                 int(cat_id): (float(cx), float(cy))
                 for cat_id, (cx, cy) in cluster_centers_resolved.items()
                 if int(cat_id) in {int(c) for c in categories}
             }
         else:
-            cluster_id_centres = {}
+            cluster_id_centers = {}
             for cat in categories:
                 cat_mask = cat_all == cat
                 if not np.any(cat_mask):
                     continue
-                circular_centre = _torus_circular_mean(
+                circular_center = _torus_circular_mean(
                     np.column_stack([x_all[cat_mask], y_all[cat_mask]])
                 )
-                cluster_id_centres[int(cat)] = (
-                    float(circular_centre[0]),
-                    float(circular_centre[1]),
+                cluster_id_centers[int(cat)] = (
+                    float(circular_center[0]),
+                    float(circular_center[1]),
                 )
-        for cat_id, (cx, cy) in cluster_id_centres.items():
+        for cat_id, (cx, cy) in cluster_id_centers.items():
             ax_scatter.text(
                 cx, cy, str(int(cat_id)),
                 fontsize=cluster_id_fontsize, fontweight="bold",

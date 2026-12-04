@@ -1974,11 +1974,11 @@ def _spatial_blob(n_clusters: int, per_cluster: int, seed: int = 0):
     """
 
     rng = np.random.default_rng(seed)
-    centres = np.array([[10.0 * c, 0.0] for c in range(n_clusters)], dtype=np.float64)
+    centers = np.array([[10.0 * c, 0.0] for c in range(n_clusters)], dtype=np.float64)
     pts = []
     ids = []
     for c in range(n_clusters):
-        pts.append(centres[c] + 0.05 * rng.standard_normal((per_cluster, 2)))
+        pts.append(centers[c] + 0.05 * rng.standard_normal((per_cluster, 2)))
         ids.append(np.full(per_cluster, c))
     return np.vstack(pts).astype(np.float32), np.concatenate(ids)
 
@@ -2137,7 +2137,7 @@ class TestManifoldLogGrid:
 class TestManifoldTuner:
     """Branches of ``_tune_manifold_regularization`` the runner test skips."""
 
-    def test_degenerate_single_session_returns_grid_centre(self):
+    def test_degenerate_single_session_returns_grid_center(self):
         """
         A single-session (or too-few-sample) training fold cannot be inner-
         split, so the tuner short-circuits to the median grid value of each

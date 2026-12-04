@@ -347,8 +347,8 @@ class GaussianEmission(_BaseEmission):
             w = np.ones(y.shape[0], dtype=np.float64)
             total = float(w.sum())
         self.mean_ = (w[:, None] * y).sum(axis=0) / total
-        centred = y - self.mean_[None, :]
-        self.var_ = np.maximum((w[:, None] * centred ** 2).sum(axis=0) / total, self.min_var)
+        centered = y - self.mean_[None, :]
+        self.var_ = np.maximum((w[:, None] * centered ** 2).sum(axis=0) / total, self.min_var)
         return self
 
     def log_density(self, X: np.ndarray, y: np.ndarray) -> np.ndarray:  # noqa: ARG002  shared emission interface; X is unused by this emission
@@ -370,9 +370,9 @@ class GaussianEmission(_BaseEmission):
             ``(n,)`` log-density, summed over the ``d`` independent target dimensions.
         """
         y = np.asarray(y, dtype=np.float64)
-        centred = y - self.mean_[None, :]
+        centered = y - self.mean_[None, :]
         return (-0.5 * (np.log(2.0 * np.pi * self.var_)[None, :]
-                        + centred ** 2 / self.var_[None, :]).sum(axis=1))
+                        + centered ** 2 / self.var_[None, :]).sum(axis=1))
 
     @property
     def n_params(self) -> int:

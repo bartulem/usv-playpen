@@ -631,8 +631,8 @@ def macro_von_mises_logscore(Y_pred: np.ndarray, Y_true: np.ndarray,
         return float(np.mean(per_point)) if per_point.size else float('nan')
 
     region_labels = np.asarray(region_labels, dtype=np.float64)
-    labelled = ~np.isnan(region_labels)
-    if not labelled.any():
+    labeled = ~np.isnan(region_labels)
+    if not labeled.any():
         # No usable region labels (a pickle extracted without category
         # labels) -> degrade to the pooled
         # single-region score rather than returning NaN, so the score stays
@@ -647,7 +647,7 @@ def macro_von_mises_logscore(Y_pred: np.ndarray, Y_true: np.ndarray,
                   "carries no QLVM labels), so the macro score fell back to the pooled von Mises score.")
         return float(np.mean(per_point)) if per_point.size else float('nan')
     region_means = []
-    for region_id in np.unique(region_labels[labelled]):
+    for region_id in np.unique(region_labels[labeled]):
         region_mask = region_labels == region_id
         if int(region_mask.sum()) < int(min_region_events):
             continue
@@ -729,14 +729,14 @@ def inverse_region_frequency_weights(region_labels: np.ndarray) -> np.ndarray:
     region_labels = np.asarray(region_labels, dtype=np.float64)
     n_rows = region_labels.shape[0]
     factor = np.ones(n_rows, dtype=np.float64)
-    labelled = ~np.isnan(region_labels)
-    if labelled.any():
-        unique_regions, region_counts = np.unique(region_labels[labelled], return_counts=True)
+    labeled = ~np.isnan(region_labels)
+    if labeled.any():
+        unique_regions, region_counts = np.unique(region_labels[labeled], return_counts=True)
         count_map = {float(u): int(c) for u, c in zip(unique_regions, region_counts, strict=False)}
-        labelled_factors = np.array([1.0 / count_map[float(r)] for r in region_labels[labelled]])
-        factor[labelled] = labelled_factors
-        if int(labelled.sum()) < n_rows:
-            factor[~labelled] = float(np.median(labelled_factors))
+        labeled_factors = np.array([1.0 / count_map[float(r)] for r in region_labels[labeled]])
+        factor[labeled] = labeled_factors
+        if int(labeled.sum()) < n_rows:
+            factor[~labeled] = float(np.median(labeled_factors))
     return factor
 
 
@@ -781,11 +781,11 @@ def macro_region_mean(values: np.ndarray, region_labels: np.ndarray = None, *,
     if region_labels is None:
         return float(np.mean(values[finite])) if finite.any() else float('nan')
     region_labels = np.asarray(region_labels, dtype=np.float64)
-    labelled = ~np.isnan(region_labels)
-    if not labelled.any():
+    labeled = ~np.isnan(region_labels)
+    if not labeled.any():
         return float(np.mean(values[finite])) if finite.any() else float('nan')
     region_means = []
-    for region_id in np.unique(region_labels[labelled]):
+    for region_id in np.unique(region_labels[labeled]):
         region_mask = (region_labels == region_id) & finite
         if int(region_mask.sum()) < int(min_region_events):
             continue

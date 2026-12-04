@@ -262,7 +262,7 @@ class TestTheVerdict:
         verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, _gating(), 19)
         assert verdict["label"] == "GATE"
 
-    def test_a_present_main_effect_is_labelled_not_hidden(self):
+    def test_a_present_main_effect_is_labeled_not_hidden(self):
         """The alpha bar is deliberately GENEROUS toward detecting a main effect, so the clean GATE
         label is reserved for convincingly-absent mains."""
         observed = {"interaction": 50.0, "interaction_minus_vocal": 20.0, "feature_main": 50.0}
@@ -581,7 +581,7 @@ class TestTheUniverse:
         assert universe["per_session"]["s0"]["n_focal_vocalizations"] == 2
         assert universe["vocal"].sum() == 2 * 2 * 50
 
-    def test_the_quiet_cap_is_honoured(self, monkeypatch):
+    def test_the_quiet_cap_is_honored(self, monkeypatch):
         """``max_quiet_frames_per_session`` limits the quiet rows in the FIT only; every quiet frame is
         still scored, which is what keeps the cap from setting the effect size."""
         self._patch(monkeypatch, [(10.0, 10.5, "male")])
@@ -707,7 +707,7 @@ class TestTheNull:
         second = gating_null(self._universe(), 0, _gating(), 1.0, 5, seed=7)
         np.testing.assert_allclose(first["interaction"], second["interaction"])
 
-    def test_a_null_interaction_centres_near_zero(self):
+    def test_a_null_interaction_centers_near_zero(self):
         """A decoupled train should add nothing, which is what makes the observed value readable."""
         null = gating_null(self._universe(seed=3), 0, _gating(), 1.0, 40, seed=0)
         spread = np.std(null["interaction"])

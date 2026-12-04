@@ -39,7 +39,7 @@ from usv_playpen.analyses._usv_io import (
 )
 from usv_playpen.analyses.compute_inter_usv_interval_distributions import (
     InterUSVIntervalCalculator,
-    build_em_initialisation,
+    build_em_initialization,
     compute_session_usv_intervals,
     fit_mixture_model_sweep,
     fit_serial_dependence,
@@ -52,7 +52,7 @@ from usv_playpen.yaml_utils import extract_animal_sexes as yaml_extract_animal_s
 # The EM starting-point heuristics the analysis builds from the shipped interval settings,
 # passed to the fit functions exactly as the analysis passes them.
 with (Path(iui_mod.__file__).parent.parent / "_parameter_settings" / "analyses_settings.json").open() as _settings_file:
-    _EM_INIT = build_em_initialisation(json.load(_settings_file)["compute_inter_usv_interval_distributions"])
+    _EM_INIT = build_em_initialization(json.load(_settings_file)["compute_inter_usv_interval_distributions"])
 
 
 def test_polars_h5_roundtrip_nullable_int_and_bool(tmp_path):
@@ -905,7 +905,7 @@ def _write_metadata(root: Path, subjects: list[dict]) -> None:
     (root / f"{root.name}_metadata.yaml").write_text("\n".join(lines) + "\n")
 
 
-def test_extract_animal_sexes_reads_and_normalises(tmp_path):
+def test_extract_animal_sexes_reads_and_normalizes(tmp_path):
     """Sexes come from the metadata's Subjects block, with padding stripped from the track
     names and the recorded value lower-cased."""
 

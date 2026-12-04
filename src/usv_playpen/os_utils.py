@@ -1309,14 +1309,14 @@ def to_cluster_path(pa: str) -> str:
         normalized original if no known share root matched.
     """
 
-    normalised = pa.replace("\\", "/")
+    normalized = pa.replace("\\", "/")
     for share in _host_lab_shares()[0]:
         cluster_root = share["cluster"]
         for src_key in _OS_KEYS.values():
             root = share[src_key].replace("\\", "/")
-            if normalised == root or (normalised.startswith(root) and normalised[len(root):len(root) + 1] == "/"):
-                return f"{cluster_root}{normalised[len(root):]}"
-    return normalised
+            if normalized == root or (normalized.startswith(root) and normalized[len(root):len(root) + 1] == "/"):
+                return f"{cluster_root}{normalized[len(root):]}"
+    return normalized
 
 
 @contextlib.contextmanager

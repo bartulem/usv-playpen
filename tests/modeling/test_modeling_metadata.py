@@ -308,7 +308,7 @@ class TestDeriveExperimentalCondition:
 
         assert derive_experimental_condition(self._settings(fname, pred_idx=pred_idx)) == expected
 
-    def test_unrecognised_returns_unspecified(self):
+    def test_unrecognized_returns_unspecified(self):
         """An unmatched filename yields ``'unspecified'`` rather than
         raising."""
 

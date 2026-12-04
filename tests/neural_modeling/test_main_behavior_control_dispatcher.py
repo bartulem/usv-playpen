@@ -1,9 +1,9 @@
 """
 @author: bartulem
 
-Unit tests for ``usv_playpen.neural_modeling.main_behaviour_control_dispatcher``: the command line that
+Unit tests for ``usv_playpen.neural_modeling.main_behavior_control_dispatcher``: the command line that
 fits the cohort behavior controls. The cohort assembly and the fits are stubbed (they are tested in
-``test_behaviour_control_model``); what is tested here is the routing: which assembler and which fit
+``test_behavior_control_model``); what is tested here is the routing: which assembler and which fit
 each target uses, where the artifact is written, what it records about the run, and which requests are
 refused before any slow work starts.
 """
@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 
 from usv_playpen.neural_modeling import (
-    main_behaviour_control_dispatcher as control_dispatcher,
+    main_behavior_control_dispatcher as control_dispatcher,
 )
 
 
@@ -68,20 +68,20 @@ def _install(monkeypatch, calls: list) -> None:
     content_cohort = {"positions": np.zeros((3, 2)), "session_ids": ["s0"], "feature_names": ["f"],
                       "skipped": {"s9": "0 emitter vocalizations"}}
     per_day = {"20250101": {"n_vocalizations": 3, "n_tiles": 9, "auc": 0.9, "log_score_gain": 0.1,
-                            "behaviour": 0.2, "no_behaviour": 0.1}}
+                            "behavior": 0.2, "no_behavior": 0.1}}
     coefficients = {"20250101": {"converged": True}}
     classifier = {"features": ["f"], "coefficients": coefficients, "per_day": per_day,
                   "held_out_auc": 0.9, "held_out_log_score_gain": 0.1}
     monkeypatch.setattr(control_dispatcher, "reduced_model_features", record("features", ["f"]))
     monkeypatch.setattr(control_dispatcher, "session_directories", record("directories", ["/data/s0"]))
-    monkeypatch.setattr(control_dispatcher, "behaviour_history_lags", record("lags", 600))
+    monkeypatch.setattr(control_dispatcher, "behavior_history_lags", record("lags", 600))
     monkeypatch.setattr(control_dispatcher, "assemble_onset_cohort", record("assemble_onset", onset_cohort))
     monkeypatch.setattr(control_dispatcher, "assemble_cohort", record("assemble", content_cohort))
     monkeypatch.setattr(control_dispatcher, "fit_onset_control_models", record("fit_onset", dict(classifier)))
     monkeypatch.setattr(control_dispatcher, "fit_category_control_models", record("fit_category", dict(classifier)))
     monkeypatch.setattr(control_dispatcher, "fit_control_models",
                         record("fit_manifold", {"features": ["f"], "coefficients": coefficients, "per_day": per_day,
-                                                "held_out_score": 0.2, "no_behaviour_score": 0.1}))
+                                                "held_out_score": 0.2, "no_behavior_score": 0.1}))
 
 
 class TestFitStage:
@@ -116,7 +116,7 @@ class TestFitStage:
         calls = []
         _install(monkeypatch, calls)
         settings = control_dispatcher.load_settings(None)
-        settings["paths"]["behaviour_control_model_path"]["onset"] = str(tmp_path / "onset_control.pkl")
+        settings["paths"]["behavior_control_model_path"]["onset"] = str(tmp_path / "onset_control.pkl")
         monkeypatch.setattr(control_dispatcher, "load_settings", lambda _path: settings)
         monkeypatch.setattr(sys, "argv", ["dispatcher", "--stage", "fit", "--target", "onset"])
         control_dispatcher.main(message_output=lambda *_args, **_kwargs: None)

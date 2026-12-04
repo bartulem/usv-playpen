@@ -292,7 +292,7 @@ def test_check_categories_match_bundle_names_the_disagreeing_sessions():
         qf.check_categories_match_bundle(usvs.drop("qlvm_category"), grid)
 
 
-def test_read_thumbnail_applies_the_mask_union_and_centres_the_usv(tmp_path):
+def test_read_thumbnail_applies_the_mask_union_and_centers_the_usv(tmp_path):
     """The thumbnail is the spectrogram's valid slice times the union of the USV's masks, centered in the window."""
     h5_path = tmp_path / "20250101_120000_spectrograms.h5"
     specs = np.zeros((1, 8, 16), dtype=np.float32)
@@ -466,7 +466,7 @@ def _quality_inputs(n_seeds: int, fidelity_high: float) -> tuple[dict, dict]:
     return {"properties": rng.random((n, len(columns)))}, metrics
 
 
-def test_plot_qlvm_quality_refuses_more_trainings_than_seed_colours():
+def test_plot_qlvm_quality_refuses_more_trainings_than_seed_colors():
     """
     Description
     -----------

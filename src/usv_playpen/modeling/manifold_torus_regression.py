@@ -313,7 +313,7 @@ class SmoothTorusManifoldRegression(SmoothBivariateRegression):
         # torus coordinate in ``[0, period)``, so that projection is
         # unnecessary -- and, for the weak-signal regime this model exists to
         # detect, snapping a near-centroid prediction to discrete observed
-        # points only adds discretisation scatter and can flip a real positive
+        # points only adds discretization scatter and can flip a real positive
         # ``r2_spatial`` to negative. ``_train_kdtree = None`` makes the
         # inherited :meth:`evaluate_metrics` operate on the raw decoded
         # coordinates (its ``snap`` branch is skipped); the overridden

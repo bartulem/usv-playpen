@@ -324,7 +324,7 @@ def unit_descriptors(record: dict, artifact: dict, target: str) -> dict:
         "nested_onset_control_auroc": (_number(onset, "control_auroc_on_windows") if _ran(onset)
                                        else float("nan")),
         "nested_onset_kappa_mean": _mean_or_nan(_section(onset, "kappas")) if _ran(onset) else float("nan"),
-        "nested_onset_behaviour_gain": (_number(onset, "behaviour_over_no_behaviour") if _ran(onset)
+        "nested_onset_behavior_gain": (_number(onset, "behavior_over_no_behavior") if _ran(onset)
                                         else float("nan")),
         "gating_n_features_tested": _number(gating, "n_features_tested") if _ran(gating) else float("nan"),
         "gating_n_vocal_spikes": _number(gating, "n_vocal_spikes") if _ran(gating) else float("nan")})
@@ -415,7 +415,7 @@ def unit_row(record: dict, artifact: dict, target: str) -> dict:
     # is a property of the behavior model, not of the neuron; it is carried as a modifier so a nested
     # pass on a day where behavior predicts nothing is visible as such.
     nested = _section(artifact, target_section("nested_vocal_decoding", target))
-    row["behaviour_gain"] = (_number(nested, "behaviour_over_no_behaviour") if _ran(nested)
+    row["behavior_gain"] = (_number(nested, "behavior_over_no_behavior") if _ran(nested)
                              else float("nan"))
     row["identity_target"] = target
     # Both targets, uncorrected, so the other target can be read without re-running any unit.
@@ -426,7 +426,7 @@ def unit_row(record: dict, artifact: dict, target: str) -> dict:
         row[f"identity_effect_{each_target}"] = _number(identity, "gain") if _ran(identity) else float("nan")
         row[f"p_nested_{each_target}"] = _number(nested, "p") if _ran(nested) else float("nan")
         row[f"nested_effect_{each_target}"] = _number(nested, "added") if _ran(nested) else float("nan")
-        row[f"behaviour_gain_{each_target}"] = (_number(nested, "behaviour_over_no_behaviour") if _ran(nested)
+        row[f"behavior_gain_{each_target}"] = (_number(nested, "behavior_over_no_behavior") if _ran(nested)
                                                 else float("nan"))
 
     gating = _section(artifact, "vocal_gating")
@@ -688,13 +688,13 @@ def correlation_matrix(values: np.ndarray) -> np.ndarray:
         ``(n_tests, n_tests)`` correlation matrix.
     """
 
-    centred = values - values.mean(axis=0)
-    spread = np.sqrt(np.sum(centred ** 2, axis=0))
+    centered = values - values.mean(axis=0)
+    spread = np.sqrt(np.sum(centered ** 2, axis=0))
     correlation = np.full((values.shape[1], values.shape[1]), np.nan)
     varying = spread > 0
     if varying.any():
-        normalised = centred[:, varying] / spread[varying]
-        correlation[np.ix_(varying, varying)] = normalised.T @ normalised
+        normalized = centered[:, varying] / spread[varying]
+        correlation[np.ix_(varying, varying)] = normalized.T @ normalized
     return correlation
 
 
@@ -831,8 +831,8 @@ def _area_report(frame: pls.DataFrame, q: float, draws: dict) -> dict:
                             for name in CATEGORIES}
     # The column is Null-typed when no unit in the group has a nested result (a partial run, an area
     # without vocal tests); the cast keeps the comparison legal, and an unknown value is not "uninformative".
-    informative = transformation["behaviour_informative"].cast(pls.Boolean).fill_null(True)
-    report["transformation_where_behaviour_uninformative"] = int((~informative).sum())
+    informative = transformation["behavior_informative"].cast(pls.Boolean).fill_null(True)
+    report["transformation_where_behavior_uninformative"] = int((~informative).sum())
     return report
 
 
@@ -896,8 +896,8 @@ def consolidate(cohort: list, artifacts: dict, settings: dict) -> tuple[pls.Data
             category, modifiers = classify_unit({test: row[f"pass_{test}"] for test in TESTS},
                                                 row["transfer_slope"])
             row.update({"category": category, **modifiers,
-                        "behaviour_informative": (None if not np.isfinite(row["behaviour_gain"])
-                                                  else bool(row["behaviour_gain"] > 0))})
+                        "behavior_informative": (None if not np.isfinite(row["behavior_gain"])
+                                                  else bool(row["behavior_gain"] > 0))})
         out.extend(members)
         frame = pls.DataFrame(members, infer_schema_length=None)
         report[group] = _area_report(frame, q, draws)
@@ -907,7 +907,7 @@ def consolidate(cohort: list, artifacts: dict, settings: dict) -> tuple[pls.Data
         row.update({f"pass_{test}": None for test in TESTS})
         row.update({"category": None, "subclasses": None, "transformation_branches": None,
                     "marginal_decoding": None, "transfer_state": None, "vocal_tests_passed": None,
-                    "nested": None, "nested_onset": None, "gated": None, "behaviour_informative": None})
+                    "nested": None, "nested_onset": None, "gated": None, "behavior_informative": None})
     report["excluded_single_session"] = [row["unit_uid"] for row in excluded]
     table = pls.DataFrame(out + excluded, infer_schema_length=None)
     return table, report

@@ -2,7 +2,7 @@
 @author: bartulem
 Unit tests for ``usv_playpen.visualizations.neural_modeling_plots``.
 
-Coverage: the torus image orientation every map is drawn through (``grid_image``, ``grid_centres``),
+Coverage: the torus image orientation every map is drawn through (``grid_image``, ``grid_centers``),
 the held-out category confusion rebuilt from stored per-fold rates and its refusal of a rebuild that does
 not reproduce the stored per-USV gain, the confusion and category-scatter panels (on a synthetic
 category map), the catalog lookup of brain areas, the settings-hash guard of the figure entry point, and
@@ -106,7 +106,7 @@ from usv_playpen.visualizations.neural_modeling_plots import (
     format_p,
     freest_corner,
     gating_proximity_data,
-    grid_centres,
+    grid_centers,
     grid_image,
     gridspec_widths,
     kinematic_encoding_holds,
@@ -119,7 +119,7 @@ from usv_playpen.visualizations.neural_modeling_plots import (
     neural_modeling_figures_cli,
     no_model_figure,
     one_significant_figure_ceiling,
-    onset_per_fold_behaviour_over,
+    onset_per_fold_behavior_over,
     overlap_metrics,
     overlap_with_null,
     per_fold_transfer,
@@ -573,21 +573,21 @@ def _nested(positions: np.ndarray, target: str, seed: int = 0) -> tuple[dict, di
 
     rng = np.random.default_rng(seed)
     n_events = positions.shape[0]
-    behaviour_gain = rng.normal(0.01, 0.05, n_events)
-    behaviour_gain[:5] = np.nan
-    behaviour = finite_mean(behaviour_gain)
+    behavior_gain = rng.normal(0.01, 0.05, n_events)
+    behavior_gain[:5] = np.nan
+    behavior = finite_mean(behavior_gain)
     kappas = [0.1, 0.0, 0.1] if target == "manifold" else [1.0, 1.0, 0.5]
-    section = {"target": target, "behaviour_over_no_behaviour": behaviour, "added": 0.02,
-               "full_over_no_behaviour": behaviour + 0.02,
+    section = {"target": target, "behavior_over_no_behavior": behavior, "added": 0.02,
+               "full_over_no_behavior": behavior + 0.02,
                "per_fold": [{"added": 0.01}, {"added": 0.03}, {"added": 0.02}], "kappas": kappas,
                "null": rng.normal(0.0, 0.002, 200), "p": 0.005, "at_floor": True, "n_events": n_events,
                "per_event_gain": rng.normal(0.02, 0.1, n_events),
-               "behaviour_control": {"features": ["head-head"], "held_out_day": "20250919"}}
+               "behavior_control": {"features": ["head-head"], "held_out_day": "20250919"}}
     if target == "manifold":
         section["point_regression"] = {"added": -0.006}
     rebuilt = {"positions": positions, "session_index": np.repeat(np.arange(3), n_events // 3),
-               "session_ids": list(SESSION_IDS), "behaviour_gain": behaviour_gain,
-               "per_fold_behaviour_over": [behaviour - 0.005, behaviour, behaviour + 0.005],
+               "session_ids": list(SESSION_IDS), "behavior_gain": behavior_gain,
+               "per_fold_behavior_over": [behavior - 0.005, behavior, behavior + 0.005],
                "per_fold_held_out_session": list(SESSION_IDS), "kappas": [float(k) for k in kappas]}
     return section, rebuilt
 
@@ -907,8 +907,8 @@ class TestGridImage:
         """A field equal to each point's dimension-1 coordinate must vary along columns, not rows."""
         grid, _cell = torus_grid(8, 1.0)
         image = grid_image(grid[:, 0], 8)
-        assert np.allclose(image[0], grid_centres(8))
-        assert np.allclose(image[:, 3], grid_centres(8)[3])
+        assert np.allclose(image[0], grid_centers(8))
+        assert np.allclose(image[:, 3], grid_centers(8)[3])
 
     def test_a_point_lands_where_its_coordinates_say(self):
         """A single grid point at (0.2, 0.8) must sit in image row of y = 0.8 and column of x = 0.2."""
@@ -916,13 +916,13 @@ class TestGridImage:
         values = np.zeros(grid.shape[0])
         values[np.argmin(np.sum((grid - [0.25, 0.85]) ** 2, axis=1))] = 1.0
         row, column = np.unravel_index(np.argmax(grid_image(values, 10)), (10, 10))
-        assert grid_centres(10)[column] == pytest.approx(0.25)
-        assert grid_centres(10)[row] == pytest.approx(0.85)
+        assert grid_centers(10)[column] == pytest.approx(0.25)
+        assert grid_centers(10)[row] == pytest.approx(0.85)
 
-    def test_centres_match_the_torus_grid(self):
+    def test_centers_match_the_torus_grid(self):
         """The contour coordinates must be the torus grid's own cell centers."""
         grid, _cell = torus_grid(12, 1.0)
-        assert np.allclose(np.unique(grid[:, 0]), grid_centres(12))
+        assert np.allclose(np.unique(grid[:, 0]), grid_centers(12))
 
 
 class TestCategoryConfusion:
@@ -1157,15 +1157,15 @@ class TestNestedSection:
 
     def test_posterior_sections_are_returned(self):
         """A manifold section needs the control and the point-regression descriptor; a category one the control."""
-        manifold = {"behaviour_control": {}, "point_regression": {}}
-        multinomial = {"behaviour_control": {}}
+        manifold = {"behavior_control": {}, "point_regression": {}}
+        multinomial = {"behavior_control": {}}
         unit = {"nested_vocal_decoding_manifold": manifold, "nested_vocal_decoding_multinomial": multinomial}
         assert nested_section(unit, UNIT_UID, "manifold") is manifold
         assert nested_section(unit, UNIT_UID, "multinomial") is multinomial
 
     def test_older_shapes_are_skipped(self, capsys):
         """A point-regression-era section, a pre-control section and a missing one are all skipped."""
-        unit = {"nested_vocal_decoding_manifold": {"behaviour_control": {}},
+        unit = {"nested_vocal_decoding_manifold": {"behavior_control": {}},
                 "nested_vocal_decoding_multinomial": {"added": 0.1}}
         assert nested_section(unit, UNIT_UID, "manifold") is None
         assert nested_section(unit, UNIT_UID, "multinomial") is None
@@ -1367,10 +1367,10 @@ class TestNestedRebuildCheck:
         with pytest.raises(ValueError, match="rebuilt 90 events"):
             check_nested_rebuild(UNIT_UID, section, rebuilt)
 
-    def test_another_behaviour_rung_is_refused(self):
+    def test_another_behavior_rung_is_refused(self):
         """A rebuilt behavior rung off by more than rounding is not the run's own."""
         section, rebuilt = _nested(np.random.default_rng(0).uniform(size=(90, 2)), "manifold")
-        section["behaviour_over_no_behaviour"] += 1e-3
+        section["behavior_over_no_behavior"] += 1e-3
         with pytest.raises(ValueError, match="behavior rung"):
             check_nested_rebuild(UNIT_UID, section, rebuilt)
 
@@ -1634,7 +1634,7 @@ class TestManifoldPanels:
         draw_nested_ladder(axis, section, rebuilt)
         assert [label.get_text() for label in axis.get_xticklabels()] == ["no behavior", "behavior", "+ neuron"]
         steps = [text.get_text() for text in axis.texts if text.get_text().startswith("Δ")]
-        assert steps == [f"Δ {section['behaviour_over_no_behaviour']:+.3f}", "Δ +0.020"]
+        assert steps == [f"Δ {section['behavior_over_no_behavior']:+.3f}", "Δ +0.020"]
         assert any(text.get_text() == "κ 0.1 / 0 / 0.1" for text in axis.texts)
         plt.close(figure)
 
@@ -1797,7 +1797,7 @@ class TestEndToEnd:
                  "kinematic_encoding": _encoding(["self.speed"], True), "vocal_gating": _gating_section(),
                  "vocal_occurrence": vocal["occurrence"], "vocalization_identity_manifold": vocal["identity_manifold"],
                  "vocalization_identity_multinomial": vocal["identity_multinomial"],
-                 "nested_vocal_decoding_manifold": {"behaviour_control": {}},
+                 "nested_vocal_decoding_manifold": {"behavior_control": {}},
                  "nested_vocal_decoding_multinomial": vocal["nested_multinomial"]}
         screen_only = {"provenance": {"settings_sha256": sha}, "identity": _identity(OVERRIDE_UID),
                        "kinematic_encoding": {**_encoding(["self.speed"], False), "no_model": True}}
@@ -2035,22 +2035,22 @@ class TestOnsetNestedRow:
         """
         labels = np.tile(np.concatenate([np.ones(10), np.zeros(30)]), 2)
         slots = np.repeat([0, 1], 40)
-        behaviour = np.where(labels > 0.5, 0.4, 0.2) + 0.1 * slots
-        onset = {"added": 0.05, "behaviour_over_no_behaviour": 0.35, "full_over_no_behaviour": 0.40,
+        behavior = np.where(labels > 0.5, 0.4, 0.2) + 0.1 * slots
+        onset = {"added": 0.05, "behavior_over_no_behavior": 0.35, "full_over_no_behavior": 0.40,
                  "kappas": [1.0, 1.0], "auroc": 0.95, "control_auroc_on_windows": 0.9, "p": 1e-3,
                  "at_floor": True, "null": np.random.default_rng(0).normal(0.0, 0.01, 1000),
                  "n_vocal_windows": 20, "n_quiet_windows": 60,
                  "per_fold": [{"held_out_session": "s0", "added": 0.04},
                               {"held_out_session": "s1", "added": 0.06}],
                  "windows": {"labels": labels, "session_index": slots},
-                 "per_window_behaviour_over": behaviour}
+                 "per_window_behavior_over": behavior}
         occurrence = {"session_ids": ["s0", "s1"], "auroc": 0.8}
         return onset, occurrence
 
-    def test_the_per_fold_behaviour_rung_is_class_balanced_per_session(self):
+    def test_the_per_fold_behavior_rung_is_class_balanced_per_session(self):
         """Each fold's rung is the mean of its session's USV-window mean and quiet-window mean."""
         onset, occurrence = self._sections()
-        values = onset_per_fold_behaviour_over(onset, occurrence["session_ids"])
+        values = onset_per_fold_behavior_over(onset, occurrence["session_ids"])
         np.testing.assert_allclose(values, [0.3, 0.4])
 
     def test_the_row_draws_three_panels(self):

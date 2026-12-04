@@ -99,7 +99,7 @@ class _StubSorting:
         return self._peak_channels
 
 
-def test_closest_channel_mask_selects_peak_and_nearest_neighbours():
+def test_closest_channel_mask_selects_peak_and_nearest_neighbors():
     """
     Description
     -----------

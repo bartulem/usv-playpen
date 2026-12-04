@@ -272,7 +272,7 @@ def test_shipped_cnn_continuous_has_block_channels_and_warmup_fraction():
 class TestBatchNorm1d:
     """``_batch_norm_1d``: per-channel normalization and its EMA running statistics."""
 
-    def test_training_normalises_per_channel(self):
+    def test_training_normalizes_per_channel(self):
         """In training mode with gamma=1/beta=0 the output is per-channel
         (axes 0 and 2) zero-mean, unit-variance."""
 
@@ -403,7 +403,7 @@ class TestCnnArchitecture:
 class TestInceptionKeyBudget:
     """The inception block's PRNG-key budget guard in ``init_cnn_params_and_state``."""
 
-    def test_too_many_inception_kernels_raises_and_the_largest_legal_count_initialises(self):
+    def test_too_many_inception_kernels_raises_and_the_largest_legal_count_initializes(self):
         """
         Description
         -----------

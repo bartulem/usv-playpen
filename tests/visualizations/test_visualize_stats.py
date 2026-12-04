@@ -35,7 +35,7 @@ import matplotlib.pyplot as plt
 
 from usv_playpen import os_utils
 from usv_playpen.analyses.compute_inter_usv_interval_distributions import (
-    build_em_initialisation,
+    build_em_initialization,
     fit_mixture_model_sweep,
 )
 from usv_playpen.analyses.usv_interval_archive import write_ivi_h5
@@ -1684,7 +1684,7 @@ def test_fit_mixture_model_sweep_feeds_plot_ic_curves():
             "em_max_iter", "em_tol", "split_delta", "mode_grid_size_gauss", "mode_span_scales_gauss",
             "mode_grid_size_t", "mode_span_scales_t", "cv_t_n_init_offset",
         )},
-        em_init=build_em_initialisation(interval_settings),
+        em_init=build_em_initialization(interval_settings),
     )
     assert df_results.height > 0
     assert {"sex", "n_comp", "bic"}.issubset(df_results.columns)

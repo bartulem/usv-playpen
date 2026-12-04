@@ -2183,8 +2183,8 @@ def plot_estrous_stage_pie_chart(
     )
 
     # Add center circle for donut effect
-    centre_circle = plt.Circle((0, 0), 0.70, fc='#FFFFFF')
-    ax.add_artist(centre_circle)
+    center_circle = plt.Circle((0, 0), 0.70, fc='#FFFFFF')
+    ax.add_artist(center_circle)
 
     ax.axis('equal')
     fig.tight_layout()

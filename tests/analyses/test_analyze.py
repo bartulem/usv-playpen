@@ -2398,7 +2398,7 @@ def test_load_behavioral_inputs_drops_excluded_features(synthetic_compute_sessio
     assert {"m1-f1.head-head", "m1-f1.allo_yaw-head", "m1-f1.nose-TTI", "m1.speed"} <= set(columns)
 
 
-def test_squeaks_are_dropped_from_self_anchors_and_never_categorised(synthetic_compute_session):
+def test_squeaks_are_dropped_from_self_anchors_and_never_categorized(synthetic_compute_session):
     """With exclude_squeaks_self (default) the self side's anchors are its pure USVs only (usv
     true AND squeak false): pure squeaks AND segments with both flags true are dropped alike, so
     usv being true is not enough. With it off they are anchors but
@@ -3584,11 +3584,11 @@ def _build_behavioral_tracking_h5(
     tracks = np.zeros((n_frames, n_mice, n_nodes, 3), dtype=np.float64)
     drift = np.linspace(0.0, 0.02, n_frames)
     for mouse_idx in range(n_mice):
-        x_centre = -0.06 + 0.12 * mouse_idx
+        x_center = -0.06 + 0.12 * mouse_idx
         for node_idx, node in enumerate(_BEH_NODES):
             off_x, off_y, off_z = _BEH_NODE_OFFSETS[node]
             tracks[:, mouse_idx, node_idx, 0] = (
-                x_centre + off_x + drift + rng.normal(0.0, 0.0008, n_frames)
+                x_center + off_x + drift + rng.normal(0.0, 0.0008, n_frames)
             )
             tracks[:, mouse_idx, node_idx, 1] = (
                 off_y + rng.normal(0.0, 0.0008, n_frames)

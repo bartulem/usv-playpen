@@ -1588,7 +1588,7 @@ class TestMultinomialTunerBranches:
                 regressor_cls=SmoothMultinomialLogisticRegression, ece_n_bins=10
             )
 
-    def test_degenerate_fold_returns_grid_centre_and_empty_audit(self):
+    def test_degenerate_fold_returns_grid_center_and_empty_audit(self):
         """
         When the training fold is too small to inner-split (fewer than
         ``inner_cv_folds * 2`` rows) or carries a single class, the tuner
@@ -1683,7 +1683,7 @@ class TestMultinomialTunerBranches:
     @pytest.mark.filterwarnings("ignore::RuntimeWarning")
     @pytest.mark.filterwarnings("ignore::UserWarning")
     @pytest.mark.filterwarnings("ignore::DeprecationWarning")
-    def test_all_nan_grid_falls_back_to_grid_centre(self):
+    def test_all_nan_grid_falls_back_to_grid_center(self):
         """
         When every inner fit raises (monkeypatched estimator), every
         ``(lambda_smooth, l2_reg)`` pair scores NaN, the per-fold exception

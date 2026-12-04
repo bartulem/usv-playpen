@@ -3394,7 +3394,7 @@ The root attrs record ``created_by``, ``created_date`` (UTC), ``git_commit``, ``
 .. code-block:: text
 
     squeak_spectrograms_128logbins_<S>sessions_<N>squeaks_<ts>.h5
-    ├── frequency_bins (F,) float64                      # geometric centres of the log bins (Hz)
+    ├── frequency_bins (F,) float64                      # geometric centers of the log bins (Hz)
     ├── frequency_bin_edges (F + 1,) float64             # their edges (Hz)
     ├── spectrogram/<session>/spectrograms (n, F, W) uint8   # W = window_frames; dB = db_floor + code * (db_ceil - db_floor) / 255
     ├── spectrogram/<session>/row_index (n,) int64       # 0-based usv_summary.csv rows, ascending
@@ -4327,19 +4327,19 @@ When left empty (the default) the SAM2/YOLO paths are derived from ``spectrogram
         "label_sets": [
           {
             "name": "r1",
-            "labels_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labelling/usv_squeak_labels.csv",
-            "sample_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labelling/usv_squeak_sample.csv"
+            "labels_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling/usv_squeak_labels.csv",
+            "sample_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling/usv_squeak_sample.csv"
           },
           {
             "name": "r2",
-            "labels_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labelling_r2/usv_squeak_labels_r2.csv",
-            "sample_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labelling_r2/usv_squeak_sample_r2.csv"
+            "labels_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling_r2/usv_squeak_labels_r2.csv",
+            "sample_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling_r2/usv_squeak_sample_r2.csv"
           }
         ],
         "label_overrides": [
           {
             "name": "r1",
-            "override_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labelling/usv_squeak_review_labels.csv"
+            "override_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling/usv_squeak_review_labels.csv"
           }
         ],
         "pretrained": true,

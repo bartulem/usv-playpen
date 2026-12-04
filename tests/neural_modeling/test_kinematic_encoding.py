@@ -728,7 +728,7 @@ class TestFrozenNullScores:
         )
         np.testing.assert_allclose(blocked, whole)
 
-    def test_an_unrelated_predictor_has_a_null_centred_on_zero(self):
+    def test_an_unrelated_predictor_has_a_null_centered_on_zero(self):
         """When the spikes are independent of the predictor every shifted train is too, so the
         cross-fitted explained deviance of each draw is noise around zero: the null mean is within a few
         standard errors of zero and no draw strays far from it."""
@@ -911,7 +911,7 @@ class TestFilterDescriptors:
         assert row["peak_weight"] == pytest.approx(3.0)
         assert row["norm"] == pytest.approx(np.sqrt(10.0))
         assert row["roughness"] == pytest.approx(np.sqrt(14.0))
-        assert row["centre_of_mass_seconds"] == pytest.approx(0.125)
+        assert row["center_of_mass_seconds"] == pytest.approx(0.125)
 
     def test_the_peak_is_by_magnitude_and_keeps_its_sign(self):
         """A negative lobe larger than the positive one is the peak, reported with its negative weight,
@@ -920,19 +920,19 @@ class TestFilterDescriptors:
         first, second = filter_descriptors(coefficients, ["a", "b"], 5, 10.0)
         assert first["peak_weight"] == pytest.approx(-4.0)
         assert first["peak_lag_seconds"] == pytest.approx(0.4)
-        assert first["centre_of_mass_seconds"] == pytest.approx(
+        assert first["center_of_mass_seconds"] == pytest.approx(
             (4.0 * 0.4 + 1.0 * 0.0) / 5.0
         )
         assert second["feature"] == "b"
         assert second["peak_weight"] == pytest.approx(2.0)
         assert second["peak_lag_seconds"] == pytest.approx(0.0)
-        assert second["centre_of_mass_seconds"] == pytest.approx(0.0)
+        assert second["center_of_mass_seconds"] == pytest.approx(0.0)
 
-    def test_an_all_zero_filter_has_no_centre_of_mass(self):
+    def test_an_all_zero_filter_has_no_center_of_mass(self):
         """A filter with no weight has no defined center of mass, which is reported as NaN rather than a
         division by zero; its norm and roughness are zero."""
         (row,) = filter_descriptors(np.zeros(4), ["flat"], 4, 10.0)
-        assert np.isnan(row["centre_of_mass_seconds"])
+        assert np.isnan(row["center_of_mass_seconds"])
         assert row["norm"] == 0.0
         assert row["roughness"] == 0.0
 
@@ -1229,8 +1229,8 @@ class TestLagBasisKnownAnswer:
         if correction == "drop_outside_and_rescale":
             raw = raw[:, :-1]
             raw = raw * np.sqrt(raw.sum(axis=0).max() / raw.sum(axis=0))[None, :]
-        centres = (raw * np.arange(n_lags)[:, None]).sum(axis=0) / raw.sum(axis=0)
-        fraction = (n_lags - 1.0 - centres) / (n_lags - 1.0)
+        centers = (raw * np.arange(n_lags)[:, None]).sum(axis=0) / raw.sum(axis=0)
+        fraction = (n_lags - 1.0 - centers) / (n_lags - 1.0)
         if n_lags == 2:
             np.testing.assert_allclose(fraction, [1.0, 0.8, 0.2, 0.0], atol=1e-12)
         scaled = raw / np.sqrt(1.0 + alpha * fraction**2)[None, :]
@@ -2265,7 +2265,7 @@ class TestFilterBandReplay:
 class TestReadoutEdgeCases:
     """Edge cases of the filter descriptors and the spike-triggered average."""
 
-    def test_a_filter_with_total_weight_below_one_has_a_centre_of_mass(self):
+    def test_a_filter_with_total_weight_below_one_has_a_center_of_mass(self):
         """
         Description
         -----------
@@ -2281,7 +2281,7 @@ class TestReadoutEdgeCases:
         None
         """
         (row,) = filter_descriptors(np.array([0.0, 0.25, 0.5, 0.0]), ["small"], 4, 10.0)
-        assert row["centre_of_mass_seconds"] == pytest.approx(0.1 / 0.75)
+        assert row["center_of_mass_seconds"] == pytest.approx(0.1 / 0.75)
 
     def test_one_spiking_anchor_gives_its_own_design_row(self):
         """

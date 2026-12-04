@@ -166,8 +166,8 @@ class TestBookkeeping:
         settings["paths"]["catalog_path"] = str(tmp_path / "absent_catalog.csv")
         settings["paths"]["data_root"] = str(tmp_path)
         for target in CONTROL_TARGETS:
-            settings["paths"]["behaviour_control_model_path"][target] = str(tmp_path)
-            settings["paths"]["behaviour_selection_result_path"][target] = str(tmp_path)
+            settings["paths"]["behavior_control_model_path"][target] = str(tmp_path)
+            settings["paths"]["behavior_selection_result_path"][target] = str(tmp_path)
         missing = check_inputs(settings)
         assert len(missing) == 1
         assert "unit catalog" in missing[0]

@@ -14,7 +14,7 @@ Two stages share one assembly (:func:`assemble_cohort`):
 
 Every control reads its features z-scored within each session, on that session's own mean and spread
 (each session is assembled alone, and the unit side builds its inputs the same way,
-``assemble_unit_sessions(standardise="per_session")``). The scale follows the grain of the test the
+``assemble_unit_sessions(standardize="per_session")``). The scale follows the grain of the test the
 control serves. The nested tests are within-session throughout: a unit's spike counts enter relative
 to a per-session exposure and the nulls are drawn within a session, so a unit can only add information
 about which vocalization occurs, or whether one begins, within a session. The behavior it is compared
@@ -27,7 +27,7 @@ unit's own kinematic models, which pool across the unit's sessions and absorb th
 per-session baselines.
 
 Both write an artifact that the per-unit run reads and checks (:func:`load_control_model`) and never
-recomputes. :func:`apply_behaviour_control` swaps a unit's raw behavior block for the four
+recomputes. :func:`apply_behavior_control` swaps a unit's raw behavior block for the four
 sine/cosine columns of the control's prediction from the fold that did not see the unit's day. Torus
 positions and region labels are read from the ``Data`` tree summaries through ``load_session_usvs``.
 
@@ -136,7 +136,7 @@ def control_estimator(n_features: int, n_lags: int, settings: dict) -> NestedTor
 
     nested = nested_settings(settings)
     return NestedTorusRegression(
-        n_behaviour_features=n_features, n_lags=n_lags, n_neural_columns=0,
+        n_behavior_features=n_features, n_lags=n_lags, n_neural_columns=0,
         lambda_smooth=nested["lambda_smooth"], l2_reg=nested["l2_reg"],
         smoothness_derivative_order=nested["smoothness_derivative_order"],
         period=nested["torus_period"], huber_delta=nested["huber_delta"],
@@ -144,7 +144,7 @@ def control_estimator(n_features: int, n_lags: int, settings: dict) -> NestedTor
         random_state=nested["random_state"])
 
 
-def behaviour_history_lags(settings: dict, session_directories: list) -> int:
+def behavior_history_lags(settings: dict, session_directories: list) -> int:
     """
     Description
     -----------
@@ -202,7 +202,7 @@ def session_vocalization_design(session_directory: str, settings: dict, n_lags: 
     The vocalizations kept are the rows the per-unit analysis scores, so the control is trained on the
     population it is later applied to. Two filters, with the two scopes the unit side uses:
 
-    - the analyzed set is ``filter_vocalizations(usv, vocalizations, "analysed")`` restricted to
+    - the analyzed set is ``filter_vocalizations(usv, vocalizations, "analyzed")`` restricted to
       ``vocalizations.vocal_emitter`` (``'self'``, ``'partner'``, or ``'all'`` for no emitter
       filter) -- noise rows are never vocalizations and squeaks are a different vocal type with their
       own coordinates, so neither is a training row;
@@ -263,9 +263,9 @@ def session_vocalization_design(session_directory: str, settings: dict, n_lags: 
     guard = filter_vocalizations(usv, vocal_settings, "guard")
     all_starts = guard["start"].to_numpy().astype(np.float64)
     all_stops = guard["stop"].to_numpy().astype(np.float64)
-    analysed = filter_vocalizations(usv, vocal_settings, "analysed")
+    analyzed = filter_vocalizations(usv, vocal_settings, "analyzed")
     focal_names = emitter_names(track_names, recorded, vocal_settings["vocal_emitter"])
-    focal = analysed.filter(analysed["emitter"].is_in(focal_names)) if focal_names else analysed
+    focal = analyzed.filter(analyzed["emitter"].is_in(focal_names)) if focal_names else analyzed
     if focal.height < minimum:
         return {"session_id": session_id, "reason": f"{focal.height} emitter vocalizations"}
 
@@ -494,7 +494,7 @@ def fit_control_models(cohort: dict, feature_names: list, settings: dict, n_lags
     -------
     artifact (dict)
         ``target`` (``"manifold"``), ``features``, ``n_lags``, ``coefficients`` (day to
-        ``{coef, intercept}``), ``held_out_score``, ``no_behaviour_score``, per-day scores, counts and
+        ``{coef, intercept}``), ``held_out_score``, ``no_behavior_score``, per-day scores, counts and
         ``settings_sha256``.
     """
 
@@ -515,24 +515,24 @@ def fit_control_models(cohort: dict, feature_names: list, settings: dict, n_lags
                                        "intercept": model.intercept_.copy()}
 
     blank = np.zeros_like(design[:, :n_lags])
-    no_behaviour = held_out_by_day(blank, positions, regions, days, settings, n_lags)
+    no_behavior = held_out_by_day(blank, positions, regions, days, settings, n_lags)
     for held_out in np.unique(days):
         rows = np.flatnonzero(days == held_out)
         per_day[str(held_out)] = {
             "n_vocalizations": int(rows.size),
-            "behaviour": pooled_macro(predicted[rows], positions[rows], regions[rows], settings),
-            "no_behaviour": pooled_macro(no_behaviour[rows], positions[rows], regions[rows],
+            "behavior": pooled_macro(predicted[rows], positions[rows], regions[rows], settings),
+            "no_behavior": pooled_macro(no_behavior[rows], positions[rows], regions[rows],
                                          settings)}
 
     return {"target": "manifold", "features": list(feature_names), "n_lags": int(n_lags),
             "coefficients": coefficients,
             "held_out_score": pooled_macro(predicted, positions, regions, settings),
-            "no_behaviour_score": pooled_macro(no_behaviour, positions, regions, settings),
+            "no_behavior_score": pooled_macro(no_behavior, positions, regions, settings),
             "per_day": per_day, "n_vocalizations": int(positions.shape[0]),
             "session_ids": list(cohort["session_ids"]), "skipped": dict(cohort["skipped"]),
             # every held-out row, so the control's calibration and its per-region and per-session scores can be
             # audited without refitting
-            "held_out_predictions": {"predicted_positions": predicted, "no_behaviour": no_behaviour,
+            "held_out_predictions": {"predicted_positions": predicted, "no_behavior": no_behavior,
                                      "positions": positions, "regions": regions, "days": days,
                                      "sessions": cohort_sessions(cohort, days)},
             "settings_sha256": compute_settings_sha256(settings), "provenance": build_provenance(settings)}
@@ -659,7 +659,7 @@ def load_control_model(settings: dict, target: str) -> dict:
 
     check_control_target(target)
     path = pathlib.Path(configure_path(
-        settings["paths"]["behaviour_control_model_path"][target]))
+        settings["paths"]["behavior_control_model_path"][target]))
     if not path.exists():
         msg = (f"behavior control model not found at {path}; fit it once with the behavior-control "
                f"dispatcher before running the nested decoding.")
@@ -814,7 +814,7 @@ def select_control_features(cohort: dict, settings: dict, n_lags: int, n_workers
     Returns
     -------
     selection (dict)
-        ``selected_features``, ``per_step``, ``rejected``, ``pooled_score``, ``no_behaviour_score``,
+        ``selected_features``, ``per_step``, ``rejected``, ``pooled_score``, ``no_behavior_score``,
         ``external_reference``, counts and ``settings_sha256``.
     """
 
@@ -827,17 +827,17 @@ def select_control_features(cohort: dict, settings: dict, n_lags: int, n_workers
         return _score_candidate((shared[0], columns, *shared[1:], len(names), (*names,)))
 
     blank = np.zeros_like(cohort["design"][:, :n_lags])
-    no_behaviour = held_out_by_day(blank, positions, regions, days, settings, n_lags)
-    incumbent = np.asarray([pooled_macro(no_behaviour[days == day], positions[days == day],
+    no_behavior = held_out_by_day(blank, positions, regions, days, settings, n_lags)
+    incumbent = np.asarray([pooled_macro(no_behavior[days == day], positions[days == day],
                                          regions[days == day], settings)
                             for day in np.unique(days)])
-    no_behaviour_score = pooled_macro(no_behaviour, positions, regions, settings)
+    no_behavior_score = pooled_macro(no_behavior, positions, regions, settings)
 
     selected: list = []
     remaining = list(canonical)
     per_step: list = []
     rejected = None
-    pooled_score = no_behaviour_score
+    pooled_score = no_behavior_score
     while remaining:
         tasks = [(design_path, feature_columns(canonical, [*selected, name], n_lags), positions,
                   regions, days, settings, n_lags, len(selected) + 1, (*selected, name))
@@ -863,7 +863,7 @@ def select_control_features(cohort: dict, settings: dict, n_lags: int, n_workers
         reference = {"features": list(external_reference), "pooled": reference_pooled}
 
     return {"selected_features": selected, "per_step": per_step, "rejected": rejected,
-            "pooled_score": pooled_score, "no_behaviour_score": no_behaviour_score,
+            "pooled_score": pooled_score, "no_behavior_score": no_behavior_score,
             "external_reference": reference, "days": sorted({str(day) for day in days}),
             "n_vocalizations": int(positions.shape[0]), "session_ids": list(cohort["session_ids"]),
             "skipped": dict(cohort["skipped"]), "settings_sha256": compute_settings_sha256(settings)}
@@ -872,7 +872,7 @@ def select_control_features(cohort: dict, settings: dict, n_lags: int, n_workers
 EMBEDDING_COLUMNS = ("control.cos1", "control.sin1", "control.cos2", "control.sin2")
 
 
-def apply_behaviour_control(design: dict, artifact: dict, held_out_day: str,
+def apply_behavior_control(design: dict, artifact: dict, held_out_day: str,
                             settings: dict) -> tuple:
     """
     Description
@@ -903,17 +903,17 @@ def apply_behaviour_control(design: dict, artifact: dict, held_out_day: str,
     """
 
     expected = len(artifact["features"]) * artifact["n_lags"]
-    if design["behaviour"].shape[1] != expected:
-        msg = (f"the unit's behavior block has {design['behaviour'].shape[1]} columns but the control "
+    if design["behavior"].shape[1] != expected:
+        msg = (f"the unit's behavior block has {design['behavior'].shape[1]} columns but the control "
                f"was fitted on {len(artifact['features'])} features x {artifact['n_lags']} lags = "
                f"{expected}. The block must be built from the control's own features.")
         raise ValueError(msg)
 
-    predicted = control_predictions(artifact, held_out_day, design["behaviour"], settings)
+    predicted = control_predictions(artifact, held_out_day, design["behavior"], settings)
     controlled = dict(design)
-    controlled["behaviour"] = torus_embedding(predicted)
+    controlled["behavior"] = torus_embedding(predicted)
     controlled["feature_names"] = list(EMBEDDING_COLUMNS)
-    controlled["behaviour_control"] = {"features": list(artifact["features"]),
+    controlled["behavior_control"] = {"features": list(artifact["features"]),
                                        "held_out_day": held_out_day,
                                        "predicted_positions": predicted,
                                        "settings_sha256": artifact["settings_sha256"]}
@@ -1101,7 +1101,7 @@ def fit_category_control_models(cohort: dict, feature_names: list, settings: dic
     fitted probabilities minus that under the training days' category frequencies (nats per USV,
     zero for a control that knows nothing). The model is fitted with a focal loss, so its
     probabilities are not calibrated and the second score is only indicative; the per-unit prior
-    tunes its own concentration (``neural_category_decoding.category_behaviour_tilts``).
+    tunes its own concentration (``neural_category_decoding.category_behavior_tilts``).
 
     Parameters
     ----------
@@ -1323,9 +1323,9 @@ def session_onset_design(session_directory: str, settings: dict, n_lags: int) ->
     guard = filter_vocalizations(usv, vocal_settings, "guard")
     all_starts = guard["start"].to_numpy().astype(np.float64)
     all_stops = guard["stop"].to_numpy().astype(np.float64)
-    analysed = filter_vocalizations(usv, vocal_settings, "analysed")
+    analyzed = filter_vocalizations(usv, vocal_settings, "analyzed")
     focal_names = emitter_names(track_names, recorded, vocal_settings["vocal_emitter"])
-    focal = analysed.filter(analysed["emitter"].is_in(focal_names)) if focal_names else analysed
+    focal = analyzed.filter(analyzed["emitter"].is_in(focal_names)) if focal_names else analyzed
     if focal.height < minimum:
         return {"session_id": session_id, "reason": f"{focal.height} emitter vocalizations"}
     starts = focal["start"].to_numpy().astype(np.float64)
@@ -1559,7 +1559,7 @@ def fit_onset_control_models(cohort: dict, feature_names: list, settings: dict, 
     day and pooled, neither of which the per-unit statistic uses: the AUROC of the base-rate-free
     onset probability (chance 0.5) and the class-balanced log-score gain over the equal prior
     (:func:`balanced_log_score_gain`). The per-unit prior tunes its own concentration on the control's
-    log-odds (``neural_vocal_occurrence.onset_behaviour_tilts``), so neither score is a calibration.
+    log-odds (``neural_vocal_occurrence.onset_behavior_tilts``), so neither score is a calibration.
 
     Parameters
     ----------

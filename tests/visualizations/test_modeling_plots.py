@@ -1316,7 +1316,7 @@ class TestPlotTimescaleAuditPerFeature:
         assert len(list(save_dir.glob(f"*.{_FIGURE_FORMAT}"))) == 1
 
     @pytest.mark.filterwarnings("ignore:Tight layout:UserWarning")
-    def test_signal_marker_sits_on_the_behaviour_leads_half(self, tmp_path):
+    def test_signal_marker_sits_on_the_behavior_leads_half(self, tmp_path):
         """The cross-correlation marker is read on the negative (feature leads bout) lags,
         the same half and the same lag as `_compute_timescale_horizons` gives the cohort plot:
         with a sustained excursion over [-2.5, -0.6] s and a different one over [0.6, 1.2] s,
@@ -2089,7 +2089,7 @@ class TestPlotManifoldFilterAtlas:
             assert title.get_alpha() is None
 
     @pytest.mark.usefixtures("qlvm_category_bundle")
-    def test_null_band_lines_and_rounded_colour_scale(self, tmp_path, monkeypatch):
+    def test_null_band_lines_and_rounded_color_scale(self, tmp_path, monkeypatch):
         """With a stored no-signal band the magnitude panel draws, per feature, a
         dashed line at the 95th percentile (over permutations) of the permuted
         filters' magnitude |W(t)| -- read in the plotted feature order although
@@ -2431,7 +2431,7 @@ def _write_cnn_results_pickle(tmp_path, rng, n_folds: int = 8,
     used by ``plot_feature_importance``). The actual errors / predictions
     are placed closer to ground truth than the null-free ones so the model
     reads as skillful. The filename carries ``male`` so the ``__init__``
-    sex/colour detection picks the male color.
+    sex/color detection picks the male color.
 
     Returns
     -------
@@ -2712,7 +2712,7 @@ def _write_cnn_torus_results_pickle(tmp_path, rng, n_folds: int = 6,
     the torus error-landscape skill contrast is non-trivial. The
     saliency region is centered mid-cell with a radius wide enough to
     capture >= 3 in-region samples. The filename carries ``male`` for the
-    sex/colour detection.
+    sex/color detection.
 
     Parameters
     ----------
@@ -3221,7 +3221,7 @@ def test_model_selection_filter_grid_failure_closes_both_figures_and_reraises(tm
 
 @pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive:UserWarning")
 @pytest.mark.filterwarnings("ignore:Tight layout:UserWarning")
-def test_multinomial_trajectory_minimised_metric_prints_signed_deltas(tmp_path):
+def test_multinomial_trajectory_minimized_metric_prints_signed_deltas(tmp_path):
     """
     Description
     -----------

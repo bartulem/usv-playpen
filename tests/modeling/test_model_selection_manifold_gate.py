@@ -205,7 +205,7 @@ class TestStepZeroGateBaseline:
         assert versus_draw['ci_low'] > 0.0
 
     @pytest.mark.filterwarnings("ignore::RuntimeWarning")
-    def test_behaviour_free_target_is_rejected_by_the_anchor_gate(self, tmp_path):
+    def test_behavior_free_target_is_rejected_by_the_anchor_gate(self, tmp_path):
         """
         End to end on the torus: the univariate ranking comes from a signal-bearing input,
         so the screen passes the first feature, but the selection itself runs on a target
@@ -369,8 +369,8 @@ class TestStepZeroGateBaseline:
         target_rng = np.random.default_rng(11)
         for sess_id in session_ids:
             region = (target_rng.random(n_per_session) < 0.3).astype(np.float32)
-            centre = np.where(region[:, None] == 1.0, 0.6, 0.2)
-            y_free = np.mod(centre + 0.05 * target_rng.standard_normal((n_per_session, 2)), 1.0).astype(np.float32)
+            center = np.where(region[:, None] == 1.0, 0.6, 0.2)
+            y_free = np.mod(center + 0.05 * target_rng.standard_normal((n_per_session, 2)), 1.0).astype(np.float32)
             for feature in feature_names:
                 artifact[feature][sess_id]['Y'] = y_free
                 artifact[feature][sess_id]['category'] = region

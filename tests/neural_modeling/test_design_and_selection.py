@@ -313,7 +313,7 @@ class TestFilterBand:
         """An empty anchor set must come back empty rather than raise inside the block sampler."""
         assert block_resample_anchors(np.array([]), 10, np.random.default_rng(0)).size == 0
 
-    def test_the_band_has_one_filter_per_resample_and_summarises_them(self):
+    def test_the_band_has_one_filter_per_resample_and_summarizes_them(self):
         """The band stores one filter per resample, and its mean, sd (ddof=1) and low/high summaries are
         computed from exactly those filters, so the reported band is reproducible from what is stored."""
         sessions = {"a": self._session(seed=0), "b": self._session(seed=1)}

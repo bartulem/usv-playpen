@@ -46,8 +46,8 @@ from scipy.stats import spearmanr
 from usv_playpen.analyses.compute_behavioral_features import FeatureZoo
 from usv_playpen.modeling.load_input_files import load_behavioral_feature_data
 from usv_playpen.modeling.modeling_metadata import compute_settings_sha256
-from usv_playpen.neural_modeling.behaviour_control_model import (
-    apply_behaviour_control,
+from usv_playpen.neural_modeling.behavior_control_model import (
+    apply_behavior_control,
     category_control_evidence,
     load_control_model,
 )
@@ -62,7 +62,7 @@ from usv_playpen.neural_modeling.main_neural_encoding_dispatcher import (
     read_fold_artifact,
 )
 from usv_playpen.neural_modeling.neural_category_decoding import (
-    category_behaviour_tilts,
+    category_behavior_tilts,
     category_codes,
     category_context,
     category_posterior,
@@ -79,7 +79,7 @@ from usv_playpen.neural_modeling.neural_design_assembly import (
     vocal_span_frames,
 )
 from usv_playpen.neural_modeling.neural_nested_decoding import (
-    behaviour_priors,
+    behavior_priors,
     nested_design,
     nested_settings,
     reduced_model_features,
@@ -1196,7 +1196,7 @@ def session_trace_data(unit_uid: str, paths: FigurePaths, identity: dict, settin
         vocal = np.zeros(n_frames, dtype=bool)
         vocal[vocal_frames] = True
         # Vocalizations no animal was credited with, over the same analyzed set the focal ones come from.
-        table = filter_vocalizations(load_session_usvs(str(paths.data_root), session_id), vocalization, "analysed")
+        table = filter_vocalizations(load_session_usvs(str(paths.data_root), session_id), vocalization, "analyzed")
         unassigned_table = table.filter(table["emitter"].is_null())
         unassigned = np.zeros(n_frames, dtype=bool)
         if unassigned_table.height:
@@ -2349,18 +2349,18 @@ def draw_gate(axis, data: dict, ruler: str) -> None:
     edges = quantile_distance_bins(data, ruler)
     usv_bin = np.clip(np.digitize(distance, edges[1:-1]), 0, edges.size - 2)
     quiet_bin = np.clip(np.digitize(data["quiet_distance"][ruler], edges[1:-1]), 0, edges.size - 2)
-    centres, during, quiet = [], [], []
+    centers, during, quiet = [], [], []
     for index in range(edges.size - 1):
         USVs = usv_bin == index
         frames = quiet_bin == index
-        centres.append(np.median(distance[USVs]) if np.any(USVs) else np.nan)
+        centers.append(np.median(distance[USVs]) if np.any(USVs) else np.nan)
         during.append(data["usv_rate"][USVs].mean() if np.any(USVs) else np.nan)
         quiet.append(data["quiet_label"][frames].mean() * data["fps"] if np.any(frames) else np.nan)
     correlation = spearmanr(distance, data["usv_rate"])
 
-    axis.plot(centres, during, color=VOCAL_COLOR, linewidth=1.2, marker="o", markersize=3,
+    axis.plot(centers, during, color=VOCAL_COLOR, linewidth=1.2, marker="o", markersize=3,
               label="during USVs")
-    axis.plot(centres, quiet, color=QUIET_COLOR, linewidth=1.2, marker="s", markersize=3, linestyle="--",
+    axis.plot(centers, quiet, color=QUIET_COLOR, linewidth=1.2, marker="s", markersize=3, linestyle="--",
               label="quiet")
     axis.set_xlabel("partner distance (cm)")
     axis.set_ylabel("firing rate (sp/s)")
@@ -3040,9 +3040,9 @@ def nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict, setting
     Returns
     -------
     data (dict)
-        ``positions`` ``(n, 2)``; ``session_index`` ``(n,)``; ``session_ids``; ``behaviour_gain``
+        ``positions`` ``(n, 2)``; ``session_index`` ``(n,)``; ``session_ids``; ``behavior_gain``
         ``(n,)`` -- the log behavior prior at the truth minus the log occupancy prior there, NaN where
-        the truth falls in a masked cell; ``per_fold_behaviour_over`` and ``per_fold_held_out_session``,
+        the truth falls in a masked cell; ``per_fold_behavior_over`` and ``per_fold_held_out_session``,
         one entry per held-out session in fold order; ``kappas`` per fold.
     """
 
@@ -3060,11 +3060,11 @@ def nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict, setting
     per_session = assemble_unit_sessions(identity, str(paths.data_root), settings["kinematic_features"],
                                          kinematic["history_pre_seconds"], kinematic["clean_post_seconds"],
                                          vocalization["clean_against"],
-                                         vocalization, standardise="per_session")
+                                         vocalization, standardize="per_session")
     fps = float(per_session[identity["courtship_sessions"][0]]["fps"])
     design = nested_design(events, per_session, reduced_model_features(settings, "manifold"),
                            int(np.floor(kinematic["history_pre_seconds"] * fps)), nested["sigma_floor"])
-    design, _n_lags = apply_behaviour_control(design, load_control_model(settings, "manifold"),
+    design, _n_lags = apply_behavior_control(design, load_control_model(settings, "manifold"),
                                               str(identity["rec_date"]), settings)
     del per_session
     positions = np.asarray(design["positions"], dtype=np.float64)
@@ -3074,21 +3074,21 @@ def nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict, setting
                              np.asarray(events["vocalization_start"])[design["kept"]],
                              int(settings["cohort"]["single_session_blocks"]),
                              np.asarray(design["recording_index"]))
-    kappas, priors = behaviour_priors(folds, design["behaviour_control"]["predicted_positions"],
+    kappas, priors = behavior_priors(folds, design["behavior_control"]["predicted_positions"],
                                       positions, nested)
     session_ids = list(events["session_ids"])
-    behaviour_gain = np.full(positions.shape[0], np.nan)
-    per_fold_behaviour_over, per_fold_held_out = [], []
+    behavior_gain = np.full(positions.shape[0], np.nan)
+    per_fold_behavior_over, per_fold_held_out = [], []
     for fold, prior in zip(folds, priors, strict=True):
         rows = np.asarray(fold["test_rows"])
         cells = np.asarray(fold["truth_cell"])[rows]
         value = np.asarray(prior)[rows, cells] - np.asarray(fold["log_prior"])[cells]
         value[~np.asarray(fold["mask"])[cells]] = np.nan
-        behaviour_gain[rows] = value
-        per_fold_behaviour_over.append(float(finite_mean(value)))
+        behavior_gain[rows] = value
+        per_fold_behavior_over.append(float(finite_mean(value)))
         per_fold_held_out.append(session_ids[int(session_index[rows[0]])])
     data = {"positions": positions, "session_index": session_index, "session_ids": session_ids,
-            "behaviour_gain": behaviour_gain, "per_fold_behaviour_over": per_fold_behaviour_over,
+            "behavior_gain": behavior_gain, "per_fold_behavior_over": per_fold_behavior_over,
             "per_fold_held_out_session": per_fold_held_out, "kappas": [float(k) for k in kappas]}
     paths.cache_directory.mkdir(parents=True, exist_ok=True)
     with cache_path.open("wb") as cache_file:
@@ -3126,7 +3126,7 @@ def category_nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict
     -------
     data (dict)
         As :func:`nested_event_data`: ``positions``, ``session_index``, ``session_ids``,
-        ``behaviour_gain``, ``per_fold_behaviour_over``, ``per_fold_held_out_session`` and ``kappas``.
+        ``behavior_gain``, ``per_fold_behavior_over``, ``per_fold_held_out_session`` and ``kappas``.
     """
 
     cache_path = paths.cache_directory / f"{unit_uid}_nested_events_multinomial.pkl"
@@ -3143,26 +3143,26 @@ def category_nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict
     per_session = assemble_unit_sessions(identity, str(paths.data_root), settings["kinematic_features"],
                                          kinematic["history_pre_seconds"], kinematic["clean_post_seconds"],
                                          vocalization["clean_against"], vocalization,
-                                         standardise="per_session")
+                                         standardize="per_session")
     fps = float(per_session[identity["courtship_sessions"][0]]["fps"])
     design = nested_design(events, per_session, reduced_model_features(settings, "multinomial"),
                            int(np.floor(kinematic["history_pre_seconds"] * fps)), nested["sigma_floor"])
     del per_session
     control = load_control_model(settings, "multinomial")
-    evidence = category_control_evidence(control, str(identity["rec_date"]), design["behaviour"], settings)
-    codes, labelled, values = category_codes(np.asarray(events["category_labels"])[design["kept"]])
+    evidence = category_control_evidence(control, str(identity["rec_date"]), design["behavior"], settings)
+    codes, labeled, values = category_codes(np.asarray(events["category_labels"])[design["kept"]])
     classes = [float(c) for c in np.asarray(control["classes"])]
     columns = [classes.index(float(v)) for v in values]
-    log_evidence = np.log(np.maximum(evidence[labelled][:, columns], 1e-300))
-    session_index = np.asarray(design["session_index"])[labelled]
-    times = np.asarray(events["vocalization_start"])[design["kept"]][labelled]
+    log_evidence = np.log(np.maximum(evidence[labeled][:, columns], 1e-300))
+    session_index = np.asarray(design["session_index"])[labeled]
+    times = np.asarray(events["vocalization_start"])[design["kept"]][labeled]
     folds = category_context(codes, session_index, times, int(settings["cohort"]["single_session_blocks"]),
-                             np.asarray(design["recording_index"])[labelled])
-    kappas, tilts = category_behaviour_tilts(folds, codes, log_evidence, nested["behaviour_prior"]["kappa_grid"])
+                             np.asarray(design["recording_index"])[labeled])
+    kappas, tilts = category_behavior_tilts(folds, codes, log_evidence, nested["behavior_prior"]["kappa_grid"])
     surface = settings["vocal_decoding"]["category_surface"]
     session_ids = list(events["session_ids"])
-    behaviour_gain = np.full(codes.size, np.nan)
-    per_fold_behaviour_over, per_fold_held_out, kept_kappas = [], [], []
+    behavior_gain = np.full(codes.size, np.nan)
+    per_fold_behavior_over, per_fold_held_out, kept_kappas = [], [], []
     for fold, tilt, kappa in zip(folds, tilts, kappas, strict=True):
         # The same skip the decoder applies, so the folds line up with the section's per-fold entries.
         if (fold["train_rows"].size < surface["min_train_events"]
@@ -3172,13 +3172,13 @@ def category_nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict
         truth = codes[rows]
         prior = tilted_category_prior(fold["prior"], np.asarray(tilt)[rows])
         value = np.log(prior[np.arange(truth.size), truth]) - np.log(fold["prior"][truth])
-        behaviour_gain[rows] = value
-        per_fold_behaviour_over.append(float(np.mean(value)))
+        behavior_gain[rows] = value
+        per_fold_behavior_over.append(float(np.mean(value)))
         per_fold_held_out.append(session_ids[int(session_index[rows[0]])])
         kept_kappas.append(float(kappa))
-    data = {"positions": np.asarray(design["positions"], dtype=np.float64)[labelled],
-            "session_index": session_index, "session_ids": session_ids, "behaviour_gain": behaviour_gain,
-            "per_fold_behaviour_over": per_fold_behaviour_over, "per_fold_held_out_session": per_fold_held_out,
+    data = {"positions": np.asarray(design["positions"], dtype=np.float64)[labeled],
+            "session_index": session_index, "session_ids": session_ids, "behavior_gain": behavior_gain,
+            "per_fold_behavior_over": per_fold_behavior_over, "per_fold_held_out_session": per_fold_held_out,
             "kappas": kept_kappas}
     paths.cache_directory.mkdir(parents=True, exist_ok=True)
     with cache_path.open("wb") as cache_file:
@@ -3220,10 +3220,10 @@ def check_nested_rebuild(unit_uid: str, nested: dict, rebuilt: dict) -> None:
         msg = (f"{unit_uid}: rebuilt {rebuilt['positions'].shape[0]} events, the section stores "
                f"{np.asarray(nested['per_event_gain']).size}")
         raise ValueError(msg)
-    rebuilt_rung = float(finite_mean(rebuilt["behaviour_gain"]))
-    difference = abs(rebuilt_rung - float(nested["behaviour_over_no_behaviour"]))
+    rebuilt_rung = float(finite_mean(rebuilt["behavior_gain"]))
+    difference = abs(rebuilt_rung - float(nested["behavior_over_no_behavior"]))
     print(f"  {unit_uid}: behavior rung rebuilt {rebuilt_rung:+.5f} vs stored "
-          f"{nested['behaviour_over_no_behaviour']:+.5f} (|diff| {difference:.1e})")
+          f"{nested['behavior_over_no_behavior']:+.5f} (|diff| {difference:.1e})")
     if difference > 1e-6:
         msg = f"{unit_uid}: the rebuilt behavior rung does not reproduce the stored one"
         raise ValueError(msg)
@@ -3269,8 +3269,8 @@ def draw_nested_ladder(axis, nested: dict, rebuilt: dict, title: str = "Predicti
     # removed after the fact. Every rung is a paired difference at the same USVs, so the per-fold dots
     # are the spread of the thing the panel is about and nothing else.
     rungs = [("no behavior", 0.0, REJECTED_COLOR),
-             ("behavior", float(nested["behaviour_over_no_behaviour"]), ADDITIVE_COLOR),
-             ("+ neuron", float(nested["full_over_no_behaviour"]), QUIET_COLOR)]
+             ("behavior", float(nested["behavior_over_no_behavior"]), ADDITIVE_COLOR),
+             ("+ neuron", float(nested["full_over_no_behavior"]), QUIET_COLOR)]
     positions = np.arange(len(rungs))
     axis.axhline(0.0, color=REFERENCE_COLOR, linewidth=0.6, linestyle=":", zorder=0)
     axis.plot(positions, [score for _name, score, _color in rungs], color=REFERENCE_COLOR,
@@ -3279,9 +3279,9 @@ def draw_nested_ladder(axis, nested: dict, rebuilt: dict, title: str = "Predicti
     # Per-FOLD values as the dots, the convention the identity panel already uses: each dot is one
     # held-out session's own mean, the filled marker is the pooled value over every USV. A fold's
     # "+ neuron" value is its behavior rung plus its own added score, both means over the same USVs.
-    behaviour_dots = np.asarray(rebuilt["per_fold_behaviour_over"], dtype=np.float64)
+    behavior_dots = np.asarray(rebuilt["per_fold_behavior_over"], dtype=np.float64)
     added_dots = np.asarray([fold["added"] for fold in nested["per_fold"]], dtype=np.float64)
-    spreads = [np.zeros(behaviour_dots.size), behaviour_dots, behaviour_dots + added_dots]
+    spreads = [np.zeros(behavior_dots.size), behavior_dots, behavior_dots + added_dots]
     for position, (_name, score, color) in zip(positions, rungs, strict=True):
         if position > 0:
             axis.plot([position, position], [spreads[position].min(), spreads[position].max()],
@@ -3296,7 +3296,7 @@ def draw_nested_ladder(axis, nested: dict, rebuilt: dict, title: str = "Predicti
     lows = [min(0.0, float(spread.min())) for spread in spreads]
     highs = [max(0.0, float(spread.max())) for spread in spreads]
     baseline = min(lows)
-    for start_index, value in enumerate([nested["behaviour_over_no_behaviour"], nested["added"]]):
+    for start_index, value in enumerate([nested["behavior_over_no_behavior"], nested["added"]]):
         axis.annotate(f"Δ {value:+.3f}", xy=(start_index + 1, baseline), xytext=(0, -7),
                       textcoords="offset points", fontsize=5, color=TEXT_COLOR, ha="center", va="top")
     axis.text(0.03, 0.97, "κ " + " / ".join(f"{k:g}" for k in nested["kappas"]),
@@ -3362,7 +3362,7 @@ def grid_image(values: np.ndarray, grid_n: int) -> np.ndarray:
     return np.asarray(values).reshape(grid_n, grid_n).T
 
 
-def grid_centres(grid_n: int) -> np.ndarray:
+def grid_centers(grid_n: int) -> np.ndarray:
     """
     Description
     -----------
@@ -3583,7 +3583,7 @@ def draw_usv_density(axis, positions: np.ndarray, settings: dict) -> None:
     # A short color-bar label: the long one ran vertically almost into the next panel, and the title
     # plus this docstring already say the weighting is the tuning surface's own KDE occupancy.
     draw_manifold_field(axis, field, SEQUENTIAL_CMAP, "USVs", "USV density", symmetric=False)
-    axis.contour(grid_centres(ERROR_DISPLAY_POINTS), grid_centres(ERROR_DISPLAY_POINTS), field,
+    axis.contour(grid_centers(ERROR_DISPLAY_POINTS), grid_centers(ERROR_DISPLAY_POINTS), field,
                  levels=[surface_settings["decode_grid_min_occupancy"]], colors=["#FFFFFF"],
                  linewidths=0.7)
 
@@ -3697,14 +3697,14 @@ def draw_nested_row(figure, cell, unit_uid: str, paths: FigurePaths, identity: d
 
     draw_usv_density(figure.add_subplot(columns[2]), rebuilt["positions"], settings)
     suffix = "" if target == "manifold" else " (category)"
-    draw_gain_map(figure.add_subplot(columns[3]), rebuilt["positions"], rebuilt["behaviour_gain"],
+    draw_gain_map(figure.add_subplot(columns[3]), rebuilt["positions"], rebuilt["behavior_gain"],
                   f"Behavior model gain landscape{suffix}", settings)
     draw_gain_map(figure.add_subplot(columns[4]), rebuilt["positions"],
                   np.asarray(nested["per_event_gain"], dtype=np.float64),
                   f"Neuron-added gain landscape{suffix}", settings)
 
 
-def onset_per_fold_behaviour_over(nested_onset: dict, session_ids: list) -> np.ndarray:
+def onset_per_fold_behavior_over(nested_onset: dict, session_ids: list) -> np.ndarray:
     """
     Description
     -----------
@@ -3728,11 +3728,11 @@ def onset_per_fold_behaviour_over(nested_onset: dict, session_ids: list) -> np.n
     windows = nested_onset["windows"]
     labels = np.asarray(windows["labels"], dtype=np.float64)
     slots = np.asarray(windows["session_index"])
-    behaviour = np.asarray(nested_onset["per_window_behaviour_over"], dtype=np.float64)
+    behavior = np.asarray(nested_onset["per_window_behavior_over"], dtype=np.float64)
     values = []
     for fold in nested_onset["per_fold"]:
-        rows = (slots == session_ids.index(str(fold["held_out_session"]))) & np.isfinite(behaviour)
-        class_means = [behaviour[rows & (labels > 0.5)], behaviour[rows & (labels < 0.5)]]
+        rows = (slots == session_ids.index(str(fold["held_out_session"]))) & np.isfinite(behavior)
+        class_means = [behavior[rows & (labels > 0.5)], behavior[rows & (labels < 0.5)]]
         values.append(float(np.mean([part.mean() for part in class_means])) if all(part.size for part in class_means)
                       else float("nan"))
     return np.asarray(values, dtype=np.float64)
@@ -3766,7 +3766,7 @@ def draw_onset_nested_row(figure, cell, nested_onset: dict, occurrence: dict) ->
 
     widths, gap = gridspec_widths(REFERENCE_FIGURE_WIDTH * subplot_span(), [1.0, 0.7, 0.8], 0.5)
     columns = row_cells(cell, widths, [gap] * 2, figure.get_figwidth() * subplot_span())
-    rebuilt = {"per_fold_behaviour_over": onset_per_fold_behaviour_over(nested_onset,
+    rebuilt = {"per_fold_behavior_over": onset_per_fold_behavior_over(nested_onset,
                                                                         list(occurrence["session_ids"]))}
     ladder_axis = figure.add_subplot(columns[0])
     draw_nested_ladder(ladder_axis, nested_onset, rebuilt, "Predicting USV onset")
@@ -4295,12 +4295,12 @@ def nested_section(unit: dict, unit_uid: str, target: str) -> dict:
     The row draws only a section written by the posterior form -- identity's Bayes decoder with the
     cohort behavior control entering as the prior -- which is recognizable by the ``point_regression``
     descriptor it carries beside the tested numbers. Two older shapes exist on disk and neither is
-    drawn: a section without ``behaviour_control`` predates the 2026-09-22 cohort control and its added
+    drawn: a section without ``behavior_control`` predates the 2026-09-22 cohort control and its added
     score is void; a section with the control but WITHOUT ``point_regression`` is the point-regression
     form that scored cl0401 at -0.012 on the new map, an instrument that cannot represent region-grain
     tuning. A unit whose section is in either shape has not been re-run yet, and the row is skipped
     rather than drawn from a superseded statistic. There is no sidecar fallback any more: the
-    ``frozen_behaviour_model`` recomputations are old-map numbers and must not be reachable from here.
+    ``frozen_behavior_model`` recomputations are old-map numbers and must not be reachable from here.
 
     Parameters
     ----------
@@ -4321,7 +4321,7 @@ def nested_section(unit: dict, unit_uid: str, target: str) -> dict:
     section = unit[name] if name in unit else None
     # The categorical arm has no point-regression descriptor; its posterior form is recognized by the
     # control it carries.
-    if (section is not None and "behaviour_control" in section
+    if (section is not None and "behavior_control" in section
             and (target == "multinomial" or "point_regression" in section)):
         return section
     print(f"  the {target} nested row is SKIPPED for {unit_uid}: its section is not the posterior statistic "
@@ -4431,7 +4431,7 @@ def plot_neural_modeling_units(results_directory: str, output_directory: str, da
             # The onset row reads only stored values, so it needs a section that ran and stored them.
             onset = unit["nested_vocal_decoding_onset"] if "nested_vocal_decoding_onset" in unit else None
             if (onset is not None and ("ran" not in onset or bool(onset["ran"]))
-                    and "per_window_behaviour_over" in onset):
+                    and "per_window_behavior_over" in onset):
                 vocal["nested_onset"] = onset
         if not encoding["no_model"] or screened_only(encoding):
             figure = model_figure(unit_uid, paths, region, unit["identity"], encoding, settings, gating, vocal)

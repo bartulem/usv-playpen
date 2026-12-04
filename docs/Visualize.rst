@@ -3264,7 +3264,7 @@ Below are both animals at the frame, drawn with the shared mouse renderer (``plo
 
 Optional: a scale mark of three perpendicular arms of ``scale_mark.length_cm`` beside the male, the arena floor and nearest wall as gray surfaces with a black junction line (``surfaces``), a two-swatch color key (``layout.color_key``) and, with ``layout.align_pose``, the whole tracking panel moved left so its right edge sits under the spectrogram's.
 
-To the right, with ``traces.enabled``, a third panel shows what the pair's bodies were doing around the frame: one small strip per behavioral feature (``traces.egocentric`` for each animal, ``traces.dyadic`` per side, read from the session's ``*_behavioral_features.csv``) in two columns, male left and female right, each trace spanning ``traces.span_seconds`` on both sides of the frame, drawn in the animal's color (``social_colors`` for the dyadic rows) and fading to white with ``(1 - |t| / span) ** fade_power`` while thinning from ``line_width_centre`` to ``line_width_end``; both strips of a row share one y-range whose extremes stand in the gap between the columns, and the row's name (``traces.labels``) sits at the left.
+To the right, with ``traces.enabled``, a third panel shows what the pair's bodies were doing around the frame: one small strip per behavioral feature (``traces.egocentric`` for each animal, ``traces.dyadic`` per side, read from the session's ``*_behavioral_features.csv``) in two columns, male left and female right, each trace spanning ``traces.span_seconds`` on both sides of the frame, drawn in the animal's color (``social_colors`` for the dyadic rows) and fading to white with ``(1 - |t| / span) ** fade_power`` while thinning from ``line_width_center`` to ``line_width_end``; both strips of a row share one y-range whose extremes stand in the gap between the columns, and the row's name (``traces.labels``) sits at the left.
 
 The PNG is cropped to its content; ``output.save_svg`` also writes an SVG with live text (Helvetica Light), vector current poses and traces, and the trail, spectrogram and bar as embedded images.
 
@@ -3498,7 +3498,7 @@ Every tunable lives in the ``vocal_pose_figures`` block of */usv-playpen/_parame
                     "head-allo_pitch": "partner pitch orientation (°)"
                 },
                 "fade_power": 3.0,
-                "line_width_centre": 2.2,
+                "line_width_center": 2.2,
                 "line_width_end": 0.4,
                 "y_pad_fraction": 0.08,
                 "label_fraction": 0.4,
@@ -3748,13 +3748,13 @@ Every tunable lives in the ``vocal_pose_figures`` block of */usv-playpen/_parame
       * ``egocentric`` — feature names, top to bottom
       * ``dyadic`` — per sex, the same number of features, the name's order giving the side, e.g. ``allo_yaw-head`` for the male and ``head-allo_yaw`` for the female
       * ``labels`` — feature -> printed name
-      * ``fade_power``, ``line_width_centre`` / ``line_width_end``, ``y_pad_fraction``
+      * ``fade_power``, ``line_width_center`` / ``line_width_end``, ``y_pad_fraction``
       * the panel's division into ``label_fraction``, ``column_gap_fraction``, ``row_gap_fraction``, ``label_gap_fraction``
       * the range numbers' ``value_decimals`` (``small`` / ``medium`` / ``large`` for magnitudes split at ``value_decimal_thresholds``) and ``value_font_scale``
       * ``font_size``
       * the frame line ``zero_tick`` / ``zero_tick_width`` / ``zero_tick_alpha``
       * ``time_label`` and its ``time_label_offset`` (in row heights below the last row)
-   :Default: ``enabled`` ``true``, ``width_inches`` ``2.6``, ``span_seconds`` ``2.0``, ``columns`` ``"both"``, ``fade_power`` ``3.0``, ``line_width_centre`` ``2.2``, ``line_width_end`` ``0.4``, ``font_size`` ``6``, ``time_label`` ``"Time relative to frame (s)"``; the feature lists, labels and the other numbers as in the JSON above
+   :Default: ``enabled`` ``true``, ``width_inches`` ``2.6``, ``span_seconds`` ``2.0``, ``columns`` ``"both"``, ``fade_power`` ``3.0``, ``line_width_center`` ``2.2``, ``line_width_end`` ``0.4``, ``font_size`` ``6``, ``time_label`` ``"Time relative to frame (s)"``; the feature lists, labels and the other numbers as in the JSON above
 
 .. _vis-vocal-pose-figures-candidates:
 

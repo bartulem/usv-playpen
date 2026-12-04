@@ -33,7 +33,7 @@ from usv_playpen.neural_modeling.neural_vocal_occurrence import (
     occurrence_context,
     occurrence_log_posterior,
     occurrence_rates,
-    onset_behaviour_tilts,
+    onset_behavior_tilts,
     onset_log_prior,
     quiet_tile_edges,
     score_split,
@@ -640,44 +640,44 @@ class TestOnsetPrior:
         folds = occurrence_context(labels, sessions, times, 5)
         generator = np.random.default_rng(1)
         grid = [0.0, 0.25, 0.5, 1.0, 2.0]
-        kappas, priors = onset_behaviour_tilts(folds, labels, generator.normal(size=labels.size), grid)
+        kappas, priors = onset_behavior_tilts(folds, labels, generator.normal(size=labels.size), grid)
         assert kappas == [0.0] * len(folds)
         assert all(prior.shape == (labels.size, 2) for prior in priors)
         informative = 3.0 * (labels - 0.5) + generator.normal(size=labels.size)
-        kappas, priors = onset_behaviour_tilts(folds, labels, informative, grid)
+        kappas, priors = onset_behavior_tilts(folds, labels, informative, grid)
         assert all(kappa > 0 for kappa in kappas)
         with pytest.raises(ValueError, match="non-negative"):
-            onset_behaviour_tilts(folds, labels, informative, [-1.0, 0.0])
+            onset_behavior_tilts(folds, labels, informative, [-1.0, 0.0])
 
     def test_zero_odds_reduce_the_nested_statistic_to_the_occurrence_statistic(self):
         """With no behavior evidence the tuned prior is the equal prior, so ``added`` is the occurrence
-        gain, behavior buys nothing and ``full_over_no_behaviour`` equals ``added``."""
+        gain, behavior buys nothing and ``full_over_no_behavior`` equals ``added``."""
         counts, labels, sessions, times = _unit(2.0)
         folds = occurrence_context(labels, sessions, times, 5)
-        kappas, priors = onset_behaviour_tilts(folds, labels, np.zeros(labels.size), [0.0, 0.5, 1.0])
+        kappas, priors = onset_behavior_tilts(folds, labels, np.zeros(labels.size), [0.0, 0.5, 1.0])
         nested = nested_onset_statistic(counts, labels, sessions, times, folds, AXIS, CROSSFIT, priors, kappas)
         plain = vocal_occurrence_statistic(counts, labels, sessions, times, folds, AXIS, CROSSFIT)
         assert nested["added"] == pytest.approx(plain["gain"])
         assert nested["added_uncalibrated"] == pytest.approx(plain["gain_uncalibrated"])
-        assert nested["behaviour_over_no_behaviour"] == pytest.approx(0.0)
-        assert nested["full_over_no_behaviour"] == pytest.approx(nested["added"])
+        assert nested["behavior_over_no_behavior"] == pytest.approx(0.0)
+        assert nested["full_over_no_behavior"] == pytest.approx(nested["added"])
         assert nested["kappas"] == [0.0] * len(folds)
         assert all(entry["kappa"] == 0.0 and "added" in entry and "gain" not in entry
                    for entry in nested["per_fold"])
 
-    def test_an_informative_prior_buys_behaviour_gain_and_leaves_less_to_add(self):
-        """Log-odds that track the labels raise ``behaviour_over_no_behaviour`` above zero, lower what
-        the neuron can still add, and the two sum to ``full_over_no_behaviour``."""
+    def test_an_informative_prior_buys_behavior_gain_and_leaves_less_to_add(self):
+        """Log-odds that track the labels raise ``behavior_over_no_behavior`` above zero, lower what
+        the neuron can still add, and the two sum to ``full_over_no_behavior``."""
         counts, labels, sessions, times = _unit(2.0)
         folds = occurrence_context(labels, sessions, times, 5)
         informative = 3.0 * (labels - 0.5) + np.random.default_rng(2).normal(size=labels.size)
-        kappas, priors = onset_behaviour_tilts(folds, labels, informative, [0.0, 0.5, 1.0, 2.0])
+        kappas, priors = onset_behavior_tilts(folds, labels, informative, [0.0, 0.5, 1.0, 2.0])
         nested = nested_onset_statistic(counts, labels, sessions, times, folds, AXIS, CROSSFIT, priors, kappas)
         plain = vocal_occurrence_statistic(counts, labels, sessions, times, folds, AXIS, CROSSFIT)
-        assert nested["behaviour_over_no_behaviour"] > 0.2
+        assert nested["behavior_over_no_behavior"] > 0.2
         assert nested["added"] < plain["gain"]
-        assert nested["full_over_no_behaviour"] == pytest.approx(nested["added"]
-                                                                 + nested["behaviour_over_no_behaviour"])
+        assert nested["full_over_no_behavior"] == pytest.approx(nested["added"]
+                                                                 + nested["behavior_over_no_behavior"])
         assert np.isfinite(nested["auroc"])
 
     def test_the_jitter_null_carries_the_priors_and_the_equal_prior_path_is_unchanged(self):
@@ -696,7 +696,7 @@ class TestOnsetPrior:
         same = vocal_occurrence_jitter_null(windows, trains, durations, 0, 3, 9, 2.0, folds, AXIS, CROSSFIT, equal)
         np.testing.assert_allclose(same, plain)
         informative = 3.0 * (labels - 0.5)
-        _kappas, priors = onset_behaviour_tilts(folds, labels, informative, [0.0, 1.0])
+        _kappas, priors = onset_behavior_tilts(folds, labels, informative, [0.0, 1.0])
         tilted = vocal_occurrence_jitter_null(windows, trains, durations, 0, 3, 9, 2.0, folds, AXIS, CROSSFIT,
                                              priors)
         assert tilted.shape == (3,)

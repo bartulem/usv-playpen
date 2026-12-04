@@ -969,7 +969,7 @@ def ibi_bout_onset_statistics(spike_times: np.ndarray, usv_starts: np.ndarray,
                             float(cfg["trigger_window_seconds"][1]))
     bin_s = float(cfg["trigger_bin_seconds"])
     edges = np.arange(window_lo, window_hi + bin_s, bin_s)
-    centres = edges[:-1] + bin_s / 2.0
+    centers = edges[:-1] + bin_s / 2.0
     onsets = np.array([usv_starts[r[0]] for r in runs], dtype=float)
     per_bout = np.vstack([np.histogram(spike_times - a, bins=edges)[0] / bin_s for a in onsets])
     trace = _gaussian_smooth_1d(per_bout.mean(axis=0), float(cfg["smoothing_bins"]))
@@ -977,9 +977,9 @@ def ibi_bout_onset_statistics(spike_times: np.ndarray, usv_starts: np.ndarray,
     gain_lo, gain_hi = cfg["gain_window_seconds"]
     pre_lo, pre_hi = cfg["pre_window_seconds"]
     peak_lo, peak_hi = cfg["peak_search_seconds"]
-    in_gain = (centres >= gain_lo) & (centres <= gain_hi)
-    in_pre = (centres >= pre_lo) & (centres <= pre_hi)
-    in_peak = (centres >= peak_lo) & (centres <= peak_hi)
+    in_gain = (centers >= gain_lo) & (centers <= gain_hi)
+    in_pre = (centers >= pre_lo) & (centers <= pre_hi)
+    in_peak = (centers >= peak_lo) & (centers <= peak_hi)
 
     response_window = float(cfg["response_window_seconds"])
     response_kernel = float(cfg["response_kernel_seconds"])
@@ -996,7 +996,7 @@ def ibi_bout_onset_statistics(spike_times: np.ndarray, usv_starts: np.ndarray,
 
     return {
         "onset_gain": float(trace[in_gain].mean() / session_rate) if session_rate > 0 else np.nan,
-        "peak_latency": float(centres[in_peak][int(np.argmax(trace[in_peak]))]),
+        "peak_latency": float(centers[in_peak][int(np.argmax(trace[in_peak]))]),
         "pre_onset_gain": float(trace[in_pre].mean() / session_rate) if session_rate > 0
         else np.nan,
         "first_over_later": float(first.mean() / later.mean()) if later.size and later.mean() > 0

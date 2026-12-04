@@ -118,10 +118,10 @@ def check_inputs(settings: dict) -> list:
     required = {"unit catalog (paths.catalog_path)": settings["paths"]["catalog_path"],
                 "data root (paths.data_root)": settings["paths"]["data_root"]}
     for target in CONTROL_TARGETS:
-        required[f"{target} behavior control (paths.behaviour_control_model_path)"] = (
-            settings["paths"]["behaviour_control_model_path"][target])
-        required[f"{target} behavior selection (paths.behaviour_selection_result_path)"] = (
-            settings["paths"]["behaviour_selection_result_path"][target])
+        required[f"{target} behavior control (paths.behavior_control_model_path)"] = (
+            settings["paths"]["behavior_control_model_path"][target])
+        required[f"{target} behavior selection (paths.behavior_selection_result_path)"] = (
+            settings["paths"]["behavior_selection_result_path"][target])
     return [f"{name}: {path}" for name, path in required.items()
             if not pathlib.Path(configure_path(path)).exists()]
 

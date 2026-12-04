@@ -204,7 +204,7 @@ def test_gaussian_hmm_recovers_states_and_transitions():
     assert np.allclose(fit_A, transition, atol=0.15)
 
 
-def test_glmhmm_initialisation_knobs_come_from_the_caller(monkeypatch):
+def test_glmhmm_initialization_knobs_come_from_the_caller(monkeypatch):
     """The k-means start count and the initial self-transition are settings, not literals: the
     k-means behind every restart receives the passed ``n_init``, and a self-transition outside
     (0, 1) is refused at construction."""
@@ -346,7 +346,7 @@ def test_multinomial_emission_recovers_two_states():
                                for em in model.emissions_])
     assert np.linalg.norm(state_profiles[0] - state_profiles[1]) > 0.05
 
-    # Viterbi decoding accuracy against the true chain (best of the two labellings).
+    # Viterbi decoding accuracy against the true chain (best of the two labelings).
     best_acc = 0.0
     for perm in ([0, 1], [1, 0]):
         inv = np.argsort(perm)
@@ -654,7 +654,7 @@ def _viterbi_best_accuracy(model, sequences, state_seqs):
     Description
     -----------
     Viterbi-decodes every sequence and scores it against the true chain under both
-    labellings of a 2-state model, returning the better accuracy (states are only
+    labelings of a 2-state model, returning the better accuracy (states are only
     identified up to a relabeling).
 
     Parameters

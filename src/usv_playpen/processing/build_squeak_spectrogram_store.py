@@ -177,8 +177,8 @@ def log_frequency_bins(min_freq: float, max_freq: float, n_bins: int) -> tuple[n
         error_message = f"log_frequency_bins needs 0 < min_freq < max_freq and n_bins >= 1, got {min_freq}, {max_freq}, {n_bins}."
         raise ValueError(error_message)
     edges = np.geomspace(float(min_freq), float(max_freq), int(n_bins) + 1)
-    centres = np.sqrt(edges[:-1] * edges[1:])
-    return edges, centres
+    centers = np.sqrt(edges[:-1] * edges[1:])
+    return edges, centers
 
 
 def log_frequency_weights(linear_freqs: np.ndarray, edges: np.ndarray) -> np.ndarray:
@@ -233,10 +233,10 @@ def log_frequency_weights(linear_freqs: np.ndarray, edges: np.ndarray) -> np.nda
         if inside.size:
             weights[bin_index, inside] = 1.0 / inside.size
             continue
-        centre = np.sqrt(lower * upper)
-        right = int(np.searchsorted(linear_freqs, centre, side="right"))
+        center = np.sqrt(lower * upper)
+        right = int(np.searchsorted(linear_freqs, center, side="right"))
         left = right - 1
-        fraction = (centre - linear_freqs[left]) / (linear_freqs[right] - linear_freqs[left])
+        fraction = (center - linear_freqs[left]) / (linear_freqs[right] - linear_freqs[left])
         weights[bin_index, left] = 1.0 - fraction
         weights[bin_index, right] = fraction
     return weights
@@ -348,8 +348,8 @@ def display_window_first(
 
     if n_frames <= window_frames or crop_first is None or crop_last is None:
         return 0
-    centre = 0.5 * (crop_first + crop_last)
-    return int(np.clip(round(centre - 0.5 * window_frames), 0, n_frames - window_frames))
+    center = 0.5 * (crop_first + crop_last)
+    return int(np.clip(round(center - 0.5 * window_frames), 0, n_frames - window_frames))
 
 
 def quantize_db(spectrogram_db: np.ndarray, db_floor: float, db_ceil: float) -> np.ndarray:
@@ -710,7 +710,7 @@ class SqueakSpectrogramStoreBuilder:
             error_message = "No session root directories were given to build the squeak spectrogram store from."
             raise ValueError(error_message)
         spectrograms_root = pathlib.Path(configure_path(self.input_parameter_dict['spectrograms_root']))
-        edges, centres = log_frequency_bins(cfg['min_freq'], cfg['max_freq'], cfg['n_frequency_bins'])
+        edges, centers = log_frequency_bins(cfg['min_freq'], cfg['max_freq'], cfg['n_frequency_bins'])
 
         entries: list[dict] = []
         failures: list[dict] = []
@@ -808,7 +808,7 @@ class SqueakSpectrogramStoreBuilder:
             store_h5.attrs["db_ceil"] = float(cfg['db_ceil'])
             store_h5.attrs["quantization"] = f"uint8 code = round((clip(dB, db_floor, db_ceil) - db_floor) / (db_ceil - db_floor) * {QUANTIZATION_MAX})"
             store_h5.attrs["failed_sessions"] = json.dumps({entry['root_directory']: entry['error'] for entry in failures})
-            store_h5.create_dataset("frequency_bins", data=centres)
+            store_h5.create_dataset("frequency_bins", data=centers)
             store_h5.create_dataset("frequency_bin_edges", data=edges)
             for entry in entries:
                 if entry['row_index'].size == 0:

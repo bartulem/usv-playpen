@@ -81,7 +81,7 @@ def _close_figures():
     plt.close("all")
 
 
-def _mouse_pose(centre_xy: np.ndarray, heading: float, scale: float = 1.0) -> np.ndarray:
+def _mouse_pose(center_xy: np.ndarray, heading: float, scale: float = 1.0) -> np.ndarray:
     """
     Description
     -----------
@@ -89,7 +89,7 @@ def _mouse_pose(centre_xy: np.ndarray, heading: float, scale: float = 1.0) -> np
 
     Parameters
     ----------
-    centre_xy (np.ndarray)
+    center_xy (np.ndarray)
         Body center on the floor (m).
     heading (float)
         Direction the nose points (radians).
@@ -114,7 +114,7 @@ def _mouse_pose(centre_xy: np.ndarray, heading: float, scale: float = 1.0) -> np
     pose = np.zeros((len(_NODES), 3))
     for index, name in enumerate(_NODES):
         along, across, height = layout[name]
-        pose[index, :2] = centre_xy + scale * (along * forward + across * left)
+        pose[index, :2] = center_xy + scale * (along * forward + across * left)
         pose[index, 2] = scale * height
     return pose
 
@@ -149,9 +149,9 @@ def _write_session(root: pathlib.Path) -> pathlib.Path:
     times = np.arange(n_frames) / _FPS
     tracks = np.zeros((n_frames, 2, len(_NODES), 3))
     for frame, t in enumerate(times):
-        female_centre = np.array([0.02 * t, 0.0])
-        tracks[frame, 1] = _mouse_pose(female_centre, 0.0)
-        tracks[frame, 0] = _mouse_pose(female_centre + np.array([-0.02, -0.03]), 0.0)
+        female_center = np.array([0.02 * t, 0.0])
+        tracks[frame, 1] = _mouse_pose(female_center, 0.0)
+        tracks[frame, 0] = _mouse_pose(female_center + np.array([-0.02, -0.03]), 0.0)
     with h5py.File(session / "video" / "20240101120000" / "20240101120000_points3d_translated_rotated_metric.h5", "w") as h5_file:
         h5_file.create_dataset("tracks", data=tracks)
         h5_file.create_dataset("track_names", data=np.array([b"100_1", b"200_2"]))

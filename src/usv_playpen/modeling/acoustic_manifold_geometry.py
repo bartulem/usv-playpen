@@ -217,15 +217,15 @@ def derive_cluster_centers_empirically(Y: np.ndarray,
         else:
             zz = kde(grid).reshape(xx.shape)
         idx = np.unravel_index(int(np.argmax(zz)), zz.shape)
-        centre = np.array([float(xx[idx]), float(yy[idx])])
+        center = np.array([float(xx[idx]), float(yy[idx])])
         if metric == 'torus':
-            centre = np.mod(centre - rotation, period)
-        out[lbl] = centre
+            center = np.mod(center - rotation, period)
+        out[lbl] = center
 
     return out
 
 
-def derive_cluster_geometry(centres: dict,
+def derive_cluster_geometry(centers: dict,
                             *,
                             alpha: float = 0.5,
                             mode: str = 'adaptive',
@@ -238,10 +238,10 @@ def derive_cluster_geometry(centres: dict,
     Compute per-cluster circle geometry (`centroid`, `radius`) from a set
     of cluster centers. The radius rule is the same family in both modes:
 
-        adaptive : r_i = alpha * d_nearest_neighbour(i) / 2
-        uniform  : r   = alpha * min_i d_nearest_neighbour(i) / 2  (all clusters)
+        adaptive : r_i = alpha * d_nearest_neighbor(i) / 2
+        uniform  : r   = alpha * min_i d_nearest_neighbor(i) / 2  (all clusters)
 
-    where ``d_nearest_neighbour(i)`` is the distance from center `i` to
+    where ``d_nearest_neighbor(i)`` is the distance from center `i` to
     its single closest other center under the supplied metric. With
     ``alpha <= 1.0`` no two circles overlap each other, because for any
     pair `(i, j)` each radius is at most ``alpha * d_ij / 2`` and the sum
@@ -287,8 +287,8 @@ def derive_cluster_geometry(centres: dict,
     -------
     dict
         ``{label: {'centroid': numpy.ndarray of shape (2,), 'radius': float,
-        'nearest_neighbour_distance': float}}``. The
-        ``'nearest_neighbour_distance'`` is preserved verbatim for
+        'nearest_neighbor_distance': float}}``. The
+        ``'nearest_neighbor_distance'`` is preserved verbatim for
         diagnostics even when the radius has been clamped by
         ``max_radius`` or made uniform.
     """
@@ -300,15 +300,15 @@ def derive_cluster_geometry(centres: dict,
     if mode not in ('adaptive', 'uniform'):
         msg = f"mode must be 'adaptive' or 'uniform'; got {mode!r}"
         raise ValueError(msg)
-    if len(centres) < 2:
+    if len(centers) < 2:
         msg = (
             f"derive_cluster_geometry needs at least 2 centers to define a nearest-neighbor distance; "
-            f"got {len(centres)}."
+            f"got {len(centers)}."
         )
         raise ValueError(msg)
 
-    labels = list(centres.keys())
-    C = np.asarray([np.asarray(centres[k], dtype=np.float64) for k in labels])
+    labels = list(centers.keys())
+    C = np.asarray([np.asarray(centers[k], dtype=np.float64) for k in labels])
 
     # Per-center nearest-neighbor distance under the chosen metric.
     n = len(C)
@@ -334,7 +334,7 @@ def derive_cluster_geometry(centres: dict,
         labels[i]: {
             'centroid': C[i],
             'radius': float(radii[i]),
-            'nearest_neighbour_distance': float(d_nn[i]),
+            'nearest_neighbor_distance': float(d_nn[i]),
         }
         for i in range(n)
     }

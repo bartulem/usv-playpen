@@ -190,10 +190,10 @@ is currently off, but **treat build warnings as bugs** — a clean build has non
 `labeled`, `normalize`, `analyze`, `gray`, `artifact`. This holds for every kind
 of text in the repo: code identifiers, settings keys, file names, comments,
 docstrings, user-facing messages, test names, notebooks and the docs. Never
-introduce a British spelling (`behaviour`, `colour`, `centre`, `modelling`,
-`labelled`, `normalise`, `analyse`, `grey`, `artefact`), and convert one when
-you find it. The exceptions are names this repo does not own and must spell as
-their owner does: third-party API names (the matplotlib `Greys` colormap), cited
+introduce a British spelling (`behavior`, `color`, `center`, `modeling`,
+`labeled`, `normalize`, `analyze`, `gray`, `artifact`), and convert one when you
+find it. The exceptions are names this repo does not own and must spell as their
+owner does: third-party API names (the matplotlib `Greys` colormap), cited
 titles, and paths that already exist on disk.
 
 ## Python code
@@ -273,7 +273,7 @@ def pool_group_count_matrices(
     Description
     -----------
     One or more full-prose sentences describing what the function does and any
-    non-obvious behaviour. Cross-reference other callables with
+    non-obvious behavior. Cross-reference other callables with
     :func:`extract_snippet_matrix` and name settings keys / dataframe columns /
     flags in ``double backticks``.
 
@@ -287,7 +287,7 @@ def pool_group_count_matrices(
     Returns
     -------
     pooled_a, pooled_b (tuple[np.ndarray, np.ndarray])
-        What is returned, and any edge-case behaviour (e.g. empty input).
+        What is returned, and any edge-case behavior (e.g. empty input).
     """
 ```
 
@@ -424,7 +424,7 @@ src/usv_playpen/
   `*_colors` blocks). These belong in a settings block (add a CLI flag if the
   command exposes one), **not** as a magic literal in the code. Genuine
   constants stay in code and should be _derived, not literal_ where possible —
-  dtype ranges as `np.iinfo`/`np.finfo`, maths/physical constants,
+  dtype ranges as `np.iinfo`/`np.finfo`, math/physical constants,
   format/protocol invariants, array-axis indices, and definitional unit
   conversions.
 - **Avoid hard-coding by default; when a literal seems unavoidable, ask first.**

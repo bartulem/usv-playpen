@@ -170,8 +170,8 @@ def lag_basis(n_lags: int, temporal_basis: dict) -> np.ndarray | None:
     alpha = float(temporal_basis["l2_lag_alpha"])
     if alpha > 0.0:
         frames = np.arange(n_lags, dtype=np.float64)
-        centres = (basis * frames[:, None]).sum(axis=0) / basis.sum(axis=0)
-        lag_fraction = np.clip((n_lags - 1.0 - centres) / max(n_lags - 1.0, 1.0), 0.0, 1.0)
+        centers = (basis * frames[:, None]).sum(axis=0) / basis.sum(axis=0)
+        lag_fraction = np.clip((n_lags - 1.0 - centers) / max(n_lags - 1.0, 1.0), 0.0, 1.0)
         basis = basis / np.sqrt(1.0 + alpha * lag_fraction ** 2)[None, :]
     return basis / float(basis.sum(axis=0).mean())
 
@@ -1219,7 +1219,7 @@ def filter_descriptors(coefficients: np.ndarray, feature_names: list, n_lags: in
 
     Filters are compared by shape, not magnitude: ``norm`` is stored but is blind to shape and unreliable
     under collinearity, so ``roughness`` is the one to judge a filter by. ``peak_lag_seconds`` and
-    ``centre_of_mass_seconds`` give where the filter is largest and how far back its weight sits on average.
+    ``center_of_mass_seconds`` give where the filter is largest and how far back its weight sits on average.
 
     Parameters
     ----------
@@ -1236,7 +1236,7 @@ def filter_descriptors(coefficients: np.ndarray, feature_names: list, n_lags: in
     -------
     descriptors (list)
         One dict per feature: ``feature``, ``norm``, ``roughness``, ``peak_lag_seconds``,
-        ``peak_weight``, ``centre_of_mass_seconds``.
+        ``peak_weight``, ``center_of_mass_seconds``.
     """
 
     weights = np.asarray(coefficients, dtype=np.float64).reshape(len(feature_names), n_lags)
@@ -1254,7 +1254,7 @@ def filter_descriptors(coefficients: np.ndarray, feature_names: list, n_lags: in
             "roughness": float(np.linalg.norm(np.diff(row))),
             "peak_lag_seconds": float(age_seconds[peak]),
             "peak_weight": float(row[peak]),
-            "centre_of_mass_seconds": float(np.sum(magnitude * age_seconds) / total)
+            "center_of_mass_seconds": float(np.sum(magnitude * age_seconds) / total)
             if total > 0 else np.nan,
         })
     return descriptors

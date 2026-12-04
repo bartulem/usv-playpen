@@ -564,7 +564,7 @@ def precompute_reveals(phases, nn_query, samples_per_trace,
 
     Each phase gains ``'reveal_frames'`` (int frame indices, evenly spaced over
     the walk), ``'reveal_xy'`` (the trajectory points at those frames) and either
-    ``'reveal_nn'`` (boundary: ``(positions, neighbours)`` pooled-row indices) or
+    ``'reveal_nn'`` (boundary: ``(positions, neighbors)`` pooled-row indices) or
     ``'reveal_idx'`` (peak: one pooled-row index per position). Trajectory points
     are wrapped with ``% 1.0`` before querying. Non-traversal phases are skipped.
 
@@ -706,7 +706,7 @@ class QLVMTorusTraversalVideo:
         spec_cache_size = cfg['spec_cache_size']
         apply_mask = cfg['apply_mask']
         # User-tunable accent (highlight) color for the head marker, cluster
-        # outline/centre dot, current-tile borders, and the trail colormap.
+        # outline/center dot, current-tile borders, and the trail colormap.
         accent_color = cfg['accent_color']
         accent_rgb255 = tuple(round(channel * 255) for channel in to_rgb(accent_color))
         # The neutral hex palette of the video (title card, contours, marker edges,
@@ -1155,7 +1155,7 @@ class QLVMTorusTraversalVideo:
                 Parameters
                 ----------
                 slot (int)
-                    Ring tile index (0 = the centre/peak tile, then inner to outer ring).
+                    Ring tile index (0 = the center/peak tile, then inner to outer ring).
                 data_idx (int or None)
                     Pooled-row index to show, or None for a blank tile.
                 title_str (str)

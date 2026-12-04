@@ -178,9 +178,9 @@ class PropertySweepPanel:
         self.axis = subfigure.add_subplot(grid[0, 0])
         self.image = self.axis.imshow(np.zeros((self.resolution, self.resolution, 3)), origin="lower",
                                       extent=(0, 1, 0, 1), interpolation="nearest")
-        centres = (np.arange(self.resolution) + 0.5) / self.resolution
+        centers = (np.arange(self.resolution) + 0.5) / self.resolution
         for category in np.unique(label_grid):
-            self.axis.contour(centres, centres, (label_grid == category).astype(float), levels=[0.5], zorder=3,
+            self.axis.contour(centers, centers, (label_grid == category).astype(float), levels=[0.5], zorder=3,
                               colors=cfg["boundary_color"], linewidths=1.6, linestyles="dotted", alpha=0.95)
         self.axis.set_xlim(0, 1)
         self.axis.set_ylim(0, 1)
@@ -216,10 +216,10 @@ class PropertySweepPanel:
         start = int(np.clip(round(position * n - width / 2), 0, n - width))
         chosen = self.order[start:start + width]
         low, high, median = (float(np.percentile(self.values[chosen], q)) * self.scale for q in (0, 100, 50))
-        colour = np.array(self.colormap(self.norm(median))[:3])
+        color = np.array(self.colormap(self.norm(median))[:3])
         density = periodic_density(self.rows[chosen], self.cols[chosen], self.resolution, self.density_bandwidth)
         brightness = np.clip(density / np.percentile(density, self.cfg["brightness_percentile"]), 0, 1)
-        self.image.set_data(brightness[..., None] * colour[None, None, :])
+        self.image.set_data(brightness[..., None] * color[None, None, :])
         self.axis.set_title(f"{self.label}: {low:.3g} to {high:.3g} {self.unit}".strip(), fontsize=15)
         for mark in self.marks:
             mark.remove()

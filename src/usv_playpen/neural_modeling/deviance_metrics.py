@@ -572,14 +572,14 @@ def binned_calibrated_explained_deviance(eta: np.ndarray, labels: np.ndarray, n_
     second = np.bincount(assignment, weights=standardized * standardized, minlength=n_bins)
     occupied = count > 0
     count, first, second = count[occupied], first[occupied], second[occupied]
-    centre = first / count
+    center = first / count
 
     slope = np.zeros(n_draws, dtype=np.float64)
     intercept = np.zeros(n_draws, dtype=np.float64)
     active = usable.copy()
 
     for _ in range(n_steps):
-        linear = np.clip(centre[:, None] * slope[None, :] + intercept[None, :], -30.0, 30.0)
+        linear = np.clip(center[:, None] * slope[None, :] + intercept[None, :], -30.0, 30.0)
         mean = 1.0 / (1.0 + np.exp(-linear))
         weights = np.clip(mean * (1.0 - mean), 1e-8, None)
 
@@ -604,7 +604,7 @@ def binned_calibrated_explained_deviance(eta: np.ndarray, labels: np.ndarray, n_
         if not np.any(active):
             break
 
-    linear = np.clip(centre[:, None] * slope[None, :] + intercept[None, :], -30.0, 30.0)
+    linear = np.clip(center[:, None] * slope[None, :] + intercept[None, :], -30.0, 30.0)
     model_deviance = 2.0 * (count @ np.logaddexp(0.0, linear) - slope * cross - intercept * total)
 
     safe_rate = np.clip(rate, 1e-12, 1.0 - 1e-12)
@@ -1033,14 +1033,14 @@ def batched_crossfitted_explained_deviance(eta: np.ndarray, labels: np.ndarray, 
         n_train, n_test = float(train.sum()), float(test.sum())
         usable &= (total_train > 0.0) & (total_train < n_train)
         count, first, second = cell_sums(train)
-        centre = first / count
+        center = first / count
         count_test, first_test, _ = cell_sums(test)
-        centre_test = first_test / count_test
+        center_test = first_test / count_test
         slope = np.zeros(n_draws, dtype=np.float64)
         intercept = np.zeros(n_draws, dtype=np.float64)
         active = usable.copy()
         for _ in range(n_steps):
-            linear = np.clip(centre[:, None] * slope[None, :] + intercept[None, :], -30.0, 30.0)
+            linear = np.clip(center[:, None] * slope[None, :] + intercept[None, :], -30.0, 30.0)
             mean = 1.0 / (1.0 + np.exp(-linear))
             weights = np.clip(mean * (1.0 - mean), 1e-8, None)
             gradient_slope = cross_train - (first @ mean)
@@ -1062,7 +1062,7 @@ def batched_crossfitted_explained_deviance(eta: np.ndarray, labels: np.ndarray, 
             active = solvable & (np.maximum(np.abs(step_slope), np.abs(step_intercept)) >= 1e-9)
             if not np.any(active):
                 break
-        linear_test = np.clip(centre_test[:, None] * slope[None, :] + intercept[None, :], -30.0, 30.0)
+        linear_test = np.clip(center_test[:, None] * slope[None, :] + intercept[None, :], -30.0, 30.0)
         ll_model += slope * cross_test + intercept * total_test - count_test @ np.logaddexp(0.0, linear_test)
         rate = np.clip(total_train / n_train, 1e-12, 1.0 - 1e-12)
         reference_intercept = np.log(rate / (1.0 - rate))
@@ -1167,9 +1167,9 @@ def batched_transferred_calibration_scores(eta: np.ndarray, labels: np.ndarray, 
     spread = float(np.std(reference_eta)) if np.size(reference_eta) else 0.0
     if spread < 1e-12 or eta.size == 0 or n_draws == 0:
         return np.full(n_draws, np.nan, dtype=np.float64), np.full(n_draws, np.nan, dtype=np.float64)
-    centre_value = float(np.mean(reference_eta))
-    standardized_reference = (reference_eta - centre_value) / spread
-    standardized = (eta - centre_value) / spread
+    center_value = float(np.mean(reference_eta))
+    standardized_reference = (reference_eta - center_value) / spread
+    standardized = (eta - center_value) / spread
     reference_response = reference_labels.astype(np.float64, copy=False)
     response = labels.astype(np.float64, copy=False)
 
@@ -1182,12 +1182,12 @@ def batched_transferred_calibration_scores(eta: np.ndarray, labels: np.ndarray, 
     usable = ((total_reference > 0.0) & (total_reference < n_reference)
               & (total_scored > 0.0) & (total_scored < n_scored))
 
-    count, first, second, centre = reference_cells(standardized_reference, n_bins)
+    count, first, second, center = reference_cells(standardized_reference, n_bins)
     slope = np.zeros(n_draws, dtype=np.float64)
     intercept = np.zeros(n_draws, dtype=np.float64)
     active = usable.copy()
     for _ in range(n_steps):
-        linear = np.clip(centre[:, None] * slope[None, :] + intercept[None, :], -30.0, 30.0)
+        linear = np.clip(center[:, None] * slope[None, :] + intercept[None, :], -30.0, 30.0)
         mean = 1.0 / (1.0 + np.exp(-linear))
         weights = np.clip(mean * (1.0 - mean), 1e-8, None)
         gradient_slope = cross_reference - (first @ mean)
@@ -1209,8 +1209,8 @@ def batched_transferred_calibration_scores(eta: np.ndarray, labels: np.ndarray, 
         if not np.any(active):
             break
 
-    count_scored, _first_scored, _second_scored, centre_scored = reference_cells(standardized, n_bins)
-    linear_scored = np.clip(centre_scored[:, None] * slope[None, :] + intercept[None, :], -30.0, 30.0)
+    count_scored, _first_scored, _second_scored, center_scored = reference_cells(standardized, n_bins)
+    linear_scored = np.clip(center_scored[:, None] * slope[None, :] + intercept[None, :], -30.0, 30.0)
     ll_model = slope * cross_scored + intercept * total_scored - count_scored @ np.logaddexp(0.0, linear_scored)
     rate = np.clip(total_reference / n_reference, 1e-12, 1.0 - 1e-12)
     reference_intercept = np.log(rate / (1.0 - rate))

@@ -184,7 +184,7 @@ def test_plot_amplitude_stratified_figure_and_all_nan():
     plt.close(fig2)
 
 
-def test_summaries_contain_labelled_sections():
+def test_summaries_contain_labeled_sections():
     """The three summary builders emit their key labeled rows / headers."""
     group = mcf.summarize_group_comparison(_results(), label_a="complex", label_b="simple")
     assert "DIRECT PERMUTATION" in group

@@ -645,7 +645,7 @@ class TestGroupSparsity:
         assert abs(np.mean(expit(eta) - y)) < 1e-6
 
     @pytest.mark.parametrize("family", ["bernoulli", "poisson"])
-    def test_the_refit_equals_an_unpenalised_fit_of_the_selected_columns(self, family):
+    def test_the_refit_equals_an_unpenalized_fit_of_the_selected_columns(self, family):
         """
         Description
         -----------
@@ -923,7 +923,7 @@ def _poisson_objective(
     return float(data + 0.5 * lambda_smooth * smooth + 0.5 * lambda_ridge * np.sum(w**2))
 
 
-def _poisson_unpenalised_optimum(x_design: np.ndarray, y: np.ndarray) -> np.ndarray:
+def _poisson_unpenalized_optimum(x_design: np.ndarray, y: np.ndarray) -> np.ndarray:
     """
     Description
     -----------
@@ -1071,14 +1071,14 @@ class TestBernoulliFixedStep:
         )
         model.fit(x_design, y, sample_weight=weights, offset=offset)
 
-        normalised = weights / np.mean(weights)
+        normalized = weights / np.mean(weights)
         augmented = np.column_stack([x_design, np.ones(1000)])
-        gram = augmented.T @ (normalised[:, None] * augmented) / np.sum(normalised)
+        gram = augmented.T @ (normalized[:, None] * augmented) / np.sum(normalized)
         lipschitz = 0.25 * np.linalg.eigvalsh(gram).max() + lambda_ridge + 16.0 * lambda_smooth
         assert lipschitz < 1.0
-        rate = np.sum(normalised * y) / np.sum(normalised)
-        intercept0 = np.log(rate / (1.0 - rate)) - np.sum(normalised * offset) / np.sum(normalised)
-        residual = normalised * (expit(intercept0 + offset) - y) / np.sum(normalised)
+        rate = np.sum(normalized * y) / np.sum(normalized)
+        intercept0 = np.log(rate / (1.0 - rate)) - np.sum(normalized * offset) / np.sum(normalized)
+        residual = normalized * (expit(intercept0 + offset) - y) / np.sum(normalized)
         np.testing.assert_allclose(model.coef_, -(x_design.T @ residual) / lipschitz, rtol=1e-8, atol=1e-14)
         assert model.intercept_ == pytest.approx(intercept0 - np.sum(residual) / lipschitz, rel=1e-10)
         assert model.n_iter_ == 1
@@ -1249,7 +1249,7 @@ class TestPoissonConvergenceCheck:
         y = rng.poisson(np.exp(x_design @ np.full(6, -0.5))).astype(float)
         model = _poisson_model()
         model.fit(x_design, y)
-        reference = _poisson_unpenalised_optimum(x_design, y)
+        reference = _poisson_unpenalized_optimum(x_design, y)
         assert model.converged_
         np.testing.assert_allclose(np.r_[model.coef_, model.intercept_], reference, atol=1e-6)
 
@@ -1280,7 +1280,7 @@ class TestPoissonConvergenceCheck:
         rng.shuffle(y)
         model = _poisson_model(tol=1e-6)
         model.fit(x_design, y)
-        reference = _poisson_unpenalised_optimum(x_design, y)
+        reference = _poisson_unpenalized_optimum(x_design, y)
         assert model.converged_
         assert model.n_iter_ > 1
         np.testing.assert_allclose(np.r_[model.coef_, model.intercept_], reference, atol=5e-7)
@@ -1333,13 +1333,13 @@ class TestPoissonBacktrackingStep:
                                lambda_ridge=lambda_ridge, max_iter=1, tol=1e-12)
         model.fit(x_design, y, sample_weight=weights, offset=offset)
 
-        normalised = weights / np.mean(weights)
-        rate = np.sum(normalised * y) / np.sum(normalised)
-        start = np.r_[np.zeros(6), np.log(rate) - np.sum(normalised * offset) / np.sum(normalised)]
+        normalized = weights / np.mean(weights)
+        rate = np.sum(normalized * y) / np.sum(normalized)
+        start = np.r_[np.zeros(6), np.log(rate) - np.sum(normalized * offset) / np.sum(normalized)]
         eta = x_design @ start[:-1] + start[-1] + offset
-        residual = normalised * (np.exp(eta) - y) / np.sum(normalised)
+        residual = normalized * (np.exp(eta) - y) / np.sum(normalized)
         gradient = np.r_[x_design.T @ residual, np.sum(residual)]
-        value = _poisson_objective(start, x_design, y, normalised, offset, lambda_smooth, lambda_ridge, 2, 3)
+        value = _poisson_objective(start, x_design, y, normalized, offset, lambda_smooth, lambda_ridge, 2, 3)
         lipschitz = 1.0
         n_doublings = 0
         while True:
@@ -1349,7 +1349,7 @@ class TestPoissonBacktrackingStep:
             candidate[:-1] = (filters * np.maximum(0.0, 1.0 - (lambda_group / lipschitz) / norms)[:, None]).ravel()
             step = candidate - start
             bound = value + gradient @ step + 0.5 * lipschitz * np.sum(step**2)
-            cand_value = _poisson_objective(candidate, x_design, y, normalised, offset, lambda_smooth, lambda_ridge, 2, 3)
+            cand_value = _poisson_objective(candidate, x_design, y, normalized, offset, lambda_smooth, lambda_ridge, 2, 3)
             if cand_value <= bound + 1e-12:
                 break
             lipschitz *= 2.0

@@ -1233,10 +1233,10 @@ def usv_squeak_frame_targets(windows: list[dict], squeak_extents: list[str]) -> 
     hop_s = HOP_SAMPLES / NOISE_SAMPLING_RATE
     targets = []
     for window, extents in zip(windows, squeak_extents, strict=True):
-        centres = window["read_start_s"] + np.arange(window["x"].shape[2]) * hop_s
+        centers = window["read_start_s"] + np.arange(window["x"].shape[2]) * hop_s
         target = np.zeros(window["x"].shape[2], dtype=np.float32)
         for span_start, span_end in json.loads(extents):
-            target[(centres >= span_start) & (centres <= span_end)] = 1.0
+            target[(centers >= span_start) & (centers <= span_end)] = 1.0
         targets.append(target)
     return targets
 

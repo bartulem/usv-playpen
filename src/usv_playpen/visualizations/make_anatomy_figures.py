@@ -932,16 +932,16 @@ class AnatomyFigureMaker:
                 sub = sub[inside]
             if len(sub) == 0:
                 continue
-            colour = self.brain_area_colors[bucket]
+            color = self.brain_area_colors[bucket]
             all_ap.append(sub["loc_ap"].to_numpy())
             all_ml.append(sub["loc_ml"].to_numpy())
             all_dv.append(sub["loc_dv"].to_numpy())
-            all_colors.extend([colour] * len(sub))
+            all_colors.extend([color] * len(sub))
             legend_handles.append(
                 Line2D(
                     [0], [0],
                     marker="o", linestyle="",
-                    markerfacecolor=colour,
+                    markerfacecolor=color,
                     markeredgecolor="none",
                     markersize=float(np.sqrt(dot_size) * legend_marker_scale),
                     label=f"{bucket} (n={len(sub)})",
@@ -1492,17 +1492,17 @@ class AnatomyFigureMaker:
         # is the center-to-center spacing used in the schematic
         # (physical is ~250 µm).
         schematic_shank_step = 90.0
-        true_centres = {
+        true_centers = {
             int(s): float(positions_full[channel_shanks_full == s, 0].mean())
             for s in all_shanks
         }
-        base_centre = true_centres[all_shanks[0]]
-        new_centres = {
-            int(s): base_centre + i * schematic_shank_step
+        base_center = true_centers[all_shanks[0]]
+        new_centers = {
+            int(s): base_center + i * schematic_shank_step
             for i, s in enumerate(all_shanks)
         }
         shifts = {
-            s: new_centres[s] - true_centres[s] for s in all_shanks
+            s: new_centers[s] - true_centers[s] for s in all_shanks
         }
         compressed_lat = np.array([
             positions_full[ch, 0]
@@ -1549,7 +1549,7 @@ class AnatomyFigureMaker:
             pos_to_region[(int(round(entry["lateral"])), int(round(entry["axial"])))] = (  # noqa: RUF046  int() kept: round() of a numpy float returns a float under numpy<2
                 entry["brain_region"]
             )
-        contact_colours = [
+        contact_colors = [
             self.brain_area_colors[pool_brain_area(
                 pos_to_region[
                     (int(round(positions_full[ch, 0])), int(round(positions_full[ch, 1])))  # noqa: RUF046  int() kept: round() of a numpy float returns a float under numpy<2
@@ -1563,7 +1563,7 @@ class AnatomyFigureMaker:
         schematic_ax.scatter(
             compressed_lat, positions_full[:, 1],
             s=14, marker="s",
-            facecolor=contact_colours,
+            facecolor=contact_colors,
             edgecolor="none",
         )
         # Fade rows above the recorded range — alpha decays linearly.
@@ -1611,16 +1611,16 @@ class AnatomyFigureMaker:
         for shank_id in all_shanks:
             mask = channel_shanks_full == shank_id
             lats = compressed_lat[mask]
-            x_centre = float(lats.mean())
+            x_center = float(lats.mean())
             # Match the triangle's top edge to the shank's flanking
             # guide lines so the tip reads as a continuation of the
             # shank body.
             tri_half = (float(lats.max()) - float(lats.min())) / 2 + shank_half_width_um
             schematic_ax.add_patch(plt.Polygon(
                 [
-                    (x_centre - tri_half, triangle_y_top),
-                    (x_centre + tri_half, triangle_y_top),
-                    (x_centre,            triangle_y_tip),
+                    (x_center - tri_half, triangle_y_top),
+                    (x_center + tri_half, triangle_y_top),
+                    (x_center,            triangle_y_tip),
                 ],
                 facecolor="#9E9E9E", edgecolor="none",
             ))
@@ -2014,7 +2014,7 @@ class AnatomyFigureMaker:
         axial = positions[:, 1]
         channel_shanks = ctx["channel_shanks"].astype(int)
         bucket = ctx["cluster_to_bucket"][cluster_num]
-        colour = self.brain_area_colors[bucket]
+        color = self.brain_area_colors[bucket]
 
         peak_shank = channel_shanks[peakch]
         same_shank_mask = channel_shanks == peak_shank
@@ -2086,7 +2086,7 @@ class AnatomyFigureMaker:
         for op_bin, segs in segs_by_op.items():
             lw = 0.25 + 0.45 * op_bin
             ax.add_collection(LineCollection(
-                segs, colors=colour, linewidths=lw,
+                segs, colors=color, linewidths=lw,
                 alpha=op_bin,
                 zorder=5,
             ))
@@ -2159,7 +2159,7 @@ class AnatomyFigureMaker:
         axial = positions[:, 1]
         channel_shanks = ctx["channel_shanks"].astype(int)
         bucket = ctx["cluster_to_bucket"][cluster_num]
-        colour = self.brain_area_colors[bucket]
+        color = self.brain_area_colors[bucket]
 
         peak_lat = lateral[peakch]
         peak_axi = axial[peakch]
@@ -2230,7 +2230,7 @@ class AnatomyFigureMaker:
         for op_bin, segs in segs_by_op.items():
             lw = 0.25 + 0.45 * op_bin
             ax.add_collection(LineCollection(
-                segs, colors=colour, linewidths=lw,
+                segs, colors=color, linewidths=lw,
                 alpha=op_bin,
                 zorder=5,
             ))

@@ -53,7 +53,7 @@ from matplotlib.patches import Polygon, Rectangle
 
 from usv_playpen.analyses import mixture_model_utils
 from usv_playpen.analyses.mixture_model_utils import (
-    EMInitialisation,
+    EMInitialization,
     IGMixture,
     TMixture,
     _alpha,
@@ -1748,7 +1748,7 @@ def test_fit_log_t_mixture_explicit_start_runs_once_and_only_as_an_extra_restart
         fit_log_t_mixture(log_x, 2, n_init=0, x_is_log=True)
 
 
-def test_fit_tied_scale_explicit_start_is_tied_and_normalised():
+def test_fit_tied_scale_explicit_start_is_tied_and_normalized():
     """
     With ``n_init=0`` the explicit start is the only restart. Its variances are floored at
     ``reg_covar`` and the peak variances replaced by their mean before the first E-step, and its
@@ -1968,7 +1968,7 @@ def test_tied_peak_lrt_replicate_draws_warm_starts_and_returns_twice_the_gain(mo
 
     monkeypatch.setattr(mixture_model_utils, "fit_tied_scale_t_mixture", fake_tied)
     monkeypatch.setattr(mixture_model_utils, "fit_tied_nested_by_splitting", fake_nested)
-    em_init = EMInitialisation()
+    em_init = EMInitialization()
     lr = _tied_peak_lrt_replicate(model, 50, 1, 1, 3, 2e-3, 17, 500, 1e-6, 0.5, em_init)
 
     assert lr == pytest.approx(19.0, abs=1e-12)
@@ -3631,7 +3631,7 @@ def test_report_and_summarize_ig_mixture_by_hand():
 
 
 @pytest.mark.filterwarnings("ignore::sklearn.exceptions.ConvergenceWarning")
-def test_fit_log_ig_mixture_constant_data_initialisation_and_one_em_step():
+def test_fit_log_ig_mixture_constant_data_initialization_and_one_em_step():
     """
     On constant data the IG initialization is fully determined: KMeans finds
     one cluster, the empty second cluster falls back to all data, both
@@ -3653,7 +3653,7 @@ def test_fit_log_ig_mixture_constant_data_initialisation_and_one_em_step():
         np.testing.assert_allclose(model.lambdas_, [1e4, 1e4], rtol=1e-12)
 
 
-def test_fit_log_ig_mixture_kmeans_initialisation_is_moment_matched(monkeypatch):
+def test_fit_log_ig_mixture_kmeans_initialization_is_moment_matched(monkeypatch):
     """
     With one restart and no EM iterations the fitted model must be exactly
     the documented KMeans initialization: KMeans (``n_clusters=K``,
@@ -4416,7 +4416,7 @@ def test_alpha_is_weighted_density_scaled_by_the_per_point_maximum():
     np.testing.assert_allclose(a_b.max(axis=0), 1.0)
 
 
-def test_select_best_n_components_takes_the_row_minimising_the_ic():
+def test_select_best_n_components_takes_the_row_minimizing_the_ic():
     """
     For an information criterion other than CV, the winner per key is the
     single row with the smallest value of that column, and its rep is
@@ -4915,7 +4915,7 @@ def test_bootstrap_lrt_replicate_gauss_path_arguments_and_statistic():
     fitter = _CFakeFitter(lambda n_components, _seed, _x_is_log: -1.0 if n_components == 1 else -0.5)
     model_null = _CFakeModel(1, -1.0)
     lr = _bootstrap_lrt_replicate(3, 5, model_null, fitter, 1, 2, 20, 2, 1e-3, 300, 1e-5, 0.5,
-                                  EMInitialisation())
+                                  EMInitialization())
     expected_draws = _sample_from_mixture(model_null, 20, np.random.default_rng((5, 3)))
 
     assert lr == 20.0
@@ -4948,7 +4948,7 @@ def test_bootstrap_lrt_replicate_t_path_starts_null_at_truth_and_splits(monkeypa
     monkeypatch.setattr(mixture_model_utils, "fit_nested_by_splitting", _splitter)
     model_null = TMixture(weights=[0.4, 0.6], means=[-1.0, 1.0], covariances=[0.09, 0.25], nus=[4.0, 12.0])
 
-    em_init = EMInitialisation()
+    em_init = EMInitialization()
     lr = _bootstrap_lrt_replicate(3, 5, model_null, mixture_model_utils.fit_log_t_mixture,
                                   2, 3, 20, 2, 1e-3, 300, 1e-5, 0.5, em_init)
     expected_draws = _sample_from_mixture(model_null, 20, np.random.default_rng((5, 3)))
@@ -5138,7 +5138,7 @@ def test_plot_gmm_fit_bin_mean_curve_is_the_density_averaged_over_one_bin():
     window and ``y`` must equal the mixture density averaged over a bin-wide
     interval centered on ``x`` -- ``(F(x + w/2) - F(x - w/2)) / w`` with the
     analytic mixture CDF ``F`` and the histogram's bin width ``w`` -- up to
-    the grid discretisation, including at the window edges. The curve is one
+    the grid discretization, including at the window edges. The curve is one
     solid black line with many points.
     """
     gmm, x = _c_plot_model()

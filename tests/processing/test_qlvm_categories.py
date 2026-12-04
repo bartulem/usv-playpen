@@ -84,7 +84,7 @@ def _no_wait(mocker):
     mocker.patch("usv_playpen.processing.qlvm_categories.smart_wait")
 
 
-def test_property_ranks_are_centred_average_ranks():
+def test_property_ranks_are_centered_average_ranks():
     """Ranks are (average rank - 0.5) / n per column, ties sharing their mean rank,
     and a non-finite value stops the ranking."""
     values = np.array([[3.0, 1.0], [1.0, 1.0], [2.0, 5.0], [2.0, 1.0]])

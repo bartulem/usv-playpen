@@ -279,10 +279,10 @@ def _build_cnn_input_pickle(
         labels = np.where(
             np.arange(n_per_session) % 2 == 0, CATEGORIES[0], CATEGORIES[1]
         ).astype(np.int64)
-        centre_x = np.where(labels == CATEGORIES[0], -3.0, 3.0)
-        centre_y = np.where(labels == CATEGORIES[0], 2.0, -2.0)
+        center_x = np.where(labels == CATEGORIES[0], -3.0, 3.0)
+        center_y = np.where(labels == CATEGORIES[0], 2.0, -2.0)
         Y = np.stack(
-            [centre_x + 0.3 * base, centre_y - 0.2 * base], axis=1
+            [center_x + 0.3 * base, center_y - 0.2 * base], axis=1
         ).astype(np.float32) + 0.05 * target_rng.standard_normal(
             (n_per_session, 2)
         ).astype(np.float32)
@@ -733,7 +733,7 @@ class TestSaliencyPreflightGuards:
         assert 'before Phase 1' in message
         assert not list(save_dir.glob('cnn_manifold_integrated_predictions_*.pkl'))
 
-    def test_preflight_single_cluster_centre(self, tmp_path):
+    def test_preflight_single_cluster_center(self, tmp_path):
         """When only one category center can be resolved (every
         labeled USV shares one class), the pre-flight raises ``RuntimeError``
         about the alpha-gap radius rule needing >= 2 centers."""

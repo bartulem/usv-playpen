@@ -207,7 +207,7 @@ def test_is_session_in_catalog_matches_on_rec_date_mouse_probe(tmp_path):
     assert extractor.is_session_in_catalog(catalog_path) is False
 
 
-def test_run_skips_pipeline_when_session_already_catalogued(tmp_path):
+def test_run_skips_pipeline_when_session_already_cataloged(tmp_path):
     """
     Description
     -----------
