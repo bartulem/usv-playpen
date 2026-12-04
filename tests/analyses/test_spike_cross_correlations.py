@@ -610,6 +610,7 @@ def _shipped_settings() -> dict:
     with settings_file.open() as settings_handle:
         settings = copy.deepcopy(json.load(settings_handle)["spike_cross_correlations"])
     settings["unit_selection"]["catalog_path"] = ""
+    settings["unit_selection"]["require_somatic"] = False
     settings["monosynaptic"]["jitter"]["n_draws"] = 50
     settings["monosynaptic"]["n_stored_uncoupled_pairs"] = 1
     return settings

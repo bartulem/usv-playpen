@@ -382,7 +382,7 @@
       "cluster_groups": ["good"],
       "min_spikes": 100,
       "catalog_path": "/mnt/falkner/Bartul/EPHYS/unit_catalog.csv",
-      "require_somatic": false,
+      "require_somatic": true,
       "brain_areas": [],
       "max_sync_spike_2": null
     },

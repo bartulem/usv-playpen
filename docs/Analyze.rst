@@ -2257,7 +2257,7 @@ Three files are written to the output directory, named after the recording date:
         "cluster_groups": ["good"],
         "min_spikes": 100,
         "catalog_path": "/mnt/falkner/Bartul/EPHYS/unit_catalog.csv",
-        "require_somatic": false,
+        "require_somatic": true,
         "brain_areas": [],
         "max_sync_spike_2": null
       },
@@ -2309,7 +2309,7 @@ Three files are written to the output directory, named after the recording date:
      - path
      - path to the unit catalog CSV, or ``""``
    * - :ref:`unit_selection.require_somatic <ana-spike-cross-correlations-require-somatic>`
-     - ``false``
+     - ``true``
      - ``true``, ``false``
    * - :ref:`unit_selection.brain_areas <ana-spike-cross-correlations-brain-areas>`
      - ``[]``
@@ -2410,7 +2410,7 @@ Three files are written to the output directory, named after the recording date:
    :Options:
       * ``true`` — units that are not somatic, or not in the catalog, are dropped
       * ``false`` — the somatic flag is not consulted
-   :Default: ``false``
+   :Default: ``true``
 
 .. _ana-spike-cross-correlations-brain-areas:
 
