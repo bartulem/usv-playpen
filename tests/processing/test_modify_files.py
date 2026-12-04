@@ -34,7 +34,7 @@ template .meta, and a probe absent from the last session),
 overwrite, a single video left untouched, a stale output beside a single
 chunk, calibration and unlisted folders ignored, an empty folder skipped, the
 timeout tunable), ``split_clusters_to_sessions``
-(duplicate-spike removal, failed-save atomicity), ``rectify_video_fps``
+(duplicate-spike removal, camera-artifact cluster exclusion, failed-save atomicity), ``rectify_video_fps``
 (input resolution, the two input errors, calibration handling), the broadband helpers (high-pass cutoff
 and design, unit phasors and block demodulation edge cases, line-noise
 estimation incl. silence and the separation rule, the stream's short-read
@@ -50,6 +50,7 @@ root directory.
 from __future__ import annotations
 
 import configparser
+import csv
 import json
 import pathlib
 import re
@@ -76,6 +77,8 @@ from usv_playpen.processing.modify_files import (
     broadband_filter_sessions,
     broadband_highpass_cutoff,
     broadband_output_settings,
+    camera_locked_spike_statistics,
+    decide_camera_artifacts,
     design_broadband_highpass,
     estimate_line_noise,
     estimate_low_band_variance,
@@ -106,6 +109,46 @@ def processing_settings():
     package_dir = pathlib.Path(usv_playpen.__file__).parent
     with (package_dir / '_parameter_settings' / 'processing_settings.json').open('r') as settings_file:
         return json.load(settings_file)
+
+
+def _write_camera_sync(session_root, probe_id, n_samples, period=200, width=4):
+    """
+    Description
+    -----------
+    Write the stored synchronization channel of one probe for one session: a
+    camera pulse train that is low except for ``width`` high samples starting
+    one sample after every multiple of ``period``, so the pulse sample (the
+    last low sample before each rising edge) is every multiple of ``period``.
+
+    Parameters
+    ----------
+    session_root (pathlib.Path)
+        Session root directory (the one that holds ``ephys``).
+    probe_id (str)
+        Probe folder name, e.g. ``"imec0"``.
+    n_samples (int)
+        Length of the synchronization channel in samples.
+    period (int)
+        Samples between consecutive camera pulses.
+    width (int)
+        Number of high samples per pulse.
+
+    Returns
+    -------
+    pulse_samples (np.ndarray)
+        Sample index of every camera pulse.
+    """
+
+    sync_channel = np.zeros(n_samples, dtype=np.int16)
+    for pulse_offset in range(1, width + 1):
+        sync_channel[pulse_offset::period] = 64
+    # an error flag on another bit: held high over the second half of the recording,
+    # and flickering for one sample between two camera pulses; neither is a pulse
+    sync_channel[n_samples // 2:] |= 8
+    sync_channel[100::period * 50] |= 128
+    (session_root / "ephys" / probe_id).mkdir(parents=True, exist_ok=True)
+    np.save(session_root / "ephys" / probe_id / f"{session_root.name}_{probe_id}_sync_ch_data.npy", sync_channel)
+    return np.arange(0, n_samples - width, period, dtype=np.int64)
 
 
 def _make_operator(root_directory, processing_settings, messages):
@@ -398,6 +441,7 @@ def test_split_clusters_to_sessions_removes_duplicate_spikes(tmp_path, processin
     }
     (ks_dir.parent / "changepoints_info_20250101_imec0.json").write_text(json.dumps(changepoints))
 
+    _write_camera_sync(root, "imec0", 20000)
     processing_settings['modify_files']['Operator']['get_spike_times']['min_spike_num'] = 0
     saved_npy = root / "ephys" / "imec0" / "cluster_data" / "imec0_cl0000_ch010_good.npy"
 
@@ -586,6 +630,7 @@ def test_split_clusters_to_sessions_failed_save_keeps_the_old_spike_file(tmp_pat
             "headstage_sn": headstage_sn, "imec_probe_sn": "22420014283",
         }
     }))
+    _write_camera_sync(root, "imec0", 20000)
     processing_settings['modify_files']['Operator']['get_spike_times']['min_spike_num'] = 0
     _make_operator([str(root)], processing_settings, []).split_clusters_to_sessions()
     saved_npy = root / "ephys" / "imec0" / "cluster_data" / "imec0_cl0000_ch010_good.npy"
@@ -2405,3 +2450,152 @@ def test_broadband_filter_session_worker_returns_written_and_failed_rows(tmp_pat
     log_text = log_path.read_text(encoding="utf-8")
     assert "[good] Broadband filtering of" in log_text
     assert "[bad] FAILED: FileNotFoundError" in log_text
+
+
+def test_camera_locked_spike_statistics_counts_window_spikes_against_chance():
+    """Spikes in the samples right after a camera pulse are counted, compared with
+    the chance rate set by the window and the pulse period, and the count beyond
+    chance is returned as the estimated number of artifact events."""
+    pulse_samples = np.arange(0, 100000, 200, dtype=np.int64)
+    window_spikes = np.concatenate([pulse_samples[10:40] + 3, pulse_samples[[200]] + 1, pulse_samples[[210]] + 5])
+    edge_spikes = np.concatenate([pulse_samples[[220]], pulse_samples[[230]] + 6])   # phases 0 and 6: outside the window
+    ordinary_spikes = pulse_samples[50:450:4] + 100
+    before_first_pulse = np.array([-50], dtype=np.int64)
+    spike_samples = np.sort(np.concatenate([window_spikes, edge_spikes, ordinary_spikes, before_first_pulse]))
+
+    statistics = camera_locked_spike_statistics(spike_samples=spike_samples, pulse_samples=pulse_samples,
+                                                window_first_sample=1, window_last_sample=5)
+
+    assert statistics['n_spikes'] == spike_samples.shape[0]
+    assert statistics['n_framed'] == spike_samples.shape[0] - 1     # the spike before the first pulse has no frame
+    assert statistics['n_window'] == 32
+    assert statistics['chance'] == pytest.approx(5 / 200)
+    assert statistics['binomial_p'] < 1e-20
+    assert statistics['n_artifact_estimated'] == pytest.approx(32 - 0.025 * statistics['n_framed'])
+
+    # a cluster with fewer window spikes than chance predicts has no estimated artifact events
+    unlocked = camera_locked_spike_statistics(spike_samples=ordinary_spikes, pulse_samples=pulse_samples,
+                                              window_first_sample=1, window_last_sample=5)
+    assert unlocked['n_window'] == 0
+    assert unlocked['binomial_p'] == 1.0
+    assert unlocked['n_artifact_estimated'] == 0.0
+
+
+def test_camera_locked_spike_statistics_without_pulses_or_spikes_is_neutral():
+    """Fewer than two pulses, or no spikes, give a p-value of 1 and no estimated artifact events."""
+    no_pulses = camera_locked_spike_statistics(spike_samples=np.array([5, 205, 405]), pulse_samples=np.array([0]),
+                                               window_first_sample=1, window_last_sample=5)
+    assert no_pulses['binomial_p'] == 1.0
+    assert no_pulses['n_spikes'] == 3
+    assert no_pulses['n_artifact_estimated'] == 0.0
+
+    no_spikes = camera_locked_spike_statistics(spike_samples=np.array([], dtype=np.int64), pulse_samples=np.arange(0, 1000, 200),
+                                               window_first_sample=1, window_last_sample=5)
+    assert no_spikes['binomial_p'] == 1.0
+    assert no_spikes['n_spikes'] == 0
+
+
+def test_decide_camera_artifacts_corrects_over_the_day_and_pools_the_excess():
+    """The gate divides alpha by the number of tested cluster-sessions, the excess
+    is pooled over a cluster's sessions, and only a gated cluster above the excess
+    threshold is labeled as noise."""
+    def record(probe, cluster_id, session, n_framed, n_window, binomial_p):
+        """One cluster-session record with a chance rate of 0.025."""
+        return {'probe': probe, 'cluster_id': cluster_id, 'session': session, 'n_spikes': n_framed,
+                'n_framed': n_framed, 'n_window': n_window, 'chance': 0.025, 'binomial_p': binomial_p}
+
+    records = [
+        record('imec0', 1, 'a', 1000, 900, 1e-300),   # mostly artifact in session a ...
+        record('imec0', 1, 'b', 1000, 800, 1e-300),   # ... and in session b -> noise
+        record('imec0', 2, 'a', 1000, 200, 1e-50),    # gated, excess 0.0875 pooled with session b -> kept
+        record('imec0', 2, 'b', 1000, 25, 0.5),       # not gated
+        record('imec1', 1, 'a', 1000, 40, 0.003),     # below alpha, above alpha / 6 -> not gated
+        record('imec1', 3, 'a', 0, 0, 1.0),           # no spikes: not tested
+    ]
+    records[-1]['n_spikes'] = 0
+
+    decide_camera_artifacts(records=records, gate_alpha=0.01, noise_excess_fraction=0.5)
+
+    assert [entry['gated'] for entry in records] == [True, True, True, False, False, False]
+    assert [entry['camera_noise'] for entry in records] == [True, True, False, False, False, False]
+    assert records[0]['excess_fraction'] == pytest.approx(0.85 - 0.025)
+    assert records[2]['excess_fraction'] == pytest.approx(records[3]['excess_fraction'])
+    assert records[2]['excess_fraction'] == pytest.approx(225 / 2000 - 0.025)
+
+    # five cluster-sessions are tested, so 0.003 fails at 0.01 / 5 but passes
+    # once the family-wise rate is raised to 0.05
+    decide_camera_artifacts(records=records, gate_alpha=0.05, noise_excess_fraction=0.5)
+    assert records[4]['gated']
+
+
+def test_split_clusters_to_sessions_excludes_camera_artifact_clusters(tmp_path, processing_settings, mocker):
+    """The export leaves an ordinary cluster untouched, keeps every spike of a
+    cluster that has camera-locked events among ordinary spikes, does not export a
+    cluster made of camera-locked events (and deletes its earlier spike file),
+    reports every cluster-session, and exports everything when the step is off."""
+    mocker.patch("usv_playpen.processing.modify_files.smart_wait")
+    headstage_sn = _headstage_sn()
+    n_samples = 400000
+    root = tmp_path / "Data" / "20250101_120000"
+    (root / "video").mkdir(parents=True)
+    (root / "video" / "sess_camera_frame_count_dict.json").write_text(
+        json.dumps({"median_empirical_camera_sr": 150.0, "total_frame_number_least": 100000})
+    )
+    pulse_samples = _write_camera_sync(root, "imec0", n_samples)
+
+    rng = np.random.default_rng(7)
+    ordinary_phases = np.arange(20, 180)             # phases well outside the artifact window
+    ordinary_cluster = pulse_samples[rng.choice(pulse_samples.shape[0], 600, replace=False)] + rng.choice(ordinary_phases, 600)
+    mixed_ordinary = pulse_samples[rng.choice(pulse_samples.shape[0], 600, replace=False)] + rng.choice(ordinary_phases, 600)
+    mixed_run = pulse_samples[500:700] + 3           # 200 camera-locked events among the ordinary spikes
+    artifact_cluster = pulse_samples[100:1900] + 2   # nothing but camera-locked spikes
+    spike_times = np.concatenate([ordinary_cluster, mixed_ordinary, mixed_run, artifact_cluster]).astype(np.int64)
+    spike_clusters = np.concatenate([np.zeros(600), np.ones(800), np.full(1800, 2)]).astype(np.int64)
+    time_order = np.argsort(spike_times, kind="stable")
+
+    ks_dir = tmp_path / "EPHYS" / "20250101_imec0" / "kilosort4"
+    ks_dir.mkdir(parents=True)
+    np.save(ks_dir / "spike_times.npy", spike_times[time_order])
+    np.save(ks_dir / "spike_clusters.npy", spike_clusters[time_order])
+    (ks_dir / "cluster_info.tsv").write_text("cluster_id\tch\tgroup\n0\t10\tgood\n1\t20\tgood\n2\t30\tmua\n")
+    (ks_dir.parent / "changepoints_info_20250101_imec0.json").write_text(json.dumps({
+        "20250101_120000.imec0": {
+            "session_start_end": [0, n_samples], "tracking_start_end": [0, n_samples], "largest_camera_break_duration": 0,
+            "file_duration_samples": n_samples, "root_directory": str(root), "total_num_channels": 5,
+            "headstage_sn": headstage_sn, "imec_probe_sn": "22420014283",
+        }
+    }))
+
+    spike_settings = processing_settings['modify_files']['Operator']['get_spike_times']
+    spike_settings['min_spike_num'] = 0
+    spike_settings['remove_duplicate_spikes'] = False
+    cluster_data = root / "ephys" / "imec0" / "cluster_data"
+
+    # switched off: every spike of every cluster is exported
+    spike_settings['camera_artifact']['exclude_artifact_clusters'] = False
+    _make_operator([str(root)], processing_settings, []).split_clusters_to_sessions()
+    assert np.load(cluster_data / "imec0_cl0000_ch010_good.npy").shape[1] == 600
+    assert np.load(cluster_data / "imec0_cl0001_ch020_good.npy").shape[1] == 800
+    assert np.load(cluster_data / "imec0_cl0002_ch030_mua.npy").shape[1] == 1800
+    assert not (ks_dir.parent / "camera_artifact_report_20250101_imec0.csv").exists()
+
+    # switched on: the mixed cluster keeps every spike, the artifact cluster and its earlier file are gone
+    spike_settings['camera_artifact']['exclude_artifact_clusters'] = True
+    messages = []
+    _make_operator([str(root)], processing_settings, messages).split_clusters_to_sessions()
+    assert np.load(cluster_data / "imec0_cl0000_ch010_good.npy").shape[1] == 600
+    assert np.load(cluster_data / "imec0_cl0001_ch020_good.npy").shape[1] == 800
+    assert not (cluster_data / "imec0_cl0002_ch030_mua.npy").exists()
+    assert any("1 clusters were not exported as camera-artifact noise, and 1 exported clusters carry camera-locked events" in message
+               for message in messages)
+
+    with (ks_dir.parent / "camera_artifact_report_20250101_imec0.csv").open() as report_file:
+        report = {int(row['cluster_id']): row for row in csv.DictReader(report_file)}
+    assert [report[cluster]['gated'] for cluster in (0, 1, 2)] == ['false', 'true', 'true']
+    assert [report[cluster]['camera_noise'] for cluster in (0, 1, 2)] == ['false', 'false', 'true']
+    assert [float(report[cluster]['n_artifact_estimated']) for cluster in (0, 1, 2)] == pytest.approx([0.0, 180.0, 1755.0])
+    assert [report[cluster]['exported'] for cluster in (0, 1, 2)] == ['true', 'true', 'false']
+    assert int(report[1]['n_window']) == 200
+
+    # the Kilosort output is left as it was
+    assert np.array_equal(np.load(ks_dir / "spike_times.npy"), spike_times[time_order])

@@ -547,7 +547,15 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file also contai
         "min_spike_num": 100,
         "kilosort_version": "4",
         "remove_duplicate_spikes": true,
-        "duplicate_censored_period_ms": 0.3
+        "duplicate_censored_period_ms": 0.3,
+        "camera_artifact": {
+          "exclude_artifact_clusters": false,
+          "sync_bit_position": 6,
+          "window_first_sample": 1,
+          "window_last_sample": 5,
+          "gate_alpha": 0.01,
+          "noise_excess_fraction": 0.5
+        }
       },
 
 .. list-table::
@@ -570,6 +578,24 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file also contai
    * - :ref:`duplicate_censored_period_ms <proc-get-spike-times-duplicate-censored-period-ms>`
      - ``0.3``
      - milliseconds > 0
+   * - :ref:`camera_artifact.exclude_artifact_clusters <proc-get-spike-times-exclude-artifact-clusters>`
+     - ``false``
+     - ``true``, ``false``
+   * - :ref:`camera_artifact.sync_bit_position <proc-get-spike-times-camera-sync-bit-position>`
+     - ``6``
+     - integer in 0-15
+   * - :ref:`camera_artifact.window_first_sample <proc-get-spike-times-camera-window-first-sample>`
+     - ``1``
+     - integer >= 0 (samples)
+   * - :ref:`camera_artifact.window_last_sample <proc-get-spike-times-camera-window-last-sample>`
+     - ``5``
+     - integer >= ``window_first_sample`` (samples)
+   * - :ref:`camera_artifact.gate_alpha <proc-get-spike-times-camera-gate-alpha>`
+     - ``0.01``
+     - number in (0, 1)
+   * - :ref:`camera_artifact.noise_excess_fraction <proc-get-spike-times-camera-noise-excess-fraction>`
+     - ``0.5``
+     - number in (0, 1)
 
 .. _proc-get-spike-times-min-spike-num:
 
@@ -607,6 +633,88 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file also contai
    :Options: a positive number of milliseconds
    :Default: ``0.3``
    :Notes: used only when ``remove_duplicate_spikes`` is ``true``.
+
+.. _proc-get-spike-times-exclude-artifact-clusters:
+
+``camera_artifact.exclude_artifact_clusters``
+   Whether clusters made mostly of camera-pulse artifacts are left out of the export (see the note below).
+
+   :Options:
+      * ``true`` — test every cluster in every session for camera-locked events, do not export clusters made mostly of them, and write the report
+      * ``false`` — export every *good* and *mua* cluster of the curated sort
+   :Default: ``false``
+   :Notes: when ``true``, every session needs the stored synchronization channel of each probe (``*_sync_ch_data.npy`` in the session's *ephys/<probe>* directory).
+
+.. _proc-get-spike-times-camera-sync-bit-position:
+
+``camera_artifact.sync_bit_position``
+   Bit of the stored synchronization channel that carries the camera signal.
+
+   :Options: an integer from ``0`` to ``15``
+   :Default: ``6`` (the stored value is ``64`` while the camera signal is high)
+   :Notes: the stored channel is the SpikeGLX status word; its other bits are hardware error flags (listed as ``imErrFlags`` in the ``.ap.meta``), which can stay high or flicker, so only this bit is read.
+
+.. _proc-get-spike-times-camera-window-first-sample:
+
+``camera_artifact.window_first_sample``
+   First sample of the artifact window, counted from the camera pulse (the last low sample before the rising edge of the camera signal).
+
+   :Options: an integer ``>= 0``
+   :Default: ``1``
+
+.. _proc-get-spike-times-camera-window-last-sample:
+
+``camera_artifact.window_last_sample``
+   Last sample of the artifact window, counted from the camera pulse.
+
+   :Options: an integer ``>= window_first_sample``
+   :Default: ``5``
+
+.. _proc-get-spike-times-camera-gate-alpha:
+
+``camera_artifact.gate_alpha``
+   Family-wise error rate of the test that decides which cluster-sessions carry camera-locked events.
+
+   :Options: a number in ``(0, 1)``
+   :Default: ``0.01``
+   :Notes: divided by the number of cluster-sessions tested on the recording day (all probes), i.e., a Bonferroni correction.
+
+.. _proc-get-spike-times-camera-noise-excess-fraction:
+
+``camera_artifact.noise_excess_fraction``
+   Share of a cluster's spikes in the artifact window, beyond the share expected by chance, above which the cluster is not exported.
+
+   :Options: a number in ``(0, 1)``
+   :Default: ``0.5``
+   :Notes: the share is pooled over the cluster's sessions of the recording day, and the cluster must also pass the test in at least one session.
+
+.. note::
+
+   **Camera-artifact clusters (**\ ``camera_artifact``\ **).** The edges of the
+   camera synchronization pulse can leak into the Neuropixels recording, and the
+   sorter then picks up the resulting deflections as spikes. Such events sit in
+   the few samples right after a pulse. The step works per recording day:
+
+   1. **Measure.** For every *good* and *mua* cluster in every session, count the
+      spikes in the artifact window (``window_first_sample`` to
+      ``window_last_sample`` after a pulse). A cluster that is not locked puts a
+      spike there with probability (window length / pulse period).
+   2. **Test.** Compare the count with that chance rate by a one-sided binomial
+      test, at ``gate_alpha`` divided by the number of cluster-sessions tested
+      that day.
+   3. **Exclude clusters.** A cluster that passes the test in at least one
+      session and whose share of window spikes beyond chance exceeds
+      ``noise_excess_fraction`` is not exported, and its spike files from an
+      earlier export are deleted.
+
+   No spike is removed from any exported cluster. The excess over chance says
+   how many events of a cluster are electrical, but not which ones, so a cluster
+   that passes the test without exceeding ``noise_excess_fraction`` is exported
+   whole and its estimated number of artifact events is recorded.
+
+   The Kilosort output is not modified. A report with one row per cluster and
+   session (counts, p-value, decision, estimated artifact events) is written as
+   ``camera_artifact_report_<date>_<probe>.csv`` in the probe's *EPHYS* directory.
 
 .. note::
 

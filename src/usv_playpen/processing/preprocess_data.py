@@ -1471,6 +1471,7 @@ def concatenate_binary_files_cli(root_directories):
 @click.option('--kilosort-version', type=str, default=None, required=False, help='Version of Kilosort used for spike sorting.')
 @click.option('--remove-duplicate-spikes/--no-remove-duplicate-spikes', 'remove_duplicate_spikes', default=None, help='Drop near-coincident duplicate spikes (e.g. from Phy merges) per unit.')
 @click.option('--censored-period-ms', 'duplicate_censored_period_ms', type=float, default=None, required=False, help='Censored period (in ms) for duplicate-spike removal.')
+@click.option('--exclude-artifact-clusters/--no-exclude-artifact-clusters', 'exclude_artifact_clusters', default=None, help='Do not export clusters made mostly of camera-pulse artifacts.')
 @click.pass_context
 def split_clusters_to_sessions_cli(ctx, root_directories, **kwargs):
     """

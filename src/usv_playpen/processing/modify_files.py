@@ -38,6 +38,7 @@ from imgstore import new_for_filename
 from scipy import signal
 from scipy.io import wavfile
 from scipy.ndimage import median_filter
+from scipy.stats import binom
 from spikeinterface.curation.curation_tools import find_duplicated_spikes
 from tqdm import tqdm
 
@@ -902,6 +903,132 @@ def validate_broadband_output(root_directory: str | pathlib.Path, settings: dict
     return True, "complete and current"
 
 
+def camera_locked_spike_statistics(spike_samples: np.ndarray,
+                                   pulse_samples: np.ndarray,
+                                   window_first_sample: int,
+                                   window_last_sample: int) -> dict:
+    """
+    Description
+    -----------
+    Measures how strongly the spikes of one cluster in one session are locked to
+    the camera pulses the probe recorded.
+
+    Every spike is given a camera frame (the last pulse at or before it) and a
+    phase (its distance from that pulse in samples). The artifact window is the
+    range of phases ``window_first_sample`` to ``window_last_sample``, the
+    samples right after a pulse where the pulse edges leak into the recording. A
+    cluster that is not locked puts a spike in the window with probability
+    (window length / pulse period), so the number of window spikes is compared
+    with that chance rate by a one-sided binomial test, and the number of window
+    spikes beyond the chance count estimates how many events of the cluster are
+    electrical rather than neuronal. The estimate is a count: it does not say
+    which spikes those are.
+
+    Parameters
+    ----------
+    spike_samples (np.ndarray)
+        Spike times of one cluster in one session, in samples from the start of
+        that session's recording.
+    pulse_samples (np.ndarray)
+        Camera pulse times on the same probe and in the same samples: the last
+        sample before each rise of the synchronization channel, ascending.
+    window_first_sample (int)
+        First phase of the artifact window, in samples after the pulse.
+    window_last_sample (int)
+        Last phase of the artifact window, in samples after the pulse.
+
+    Returns
+    -------
+    statistics (dict)
+        ``n_spikes`` (all spikes), ``n_framed`` (spikes that follow a pulse by
+        less than one pulse period), ``n_window`` (spikes in the artifact
+        window), ``chance`` (window length / pulse period), ``binomial_p``
+        (probability of at least ``n_window`` window spikes among ``n_framed``
+        at the chance rate; 1.0 without framed spikes or with fewer than two
+        pulses) and ``n_artifact_estimated`` (window spikes beyond the chance
+        count, not below 0).
+    """
+
+    spike_samples = np.asarray(spike_samples, dtype=np.int64)
+    pulse_samples = np.asarray(pulse_samples, dtype=np.int64)
+
+    if pulse_samples.shape[0] < 2 or spike_samples.shape[0] == 0:
+        return {'n_spikes': int(spike_samples.shape[0]), 'n_framed': 0, 'n_window': 0,
+                'chance': float('nan'), 'binomial_p': 1.0, 'n_artifact_estimated': 0.0}
+
+    pulse_period = float(np.median(np.diff(pulse_samples)))
+    chance = (window_last_sample - window_first_sample + 1) / pulse_period
+
+    frame = np.searchsorted(pulse_samples, spike_samples, side='right') - 1
+    has_frame = frame >= 0
+    phase = np.where(has_frame, spike_samples - pulse_samples[np.clip(frame, 0, None)], -1)
+    n_framed = int((has_frame & (phase < pulse_period)).sum())
+    n_window = int((has_frame & (phase >= window_first_sample) & (phase <= window_last_sample)).sum())
+
+    return {'n_spikes': int(spike_samples.shape[0]), 'n_framed': n_framed, 'n_window': n_window,
+            'chance': float(chance),
+            'binomial_p': float(binom.sf(n_window - 1, n_framed, chance)) if n_framed > 0 else 1.0,
+            'n_artifact_estimated': float(max(n_window - chance * n_framed, 0.0))}
+
+
+def decide_camera_artifacts(records: list[dict],
+                            gate_alpha: float,
+                            noise_excess_fraction: float) -> None:
+    """
+    Description
+    -----------
+    Decides, for all clusters and sessions of one recording day together, which
+    cluster-sessions carry camera-locked events and which clusters are not
+    exported at all.
+
+    A cluster-session passes the gate when its binomial p-value is below
+    ``gate_alpha`` divided by the number of cluster-sessions tested that day
+    (Bonferroni correction over every probe, cluster and session with at least
+    one spike). The camera-locked excess of a cluster is the share of its
+    spikes, pooled over the day's sessions, that sit in the artifact window
+    beyond the share expected by chance. A cluster that passes the gate in at
+    least one session and whose excess is above ``noise_excess_fraction`` is
+    labeled as noise; every other cluster is kept with all of its spikes.
+
+    Parameters
+    ----------
+    records (list[dict])
+        One record per tested cluster-session with the keys ``probe``,
+        ``cluster_id``, ``n_spikes``, ``n_framed``, ``n_window``, ``chance``
+        and ``binomial_p``. The keys ``gated`` (bool), ``excess_fraction``
+        (float) and ``camera_noise`` (bool) are added to every record in place.
+    gate_alpha (float)
+        Family-wise error rate of the gate over the recording day.
+    noise_excess_fraction (float)
+        Camera-locked excess above which a gated cluster is labeled as noise.
+
+    Returns
+    -------
+    None
+    """
+
+    tested_records = [record for record in records if record['n_spikes'] > 0]
+    gate_threshold = gate_alpha / len(tested_records) if tested_records else 0.0
+
+    window_totals = {}
+    for record in records:
+        record['gated'] = bool(record['n_spikes'] > 0 and record['binomial_p'] < gate_threshold)
+        unit_key = (record['probe'], record['cluster_id'])
+        if unit_key not in window_totals:
+            window_totals[unit_key] = {'n_framed': 0, 'n_window': 0, 'n_expected': 0.0, 'gated': False}
+        if record['n_framed'] > 0:
+            window_totals[unit_key]['n_framed'] += record['n_framed']
+            window_totals[unit_key]['n_window'] += record['n_window']
+            window_totals[unit_key]['n_expected'] += record['chance'] * record['n_framed']
+        window_totals[unit_key]['gated'] = window_totals[unit_key]['gated'] or record['gated']
+
+    for record in records:
+        totals = window_totals[(record['probe'], record['cluster_id'])]
+        record['excess_fraction'] = (float((totals['n_window'] - totals['n_expected']) / totals['n_framed'])
+                                     if totals['n_framed'] > 0 else 0.0)
+        record['camera_noise'] = bool(totals['gated'] and record['excess_fraction'] > noise_excess_fraction)
+
+
 class Operator:
     """
     Description
@@ -989,6 +1116,23 @@ class Operator:
         and split spikes from all probes into sessions based on the
         inputs in the changepoints JSON file.
 
+        When ``camera_artifact.exclude_artifact_clusters`` is on, clusters made
+        of camera-pulse artifacts are handled before the spike files are
+        written. The camera pulses are read from one bit
+        (``camera_artifact.sync_bit_position``) of each session's stored
+        synchronization channel. Each cluster is tested in each session for an
+        excess of spikes in the samples right after a camera pulse (see
+        ``camera_locked_spike_statistics``) and the tests are corrected over all
+        probes, clusters and sessions of the recording day (see
+        ``decide_camera_artifacts``). A cluster made mostly of camera-locked
+        events is not exported at all, and its spike files from an earlier
+        export are deleted. No spike is removed from any other cluster: the
+        excess says how many events of a cluster are electrical, not which ones.
+        The Kilosort output is not modified. A report with one row per cluster
+        and session (``camera_artifact_report_<date>_<probe>.csv``), including
+        the estimated number of artifact events, is written next to the
+        changepoints JSON file of each probe.
+
         Parameters
         ----------
 
@@ -1012,8 +1156,17 @@ class Operator:
         remove_duplicate_spikes = bool(self.input_parameter_dict['get_spike_times']['remove_duplicate_spikes'])
         duplicate_censored_period_ms = float(self.input_parameter_dict['get_spike_times']['duplicate_censored_period_ms'])
 
+        # optional exclusion of clusters made of camera-pulse artifacts (the pulse
+        # edges leak into the recording and are sorted as spikes); the decision is
+        # made for all probes and sessions of a recording day together, so each
+        # day's clusters are collected first and written afterwards
+        camera_settings = self.input_parameter_dict['get_spike_times']['camera_artifact']
+        exclude_artifact_clusters = bool(camera_settings['exclude_artifact_clusters'])
+
         for one_root_dir in self.root_directory:
             _ephys_base = ephys_base_for_data_root(one_root_dir) / pathlib.Path(one_root_dir).name.split('_')[0]
+            probe_exports = []
+            camera_records = []
             for ephys_dir in sorted(_ephys_base.parent.glob(f"{_ephys_base.name}_imec*")):
 
                 probe_id = re.search(r'imec\d', ephys_dir.name).group()
@@ -1037,7 +1190,7 @@ class Operator:
                 esr_dict = {}
                 frame_least_dict = {}
                 root_dict = {}
-                unit_count_dict = {'noise': 0, 'unsorted': 0}
+                unit_count_dict = {'noise': 0, 'unsorted': 0, 'camera_noise': 0}
                 for session_key in binary_files_info:
 
                     unit_count_dict[session_key] = {'good': 0, 'mua': 0}
@@ -1083,6 +1236,24 @@ class Operator:
 
                 smart_wait(app_context_bool=self.app_context_bool, seconds=1)
 
+                # camera pulses of every session on this probe (the last low sample before
+                # each rise of the camera signal), in samples from the start of that
+                # session's recording; the stored synchronization channel is the SpikeGLX
+                # status word, in which the camera signal is one bit and other bits are
+                # hardware error flags, so the camera bit is read alone and a flag that
+                # is held high or flickers is not counted as a pulse
+                pulse_dict = {}
+                if exclude_artifact_clusters:
+                    for session_key in binary_files_info:
+                        sync_channel = np.load(first_match_or_raise(
+                            root=pathlib.Path(root_dict[session_key]) / 'ephys' / probe_id,
+                            pattern='*_sync_ch_data.npy',
+                            recursive=False,
+                            label=f"synchronization channel file of {probe_id} for session '{session_key}'",
+                        ), mmap_mode='r')
+                        camera_signal = (np.asarray(sync_channel) >> int(camera_settings['sync_bit_position'])) & 1
+                        pulse_dict[session_key] = np.flatnonzero(camera_signal[1:] > camera_signal[:-1]).astype(np.int64)
+
                 # Group spike indices by cluster id in a single argsort pass instead
                 # of re-scanning the whole spike_clusters array (millions of spikes)
                 # once per cluster: O(n_spikes log n_spikes) once vs O(n_clusters *
@@ -1100,6 +1271,7 @@ class Operator:
                     for ci in range(unique_cluster_ids.shape[0])
                 }
 
+                cluster_exports = []
                 for idx in tqdm(range(cluster_info.shape[0])):
                     if cluster_info[idx, 'group'] in ('good', 'mua'):
 
@@ -1119,32 +1291,115 @@ class Operator:
                                                                        method="keep_first_iterative")
                             spike_events = np.delete(spike_events, duplicate_indices)
 
-                        # filter spikes for each session
-                        for session_key in binary_files_info:
-                            session_spikes_sec = ((spike_events[(spike_events >= se_dict[session_key][0]) & (spike_events < se_dict[session_key][1])] - se_dict[session_key][0]) /
-                                                  float(calibrated_sr_config['CalibratedHeadStages'][binary_files_info[session_key]['headstage_sn']]))
+                        cluster_exports.append({'cluster_id': cluster_id_val,
+                                                'ch': cluster_info[idx, 'ch'],
+                                                'group': cluster_info[idx, 'group'],
+                                                'spike_events': spike_events})
 
-                            session_spikes_fps = np.round(session_spikes_sec * esr_dict[session_key])
-                            # clamp any frame index at or beyond the least total frame count to the last valid frame,
-                            # so row 1 of session_spikes never indexes out of bounds into an array of length frame_least
-                            session_spikes_fps[session_spikes_fps >= frame_least_dict[session_key]] = frame_least_dict[session_key]-1
-
-                            session_spikes = np.vstack((session_spikes_sec, session_spikes_fps))
-
-                            # save spiking data
-                            if session_spikes_sec.shape[0] > self.input_parameter_dict['get_spike_times']['min_spike_num']:
-                                cluster_id = f"{probe_id}_cl{cluster_info[idx, 'cluster_id']:04d}_ch{cluster_info[idx, 'ch']:03d}_{cluster_info[idx, 'group']}"
-                                cluster_file = pathlib.Path(root_dict[session_key]) / 'ephys' / probe_id / 'cluster_data' / f"{cluster_id}.npy"
-                                with atomic_output_path(cluster_file) as tmp_cluster_file, pathlib.Path(tmp_cluster_file).open('wb') as cluster_output_file:
-                                    np.save(file=cluster_output_file, arr=session_spikes)
-
-                                unit_count_dict[session_key][cluster_info[idx, 'group']] += 1
+                        # measure how strongly this cluster is locked to the camera
+                        # pulses in every session (on the spikes that are exported)
+                        if exclude_artifact_clusters:
+                            for session_key in binary_files_info:
+                                session_events = spike_events[(spike_events >= se_dict[session_key][0]) & (spike_events < se_dict[session_key][1])]
+                                camera_statistics = camera_locked_spike_statistics(
+                                    spike_samples=session_events - binary_files_info[session_key]['session_start_end'][0],
+                                    pulse_samples=pulse_dict[session_key],
+                                    window_first_sample=int(camera_settings['window_first_sample']),
+                                    window_last_sample=int(camera_settings['window_last_sample']),
+                                )
+                                camera_records.append({'probe': probe_id,
+                                                       'session': session_key,
+                                                       'cluster_id': cluster_id_val,
+                                                       'group': cluster_info[idx, 'group'],
+                                                       'n_spikes': camera_statistics['n_spikes'],
+                                                       'n_framed': camera_statistics['n_framed'],
+                                                       'n_window': camera_statistics['n_window'],
+                                                       'chance': camera_statistics['chance'],
+                                                       'binomial_p': camera_statistics['binomial_p'],
+                                                       'n_artifact_estimated': camera_statistics['n_artifact_estimated'],
+                                                       'exported': False})
 
                     elif cluster_info[idx, 'group'] == 'noise':
                         unit_count_dict['noise'] += 1
 
                     else:
                         unit_count_dict['unsorted'] += 1
+
+                probe_exports.append({'ephys_dir': ephys_dir,
+                                      'probe_id': probe_id,
+                                      'binary_files_info': binary_files_info,
+                                      'se_dict': se_dict,
+                                      'esr_dict': esr_dict,
+                                      'frame_least_dict': frame_least_dict,
+                                      'root_dict': root_dict,
+                                      'unit_count_dict': unit_count_dict,
+                                      'cluster_exports': cluster_exports})
+
+            # gate and noise decisions over all probes, clusters and sessions of the day
+            if exclude_artifact_clusters:
+                decide_camera_artifacts(records=camera_records,
+                                        gate_alpha=float(camera_settings['gate_alpha']),
+                                        noise_excess_fraction=float(camera_settings['noise_excess_fraction']))
+            camera_decisions = {(record['probe'], record['cluster_id'], record['session']): record for record in camera_records}
+
+            for probe_export in probe_exports:
+                ephys_dir = probe_export['ephys_dir']
+                probe_id = probe_export['probe_id']
+                binary_files_info = probe_export['binary_files_info']
+                se_dict = probe_export['se_dict']
+                esr_dict = probe_export['esr_dict']
+                frame_least_dict = probe_export['frame_least_dict']
+                root_dict = probe_export['root_dict']
+                unit_count_dict = probe_export['unit_count_dict']
+
+                for cluster_export in probe_export['cluster_exports']:
+                    spike_events = cluster_export['spike_events']
+                    cluster_id = f"{probe_id}_cl{cluster_export['cluster_id']:04d}_ch{cluster_export['ch']:03d}_{cluster_export['group']}"
+
+                    if exclude_artifact_clusters and camera_decisions[(probe_id, cluster_export['cluster_id'], next(iter(binary_files_info)))]['camera_noise']:
+                        unit_count_dict['camera_noise'] += 1
+
+                    # filter spikes for each session
+                    for session_key in binary_files_info:
+                        session_events = spike_events[(spike_events >= se_dict[session_key][0]) & (spike_events < se_dict[session_key][1])]
+                        cluster_file = pathlib.Path(root_dict[session_key]) / 'ephys' / probe_id / 'cluster_data' / f"{cluster_id}.npy"
+
+                        if exclude_artifact_clusters:
+                            camera_decision = camera_decisions[(probe_id, cluster_export['cluster_id'], session_key)]
+
+                            # a cluster made mostly of camera-locked events is not exported,
+                            # and a spike file left by an earlier export is removed
+                            if camera_decision['camera_noise']:
+                                cluster_file.unlink(missing_ok=True)
+                                continue
+
+                        session_spikes_sec = ((session_events - se_dict[session_key][0]) /
+                                              float(calibrated_sr_config['CalibratedHeadStages'][binary_files_info[session_key]['headstage_sn']]))
+
+                        session_spikes_fps = np.round(session_spikes_sec * esr_dict[session_key])
+                        # clamp any frame index at or beyond the least total frame count to the last valid frame,
+                        # so row 1 of session_spikes never indexes out of bounds into an array of length frame_least
+                        session_spikes_fps[session_spikes_fps >= frame_least_dict[session_key]] = frame_least_dict[session_key]-1
+
+                        session_spikes = np.vstack((session_spikes_sec, session_spikes_fps))
+
+                        # save spiking data
+                        if session_spikes_sec.shape[0] > self.input_parameter_dict['get_spike_times']['min_spike_num']:
+                            with atomic_output_path(cluster_file) as tmp_cluster_file, pathlib.Path(tmp_cluster_file).open('wb') as cluster_output_file:
+                                np.save(file=cluster_output_file, arr=session_spikes)
+
+                            unit_count_dict[session_key][cluster_export['group']] += 1
+                            if exclude_artifact_clusters:
+                                camera_decision['exported'] = True
+
+                # per-probe report of what the camera-artifact step measured and did
+                if exclude_artifact_clusters:
+                    probe_records = [record for record in camera_records if record['probe'] == probe_id]
+                    with atomic_output_path(ephys_dir / f"camera_artifact_report_{ephys_dir.name}.csv") as tmp_report_file:
+                        pls.DataFrame(probe_records).write_csv(tmp_report_file)
+                    self.message_output(f"For {ephys_dir}, {unit_count_dict['camera_noise']} clusters were not exported as camera-artifact noise, and "
+                                        f"{len({record['cluster_id'] for record in probe_records if record['gated'] and not record['camera_noise']})} "
+                                        f"exported clusters carry camera-locked events (see the camera artifact report).")
 
                 self.message_output(f"For {ephys_dir}, there were {unit_count_dict['noise']} noise clusters and {unit_count_dict['unsorted']} unsorted clusters.")
                 for session_key in binary_files_info:

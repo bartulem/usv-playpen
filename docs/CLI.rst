@@ -71,6 +71,7 @@ Process
                           [--min-spikes INTEGER] [--kilosort-version TEXT]
                           [--remove-duplicate-spikes | --no-remove-duplicate-spikes]
                           [--censored-period-ms FLOAT]
+                          [--exclude-artifact-clusters | --no-exclude-artifact-clusters]
 
     required arguments:
       --root-directories    A comma-separated string of session root directory paths.
@@ -82,6 +83,8 @@ Process
       --remove-duplicate-spikes / --no-remove-duplicate-spikes
                             Drop near-coincident duplicate spikes (e.g. from Phy merges) per unit.
       --censored-period-ms  Censored period (in ms) for duplicate-spike removal.
+      --exclude-artifact-clusters / --no-exclude-artifact-clusters
+                            Do not export clusters made mostly of camera-pulse artifacts.
 
 ``concatenate-video-files``
 ``concatenate-video-files`` is the command-line interface for concatenating video files.

@@ -2771,6 +2771,8 @@ def _build_split_clusters_layout(
         kilosort4/cluster_info.tsv  (optional)
         kilosort4/spike_clusters.npy
         kilosort4/spike_times.npy
+      <tmp>/Data/20230101_120000/ephys/imec0/
+        20230101_120000_imec0_sync_ch_data.npy        (camera pulse train)
 
     The Kilosort output holds four clusters — good / mua / noise / unsorted —
     so the method's group-routing branches (save + count vs. noise-count vs.
@@ -2837,6 +2839,14 @@ def _build_split_clusters_layout(
         ):
             tsv_lines.append(f"{cid}\t{ch}\t{group}")
         (ks_dir / "cluster_info.tsv").write_text("\n".join(tsv_lines) + "\n")
+
+    # stored synchronization channel of the probe: one camera pulse (4 samples
+    # high) every 200 samples, read by the camera-artifact step of the split
+    (session_root / "ephys" / "imec0").mkdir(parents=True)
+    sync_channel = np.zeros(se[1], dtype=np.int16)
+    for pulse_offset in range(1, 5):
+        sync_channel[pulse_offset::200] = 64
+    np.save(session_root / "ephys" / "imec0" / "20230101_120000_imec0_sync_ch_data.npy", sync_channel)
 
     cluster_data_dir = session_root / "ephys" / "imec0" / "cluster_data"
     return session_root, cluster_data_dir

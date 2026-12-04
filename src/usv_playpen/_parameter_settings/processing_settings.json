@@ -93,7 +93,15 @@
         "min_spike_num": 100,
         "kilosort_version": "4",
         "remove_duplicate_spikes": true,
-        "duplicate_censored_period_ms": 0.3
+        "duplicate_censored_period_ms": 0.3,
+        "camera_artifact": {
+          "exclude_artifact_clusters": false,
+          "sync_bit_position": 6,
+          "window_first_sample": 1,
+          "window_last_sample": 5,
+          "gate_alpha": 0.01,
+          "noise_excess_fraction": 0.5
+        }
       },
       "multichannel_to_channel_audio": {
         "subprocess_timeout_hours": 2
