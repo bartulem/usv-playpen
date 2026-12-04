@@ -697,8 +697,16 @@ alongside the somatic / non-somatic single-channel classifier — a waveform
 peak/trough shape rule (after Deligkaris et al. 2016) that flags a unit
 non-somatic when a large, narrow positive peak precedes the main trough, and
 records the peak/trough sizes, widths and ratios it rests on as catalog
-columns. ``run`` writes the global ``EPHYS/unit_catalog.csv`` and a per-probe
-``channel_order_per_shank.json``.
+columns. The classifier is run on each unit's Kilosort-derived cluster waveform
+(``clusters.waveforms.npy``, written by the alignment export next to
+``channel_locations.json``), not on the average of the raw recording: a
+channel's baseline differs between the concatenated sessions by an amount
+comparable to a spike trough, so the raw average does not rest at zero, whereas
+the Kilosort waveforms come from high-pass-filtered data. The alignment export
+therefore has to be run on the curated sorting before the quality metrics, and
+again after any re-curation; a cluster-waveform file that does not match the
+current sorting is refused. ``run`` writes the global ``EPHYS/unit_catalog.csv``
+and a per-probe ``channel_order_per_shank.json``.
 
 .. parsed-literal::
 
