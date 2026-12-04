@@ -314,7 +314,7 @@ def occurrence_log_posterior(counts: np.ndarray, rates: np.ndarray, levels: np.n
     Description
     -----------
     Log posterior of the two classes for each window, under the fixed equal prior or, when
-    ``log_prior`` is given, under each window's own prior (the nested onset test's behaviour prior).
+    ``log_prior`` is given, under each window's own prior (the nested onset test's behavior prior).
 
     ``alpha`` scales each class's log-rate deviation from the mean of the two, tempering the contrast
     without changing its level or its direction (0 returns the prior, 1 the training fit as is); the
@@ -336,7 +336,7 @@ def occurrence_log_posterior(counts: np.ndarray, rates: np.ndarray, levels: np.n
     Returns
     -------
     log_posterior (np.ndarray)
-        ``(n_windows, 2)`` log posterior, quiet first, normalised per row.
+        ``(n_windows, 2)`` log posterior, quiet first, normalized per row.
     """
 
     log_rates = np.log(rates)
@@ -535,7 +535,7 @@ def vocal_occurrence_statistic(counts: np.ndarray, labels: np.ndarray, recording
     crossfit_blocks (int)
         Cross-fitting blocks for a held-out session's quiet level.
     log_prior_by_fold (list | None)
-        One ``(n_windows, 2)`` log prior per fold (the nested onset test's tuned behaviour prior), quiet
+        One ``(n_windows, 2)`` log prior per fold (the nested onset test's tuned behavior prior), quiet
         first; None scores every fold against the equal prior.
 
     Returns
@@ -720,7 +720,7 @@ def onset_log_prior(log_odds: np.ndarray, kappa: float) -> np.ndarray:
     """
     Description
     -----------
-    The behaviour-conditioned prior of the nested onset test: the equal prior tilted by the onset
+    The behavior-conditioned prior of the nested onset test: the equal prior tilted by the onset
     control's base-rate-free log-odds at concentration ``kappa``, so ``p(onset) = sigmoid(kappa *
     log_odds)``. ``kappa = 0`` is the occurrence decoder's own equal prior, ``kappa = 1`` Bayes' rule
     with the control's odds taken at face value.
@@ -728,7 +728,7 @@ def onset_log_prior(log_odds: np.ndarray, kappa: float) -> np.ndarray:
     Parameters
     ----------
     log_odds (np.ndarray)
-        ``(n_windows,)`` log-odds of onset against quiet from the behaviour control.
+        ``(n_windows,)`` log-odds of onset against quiet from the behavior control.
     kappa (float)
         Concentration, ``>= 0``.
 
@@ -751,7 +751,7 @@ def onset_behaviour_tilts(folds: list, labels: np.ndarray, log_odds: np.ndarray,
 
     For each candidate concentration the inner splits of the fold score the tilted prior by the
     class-balanced mean, over the inner held-out windows, of ``log prior(true class) - log 1/2`` --
-    what the behaviour alone buys over the equal prior, with no spikes involved -- and the best mean
+    what the behavior alone buys over the equal prior, with no spikes involved -- and the best mean
     is kept; ties go to the first (smallest) candidate. The grid is non-negative, so the evidence can
     be declined but never inverted. A fold without inner splits takes the grid's first value. Mirrors
     ``neural_category_decoding.category_behaviour_tilts``.
@@ -763,7 +763,7 @@ def onset_behaviour_tilts(folds: list, labels: np.ndarray, log_odds: np.ndarray,
     labels (np.ndarray)
         1 for a peri-onset window, 0 for a quiet tile.
     log_odds (np.ndarray)
-        ``(n_windows,)`` log-odds of onset against quiet from the behaviour control.
+        ``(n_windows,)`` log-odds of onset against quiet from the behavior control.
     kappa_grid (list)
         Candidate concentrations, all ``>= 0`` (``nested_vocal_decoding.behaviour_prior.kappa_grid``).
 
@@ -812,13 +812,13 @@ def nested_onset_statistic(counts: np.ndarray, labels: np.ndarray, recording_ind
     Description
     -----------
     The nested statistic for the onset axis: what the neuron adds, in nats per window, once the
-    behaviour control has already tilted the prior.
+    behavior control has already tilted the prior.
 
     It is :func:`vocal_occurrence_statistic` with each fold's equal prior replaced by its tuned
-    behaviour prior (:func:`onset_behaviour_tilts`), so ``added`` is the class-balanced mean of
+    behavior prior (:func:`onset_behaviour_tilts`), so ``added`` is the class-balanced mean of
     ``log posterior(truth | neuron, behaviour) - log prior(truth | behaviour)`` over the held-out windows
     of every fold. Reported beside it: ``behaviour_over_no_behaviour`` (``log prior(truth | behaviour)
-    - log 1/2``, what behaviour alone buys) and ``full_over_no_behaviour`` (the sum). A block-jitter
+    - log 1/2``, what behavior alone buys) and ``full_over_no_behaviour`` (the sum). A block-jitter
     surrogate of the spike train recounts the windows and leaves the priors in place, so the first is invariant
     under the null and only ``added`` is tested.
 
@@ -869,6 +869,6 @@ def nested_onset_statistic(counts: np.ndarray, labels: np.ndarray, recording_ind
                    "kappas": [float(kappa) for kappa in kappas],
                    "behaviour_over_no_behaviour": behaviour_gain,
                    "full_over_no_behaviour": full["gain"] + behaviour_gain,
-                   # what the behaviour prior alone scored per window, beside what the neuron added to it
+                   # what the behavior prior alone scored per window, beside what the neuron added to it
                    "per_window_behaviour_over": behaviour_over})
     return result

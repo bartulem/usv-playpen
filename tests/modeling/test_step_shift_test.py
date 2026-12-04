@@ -488,7 +488,7 @@ class TestShiftArithmetic:
         """
         Description
         -----------
-        Requested workers, the memory cap and the SLURM environment are all honoured, and the per-fit
+        Requested workers, the memory cap and the SLURM environment are all honored, and the per-fit
         peak scales with the design: ``base + rate * (rows / 1e6) * n_terms``, counted against the
         budget left after the calling process's own resident memory (stubbed here at 6 GB).
         """

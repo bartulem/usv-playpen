@@ -991,7 +991,7 @@ def combine(unit: dict, settings: dict, data_root: str, output_directory: str,
         if artifact is None:
             msg = f"fold artifact missing: {fold_artifact_path(output_directory, unit, fold_index)}"
             raise FileNotFoundError(msg)
-        # Folds made under other settings would be combined into a result labelled with these ones.
+        # Folds made under other settings would be combined into a result labeled with these ones.
         if ("settings_sha256" not in artifact or str(artifact["settings_sha256"]) != compute_settings_sha256(settings)
                 or "git_commit" not in artifact or str(artifact["git_commit"]) != current_git_commit()):
             msg = (f"fold {fold_index} of {unit['unit_uid']} was written under other settings or by other code; "

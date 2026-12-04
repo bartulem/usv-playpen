@@ -118,7 +118,7 @@ def design_broadband_highpass(sampling_rate: int,
     -6.02 dB at 2 kHz, -154.6 dB at 1.5 kHz, -0.31 dB at 2.25 kHz, 0.00 dB from
     2.5 kHz).
 
-    The filter is applied centred (zero delay), so the output sample ``n`` lines
+    The filter is applied centered (zero delay), so the output sample ``n`` lines
     up with the input sample ``n``.
 
     Parameters
@@ -126,7 +126,7 @@ def design_broadband_highpass(sampling_rate: int,
     sampling_rate (int)
         Audio sampling rate (Hz).
     cutoff_hz (float)
-        -6 dB point of the high-pass (Hz); the transition band is centred on it.
+        -6 dB point of the high-pass (Hz); the transition band is centered on it.
     transition_width_hz (float)
         Width of the transition band (Hz), from the stopband edge
         ``cutoff_hz - transition_width_hz / 2`` to the passband edge
@@ -144,7 +144,7 @@ def design_broadband_highpass(sampling_rate: int,
 
     numtaps, kaiser_beta = signal.kaiserord(stopband_attenuation_db, transition_width_hz / (sampling_rate / 2))
     # a high-pass FIR must have an odd number of taps (a type-I filter); this
-    # also gives an integer group delay, so the output can be centred exactly
+    # also gives an integer group delay, so the output can be centered exactly
     numtaps = int(numtaps) | 1
     taps = signal.firwin(numtaps, cutoff_hz, window=("kaiser", kaiser_beta), pass_zero=False, fs=sampling_rate)
     return taps, float(kaiser_beta)
@@ -291,7 +291,7 @@ def estimate_line_noise(wav_path: str | pathlib.Path,
     Finds the narrow line-noise tones of one channel. For every search band
     ``[lo, hi]`` the channel is read in ``n_windows`` windows of ``window_s``
     seconds spread evenly over the recording; each window is demodulated at the
-    band centre and decimated to ~1 kHz (block means of ``sampling_rate // 1000``
+    band center and decimated to ~1 kHz (block means of ``sampling_rate // 1000``
     samples, flat to within 0.04 dB over +-50 Hz), Hann-windowed and Fourier
     transformed with 8x zero padding, and the power spectra of the windows are
     averaged (frequency grid ``1 / (8 window_s)`` Hz, resolution ``~2 / window_s``
@@ -421,9 +421,9 @@ class _BroadbandChannelStream:
     with a running median over ``2 * half_window + 1`` blocks (real and imaginary
     parts separately, the window truncated at the recording edges; the median
     ignores short transients such as a vocalization crossing the tone frequency),
-    interpolates the smoothed complex envelope linearly between block centres
+    interpolates the smoothed complex envelope linearly between block centers
     and subtracts the tone ``2 Re(envelope(n) exp(i w n))``. The cleaned signal is
-    then convolved with the centred high-pass FIR (zero padding beyond the
+    then convolved with the centered high-pass FIR (zero padding beyond the
     recording edges) and rounded to int16 (round half to even, clipped, no
     dither). Because the block grid, the median windows and the FIR are all
     defined on absolute sample indices, the output does not depend on the chunk
@@ -447,7 +447,7 @@ class _BroadbandChannelStream:
         sampling_rate (int)
             Audio sampling rate (Hz).
         taps (np.ndarray)
-            Odd-length high-pass FIR, applied centred.
+            Odd-length high-pass FIR, applied centered.
         tone_frequencies_hz (list of float)
             Frequencies (Hz) of the tones to subtract (may be empty).
         block_length (int)
@@ -698,7 +698,7 @@ def estimate_low_band_variance(wav_paths: list[pathlib.Path],
     and the steps built on it) add this to a window's broadband variance when
     they weight the channels, which reproduces the full-band variance weights
     their models were trained with (full-band variance = low band + high band,
-    and the high band is the broadband audio). Measured on 1,118 labelled
+    and the high band is the broadband audio). Measured on 1,118 labeled
     segments of 294 sessions: the reconstructed weights match the full-band
     ones at Spearman 0.997 and the noise model keeps its precision and recall
     (scores r 0.984 with the wav input, about 2 more real vocalizations lost per 10,000
@@ -815,7 +815,7 @@ def broadband_output_settings(settings: dict) -> dict:
     The subset of the broadband settings that decides the written output
     (``BROADBAND_OUTPUT_SETTINGS``, plus the high-pass cutoff as
     ``highpass_cutoff_hz``, the upper edge of ``filter_freq_bounds``, see
-    :func:`broadband_highpass_cutoff`), JSON-normalised (tuples become lists) so
+    :func:`broadband_highpass_cutoff`), JSON-normalized (tuples become lists) so
     it compares equal to the copy stored in ``line_noise.json``. The cutoff is
     recorded as one number under ``highpass_cutoff_hz`` because that is the
     form every report written so far holds, so a report stays current as long
@@ -1560,7 +1560,7 @@ class Operator:
                                 template_meta_file = one_meta
 
                             # parse metadata file for channel and headstage information.
-                            # Initialise every parsed variable up front so a .meta
+                            # Initialize every parsed variable up front so a .meta
                             # missing one of these keys fails loudly below instead
                             # of silently reusing the previous file's value.
                             total_num_channels = None
@@ -2181,7 +2181,7 @@ class Operator:
                        'sampling_rate': sampling_rate, 'n_samples': n_samples, 'n_channels': n_channels, 'bytes': output_bytes,
                        'column_order': 'sorted source wav names'},
             'sources': [{'column': column, 'file': path.name, 'bytes': path.stat().st_size} for column, path in enumerate(wav_paths)],
-            'filter': {'type': 'linear-phase Kaiser-windowed sinc FIR high-pass (scipy.signal.kaiserord + firwin), applied centred (zero delay)',
+            'filter': {'type': 'linear-phase Kaiser-windowed sinc FIR high-pass (scipy.signal.kaiserord + firwin), applied centered (zero delay)',
                        'equivalent_of': f"sox sinc -t {settings['transition_width_hz']:g} {broadband_highpass_cutoff(settings):g}",
                        'cutoff_hz': broadband_highpass_cutoff(settings),
                        'transition_width_hz': settings['transition_width_hz'],
@@ -2194,7 +2194,7 @@ class Operator:
                        'response_db': highpass_response_db(taps, sampling_rate, BROADBAND_RESPONSE_PROBES_HZ)},
             'line_noise': {'method': ('per channel: tone frequency and height from the averaged zero-padded spectrum of '
                                       f"{settings['line_noise_estimation_windows']} windows of {settings['line_noise_estimation_window_s']} s "
-                                      'demodulated at each search-band centre, whitened by its running median over '
+                                      'demodulated at each search-band center, whitened by its running median over '
                                       f"{settings['line_noise_floor_window_hz']} Hz, up to {settings['line_noise_max_tones_per_band']} peaks per band "
                                       f"at least {settings['line_noise_min_separation_hz']} Hz apart; a kept tone is subtracted as 2 Re(a(n) exp(i w n)) with a(n) the "
                                       f"{settings['line_noise_block_s']} s block complex demodulation, running median over "

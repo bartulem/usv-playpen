@@ -2,15 +2,15 @@
 @author: bartulem
 Unit tests for ``usv_playpen.neural_modeling.neural_nested_decoding``.
 
-Coverage: the nested vocal-manifold position decoding's block-diagonal penalty and the behaviour control it is
+Coverage: the nested vocal-manifold position decoding's block-diagonal penalty and the behavior control it is
 fitted against; the nested design, the leave-one-session-out scores, the spike-train shift null and its
-escalation, the settings guards, the no-behaviour baseline and the posterior (behaviour-as-prior) statistic.
+escalation, the settings guards, the no-behavior baseline and the posterior (behavior-as-prior) statistic.
 
-The penalty is the piece that makes a mixed design legal -- behavioural features wanting 600 lags
+The penalty is the piece that makes a mixed design legal -- behavioral features wanting 600 lags
 of smoothing beside one neural column that must receive ridge only -- so these tests pin its SHAPE
-(zeros off the behaviour blocks, zero on the neural diagonal) and its IDENTITY to the parent's
+(zeros off the behavior blocks, zero on the neural diagonal) and its IDENTITY to the parent's
 operator, since a second copy of the finite-difference operator could drift from the one the
-behavioural model uses. They also pin the reduced model to the cohort behaviour-control selection,
+behavioral model uses. They also pin the reduced model to the cohort behavior-control selection,
 checked against the frozen feature list.
 """
 
@@ -95,7 +95,7 @@ def _nested(**overrides) -> dict:
     -----------
     Return the SHIPPED nested_vocal_decoding block, merged and validated exactly as a
     run does, with only tiny-synthetic knobs overridden. Built from the real file rather than a literal
-    so that a key the code starts reading -- or stops honouring -- shows up here instead of only at run
+    so that a key the code starts reading -- or stops honoring -- shows up here instead of only at run
     time.
 
     Parameters
@@ -114,11 +114,11 @@ def _nested(**overrides) -> dict:
 
 
 class TestBlockDiagonalPenalty:
-    """One temporal block per behavioural feature, and NOTHING on the neural column."""
+    """One temporal block per behavioral feature, and NOTHING on the neural column."""
 
     def test_the_neural_column_is_unsmoothed(self):
         """The neural column's diagonal entry and every cross term with it are zero, so the neuron gets
-        ridge only and is never smoothed against a behavioural lag."""
+        ridge only and is never smoothed against a behavioral lag."""
         est = NestedTorusRegression(n_behaviour_features=3, n_lags=10, n_neural_columns=1)
         penalty = est._smoothness_penalty()
         assert penalty.shape == (31, 31)
@@ -136,7 +136,7 @@ class TestBlockDiagonalPenalty:
     @pytest.mark.parametrize("order", [1, 2])
     def test_the_block_is_the_parents_operator_not_a_second_copy(self, order):
         """Including the reflective (Neumann) boundary rows the parent adds at order 2. A rebuilt
-        operator could drift from the one the behaviour control was selected under."""
+        operator could drift from the one the behavior control was selected under."""
         parent = SmoothTorusManifoldRegression(n_features=1, n_time_bins=12,
                                                smoothness_derivative_order=order, metric="torus")
         nested = NestedTorusRegression(n_behaviour_features=1, n_lags=12, n_neural_columns=0,
@@ -145,7 +145,7 @@ class TestBlockDiagonalPenalty:
 
     def test_the_reduced_model_penalty_has_no_neural_block(self):
         """With no neural column the penalty is exactly features x lags square, so the reduced model is
-        the behaviour-only estimator."""
+        the behavior-only estimator."""
         est = NestedTorusRegression(n_behaviour_features=5, n_lags=20, n_neural_columns=0)
         assert est._smoothness_penalty().shape == (100, 100)
 
@@ -164,15 +164,15 @@ class TestTheEstimatorFits:
         """
         Description
         -----------
-        Build a random behaviour block, one neural column, and a 2-D torus target driven by two
-        behaviour columns plus, optionally, the neural column.
+        Build a random behavior block, one neural column, and a 2-D torus target driven by two
+        behavior columns plus, optionally, the neural column.
 
         Parameters
         ----------
         n (int)
             Number of rows; defaults to 240.
         n_features (int)
-            Number of behavioural features; defaults to 3.
+            Number of behavioral features; defaults to 3.
         n_lags (int)
             Lags per feature; defaults to 8.
         seed (int)
@@ -194,7 +194,7 @@ class TestTheEstimatorFits:
         return behaviour, neural, y
 
     def test_a_mixed_design_fits(self):
-        """A behaviour-plus-neural design passes the parent's column check, converges, and returns one
+        """A behavior-plus-neural design passes the parent's column check, converges, and returns one
         coefficient row per column for the 4-D torus embedding."""
         behaviour, neural, y = self._design()
         est = NestedTorusRegression(n_behaviour_features=3, n_lags=8, n_neural_columns=1)
@@ -211,7 +211,7 @@ class TestTheEstimatorFits:
             est.fit(behaviour, y)                  # the neural column is missing
 
     def test_the_neural_column_still_receives_the_ridge(self):
-        """Zero SMOOTHNESS must not mean zero regularisation -- `l2_reg` reaches every column through
+        """Zero SMOOTHNESS must not mean zero regularization -- `l2_reg` reaches every column through
         the parent's `+ l2_reg * I`, so a larger ridge must shrink the neural coefficient."""
         behaviour, neural, y = self._design(neural_signal=1.0)
         design = np.hstack([behaviour, neural])
@@ -223,7 +223,7 @@ class TestTheEstimatorFits:
 
     def test_the_full_model_tracks_a_neuron_the_behaviour_cannot_supply(self):
         """The synthetic gate for the nesting: when the target depends on a neural column that is
-        independent of the behaviour block, the full model must fit better in-sample than the reduced
+        independent of the behavior block, the full model must fit better in-sample than the reduced
         one. (Out-of-sample scoring is the statistic; this only pins the mechanics.)"""
         behaviour, neural, y = self._design(neural_signal=2.0, seed=3)
         reduced = NestedTorusRegression(n_behaviour_features=3, n_lags=8,
@@ -236,9 +236,9 @@ class TestTheEstimatorFits:
 
 class TestTheBehaviourControl:
     """Read the COHORT selection AND assert it against the frozen list -- reading alone lets a re-run
-    silently redefine 'beyond behaviour'; freezing alone lets the control drift from the selection.
+    silently redefine 'beyond behavior'; freezing alone lets the control drift from the selection.
 
-    A behavioural selection's FEATURE SET may be adopted; its COEFFICIENTS may not. The fitted map is
+    A behavioral selection's FEATURE SET may be adopted; its COEFFICIENTS may not. The fitted map is
     what fails to transfer to the ephys preparation (-0.00113 over 41,087 USVs), while the same
     estimator refitted in domain predicts perfectly well -- so the names are read from either artifact
     shape and the control is always refitted in domain. An externally chosen set also carries NO
@@ -275,7 +275,7 @@ class TestTheBehaviourControl:
         """
         Description
         -----------
-        Pickle a behavioural-modelling selection, whose last forward step carries the chosen set.
+        Pickle a behavioral-modeling selection, whose last forward step carries the chosen set.
 
         Parameters
         ----------
@@ -309,7 +309,7 @@ class TestTheBehaviourControl:
         settings = _settings()
         settings["paths"]["behaviour_selection_result_path"]["manifold"] = str(
             self._behavioural_selection(tmp_path, [*self.FROZEN, "self.speed"]))
-        with pytest.raises(ValueError, match="behaviour selection drift"):
+        with pytest.raises(ValueError, match="behavior selection drift"):
             reduced_model_features(settings, "manifold")
 
     def test_an_unrecognised_artifact_is_refused(self, tmp_path):
@@ -340,7 +340,7 @@ class TestTheBehaviourControl:
         settings = _settings()
         settings["paths"]["behaviour_selection_result_path"]["manifold"] = str(
             self._fake_selection(tmp_path, [*self.FROZEN, "self.speed"]))
-        with pytest.raises(ValueError, match="behaviour selection drift"):
+        with pytest.raises(ValueError, match="behavior selection drift"):
             reduced_model_features(settings, "manifold")
 
     def test_a_missing_file_raises_unless_explicitly_tolerated(self, tmp_path):
@@ -348,7 +348,7 @@ class TestTheBehaviourControl:
         ``require_selection_file=False``."""
         settings = _settings()
         settings["paths"]["behaviour_selection_result_path"]["manifold"] = str(tmp_path / "absent.pkl")
-        with pytest.raises(FileNotFoundError, match="behaviour selection result not found"):
+        with pytest.raises(FileNotFoundError, match="behavior selection result not found"):
             reduced_model_features(settings, "manifold")
         assert reduced_model_features(settings, "manifold", require_selection_file=False) == self.FROZEN
 
@@ -357,7 +357,7 @@ class TestTheBehaviourControl:
         settings = _settings()
         settings["paths"]["behaviour_selection_result_path"]["manifold"] = str(
             self._fake_selection(tmp_path, ["something.else"]))
-        with pytest.raises(ValueError, match="behaviour selection drift"):
+        with pytest.raises(ValueError, match="behavior selection drift"):
             reduced_model_features(settings, "manifold", require_selection_file=False)
 
     def test_the_settings_do_not_mutate(self, tmp_path):
@@ -371,7 +371,7 @@ class TestTheBehaviourControl:
 
 
 class TestNestedDesign:
-    """Rows are USVs: each behavioural feature contributes `n_lags` columns of history ending at the
+    """Rows are USVs: each behavioral feature contributes `n_lags` columns of history ending at the
     USV's onset, and the neuron contributes exactly one z-scored count."""
 
     N_LAGS = 4
@@ -448,7 +448,7 @@ class TestNestedDesign:
         return out
 
     def test_shapes_are_features_by_lags_plus_one_neural_column(self):
-        """The behaviour block is events x (features * lags) and the neural block one column."""
+        """The behavior block is events x (features * lags) and the neural block one column."""
         names = ["a", "b", "c"]
         events = self._events()
         design = nested_design(events, self._per_session(events["session_ids"], names),
@@ -472,7 +472,7 @@ class TestNestedDesign:
     def test_the_history_ends_at_the_frame_before_onset(self):
         """`lagged_design` lays each window oldest-to-newest, so the LAST column of a feature's block
         is that feature's value at the window's end -- the frame BEFORE the onset frame, the convention
-        the cohort behaviour control is fitted at. It used to end AT the onset frame, one frame later
+        the cohort behavior control is fitted at. It used to end AT the onset frame, one frame later
         than every history the control's coefficients were estimated on."""
         names = ["a"]
         events = self._events(n_sessions=1)
@@ -510,7 +510,7 @@ class TestNestedDesign:
 
     def test_the_neural_column_is_z_scored_within_each_session(self):
         """Per session, not pooled: the same correction the vocal-occurrence axis applies, because a
-        least-squares fit on a continuous predictor CAN standardise its input."""
+        least-squares fit on a continuous predictor CAN standardize its input."""
         names = ["a"]
         events = self._events(n_sessions=2)
         events["counts"] = np.concatenate([np.array([0.0, 0, 0, 10, 10, 10]),
@@ -519,14 +519,14 @@ class TestNestedDesign:
                                names, self.N_LAGS, 0.05)
         for slot in (0, 1):
             column = design["neural"][design["session_index"] == slot, 0]
-            assert abs(column.mean()) < 1e-9        # each session centred on its own mean
+            assert abs(column.mean()) < 1e-9        # each session centered on its own mean
             assert abs(column.std() - 1.0) < 1e-9
 
     def test_the_blocks_of_one_recording_are_z_scored_together(self):
         """
         Description
         -----------
-        Two slots that are blocks of one recording share one mean and one spread: the column is centred
+        Two slots that are blocks of one recording share one mean and one spread: the column is centered
         and scaled over both blocks together, not within each, so a block that fires more than the other
         keeps its higher z.
 
@@ -571,9 +571,9 @@ class TestNestedDesign:
                           ["a", "does.not.exist"], self.N_LAGS, 0.05)
 
     def test_an_empty_feature_set_is_refused(self):
-        """A nested design with no behaviour is meaningless and must raise."""
+        """A nested design with no behavior is meaningless and must raise."""
         events = self._events()
-        with pytest.raises(ValueError, match="at least one behavioural feature"):
+        with pytest.raises(ValueError, match="at least one behavioral feature"):
             nested_design(events, self._per_session(events["session_ids"], ["a"]), [], self.N_LAGS, 0.05)
 
 
@@ -588,8 +588,8 @@ class TestNestedScores:
         """
         Description
         -----------
-        Build a nested design whose target is driven by behaviour, plus a neuron that either adds
-        independent position information, merely RELAYS the behaviour, or carries nothing at all.
+        Build a nested design whose target is driven by behavior, plus a neuron that either adds
+        independent position information, merely RELAYS the behavior, or carries nothing at all.
 
         Parameters
         ----------
@@ -600,7 +600,7 @@ class TestNestedScores:
         n_lags (int)
             Lags per feature; defaults to 3.
         n_features (int)
-            Number of behavioural features; defaults to 2.
+            Number of behavioral features; defaults to 2.
         seed (int)
             Seed for ``np.random.default_rng``; defaults to 0.
         neuron (str)
@@ -651,11 +651,11 @@ class TestNestedScores:
         assert scores["added"] > 0
 
     def test_a_relays_contribution_falls_as_it_relays_more_noisily(self):
-        """A neuron that only relays behaviour can still add at finite n; how much depends on its noise.
+        """A neuron that only relays behavior can still add at finite n; how much depends on its noise.
 
-        A relay carries NO information the behaviour lacks, so in the infinite-data limit it adds
-        nothing. At finite n it can still add, by VARIANCE REDUCTION: the behaviour block has to
-        estimate its mapping from many penalised columns -- on real data the design can have more
+        A relay carries NO information the behavior lacks, so in the infinite-data limit it adds
+        nothing. At finite n it can still add, by VARIANCE REDUCTION: the behavior block has to
+        estimate its mapping from many penalized columns -- on real data the design can have more
         columns than events -- while a clean relay hands the model a
         low-variance, already-correctly-weighted summary of the same signal.
 
@@ -664,7 +664,7 @@ class TestNestedScores:
         realistically noisy one adds little. Measured on this synthetic, mean over five seeds:
         noise 0.0 -> +0.90, 0.25 -> +0.67, 0.5 -> +0.38, 1.0 -> +0.12, 2.0 -> +0.02.
 
-        The circular-shift null does NOT catch this, because a relay's alignment with behaviour is
+        The circular-shift null does NOT catch this, because a relay's alignment with behavior is
         genuinely real; the null only breaks the neuron's alignment in time."""
         clean = nested_scores(self._design(neuron="relay", seed=2), self.SETTINGS, n_lags=3)
         noisy = nested_scores(self._design(neuron="relay_noisy", seed=2), self.SETTINGS, n_lags=3)
@@ -682,7 +682,7 @@ class TestNestedScores:
         assert scores["added"] < 0.05
 
     def test_the_neural_column_can_be_overridden_which_is_what_the_null_needs(self):
-        """The null refits with a SHIFTED neural column against the same behaviour and target."""
+        """The null refits with a SHIFTED neural column against the same behavior and target."""
         design = self._design(neuron="informative", seed=5)
         observed = nested_scores(design, self.SETTINGS, n_lags=3)["added"]
         rng = np.random.default_rng(0)
@@ -704,7 +704,7 @@ class TestNestedScores:
 
 
 class TestTheNull:
-    """The null moves only the neural side, so the behaviour-only reduced fit is shared by every draw."""
+    """The null moves only the neural side, so the behavior-only reduced fit is shared by every draw."""
 
     SETTINGS: ClassVar[dict] = _nested(min_region_events=2)
 
@@ -784,13 +784,13 @@ class TestSettingsAreNotHardCoded:
 
 
 class TestNoBehaviourBaseline:
-    """What is claimed is that the neuron beats the BEHAVIOUR MODEL, which is only worth claiming when that
-    model predicts. The baseline it is judged against is the same estimator, folds and score given no behaviour."""
+    """What is claimed is that the neuron beats the BEHAVIOR MODEL, which is only worth claiming when that
+    model predicts. The baseline it is judged against is the same estimator, folds and score given no behavior."""
 
     SETTINGS: ClassVar[dict] = _nested(min_region_events=2)
 
     def test_it_can_only_learn_a_constant_per_held_out_session(self):
-        """With no behaviour the estimator can only predict one position per held-out session."""
+        """With no behavior the estimator can only predict one position per held-out session."""
         design = TestNestedScores._design(seed=40)
         predicted = no_behaviour_predictions(design, self.SETTINGS, n_lags=3)
         for slot in np.unique(design["session_index"]):
@@ -798,7 +798,7 @@ class TestNoBehaviourBaseline:
             assert np.allclose(rows, rows[0])
 
     def test_behaviour_that_drives_position_beats_it(self):
-        """When behaviour drives position the reduced model outscores the no-behaviour baseline, so the
+        """When behavior drives position the reduced model outscores the no-behavior baseline, so the
         baseline is a real floor."""
         design = TestNestedScores._design(neuron="informative", seed=41)
         baseline = pooled_macro_score(no_behaviour_predictions(design, self.SETTINGS, n_lags=3),
@@ -829,9 +829,9 @@ def _decoding(**surface_overrides) -> dict:
 
 
 class TestPosteriorNested:
-    """The TESTED nested statistic: identity's decoder with behaviour entering as the prior.
+    """The TESTED nested statistic: identity's decoder with behavior entering as the prior.
 
-    Synthetic events on the torus. The behaviour control predicts each position with wrapped noise --
+    Synthetic events on the torus. The behavior control predicts each position with wrapped noise --
     a weak or a strong control -- and the neuron either separates REGIONS with a count ladder (the
     case the point regression is structurally blind to), RELAYS what the control predicts, or
     carries nothing. The gate is the one a nested test must pass: region tuning adds beyond a weak
@@ -846,7 +846,7 @@ class TestPosteriorNested:
         """
         Description
         -----------
-        Build synthetic torus events with a behaviour-control prediction and Poisson counts from a
+        Build synthetic torus events with a behavior-control prediction and Poisson counts from a
         region-tuned, relaying or null neuron.
 
         Parameters
@@ -887,7 +887,7 @@ class TestPosteriorNested:
         """
         Description
         -----------
-        Build a ``_unit``, fit the behaviour priors on its folds and compute the posterior nested gain.
+        Build a ``_unit``, fit the behavior priors on its folds and compute the posterior nested gain.
 
         Parameters
         ----------
@@ -914,7 +914,7 @@ class TestPosteriorNested:
         return result, kappas, (counts, positions, predicted, sessions, folds)
 
     def test_a_region_tuned_neuron_adds_beyond_a_weak_control(self):
-        """A region-tuned neuron adds beyond a weak control, the control still beats no behaviour, and
+        """A region-tuned neuron adds beyond a weak control, the control still beats no behavior, and
         the ladder's two steps sum to the full gain."""
         result, _kappas, _ = self._run("region", control_noise=0.25)
         assert result["added"] > 0.02
@@ -923,7 +923,7 @@ class TestPosteriorNested:
             result["added"] + result["behaviour_over_no_behaviour"])
 
     def test_a_relay_adds_nothing_beyond_a_strong_control(self):
-        """What the neuron knows is what behaviour predicts; conditioning on behaviour must remove it.
+        """What the neuron knows is what behavior predicts; conditioning on behavior must remove it.
         The same neuron is informative UNCONDITIONED, which is what shows the prior did the work."""
         result, _kappas, (counts, _p, _pr, _s, folds) = self._run("relay", control_noise=0.05)
         unconditioned = decode_gain(counts, folds, self.DECODING)["gain"]
@@ -954,7 +954,7 @@ class TestPosteriorNested:
 
     def test_the_ladders_first_step_is_invariant_under_the_null_and_added_is_not(self):
         """A prior row travels with its position, so re-pairing positions against counts leaves what
-        behaviour buys untouched and moves only what the neuron adds."""
+        behavior buys untouched and moves only what the neuron adds."""
         observed, _k, (_c, _p, _pr, sessions, _f) = self._run("region", 0.25)
         permutation = within_session_permutation(sessions, np.random.default_rng(7))
         drawn, _k, _ = self._run("region", 0.25, permutation=permutation)
@@ -986,7 +986,7 @@ class TestPosteriorNested:
         Description
         -----------
         Build a CONCENTRATED occupancy (USVs cluster on the torus) with a SHRUNK control that returns
-        the cluster's centre whatever the truth. It knows nothing beyond the base rate, so the right
+        the cluster's center whatever the truth. It knows nothing beyond the base rate, so the right
         prior is the occupancy prior itself, kappa = 0 -- yet its residual spread is the truth's own
         spread, which is exactly what makes a residual-fitted kappa double-count the base rate.
 
@@ -1024,12 +1024,12 @@ class TestPosteriorNested:
         folds (list[dict])
             Decoding folds with ``truth_cell``, ``test_rows`` and the occupancy ``log_prior``.
         priors (list[np.ndarray])
-            Per-fold behaviour log-prior arrays (events x grid cells).
+            Per-fold behavior log-prior arrays (events x grid cells).
 
         Returns
         -------
         gain (float)
-            Mean nats per held-out event by which the behaviour prior beats occupancy (negative when
+            Mean nats per held-out event by which the behavior prior beats occupancy (negative when
             it is worse).
         """
         values = []
@@ -1055,7 +1055,7 @@ class TestPosteriorNested:
         held-out prior cannot score below the occupancy prior by more than tuning noise, and the
         neuron is never credited for repairing a deficit the prior created. It is a NARROWER promise
         than kappa = 0 for a shrunk control -- on this fast grid the KDE over-smooths a tight cluster,
-        so a tilt toward the centre re-sharpens the BASE RATE and legitimately earns a kappa of 0.5
+        so a tilt toward the center re-sharpens the BASE RATE and legitimately earns a kappa of 0.5
         here."""
         positions, predicted, sessions = self._shrunk_control()
         folds = decoding_context(positions, sessions, self.DECODING, PERIOD)
@@ -1112,7 +1112,7 @@ class TestPosteriorNested:
 
 
 class TestOnsetNestedDesign:
-    """The onset test's behaviour design: every occurrence window's history, anchored at its centre."""
+    """The onset test's behavior design: every occurrence window's history, anchored at its center."""
 
     N_LAGS, FPS, PRE = 4, 10.0, 0.05
 
@@ -1121,7 +1121,7 @@ class TestOnsetNestedDesign:
         Description
         -----------
         Two sessions of occurrence windows: per session two USV windows (edges 0.95 and 4.95 s, so
-        centres 1.0 and 5.0 s) and two quiet tiles (edges 20.0 and 30.0 s), plus one tile at 0.05 s whose
+        centers 1.0 and 5.0 s) and two quiet tiles (edges 20.0 and 30.0 s), plus one tile at 0.05 s whose
         history runs off the start of the session.
 
         Parameters

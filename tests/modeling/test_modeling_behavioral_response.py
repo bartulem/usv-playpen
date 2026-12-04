@@ -1,7 +1,7 @@
 """
 @author: bartulem
 Unit tests for ``usv_playpen.modeling.modeling_behavioral_response``
-— the event-anchored extraction that contrasts female behaviour after male
+— the event-anchored extraction that contrasts female behavior after male
 vocal bouts against comparable inter-bout silence.
 
 The invariants worth pinning are the ones that would silently corrupt the
@@ -1178,7 +1178,7 @@ class TestNormalScores:
         assert abs(float(stats.skew(transformed[:, 0]))) < 0.1
 
     def test_non_finite_entries_survive_as_nan(self):
-        """A NaN input stays NaN and does not poison the ranks of its finite neighbours."""
+        """A NaN input stays NaN and does not poison the ranks of its finite neighbors."""
 
         values = np.array([[1.0], [np.nan], [3.0]])
         transformed = normal_scores(values)
@@ -2179,7 +2179,7 @@ class TestResponseColumnAndTargets:
     def test_an_abs_response_is_folded_before_averaging(self):
         """
         ``allo_roll`` is an ``abs_features`` entry, so a trace alternating
-        between -2 and +2 must average to 2 rather than cancelling to 0.
+        between -2 and +2 must average to 2 rather than canceling to 0.
         """
 
         values = np.tile([-2.0, 2.0], 200)
@@ -2310,7 +2310,7 @@ class TestBehavioralResponseContrast:
         A signed (Gaussian) response cannot be logged, so its per-session effect is
         the vocal-minus-control mean difference over every finite row, not a log
         ratio over the positive rows only. ``neck_elevation`` is switched to
-        Gaussian and centred on zero so roughly half its rows are negative.
+        Gaussian and centered on zero so roughly half its rows are negative.
         """
 
         artifact = copy.deepcopy(extracted_cohort['artifact'])
@@ -2401,7 +2401,7 @@ class TestBehavioralResponseContrast:
 
     def test_an_unknown_covariate_transform_is_rejected(self, extracted_cohort, tmp_path):
         """
-        The transform is read from settings at fit time; an unrecognised value
+        The transform is read from settings at fit time; an unrecognized value
         must raise rather than silently fitting untransformed covariates.
         """
 
@@ -2615,7 +2615,7 @@ class TestHelperEdgeBranches:
     def test_derived_transform_logs_only_non_negative_columns(self):
         """
         The derived rule logs a non-negative base feature on its native scale
-        and re-standardises it, and passes a signed one through untouched;
+        and re-standardizes it, and passes a signed one through untouched;
         the logged names are reported.
         """
 
@@ -2659,7 +2659,7 @@ class TestHelperEdgeBranches:
 
     def test_yeo_johnson_leaves_a_constant_column_at_the_identity(self):
         """
-        A constant column has no likelihood to maximise; its power must be
+        A constant column has no likelihood to maximize; its power must be
         reported as the identity (1.0) and the column left untouched.
         """
 
@@ -2672,7 +2672,7 @@ class TestHelperEdgeBranches:
     def test_the_continuous_design_needs_a_vocal_row(self):
         """
         Without a single vocal row there is no contrast and no duration to
-        centre; the design builder must say so rather than dividing by zero.
+        center; the design builder must say so rather than dividing by zero.
         """
 
         with pytest.raises(ValueError, match='No vocal rows'):

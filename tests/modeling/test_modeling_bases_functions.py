@@ -5,7 +5,7 @@ Unit tests for the temporal basis-function generators in
 ``glm_utils`` GLM basis utilities).
 
 These bases tile a temporal-filter window for GLM/GAM fits, so the
-properties that matter downstream are structural: column-normalised
+properties that matter downstream are structural: column-normalized
 raised cosines, the flipped identity time ordering, and the
 multi-resolution Gaussian levels of the Laplacian pyramid. Each test
 asserts such an analytic invariant on a small synthetic window rather
@@ -80,7 +80,7 @@ class TestRaisedCosineValues:
         assert np.all(vals <= 1.0)
 
     def test_peak_at_centre(self):
-        """The bump attains its maximum of 1 at the centre ``c``."""
+        """The bump attains its maximum of 1 at the center ``c``."""
 
         x = np.linspace(-5.0, 5.0, 1001)
         c = 1.0
@@ -94,7 +94,7 @@ class TestRaisedCosineValues:
 
 @pytest.mark.filterwarnings("ignore:invalid value encountered in divide:RuntimeWarning")
 class TestNormalizeCols:
-    """``_normalizecols``: L2 column normalisation with a zero-column guard."""
+    """``_normalizecols``: L2 column normalization with a zero-column guard."""
 
     def test_columns_have_unit_l2_norm(self):
         """Every non-zero column is rescaled to unit L2 norm."""
@@ -132,7 +132,7 @@ class TestRaisedCosine:
         assert B.shape == (30, 8)
 
     def test_columns_normalised_to_unit_norm(self):
-        """The final step column-normalises, so every populated basis
+        """The final step column-normalizes, so every populated basis
         column has unit L2 norm (zero-padded columns stay zero)."""
 
         B = raised_cosine(neye=2, ncos=5, kpeaks=[0, 10], b=2, w=30, nbasis=8)
@@ -213,7 +213,7 @@ class TestLaplacianPyramid:
     def test_each_gaussian_has_exactly_the_requested_fwhm(self):
         """The FWHM -> sigma conversion is the exact ``2 sqrt(2 ln 2)``, not the rounded 2.35: at the
         finest level (width factor 0.5) a 4-frame ``fwhm`` gives a 2-frame full width, so an
-        unnormalised Gaussian is EXACTLY half its peak one frame either side of its centre (the
+        unnormalized Gaussian is EXACTLY half its peak one frame either side of its center (the
         rounded constant put it at 0.5014)."""
 
         np.testing.assert_allclose(FWHM_PER_SIGMA, 2.0 * np.sqrt(2.0 * np.log(2.0)), rtol=1e-15)
@@ -221,7 +221,7 @@ class TestLaplacianPyramid:
         n_checked = 0
         for column in B.T:
             centre = int(np.argmax(column))
-            # only Gaussians centred on an interior frame (an edge centre sits outside the window)
+            # only Gaussians centered on an interior frame (an edge center sits outside the window)
             if column[centre] == pytest.approx(1.0, abs=1e-12) and 0 < centre < column.size - 1:
                 assert column[centre - 1] == pytest.approx(0.5, abs=1e-12)
                 assert column[centre + 1] == pytest.approx(0.5, abs=1e-12)

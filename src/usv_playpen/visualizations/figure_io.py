@@ -1,8 +1,8 @@
 """
 @author: bartulem
-Centralised figure save-path / format / dpi resolution.
+Centralized figure save-path / format / dpi resolution.
 
-The project's visualisations historically hard-coded one or more of
+The project's visualizations historically hard-coded one or more of
 ``(save directory, file format, dpi, timestamp-in-filename)`` at every
 ``fig.savefig(...)`` callsite. They are now read from
 ``visualizations_settings.json`` under the ``figures`` block (a value a caller does
@@ -34,7 +34,7 @@ Three entry points are provided:
     to manage the ``with PdfPages(path) as pdf`` lifecycle themselves.
     Returns ``(absolute_path, dpi)``.
 
-All three honour the per-call overrides ``override_dir`` (the "save
+All three honor the per-call overrides ``override_dir`` (the "save
 next to data" callsites pass an explicit session directory),
 ``override_format`` and ``override_dpi``. The ``timestamp_in_name``
 toggle is independent of the directory choice — "save next to data"
@@ -62,7 +62,7 @@ def _figures_setting(viz_settings: dict | None, key: str, override_name: str) ->
     Parameters
     ----------
     viz_settings (dict | None)
-        Visualisation-settings dict (typically loaded from
+        Visualization-settings dict (typically loaded from
         ``visualizations_settings.json``).
     key (str)
         The key of the ``figures`` block.
@@ -134,7 +134,7 @@ def resolve_save_path(
         The resolver appends ``_<YYYYMMDD>_<HHMMSS>`` and the format
         extension as configured.
     viz_settings (dict | None)
-        Visualisation-settings dict; the ``figures`` block supplies every value not
+        Visualization-settings dict; the ``figures`` block supplies every value not
         overridden (a missing key raises a KeyError).
     override_dir (str | pathlib.Path | None)
         Per-call directory override. The "save next to data" callsites
@@ -241,7 +241,7 @@ def save_figure(
     stem (str)
         Filename stem (see ``resolve_save_path``).
     viz_settings (dict | None)
-        Visualisation-settings dict; the ``figures`` block supplies every
+        Visualization-settings dict; the ``figures`` block supplies every
         value not overridden (a missing key raises a KeyError).
     override_dir (str | pathlib.Path | None)
         Per-call directory override; same semantics as ``resolve_save_path``.
@@ -313,7 +313,7 @@ def resolve_pdf_path(
     stem (str)
         Filename stem (no extension).
     viz_settings (dict | None)
-        Visualisation-settings dict; the ``figures`` block supplies every
+        Visualization-settings dict; the ``figures`` block supplies every
         value not overridden (a missing key raises a KeyError).
     override_dir (str | pathlib.Path | None)
         Per-call directory override; same semantics as ``resolve_save_path``.

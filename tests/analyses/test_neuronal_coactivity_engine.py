@@ -877,7 +877,7 @@ def _write_session_dir(
     """
     Description
     -----------
-    Materialises one session directory on disk with exactly the three artefacts
+    Materializes one session directory on disk with exactly the three artifacts
     :func:`load_animal_sessions` (and, indirectly, :func:`compute_group_acoustics`)
     consume: one ``<stem>.npy`` spike-train file per unit stem (each a
     ``(1, n_neural_samples)`` float array so ``np.load(...)[0, :]`` works), one
@@ -1034,7 +1034,7 @@ def test_load_animal_sessions_picks_richest_day_and_builds_entries(tmp_path):
     assert entry["total_duration"] == pytest.approx(300 / 150.0)
     assert set(entry["neural_data"]) == {"u_a_good", "u_b_good"}
     # Focal-only USV-bearing segments split by category; group A = category 1 (2 focal pure
-    # USVs + the focal squeak+USV "overlap" segment), B = category 3 (1). The labelled noise and
+    # USVs + the focal squeak+USV "overlap" segment), B = category 3 (1). The labeled noise and
     # pure-squeak rows enter neither group.
     assert entry["group_a_df"].height == 3
     assert entry["group_b_df"].height == 1
@@ -1108,7 +1108,7 @@ def test_load_animal_sessions_absent_category_column_raises(tmp_path):
     Description
     -----------
     A summary without the configured category column (one that carries qlvm1/qlvm2
-    but that assign-qlvm-categories has not labelled yet) raises a ValueError naming the
+    but that assign-qlvm-categories has not labeled yet) raises a ValueError naming the
     column and saying QLVM labels are unavailable, instead of polars'
     ColumnNotFoundError.
     """

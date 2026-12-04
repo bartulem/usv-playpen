@@ -120,7 +120,7 @@ def test_fig_maker_sex_color_resolves_male_and_female(tmp_path):
 def test_fig_maker_load_segmentation_raises_when_bundle_missing(tmp_path, monkeypatch):
     """_load_segmentation raises when the QLVM category bundle is missing: the
     section-(c) watersheds are drawn only over the partition the USVs were
-    labelled with, never over placeholders."""
+    labeled with, never over placeholders."""
     maker, _ = _make_fig_maker(str(tmp_path))
     monkeypatch.setattr(os_utils, "QLVM_CATEGORY_BUNDLE_DIRECTORY", str(tmp_path / "no_bundle"))
     with pytest.raises(FileNotFoundError):
@@ -225,13 +225,13 @@ def test_find_region_by_channel_returns_pair_when_neither_flag():
 
 
 def test_find_region_by_channel_returns_other_for_unknown_channel():
-    """Channel outside any labelled group → the 'other' bucket fallback (never
-    None), so eventplot colours / (region, colour) unpacking cannot crash."""
+    """Channel outside any labeled group → the 'other' bucket fallback (never
+    None), so eventplot colors / (region, color) unpacking cannot crash."""
     brain_areas = {"imec0": {"V1": [(0, 50)]}}
     colors = {"V1": "#aabbcc", "other": "#B8B8B8"}
-    # default (return_only_color=True) -> the 'other' colour
+    # default (return_only_color=True) -> the 'other' color
     assert find_region_by_channel("imec0_cl0001_ch200_good", brain_areas, colors) == "#B8B8B8"
-    # area-only and the (region, colour) pair also fall back to 'other'
+    # area-only and the (region, color) pair also fall back to 'other'
     assert find_region_by_channel("imec0_cl0001_ch200_good", brain_areas, colors,
                                   return_only_color=False, return_only_area=True) == "other"
     assert find_region_by_channel("imec0_cl0001_ch200_good", brain_areas, colors,

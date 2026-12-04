@@ -252,8 +252,8 @@ def nearest_neighbour(train: np.ndarray, train_y: np.ndarray, test: np.ndarray,
     -----------
     Label each test bin by the training bin it correlates with most, classes balanced first.
 
-    Each population vector is centred across units and normalised, which is Pearson correlation
-    between bins. Units are NOT standardised first -- see the module docstring. Among training
+    Each population vector is centered across units and normalized, which is Pearson correlation
+    between bins. Units are NOT standardized first -- see the module docstring. Among training
     bins tied at the maximum one is drawn at random rather than taking the first, which would
     otherwise hand every tie to whichever bin comes earliest.
 

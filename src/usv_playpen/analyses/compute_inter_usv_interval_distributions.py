@@ -222,10 +222,10 @@ def compute_session_usv_intervals(
           full record, so any intervening vocalization by either animal breaks it.
 
         The distinction is immaterial for the male's USVs, which are dense
-        enough that his neighbours are almost always his own, but decisive for the
+        enough that his neighbors are almost always his own, but decisive for the
         female's squeaks: filtered gives her a 5.2 s median and a 1,080 s maximum
         because the definition spans arbitrary stretches of his song, while strict
-        gives a 0.32 s median and a recognisable bout distribution.
+        gives a 0.32 s median and a recognizable bout distribution.
 
     Returns
     -------
@@ -239,7 +239,7 @@ def compute_session_usv_intervals(
         (np.ndarray of int, aligned the same way: intervals of one animal
         with the same chain id follow each other without a break, each
         starting at the vocalization the one before it ended at, so only
-        neighbours within a chain are consecutive intervals),
+        neighbors within a chain are consecutive intervals),
         ``'n_dropped_male'``,
         ``'n_dropped_female'`` (int), ``'animal_sex'`` (dict, stripped
         track name -> sex) and ``'interval_type'``.
@@ -517,7 +517,7 @@ def fit_mixture_model_sweep(
         EM convergence tolerance of the same fits (settings ``em_tol``,
         shipped 1e-5).
     split_delta (float)
-        Split separation of the Student-t ladder's split-initialised fits, in
+        Split separation of the Student-t ladder's split-initialized fits, in
         parent standard deviations (settings ``split_delta``, shipped 0.5).
     mode_grid_size_gauss (int)
         Grid points of the Gaussian-mixture mode search (settings
@@ -787,7 +787,7 @@ def summarize_interval_pool(values: np.ndarray, n_sessions: int) -> dict:
     -----------
     Descriptive summary of one interval pool, written for every pool whether or not it is fitted.
 
-    Pools too small for mixture modelling -- the female's squeaks give 237 end-to-start
+    Pools too small for mixture modeling -- the female's squeaks give 237 end-to-start
     intervals across 44 sessions -- are reported by these numbers alone, so they have to be
     computed identically for the pools that are fitted, where they sit beside the model.
 
@@ -831,7 +831,7 @@ def consecutive_interval_pairs(
     middle vocalization.
 
     A pool is built session by session and, within a session, animal by animal in time order,
-    so two neighbouring entries are consecutive intervals of the same animal exactly when they
+    so two neighboring entries are consecutive intervals of the same animal exactly when they
     share the session, the animal and the chain (``chain_<sex>`` of
     :func:`compute_session_usv_intervals`). Pairing on the session alone would, in a session
     holding two animals of the pool's sex (female-female), chain the last interval of one
@@ -946,7 +946,7 @@ def _fit_bent_median_line(
     Bent-line median regression: ``median(y) = a + b * softmin(x, c; w)``.
 
     For a fixed bend ``c`` the model is linear in ``(a, b)``, so ``c`` is profiled: a bounded
-    one-dimensional search minimises the median-regression objective over ``c`` and the
+    one-dimensional search minimizes the median-regression objective over ``c`` and the
     coefficients are those of the best bend.
 
     Parameters
@@ -983,7 +983,7 @@ def _fit_bent_median_line(
         Median-regression objective of the bent line at one fixed bend: builds the
         design ``[1, softmin(x, bend; corner_width)]`` and returns the sum of absolute
         residuals of its median regression on ``y`` (``x``, ``y``, ``ones``,
-        ``corner_width`` and ``max_iter`` come from the enclosing scope). Minimised
+        ``corner_width`` and ``max_iter`` come from the enclosing scope). Minimized
         over ``bend`` by the bounded scalar search.
 
         Parameters
@@ -1268,7 +1268,7 @@ def fit_tied_peak_ladder_and_lrt(
     two roles removes the incentive to split a peak, and the peak count is the quantity a
     timescale claim is about.
 
-    The ladder is fitted on the full pool, each peak count split-initialised from the one below
+    The ladder is fitted on the full pool, each peak count split-initialized from the one below
     (:func:`fit_tied_nested_by_splitting`), for every count in ``peak_grid`` plus one. The test
     runs every rung ``n -> n+1`` for ``n`` in ``peak_grid`` through
     :func:`tied_peak_bootstrap_lrt` with session labels, so each observed statistic is divided
@@ -1326,7 +1326,7 @@ def fit_tied_peak_ladder_and_lrt(
         EM convergence tolerance of every tied-scale fit (settings
         ``tied_em_tol``, shipped 1e-6).
     split_delta (float)
-        Split separation of every split-initialised fit, in units of the shared
+        Split separation of every split-initialized fit, in units of the shared
         peak scale (settings ``split_delta``, shipped 0.5).
     mode_grid_size (int)
         Grid points of the density-mode search of each ladder fit (settings
@@ -1562,7 +1562,7 @@ class InterUSVIntervalCalculator:
         """
         Description
         -----------
-        Initialises the InterUSVIntervalCalculator. The keyword arguments are
+        Initializes the InterUSVIntervalCalculator. The keyword arguments are
         validated against the keys the class consumes (an unknown key raises
         ``TypeError``) and then captured into ``self.__dict__``, matching the
         convention used by :class:`FeatureZoo`.

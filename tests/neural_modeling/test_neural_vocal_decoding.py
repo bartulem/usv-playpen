@@ -58,7 +58,7 @@ def _settings(**surface_overrides) -> dict:
     Returns the SHIPPED vocal_decoding block with only the tiny-run knobs overridden.
 
     Building from the real file rather than a hand-written literal is what makes these tests notice a
-    settings-versus-code drift: a key the decoder starts reading, or stops honouring, shows up here
+    settings-versus-code drift: a key the decoder starts reading, or stops honoring, shows up here
     instead of only at run time. The grid is coarsened and the bandwidth widened so the synthetic units
     stay fast; nothing that changes the decoder's structure is touched.
 
@@ -156,7 +156,7 @@ class TestTorusGeometry:
 
     def test_grid_cells_tile_the_torus(self):
         """A 24 x 24 grid must have 576 cells whose areas sum to the torus area, so grid integrals of the
-        posterior are correctly normalised."""
+        posterior are correctly normalized."""
         grid, area = torus_grid(24, PERIOD)
         assert grid.shape == (576, 2)
         assert area * 576 == pytest.approx(PERIOD ** 2)
@@ -272,7 +272,7 @@ class TestDecodeGain:
         assert set(result) >= {"gain", "n_masked", "per_fold"}
 
     def test_single_precision_priors_give_the_double_precision_gain(self):
-        """Behaviour priors are stored in single precision; a prior far below the single-precision range
+        """Behavior priors are stored in single precision; a prior far below the single-precision range
         at an event's true cell must still give a finite gain, the same as the double-precision prior
         gives, instead of an underflow to zero whose log turns the gain into +inf."""
         counts, positions, sessions = _tuned_unit()
@@ -328,9 +328,9 @@ class TestDecodeGain:
         null = permutation_null(statistic, sessions, 12, seed=0)
 
         assert observed > np.nanmax(null)
-        # the null centres BELOW zero, not at it: a surface fitted to re-paired counts is noise, and a
+        # the null centers BELOW zero, not at it: a surface fitted to re-paired counts is noise, and a
         # noisy surface carried to a held-out event is worse than the prior alone. Same phenomenon as
-        # the raw-D2 null in the kinematic encoding. The statistic is therefore conservative, not centred.
+        # the raw-D2 null in the kinematic encoding. The statistic is therefore conservative, not centered.
         assert np.nanmean(null) < 0.0
         assert observed - np.nanmean(null) > 0.1
 
@@ -486,8 +486,8 @@ class TestAmplitudeCalibration:
 
     """The amplitude ``alpha`` that scales the surface's modulation depth."""
     def test_alpha_scales_depth_and_leaves_the_prior_weighted_level_alone(self):
-        """Alpha must move the surface's modulation DEPTH only. The shape is centred on its
-        prior-weighted mean first, so the exposure term keeps setting the level -- without the centring
+        """Alpha must move the surface's modulation DEPTH only. The shape is centered on its
+        prior-weighted mean first, so the exposure term keeps setting the level -- without the centering
         alpha would rescale the offset too and fight the term it is meant to complement."""
         counts, positions, sessions = _tuned_unit(depth=1.2)
         folds = decoding_context(positions, sessions, SETTINGS, PERIOD)
@@ -532,7 +532,7 @@ class TestAmplitudeCalibration:
 
 class TestConfigurationGuards:
     """A settings key that the code silently ignores is worse than one that is missing: the run looks
-    configured and is not. Each of these switches is either honoured or refused."""
+    configured and is not. Each of these switches is either honored or refused."""
 
     def test_a_non_poisson_likelihood_is_refused(self):
         """A ``likelihood_family`` other than Poisson must raise ``ValueError`` instead of being ignored."""
@@ -654,7 +654,7 @@ class TestFlaggedDescriptors:
 
     def test_the_overdispersion_index_follows_its_flag(self):
         """The overdispersion index must be present when its flag is on, absent when off, and near 1 for Poisson
-        counts, so the flag is honoured and the value is a real measurement."""
+        counts, so the flag is honored and the value is a real measurement."""
         counts, positions, sessions = _tuned_unit(seed=5)
         folds = decoding_context(positions, sessions, SETTINGS, PERIOD)
         on = decode_gain(counts, folds, SETTINGS, with_detail=True)

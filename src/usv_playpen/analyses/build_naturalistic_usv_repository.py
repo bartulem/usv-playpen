@@ -61,7 +61,7 @@ _SETTINGS_DIR = pathlib.Path(__file__).resolve().parent.parent / "_parameter_set
 # Context labels. Each drives (1) how the emitter is handled, (2) which directory the
 # database is written to, and (3) the filename context token. Mode "emitter" keeps only
 # USVs attributed to the target sex's track (courtship, where the two animals differ in
-# sex); "all" keeps every USV labelled by the build's sex (same-sex / lone sessions, which
+# sex); "all" keeps every USV labeled by the build's sex (same-sex / lone sessions, which
 # have no per-USV attribution); "mixed" keeps every USV with no sex split (sex is None).
 _CONTEXT_LABELS = {
     "courtship_male":   ("courtship", "male",   "emitter"),
@@ -154,7 +154,7 @@ def reconstruct_usv_waveform(
     ``n_fft`` / ``hop_length`` / ``window`` produce an STFT whose frame count equals
     the stored ``duration``, and the stored (``num_freq_bins`` x ``num_time_bins``)
     mask is up-mapped onto the full complex-STFT grid. In frequency this inverts the
-    forward band-limit + ``np.interp`` resize with a nearest-neighbour map (each
+    forward band-limit + ``np.interp`` resize with a nearest-neighbor map (each
     in-band STFT bin takes the mask row it was interpolated from); in time it is a
     1:1 column correspondence (the forward path pads/crops with ``fix_length``, it
     does not resample time). The mask is applied to the complex STFT (true phase
@@ -183,7 +183,7 @@ def reconstruct_usv_waveform(
         forward pipeline exactly).
     mask_dilation (int)
         Morphological dilation (in mask bins) applied to the mask before inversion;
-        ``0`` keeps the tight SAM mask (dilation pulls in neighbouring harmonics /
+        ``0`` keeps the tight SAM mask (dilation pulls in neighboring harmonics /
         background and is generally worse).
     feather_sigma_time (float)
         Gaussian sigma (in time bins) of the time-only mask feather.
@@ -229,7 +229,7 @@ def reconstruct_usv_waveform(
     freqs = librosa.fft_frequencies(sr=sampling_rate, n_fft=nperseg)
     band = (freqs >= min_freq) & (freqs <= max_freq)
     band_idx = np.where(band)[0]
-    # Nearest-neighbour inverse of the forward np.interp(freq_orig -> 128 bins): each
+    # Nearest-neighbor inverse of the forward np.interp(freq_orig -> 128 bins): each
     # in-band STFT bin takes the 128-grid row it would have been interpolated from.
     row_of_bin = np.rint(np.linspace(0, 1, band_idx.size) * (num_freq_bins - 1)).astype(int)
 
@@ -474,7 +474,7 @@ class NaturalisticUsvRepositoryBuilder:
 
                     # Select this build's USV rows: a courtship build keeps only the target
                     # sex's attributed emitter; same-sex / lone / mixed builds keep every
-                    # USV (no attribution) labelled by the build's sex.
+                    # USV (no attribution) labeled by the build's sex.
                     if emitter_mode == "emitter":
                         # Courtship: the two animals differ in sex; the target sex's track
                         # is the one the session metadata records with that sex (never the

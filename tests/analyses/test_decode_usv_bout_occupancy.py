@@ -2,7 +2,7 @@
 @author: bartulem
 Test the vocal-bout occupancy decoder and the bout-onset statistics.
 
-Coverage: IBI bout grouping and its minimum-USV rule; the labelling, whose single-USV-bin
+Coverage: IBI bout grouping and its minimum-USV rule; the labeling, whose single-USV-bin
 rule and kept-time floor are where a regression would hide; raw counting and the common-lag
 shift; the class-balance guard; the bout-onset descriptors against a hand-built spike train;
 the decoding figure's refusal to draw when its assumptions do not hold; the session driver
@@ -297,7 +297,7 @@ def test_bout_onset_statistics_recover_a_built_in_onset_response() -> None:
 
 
 def test_blend_fades_toward_the_page_without_an_alpha_channel() -> None:
-    """Full weight returns the colour, zero weight returns the page."""
+    """Full weight returns the color, zero weight returns the page."""
     assert blend("#677470", 1.0, "#ffffff") == "#677470"
     assert blend("#677470", 0.0, "#ffffff") == "#ffffff"
     assert blend("#000000", 0.5, "#ffffff") == "#808080"
@@ -870,7 +870,7 @@ def test_decoding_figure_rejects_bad_construction_and_unknown_buckets(
     -----------
     The figure maker refuses a stray constructor keyword with `TypeError`, and an area whose
     display bucket the palette does not carry raises `KeyError` naming the bucket instead of
-    falling back to an arbitrary colour.
+    falling back to an arbitrary color.
     """
 
     with pytest.raises(TypeError, match="'out_dir'"):
@@ -931,7 +931,7 @@ def test_decoding_figure_opacity_spans_every_session_of_a_repeated_mouse(
     -----------
     Two focal sessions of one mouse each keep their own USV count in the opacity range. Keying
     the counts by mouse kept only the last session per mouse, so the first session's count fell
-    below the range, its weight went negative and the blended colour was not a valid hex string.
+    below the range, its weight went negative and the blended color was not a valid hex string.
     """
 
     session_a, session_b, session_c = "20250101_000000", "20250102_000000", "20250103_000000"

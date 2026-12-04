@@ -7,8 +7,8 @@ in ``usv_playpen.modeling.manifold_metric``.
 The engine is validated the way an HMM should be: generate observation sequences
 from a KNOWN latent-state chain with well-separated emissions, fit a fresh model,
 and assert it recovers the truth -- the emission parameters (up to a state
-relabelling), a high Viterbi state-decoding accuracy, and a state-count
-preference (BIC / held-out log-likelihood favour the true K over K=1). The pure
+relabeling), a high Viterbi state-decoding accuracy, and a state-count
+preference (BIC / held-out log-likelihood favor the true K over K=1). The pure
 HMM machinery is exercised with the X-independent Gaussian emission; the
 acoustic-manifold integration (regressor refit + von Mises density + weighted
 concentration) is exercised with the torus ManifoldEmission.
@@ -69,7 +69,7 @@ REPO_SETTINGS = pathlib.Path(__file__).resolve().parents[2] / \
     "src" / "usv_playpen" / "_parameter_settings" / "modeling_settings.json"
 with REPO_SETTINGS.open() as _settings_file:
     _SHIPPED_GLM_HMM = json.load(_settings_file)["glm_hmm"]
-# The shipped initialisation heuristics every direct model construction passes.
+# The shipped initialization heuristics every direct model construction passes.
 KMEANS_N_INIT = _SHIPPED_GLM_HMM["init_kmeans_n_init"]
 SELF_TRANSITION = _SHIPPED_GLM_HMM["init_self_transition"]
 INIT_BIAS_SD = _SHIPPED_GLM_HMM["init_bias_sd"]
@@ -115,7 +115,7 @@ def _match_by_nearest(true_means, fit_means):
     -----------
     Greedily aligns fitted states to true states: for each true state in order,
     picks the nearest (Euclidean) fitted mean not already taken, so recovery can
-    be scored up to a state relabelling.
+    be scored up to a state relabeling.
 
     Parameters
     ----------
@@ -190,7 +190,7 @@ def test_gaussian_hmm_recovers_states_and_transitions():
     order = _match_by_nearest(true_means, fit_means)
     assert np.allclose(fit_means[order], true_means, atol=0.4)
 
-    # Viterbi decoding accuracy (aligned to the recovered labelling).
+    # Viterbi decoding accuracy (aligned to the recovered labeling).
     inv = np.argsort(order)
     correct = total = 0
     for (X, y), states in zip(sequences, state_seqs, strict=True):
@@ -212,7 +212,7 @@ def test_glmhmm_initialisation_knobs_come_from_the_caller(monkeypatch):
     original_kmeans = glm_hmm_module.KMeans
 
     def recording_kmeans(*args, **kwargs):
-        """Records the ``n_init`` the initialiser asks for, then builds the real k-means."""
+        """Records the ``n_init`` the initializer asks for, then builds the real k-means."""
         seen.append(kwargs["n_init"])
         return original_kmeans(*args, **kwargs)
 
@@ -229,7 +229,7 @@ def test_glmhmm_initialisation_knobs_come_from_the_caller(monkeypatch):
 
 
 def test_bic_prefers_true_state_count_over_one():
-    """BIC (lower better) favours K=2 over K=1 on 2-state data."""
+    """BIC (lower better) favors K=2 over K=1 on 2-state data."""
     rng = np.random.default_rng(3)
     true_means = np.array([[0.0, 0.0], [5.0, 5.0]])
     transition = np.array([[0.9, 0.1], [0.1, 0.9]])
@@ -304,7 +304,7 @@ def test_resolve_emission_cls_covers_all_three():
 
 def test_multinomial_emission_recovers_two_states():
     """
-    A 2-state categorical GLM-HMM whose states map behaviour to USV category by
+    A 2-state categorical GLM-HMM whose states map behavior to USV category by
     DIFFERENT rules is recovered via the responsibility-weighted (soft-EM)
     multinomial M-step: high Viterbi accuracy against the true state chain. This
     exercises the new per-sample sample_weight path in the multinomial GLM.
@@ -312,9 +312,9 @@ def test_multinomial_emission_recovers_two_states():
     rng = np.random.default_rng(11)
     n_features, n_time_bins, n_classes = 2, 2, 2
     n_inputs = n_features * n_time_bins
-    # Two distinct behaviour -> category rules: each state has its own light
+    # Two distinct behavior -> category rules: each state has its own light
     # X-dependence AND a strong per-state base rate (intercept), i.e. a different
-    # "vocal repertoire" -- state 0 favours category 0, state 1 favours category 1.
+    # "vocal repertoire" -- state 0 favors category 0, state 1 favors category 1.
     W = [0.5 * rng.standard_normal((n_inputs, n_classes)),
          0.5 * rng.standard_normal((n_inputs, n_classes))]
     b = [np.array([3.0, -3.0]), np.array([-3.0, 3.0])]
@@ -374,7 +374,7 @@ def _write_synthetic_manifold_pickle(path, feature_names, history_frames, rng):
     path (pathlib.Path)
         Destination of the pickle.
     feature_names (list[str])
-        Behavioural feature keys; every feature shares the same sessions and targets.
+        Behavioral feature keys; every feature shares the same sessions and targets.
     history_frames (int)
         Number of history columns in each session's ``X``.
     rng (np.random.Generator)
@@ -604,7 +604,7 @@ def _simulate_input_driven_categorical(rng, n_features, n_time_bins, n_classes,
     """
     Description
     -----------
-    Simulates two states with DISTINCT behaviour -> USV-category rules (each its
+    Simulates two states with DISTINCT behavior -> USV-category rules (each its
     own light X-dependence plus a strong opposing base rate), emitted along a
     sticky Markov chain.
 
@@ -613,7 +613,7 @@ def _simulate_input_driven_categorical(rng, n_features, n_time_bins, n_classes,
     rng (np.random.Generator)
         Random generator for weights, chain and inputs.
     n_features (int)
-        Number of behavioural features.
+        Number of behavioral features.
     n_time_bins (int)
         History bins per feature (inputs are ``n_features * n_time_bins`` wide).
     n_classes (int)
@@ -630,8 +630,8 @@ def _simulate_input_driven_categorical(rng, n_features, n_time_bins, n_classes,
     """
     n_inputs = n_features * n_time_bins
     weights = [0.5 * rng.standard_normal((n_inputs, n_classes)) for _ in range(2)]
-    # Each state favours a different category via its base rate (state s -> class s),
-    # generalised to any n_classes: the preferred class gets a strong +ve intercept.
+    # Each state favors a different category via its base rate (state s -> class s),
+    # generalized to any n_classes: the preferred class gets a strong +ve intercept.
     biases = []
     for state in range(2):
         bias = np.full(n_classes, -1.0)
@@ -655,7 +655,7 @@ def _viterbi_best_accuracy(model, sequences, state_seqs):
     -----------
     Viterbi-decodes every sequence and scores it against the true chain under both
     labellings of a 2-state model, returning the better accuracy (states are only
-    identified up to a relabelling).
+    identified up to a relabeling).
 
     Parameters
     ----------
@@ -669,7 +669,7 @@ def _viterbi_best_accuracy(model, sequences, state_seqs):
     Returns
     -------
     best_acc (float)
-        Fraction of time steps decoded correctly under the better labelling.
+        Fraction of time steps decoded correctly under the better labeling.
     """
     best_acc = 0.0
     for perm in ([0, 1], [1, 0]):
@@ -697,7 +697,7 @@ def test_input_driven_glmhmm_recovers_states_without_collapse():
     decoded = np.concatenate([model.viterbi(X, y) for X, y in sequences])
     occupancy = np.bincount(decoded, minlength=2) / decoded.size
     assert occupancy.min() > 0.1
-    # And the recovered states match the truth (up to relabelling).
+    # And the recovered states match the truth (up to relabeling).
     assert _viterbi_best_accuracy(model, sequences, state_seqs) > 0.8
 
 
@@ -726,7 +726,7 @@ def test_input_driven_glmhmm_reference_coding_shapes_and_heldout_selection():
 
 
 def test_input_driven_glmhmm_bic_prefers_true_state_count_over_one():
-    """BIC (lower better) favours K=2 over K=1 on 2-state input-driven data."""
+    """BIC (lower better) favors K=2 over K=1 on 2-state input-driven data."""
     rng = np.random.default_rng(23)
     n_features, n_time_bins, n_classes = 2, 2, 2
     sequences, _ = _simulate_input_driven_categorical(
@@ -791,14 +791,14 @@ def _simulate_input_driven_torus(rng, n_features, n_time_bins, n_seqs, seq_len):
     Description
     -----------
     Simulates two states at distinct torus positions along a sticky Markov chain,
-    with Gaussian behavioural inputs unrelated to the state.
+    with Gaussian behavioral inputs unrelated to the state.
 
     Parameters
     ----------
     rng (np.random.Generator)
         Random generator for chain, inputs and position noise.
     n_features (int)
-        Number of behavioural features.
+        Number of behavioral features.
     n_time_bins (int)
         History bins per feature.
     n_seqs (int)
@@ -1149,7 +1149,7 @@ def test_bic_counts_exactly_the_free_parameters_by_hand():
     """BIC's ``n_params`` is the number of FREE parameters, counted by hand:
 
     - input-driven categorical (K=3, D=F*Tb=8, C=3): initial state K-1 = 2 (log_pi
-      is normalised); emissions K*(C-1)*(D+1) = 54 (class 0 is the zero reference);
+      is normalized); emissions K*(C-1)*(D+1) = 54 (class 0 is the zero reference);
       transitions K*(K-1)*(D+1) = 54 (the self-transition logit is pinned) -> 110,
       not the 138 entries of ``params_``.
     - input-driven manifold, same K and D: 2 + K*2*(D+1) = 54 + transitions 54 +
@@ -1219,7 +1219,7 @@ def test_session_sequences_skip_a_session_whose_labels_are_all_nan():
     -----------
     With ``drop_nan_target=True`` (the multinomial emission) a session whose
     every label is NaN has no usable event and is skipped entirely, while a
-    session with partial NaN labels keeps only its labelled rows (cast to
+    session with partial NaN labels keeps only its labeled rows (cast to
     int64) together with the matching design rows.
 
     Parameters

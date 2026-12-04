@@ -275,7 +275,7 @@ def _build_default_output_filename(input_metadata: dict,
       * `ts` — the `YYYYMMDD_HHMMSSZ` token embedded in the per-step
         file prefix (the model-selection run start time). Appended
         when present so the consolidated artifact is unambiguously
-        tied to the run it summarises; omitted when the prefix has
+        tied to the run it summarizes; omitted when the prefix has
         no such token (legacy layouts).
 
     Falls back to bare `'unknown'` only when an upstream metadata BLOCK

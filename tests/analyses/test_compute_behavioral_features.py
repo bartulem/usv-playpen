@@ -65,7 +65,7 @@ class TestResolveFeatureLabel:
         assert FeatureZoo.resolve_feature_label('head-head', 'male', 'female') == 'self-partner distance'
 
     def test_dyadic_angle_forward_and_reverse(self):
-        """Both key orders (``allo_*-X`` and ``X-allo_*``) are labelled
+        """Both key orders (``allo_*-X`` and ``X-allo_*``) are labeled
         ``self-partner`` (self first, literal role words even when sexes are
         supplied); the ``-TTI`` variant shares wording with the ``-nose`` variant."""
 

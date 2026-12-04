@@ -300,7 +300,7 @@ class TestUnivariateConsolidate:
 
     def test_explicit_output_dir_and_filename(self, tmp_path):
         """An explicit ``output_dir`` (created on demand) plus an
-        explicit ``output_filename`` are honoured verbatim."""
+        explicit ``output_filename`` are honored verbatim."""
 
         md_in, md_run = self._md()
         _write_pkl(tmp_path / 'univariate_tag_0000_a.pkl',
@@ -694,7 +694,7 @@ class TestSelectionConsolidate:
         assert Path(out_path).exists()
 
     def test_explicit_output_dir_and_filename(self, tmp_path):
-        """An explicit ``output_dir`` / ``output_filename`` is honoured."""
+        """An explicit ``output_dir`` / ``output_filename`` is honored."""
 
         md_in, md_run = self._md()
         _write_pkl(tmp_path / 'model_selection_test_step_0.pkl',

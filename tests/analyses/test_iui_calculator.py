@@ -9,7 +9,7 @@ fit_mixture_model_sweep, bootstrap_lrt, write_ivi_h5) so the orchestration can b
 exercised end-to-end against synthetic disk fixtures.
 
 Coverage: settings validation and the skip branches of the save step; the archive
-written with and without the mixture-model sweep (session-labelled LRT inputs, the
+written with and without the mixture-model sweep (session-labeled LRT inputs, the
 step-up selector); interval pools (fitted vs described-only, per-pool filters); the
 tied peak ladder and serial-dependence fits run on fitted pools only; the ladder's
 warm-started nulls; per-session interval computation (overlap segments excluded,
@@ -1085,7 +1085,7 @@ def test_compute_session_usv_intervals_chains_break_at_another_animals_vocalizat
     """The male's intervals carry a chain id that changes wherever his run is broken: his
     intervals 1->2 and 2->3 share vocalization 2 (one chain), the female's USV between his
     vocalizations 3 and 4 records no male interval and starts a new chain for 4->5, and a
-    zero interval (5 -> 5 again) is dropped and breaks the chain too. Only neighbours within
+    zero interval (5 -> 5 again) is dropped and breaks the chain too. Only neighbors within
     a chain pair."""
 
     _patch_session_identity(monkeypatch)

@@ -214,7 +214,7 @@ On Linux desktops running a **Wayland** (the Wayland display-server protocol) co
 -- the GUI's native-Wayland window handling can misbehave: the fixed-size
 windows shrink when refocused, and the terminal prints harmless
 ``qt.accessibility.atspi`` warnings. Run the GUI through **XWayland** (the XWayland X11-compatibility layer) instead,
-which restores the traditional fixed-size window behaviour and silences those
+which restores the traditional fixed-size window behavior and silences those
 warnings, by exporting before launch:
 
 .. code-block:: bash

@@ -604,7 +604,7 @@ def test_build_courtship_skips_a_session_without_one_animal_of_the_target_sex(tm
 
 @pytest.mark.usefixtures("_patched_env")
 def test_build_rejects_unknown_context_label(tmp_path):
-    """An unrecognised ``context_label`` fails fast with a clear ValueError."""
+    """An unrecognized ``context_label`` fails fast with a clear ValueError."""
 
     cfg = _build_cfg("not_a_context")
     with pytest.raises(ValueError, match="context_label must be one of"):

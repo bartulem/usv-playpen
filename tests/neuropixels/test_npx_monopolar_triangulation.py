@@ -5,14 +5,14 @@ Tests for ``usv_playpen.neuropixels.monopolar_triangulation``.
 The triangulation is verified by the round-trip property: place a
 synthetic monopolar source at a known 3D location, generate the exact
 ``alpha / distance`` feature vector it would produce over a cloud of
-contacts, and confirm both optimisers recover the known location. The
+contacts, and confirm both optimizers recover the known location. The
 helper functions are checked directly against hand-computed values.
 
 Coverage: ``_data_at_3d`` (hand-computed values), the weighted
-centre-of-mass initial guess and its distance-expanded bounds (including
+center-of-mass initial guess and its distance-expanded bounds (including
 the zero-feature uniform-weight fallback), source recovery by both the
-``least_square`` and ``minimize_with_log_penality`` optimisers, the log
-objective at the true source, and the NaN sentinels each optimiser branch
+``least_square`` and ``minimize_with_log_penality`` optimizers, the log
+objective at the true source, and the NaN sentinels each optimizer branch
 returns when scipy raises.
 """
 
@@ -123,7 +123,7 @@ def test_zero_feature_vector_falls_back_to_uniform_weights():
     -----------
     A degenerate all-zero feature vector must not crash: the initial
     guess falls back to uniform weights (so the guess is the plain
-    centroid), and the optimiser returns a length-3 position rather
+    centroid), and the optimizer returns a length-3 position rather
     than raising.
     """
     contacts = _contact_cloud()
@@ -145,7 +145,7 @@ def test_least_square_recovers_known_source(source):
     """
     Description
     -----------
-    The ``"least_square"`` optimiser must recover a synthetic source
+    The ``"least_square"`` optimizer must recover a synthetic source
     placed inside the contact cloud to within 1 µm, given the exact
     (noise-free) monopolar feature vector that source would produce.
     """
@@ -167,7 +167,7 @@ def test_minimize_with_log_penality_recovers_known_source(source):
     """
     Description
     -----------
-    The ``"minimize_with_log_penality"`` optimiser (the one used by the
+    The ``"minimize_with_log_penality"`` optimizer (the one used by the
     spike-quality-metrics pipeline) must recover a synthetic source
     placed inside the contact cloud to within 2 µm, given the exact
     (noise-free) monopolar feature vector that source would produce.
@@ -184,7 +184,7 @@ def test_log_objective_is_zero_at_the_true_source():
     """
     Description
     -----------
-    The scalar objective minimised by ``"minimize_with_log_penality"``
+    The scalar objective minimized by ``"minimize_with_log_penality"``
     must be (numerically) zero when evaluated at the true source
     location with a noise-free feature vector — there is a perfect
     monopolar fit there, so the mean squared error vanishes.
@@ -211,20 +211,20 @@ def test_least_square_returns_nan_sentinel_on_optimizer_failure(monkeypatch):
         """
         Description
         -----------
-        Stand-in for the scipy optimiser that always raises, forcing the
+        Stand-in for the scipy optimizer that always raises, forcing the
         solver down its exception-handling branch.
 
         Parameters
         ----------
         *_args, **_kwargs
-            Ignored optimiser arguments.
+            Ignored optimizer arguments.
 
         Returns
         -------
         None
             Never returns; always raises ``RuntimeError``.
         """
-        msg = "forced optimiser failure"
+        msg = "forced optimizer failure"
         raise RuntimeError(msg)
 
     monkeypatch.setattr(scipy.optimize, "least_squares", _boom)
@@ -248,20 +248,20 @@ def test_minimize_with_log_penality_returns_nan_sentinel_on_optimizer_failure(mo
         """
         Description
         -----------
-        Stand-in for the scipy optimiser that always raises, forcing the
+        Stand-in for the scipy optimizer that always raises, forcing the
         solver down its exception-handling branch.
 
         Parameters
         ----------
         *_args, **_kwargs
-            Ignored optimiser arguments.
+            Ignored optimizer arguments.
 
         Returns
         -------
         None
             Never returns; always raises ``RuntimeError``.
         """
-        msg = "forced optimiser failure"
+        msg = "forced optimizer failure"
         raise RuntimeError(msg)
 
     monkeypatch.setattr(scipy.optimize, "minimize", _boom)

@@ -43,7 +43,7 @@ apply_plot_style()
 
 
 # Behavioral-video figure geometry: the single source of truth for the
-# hand-tuned video composite. The arena/panel layout is optimised for this fixed
+# hand-tuned video composite. The arena/panel layout is optimized for this fixed
 # figure size, so the size is hard-coded rather than down-scaled at runtime.
 # _VIDEO_DPI is chosen so figsize * dpi stays within the 4096 px hardware-H.264 /
 # PowerPoint decoder limit on the long (7.5") edge (7.5 * 540 = 4050 px), which
@@ -84,7 +84,7 @@ _VIDEO_LAYOUT = {
         "arena_zoom": 1.6,
         # arena_position is the [left, bottom, width, height] placement of the
         # arena axis, independent of arena_zoom (which sets size). Shifting `left`
-        # re-centres the arena between the companion panels.
+        # re-centers the arena between the companion panels.
         "arena_position": [-0.02, 0.0, 1.0, 1.0],
         "text_start_coords": [-0.15, 0.98],
         # bottom is raised off the frame edge so the spectrogram's x-tick labels
@@ -123,7 +123,7 @@ _VIDEO_LAYOUT = {
         "view_azimuth": None,
         "plot_xlim": 0.6, "plot_ylim": 0.6, "plot_zlim": 0.4,
         # arena_zoom sets size; arena_position sets placement. The raster occupies
-        # the right, so shift the arena left to re-centre it between the left-hand
+        # the right, so shift the arena left to re-center it between the left-hand
         # features and the raster — which also frees room to grow it via arena_zoom.
         "arena_zoom": 1.2,
         "arena_position": [-0.05, 0.0, 1.0, 1.0],
@@ -219,13 +219,13 @@ def pool_brain_area(brain_region: str | None) -> str:
     The bucket names match keys in
     `visualizations_settings.json["brain_area_colors"]`; the `'other'`
     bucket exists explicitly so unknown / unselected regions get a
-    well-defined grey colour rather than tripping a KeyError.
+    well-defined gray color rather than tripping a KeyError.
 
     Parameters
     ----------
     brain_region (str | None)
         Raw region acronym from the anatomy converter. May be `None`
-        when a cluster's channel falls outside any labelled range.
+        when a cluster's channel falls outside any labeled range.
 
     Returns
     -------
@@ -249,7 +249,7 @@ def _resolve_brain_area_color(brain_region: str | None,
     """
     Description
     -----------
-    Resolve the display colour for a raw brain-region acronym by
+    Resolve the display color for a raw brain-region acronym by
     pooling it to a bucket (via `pool_brain_area`) and looking the
     bucket up in `brain_color_scheme`. Falls back to the `'other'`
     entry of the scheme when the bucket isn't explicitly listed —
@@ -268,7 +268,7 @@ def _resolve_brain_area_color(brain_region: str | None,
     Returns
     -------
     color (str)
-        Hex colour string for the resolved bucket.
+        Hex color string for the resolved bucket.
     """
 
     bucket = pool_brain_area(brain_region)
@@ -297,7 +297,7 @@ def spectrogram_window_columns(relative_frame: int,
     columns_per_frame (float)
         STFT columns per camera frame.
     first_center_column (int)
-        The column at the window's centre on the first frame (half the window width).
+        The column at the window's center on the first frame (half the window width).
 
     Returns
     -------
@@ -320,10 +320,10 @@ def find_region_by_channel(cluster_id: str,
     Returns name and color of particular brain region.
 
     `brain_color_scheme` is keyed by display bucket (PAG / MRN / VTA /
-    MB / CENT / SC / other), not by raw region acronym; the colour for
+    MB / CENT / SC / other), not by raw region acronym; the color for
     a raw region is resolved through `_resolve_brain_area_color` so
     `SCdw` / `SCdg` / `CENT2` / etc. all map to the canonical bucket
-    colour. The raw acronym is still returned for area-only queries
+    color. The raw acronym is still returned for area-only queries
     (so filter selectors that key on subdivisions keep working).
 
     Parameters
@@ -363,11 +363,11 @@ def find_region_by_channel(cluster_id: str,
                     return brain_region
                 return brain_region, _resolve_brain_area_color(brain_region, brain_color_scheme)
 
-    # Channel falls outside every labelled anatomy range -> assign the 'other'
-    # bucket (region 'other', bucket-resolved colour) instead of returning None,
-    # so callers (eventplot colours / (region, colour) unpacking) receive a valid
-    # value rather than crashing on None. Unlabelled clusters render in the
-    # 'other' colour and still pool to the 'other' bucket for area filtering.
+    # Channel falls outside every labeled anatomy range -> assign the 'other'
+    # bucket (region 'other', bucket-resolved color) instead of returning None,
+    # so callers (eventplot colors / (region, color) unpacking) receive a valid
+    # value rather than crashing on None. Unlabeled clusters render in the
+    # 'other' color and still pool to the 'other' bucket for area filtering.
     if return_only_color:
         return _resolve_brain_area_color('other', brain_color_scheme)
     if return_only_area:
@@ -558,7 +558,7 @@ def plot_mouse_data(data: np.ndarray,
         if history_bool:
             # plot history of animal paths; clamp the start to frame 0 so early frames
             # (frame_number < history_frame_span) do not index `data` with a negative
-            # wrap into end-of-session coordinates. The colour is keyed to absolute
+            # wrap into end-of-session coordinates. The color is keyed to absolute
             # recency (distance back from `frame_number`), so it is byte-identical to the
             # old enumerate-based gradient once the window is full and simply starts
             # partway along the gradient while the window is still filling.
@@ -686,7 +686,7 @@ def plot_spectrogram(plot_axes: plt.Axes,
         Frequency y-axis limits [fmin, fmax] for spectrogram.
     freq_yticks (list)
         Frequency y-axis tick positions (Hz) for the spectrogram, from the
-        ``spectrogram_yticks`` setting; labelled in kHz. Empty list = no ticks.
+        ``spectrogram_yticks`` setting; labeled in kHz. Empty list = no ticks.
     plot_usv_segments_bool (bool)
         Boolean for plotting assignment of USV segments; defaults to False.
     usv_segments_list (list)
@@ -725,7 +725,7 @@ def plot_spectrogram(plot_axes: plt.Axes,
                               xmax=((min(half_window_size_sec, usv_[1]) - (-half_window_size_sec)) / (half_window_size_sec - (-half_window_size_sec))),
                               color=usv_segment_colors_list[idx_usv_],
                               lw=usv_segment_lw)
-    # x-axis: keep only the two bounding labels (the window is centred, so they
+    # x-axis: keep only the two bounding labels (the window is centered, so they
     # read -half .. +half — e.g. -0.5 / +0.5 for a 1 s window), drop the tick
     # marks, and add an enlarged 'Time (s)' label.
     spec_xlim = plot_axes.get_xlim()
@@ -739,7 +739,7 @@ def plot_spectrogram(plot_axes: plt.Axes,
                          color=color_mode_preferences['spectrogram_text_color'])
     # y-axis: the 'Freq (kHz)' label plus the configured frequency ticks. The
     # ``freq_yticks`` positions are in Hz (from the ``spectrogram_yticks``
-    # setting) and are labelled in kHz to match the axis title; an empty list
+    # setting) and are labeled in kHz to match the axis title; an empty list
     # keeps the axis tick-free.
     plot_axes.set_ylim(freq_limit)
     if freq_yticks:
@@ -863,7 +863,7 @@ def plot_raster(plot_axes: plt.Axes,
     txt_x_start = 0
     # Fixed left-to-right display order for the area labels; this matches the
     # top-to-bottom unit ordering imposed on the raster. A representative raw
-    # region is stored per bucket so its bucket colour can be resolved.
+    # region is stored per bucket so its bucket color can be resolved.
     brain_area_label_order = ['CENT', 'SC', 'PAG', 'MRN', 'MB', 'VTA', 'other']
     bucket_to_region = {}
     for probe_brain_regions in raster_brain_area.values():
@@ -1175,7 +1175,7 @@ def plot_arena_corners_mics(data: np.ndarray,
     text_fontsize (int)
         Font size for text.
     corner_colors (dict)
-        Per-corner hex colours keyed ``'North'`` / ``'West'`` / ``'South'`` /
+        Per-corner hex colors keyed ``'North'`` / ``'West'`` / ``'South'`` /
         ``'East'`` (the ``corner_colors`` settings block, supplied by the
         callers); used only when ``plot_corners_bool`` is True.
 
@@ -1207,7 +1207,7 @@ def plot_arena_corners_mics(data: np.ndarray,
                               c=inactive_mic_color, s=20, alpha=arena_mics_opacity)
 
     if plot_corners_bool:
-        # Per-corner colours come from the shared `corner_colors` settings block
+        # Per-corner colors come from the shared `corner_colors` settings block
         # (supplied by the callers).
         resolved_corner_colors = corner_colors
         plot_axes.scatter(data[0, 0, node_idx['North'], 0], data[0, 0, node_idx['North'], 1], data[0, 0, node_idx['North'], 2], c=resolved_corner_colors['North'], s=corner_size, alpha=corner_opacity)
@@ -1631,9 +1631,9 @@ class Create3DVideo:
         # The GUI / JSON default for "raster_special_units" is [""] (a lone
         # empty-string sentinel), not an actual unit. Because every downstream
         # guard tests `len(...) == 0`, that sentinel is truthy enough to flip
-        # the raster onto the all-grey "special units" code path, which paints
-        # every cluster (and the brain-area legend) with the 'other' colour.
-        # Strip empty entries here so the per-brain-area colouring path runs
+        # the raster onto the all-gray "special units" code path, which paints
+        # every cluster (and the brain-area legend) with the 'other' color.
+        # Strip empty entries here so the per-brain-area coloring path runs
         # whenever no genuine special unit was requested.
         self.visualizations_parameter_dict['make_behavioral_videos']['raster_special_units'] = [
             one_special_unit
@@ -1746,7 +1746,7 @@ class Create3DVideo:
                 # dorsoventral coordinate (loc_dv) read from the unit catalog.
                 # eventplot offsets increase upward, so the bucket key uses the
                 # reversed (bottom-to-top) sequence. This single reordering
-                # propagates to the raster data, colours and line specs built from
+                # propagates to the raster data, colors and line specs built from
                 # the dict below.
                 #
                 # The catalog keys units by `unit_id`, which equals the cluster-file
@@ -1927,7 +1927,7 @@ class Create3DVideo:
 
             # plt.subplots only builds the indexable `ax` scaffold; every panel
             # below is drawn on a freshly created axis (a 3-D subplot for the
-            # arena, add_axes for the spectrogram / raster / behavioural-feature
+            # arena, add_axes for the spectrogram / raster / behavioral-feature
             # panels), so detach the auto-created grid axes now to stop their
             # empty 0-1 frames from showing through the composite. The indices
             # that get reused (ax[0], ax[1], ax[2], ax[3:]) are all rebound
@@ -2372,7 +2372,7 @@ class Create3DVideo:
                                              animal_colors=animal_colors,
                                              remove_axes_bool=True)
 
-            # Persist the dark-mode patch colour through both the per-frame video
+            # Persist the dark-mode patch color through both the per-frame video
             # encoder and the static savefig. The mplstyle pins savefig.facecolor
             # to #FFFFFF, so without these the saved frames would revert to a
             # white background regardless of fig.set_facecolor above.

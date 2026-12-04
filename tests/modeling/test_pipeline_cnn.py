@@ -103,7 +103,7 @@ N_SESSIONS = 2
 N_PER_SESSION = 24
 FEATURE_NAMES = ['self.speed', 'other.speed']
 # Two qlvm_category labels (noise is a summary column, not a label) so the
-# saliency pre-flight resolves >= 2 cluster centres and the alpha-gap radius rule fires.
+# saliency pre-flight resolves >= 2 cluster centers and the alpha-gap radius rule fires.
 CATEGORIES = (1, 2)
 
 
@@ -233,7 +233,7 @@ def _build_cnn_input_pickle(
     (the intra-session alignment invariant the loader relies on). The
     per-USV ``category`` labels are split across two
     categories so the saliency pre-flight
-    finds >= 2 cluster centres; at least one USV per category is
+    finds >= 2 cluster centers; at least one USV per category is
     placed near that class's manifold centroid so the Phase-3 dual filter can
     keep a true positive.
 
@@ -275,7 +275,7 @@ def _build_cnn_input_pickle(
         signal_X = artifact[feature_names[0]][sess]['X']
         base = signal_X.mean(axis=1)
         # Two well-separated manifold lobes (one per category)
-        # so derive_cluster_centers_empirically resolves two distinct centres.
+        # so derive_cluster_centers_empirically resolves two distinct centers.
         labels = np.where(
             np.arange(n_per_session) % 2 == 0, CATEGORIES[0], CATEGORIES[1]
         ).astype(np.int64)
@@ -402,7 +402,7 @@ class TestRunCnnTrainingFull:
         """
         ``run_cnn_training`` runs the three strategies per spatial-CV fold,
         the Phase-2 permutation feature importance, and the Phase-3
-        contrastive centroid-gradient saliency, then serialises a single
+        contrastive centroid-gradient saliency, then serializes a single
         ``cnn_manifold_integrated_predictions_*.pkl`` deep-storage file. The
         saved structure must carry the metadata block, one cross-validation
         entry per fold (each holding the per-strategy ``Y_pred_*`` /
@@ -420,7 +420,7 @@ class TestRunCnnTrainingFull:
             n_per_session=N_PER_SESSION,
         )
         settings = _build_cnn_settings(save_dir, input_pkl)
-        # Saliency is on in the shipped settings; set explicitly so this labelled
+        # Saliency is on in the shipped settings; set explicitly so this labeled
         # fixture exercises Phase 3 whatever the default.
         settings['hyperparameters']['deep_learning']['cnn_continuous']['saliency']['enable'] = True
         runner = NeuralContinuousCNNRunner(modeling_settings=settings)
@@ -469,7 +469,7 @@ class TestRunCnnTrainingFull:
         assert sorted(fi['ranked_features']) == sorted(FEATURE_NAMES)
         assert 0 <= fi['best_fold_idx'] < n_folds
 
-        # Phase-3 saliency maps (one per resolved category centre).
+        # Phase-3 saliency maps (one per resolved category center).
         assert 'saliency_maps' in deep
         assert len(deep['saliency_maps']) >= 1
         for cname, sal in deep['saliency_maps'].items():
@@ -643,7 +643,7 @@ class TestRunCnnTrainingTorus:
             n_per_session=N_PER_SESSION,
         )
         # Re-write Y / labels onto a periodic [0, period) torus so the
-        # wrap-aware geometry is well-defined for the saliency centres.
+        # wrap-aware geometry is well-defined for the saliency centers.
         period = 10.0
         with input_pkl.open('rb') as fh:
             artifact = pickle.load(fh)
@@ -734,14 +734,14 @@ class TestSaliencyPreflightGuards:
         assert not list(save_dir.glob('cnn_manifold_integrated_predictions_*.pkl'))
 
     def test_preflight_single_cluster_centre(self, tmp_path):
-        """When only one category centre can be resolved (every
-        labelled USV shares one class), the pre-flight raises ``RuntimeError``
-        about the alpha-gap radius rule needing >= 2 centres."""
+        """When only one category center can be resolved (every
+        labeled USV shares one class), the pre-flight raises ``RuntimeError``
+        about the alpha-gap radius rule needing >= 2 centers."""
 
         save_dir = tmp_path / 'out'
         save_path = tmp_path / 'manifold_input.pkl'
-        # Build the labelled pickle, then overwrite every label with the same
-        # single category so only one centre survives.
+        # Build the labeled pickle, then overwrite every label with the same
+        # single category so only one center survives.
         _build_cnn_input_pickle(
             save_path=save_path,
             feature_names=FEATURE_NAMES,
@@ -762,7 +762,7 @@ class TestSaliencyPreflightGuards:
         settings['hyperparameters']['deep_learning']['cnn_continuous']['saliency']['enable'] = True
         runner = NeuralContinuousCNNRunner(modeling_settings=settings)
         data_blocks = runner.load_multivariate_data_blocks(pkl_path=str(save_path))
-        with pytest.raises(RuntimeError, match="cluster centre"):
+        with pytest.raises(RuntimeError, match="cluster center"):
             runner.run_cnn_training(data_blocks=data_blocks)
 
 
@@ -774,7 +774,7 @@ class TestComputeCentroidSaliencyDirect:
         """
         ``compute_centroid_saliency`` returns a single ``contrastive_saliency``
         tensor shaped exactly like the test input ``(N, F, T)``. Calling it
-        directly with freshly-initialised network weights exercises the
+        directly with freshly-initialized network weights exercises the
         mini-batch padding path (a remainder batch smaller than
         ``batch_size``), the region/global gradient vmaps, the input*gradient
         scaling, and the contrastive trial-template subtraction without
@@ -793,7 +793,7 @@ class TestComputeCentroidSaliencyDirect:
         runner = NeuralContinuousCNNRunner(modeling_settings=settings)
         block = runner.load_multivariate_data_blocks(pkl_path=str(input_pkl))
 
-        # Initialise a minimal network exactly as run_cnn_training does.
+        # Initialize a minimal network exactly as run_cnn_training does.
         n_feats = len(block['features'])
         n_bins = block['num_bins']
         Y = block['Y']
@@ -951,7 +951,7 @@ class TestRunnerFailFastGuards:
         """
         Description
         -----------
-        With all-NaN behavioural histories every forward pass returns NaN,
+        With all-NaN behavioral histories every forward pass returns NaN,
         so no evaluation epoch yields a finite validation error and no
         snapshot is ever taken. Evaluating only every second epoch (epochs
         0 and 2 of 3) the runner must raise a ``RuntimeError`` naming the

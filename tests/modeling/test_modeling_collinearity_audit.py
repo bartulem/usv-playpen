@@ -3,13 +3,13 @@
 Unit tests for the pure statistical helpers in
 ``usv_playpen.modeling.modeling_collinearity_audit``.
 
-The collinearity / timescale audit drives whether two behavioural
+The collinearity / timescale audit drives whether two behavioral
 predictors are treated as redundant and how many independent samples a
 trace carries. The numerically load-bearing pieces are small, pure NumPy
 functions with textbook closed forms, so the tests pin those forms
 directly: VIF blows up to infinity for an exactly collinear or constant
 column and sits near 1 for orthogonal columns; the FFT autocorrelation is
-normalised to ``acf[0] == 1``; Sokal's integrated time is bounded below by
+normalized to ``acf[0] == 1``; Sokal's integrated time is bounded below by
 1; and the binary trace renderers light up exactly the frames an event
 occupies.
 
@@ -153,7 +153,7 @@ class TestFlaggedPairs:
         assert pairs[0][3] == 'exclude'
 
     def test_custom_thresholds_retier_and_drop(self):
-        """The concern / exclude cutoffs are honoured (they are now supplied from
+        """The concern / exclude cutoffs are honored (they are now supplied from
         the ``diagnostics`` settings block rather than fixed): tightening
         ``concern_thresh`` drops a weak pair, and lowering ``exclude_thresh``
         promotes a mid-strength pair from 'concern' to 'exclude'."""
@@ -191,11 +191,11 @@ def test_shipped_collinearity_thresholds_in_diagnostics_block():
 
 
 class TestPerSessionAcf:
-    """``_per_session_acf``: the FFT autocorrelation is normalised to
+    """``_per_session_acf``: the FFT autocorrelation is normalized to
     ``acf[0] == 1``, NaN for a constant trace, and decays for a smooth series."""
 
     def test_length_and_lag_zero_normalisation(self):
-        """The ACF spans ``max_lag + 1`` lags and is normalised so that
+        """The ACF spans ``max_lag + 1`` lags and is normalized so that
         ``acf[0] == 1`` for any non-constant input."""
 
         rng = np.random.default_rng(3)
@@ -907,7 +907,7 @@ class TestAuditPredictorTimescales:
         assert payload['acf_p25'].shape == (n_feat, n_acf_lags)
         assert payload['acf_null_mean'].shape == (n_feat, n_acf_lags)
         assert payload['tau_acf_integrated'].shape == (n_feat,)
-        # acf[0] is normalised to 1 for every non-constant feature.
+        # acf[0] is normalized to 1 for every non-constant feature.
         np.testing.assert_allclose(payload['acf_median'][:, 0], 1.0, atol=1e-5)
 
         assert payload['signal_lags_frames'].shape == (n_signal_lags,)
@@ -985,7 +985,7 @@ class TestAuditPredictorTimescales:
         )
         # Overwrite one feature with a delayed copy of the bout impulse
         # train (bout precedes feature), which under the reported
-        # convention peaks at a POSITIVE lag (vocalisation leads).
+        # convention peaks at a POSITIVE lag (vocalization leads).
         for sid in beh:
             y = _binary_event_trace(bouts[sid], n_frames, fps)
             delayed = np.zeros(n_frames, dtype=np.float64)
@@ -1334,7 +1334,7 @@ class TestAuditPredictorTimescales:
 
     def test_lag_sign_convention_behavior_precedes_vocal_is_negative(self, tmp_path):
         """Pins the reported lag convention: a feature that consistently rises
-        BEFORE each bout onset (behaviour precedes vocalisation) must peak on
+        BEFORE each bout onset (behavior precedes vocalization) must peak on
         the NEGATIVE side of the signal-correlation lag axis."""
 
         fps = 10.0
@@ -1375,5 +1375,5 @@ class TestAuditPredictorTimescales:
         lags = payload['signal_lags_seconds']
         peak_lag = float(lags[int(np.nanargmax(np.abs(rho)))])
         assert peak_lag < 0, (
-            f"behaviour-precedes-vocal must peak at negative lag, got {peak_lag}"
+            f"behavior-precedes-vocal must peak at negative lag, got {peak_lag}"
         )

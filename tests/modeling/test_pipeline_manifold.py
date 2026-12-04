@@ -125,14 +125,14 @@ def _build_manifold_settings(tmp_path: Path, **overrides):
     JAX-shrunk ``modeling_settings`` dict for a tiny continuous-manifold smoke
     run, all rooted under ``tmp_path``.
 
-    The behavioural / vocal data is sized by the module-level tiny-data
+    The behavioral / vocal data is sized by the module-level tiny-data
     constants. On top of the shared ``build_modeling_settings`` trimming this
     helper additionally shrinks the manifold-specific knobs: the spatial
     K-Means cluster count is dropped to ``SPATIAL_CLUSTER_NUM`` (so the
     cluster-coverage invariant is satisfiable on the small synthetic target
     cloud), and the JAX ``SmoothBivariateRegression`` hyperparameters are
     forced tiny (``bin_resizing_factor`` downsampling, low ``max_iter``,
-    regularisation tuning off, Python-loop solver) so every fit is fast.
+    regularization tuning off, Python-loop solver) so every fit is fast.
 
     Parameters
     ----------
@@ -375,7 +375,7 @@ class TestContinuousInputExtraction:
                 np.testing.assert_array_equal(other['w'], w)
 
         assert total_usv > 0
-        # Global KDE weights are normalised to unit mean by construction.
+        # Global KDE weights are normalized to unit mean by construction.
         pooled_w = np.concatenate(all_w)
         assert pytest.approx(1.0, abs=1e-4) == float(np.mean(pooled_w))
         assert (pooled_w > 0).all()
@@ -564,7 +564,7 @@ class TestContinuousModelRunner:
         a nested ``{strategy: {'folds': {...}}}`` dict for the three strategies
         (``actual``, ``null``, ``null_model_free``). Each strategy carries the
         full ``r2_spatial`` / ``euclidean_mae`` / ``mahalanobis_mae`` metric
-        bundle plus per-fold optimiser diagnostics, with one entry per split.
+        bundle plus per-fold optimizer diagnostics, with one entry per split.
         """
 
         settings, save_dir = _build_manifold_settings(
@@ -593,7 +593,7 @@ class TestContinuousModelRunner:
                 assert pred.ndim == 2
                 assert pred.shape[1] == 2
 
-        # The modelled strategies expose per-fold optimiser diagnostics; the
+        # The modeled strategies expose per-fold optimizer diagnostics; the
         # empirical-density-draw baseline records a zero-iteration "fit".
         assert len(results['actual']['folds']['converged']) == n_splits
         assert all(it == 0 for it in results['null_model_free']['folds']['n_iter'])
@@ -639,7 +639,7 @@ class TestContinuousModelRunner:
         the outer fit. The runner persists the selected per-fold hyperparameters,
         a ``hyperparams_tuned`` flag, and the full inner-CV ``grid_audit`` payload
         (``grid_scores`` / ``grid_ses`` / ``argmax_pair`` / ``one_se_applied`` /
-        ``one_se_threshold``) for the modelled strategies.
+        ``one_se_threshold``) for the modeled strategies.
         """
 
         settings, save_dir = _build_manifold_settings(
@@ -683,7 +683,7 @@ class TestContinuousModelRunner:
         the convex closed-form ``SmoothTorusManifoldRegression`` via the
         ``resolve_manifold_regressor_cls`` factory and fits it per outer fold
         (and inside the inner-CV tuner). The full per-fold loop completes for all
-        three strategies; the two modelled strategies record the 4-D sin-cos
+        three strategies; the two modeled strategies record the 4-D sin-cos
         embedding filter (``coef_`` width 4, not the coordinate model's 2) and a
         single closed-form iteration that is always converged, while the decoded
         predictions remain valid 2-D torus coordinates. This is the end-to-end
@@ -1357,7 +1357,7 @@ class TestManifoldModelSelection:
         # The freeze block executed (torus + flag on) -> it printed the fitted kappa.
         assert 'Frozen selection kappa' in capsys.readouterr().out
         # ...and recorded the provenance in the selection run metadata (checked
-        # by presence anywhere in the serialised metadata, robust to nesting).
+        # by presence anywhere in the serialized metadata, robust to nesting).
         step_pkls = sorted(ms_dir.glob('model_selection_continuous_manifold_*_step_*.pkl'))
         assert step_pkls
         with step_pkls[-1].open('rb') as fh:
@@ -1656,7 +1656,7 @@ class TestManifoldModelSelection:
         live on different scales) must discard it and restart fresh rather than
         compare incompatible scores. Run the torus selection, tamper the latest
         checkpoint's recorded selection_metric to 'r2_spatial', re-run, and
-        assert the resume announces the mismatch and finalises afresh on
+        assert the resume announces the mismatch and finalizes afresh on
         vm_logscore.
         """
 
@@ -1999,7 +1999,7 @@ class TestSpatialSplitter:
     @pytest.mark.filterwarnings("ignore::sklearn.exceptions.ConvergenceWarning")
     def test_degenerate_Y_fewer_clusters_raises(self):
         """
-        A near-constant ``Y`` collapses several K-Means centres, so fewer than
+        A near-constant ``Y`` collapses several K-Means centers, so fewer than
         ``n_clusters`` non-empty clusters are produced and the cohort-wide
         cluster-coverage invariant raises ``ValueError``.
         """
@@ -2118,9 +2118,9 @@ class TestManifoldLogGrid:
 
     def test_grid_shapes_and_invalid_inputs(self):
         """
-        Returns a sorted log-spaced grid of length ``2*decades+1`` centred on
+        Returns a sorted log-spaced grid of length ``2*decades+1`` centered on
         the value, collapses to ``[center]`` at ``decades=0``, and raises on a
-        negative half-width or non-positive centre.
+        negative half-width or non-positive center.
         """
 
         np.testing.assert_allclose(
@@ -2534,7 +2534,7 @@ class TestInverseDensityWeights:
     def test_euclidean_and_torus_unit_mean(self):
         """
         Both the flat-space (euclidean) KDE and the 3x3 lattice-replication
-        (torus) KDE return finite, strictly-positive weights normalised to
+        (torus) KDE return finite, strictly-positive weights normalized to
         exactly unit mean.
         """
 

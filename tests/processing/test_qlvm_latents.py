@@ -1568,7 +1568,7 @@ def test_tidy_session_usv_summary_rewrites_with_a_backup_and_keeps_values_verbat
 
 
 def test_tidy_usv_summary_columns_cli_runs_every_session(tmp_path):
-    """The command takes sessions from --root-directory and --sessions-file, honours
+    """The command takes sessions from --root-directory and --sessions-file, honors
     --dry-run, rewrites otherwise, and exits with an error listing a session that failed
     while still processing the others."""
     first, first_path = _old_layout_session(tmp_path, "20250101_120000")

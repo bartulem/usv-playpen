@@ -46,7 +46,7 @@ SETTINGS_PATH = (pathlib.Path(__file__).resolve().parents[2] / "src" / "usv_play
 
 
 def _gating() -> dict:
-    """The SHIPPED vocal_gating block, so a key the code stops honouring fails here."""
+    """The SHIPPED vocal_gating block, so a key the code stops honoring fails here."""
     with SETTINGS_PATH.open() as handle:
         return json.load(handle)["vocal_gating"]
 
@@ -270,14 +270,14 @@ class TestTheVerdict:
         assert verdict["label"] == "GATE+silentME"
 
     def test_an_interaction_smaller_than_the_vocal_main_is_not_a_gate(self):
-        """A significant interaction that does not beat the vocal main effect is labelled
+        """A significant interaction that does not beat the vocal main effect is labeled
         ``int<vocal``, separating secondary modulation from gating."""
         observed = {"interaction": 50.0, "interaction_minus_vocal": -20.0, "feature_main": -3.0}
         verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, _gating(), 19)
         assert verdict["label"] == "int<vocal"
 
     def test_an_unremarkable_interaction_is_ns(self):
-        """An interaction at the centre of its null is ``ns`` whatever the other two conditions say."""
+        """An interaction at the center of its null is ``ns`` whatever the other two conditions say."""
         observed = {"interaction": 0.0, "interaction_minus_vocal": 20.0, "feature_main": -3.0}
         verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, _gating(), 19)
         assert verdict["label"] == "ns"
@@ -717,7 +717,7 @@ class TestTheNull:
 class TestTheQuietOnlyNullRedrawsItsRows:
     """The quiet-only null must choose its rows from each draw's SHIFTED labels -- every shifted spike
     frame plus ``quiet_zeros_per_spike`` zeros each -- exactly as the observed rows are chosen from the
-    real labels. Relabelling the OBSERVED rows (chosen around the real spikes) gave the null the base
+    real labels. Relabeling the OBSERVED rows (chosen around the real spikes) gave the null the base
     rate as its positive fraction (0.0067 against the observed 0.024 at 1 Hz), and the quiet p came out
     too conservative (median 0.79 on null units)."""
 
@@ -773,7 +773,7 @@ class TestTheQuietOnlyNullRedrawsItsRows:
 
     def test_every_draw_keeps_the_observed_class_balance(self, monkeypatch):
         """Each null draw's quiet-only rows carry the observed positive fraction ~1 / (1 + zeros per
-        spike), not the base rate a relabelling of the observed rows gave."""
+        spike), not the base rate a relabeling of the observed rows gave."""
         universe, settings = self._null_unit(monkeypatch, seed=0, rate_hz=1.0)
         balance = 1.0 / (1.0 + settings["quiet_zeros_per_spike"])
         assert universe["spikes_quiet"].mean() == pytest.approx(balance, rel=0.05)
@@ -805,7 +805,7 @@ class TestTheQuietOnlyNullRedrawsItsRows:
             null = gating_null(universe, 0, settings, 20.0, n_draws, seed=1000 * seed)
             p_values.append((1.0 + np.sum(null["feature_main"] >= observed["feature_main"])) / (1.0 + n_draws))
         # 24 units x 19 draws: the median of a calibrated p sits near 0.5 with a standard error of
-        # about 0.06 (measured 0.65 here, 0.56 at 40 x 30); the relabelled-rows null gave 0.78.
+        # about 0.06 (measured 0.65 here, 0.56 at 40 x 30); the relabeled-rows null gave 0.78.
         assert 0.35 < float(np.median(p_values)) < 0.72
 
 

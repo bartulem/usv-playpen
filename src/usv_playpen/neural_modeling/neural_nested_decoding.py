@@ -1,20 +1,20 @@
 """
 @author: bartulem
-Nested vocal-manifold position decoding: does a neuron carry vocal output type beyond the behaviour
+Nested vocal-manifold position decoding: does a neuron carry vocal output type beyond the behavior
 that predicts it?
 
 Two nested models of the same target, the upcoming USV's position on the QLVM torus, differ in exactly
-the neuron (reduced: behaviour; full: behaviour plus the neuron's spike count in the USV's window), and
+the neuron (reduced: behavior; full: behavior plus the neuron's spike count in the USV's window), and
 the statistic is what the neuron adds, held out. A unit whose spiking is a function of the measured
-behaviour adds nothing; a unit that adds something carries information beyond the measured behaviour.
+behavior adds nothing; a unit that adds something carries information beyond the measured behavior.
 
 The tested statistic is the posterior form (:func:`posterior_nested_gain`): the vocalization-identity
-Bayes decoder with the behaviour control entering as the prior, a von Mises around the control's
+Bayes decoder with the behavior control entering as the prior, a von Mises around the control's
 predicted position multiplied into the occupancy prior (:func:`behaviour_prior_log_density`). The
 point-regression form (:func:`nested_scores`, :class:`NestedTorusRegression`) is kept as a
 fine-position descriptor and is never a route to passing.
 
-The behaviour control's features are read from the selection result for the run's target
+The behavior control's features are read from the selection result for the run's target
 (``vocalizations.vocal_target``) and checked against the frozen list in settings
 (:func:`reduced_model_features`). Scoring uses the macro von Mises log-score. The categorical
 counterpart of the posterior statistic lives in ``neural_category_decoding``.
@@ -48,9 +48,9 @@ class NestedTorusRegression(SmoothTorusManifoldRegression):
     Description
     -----------
     The torus regressor with a block-diagonal smoothness penalty, so a design that mixes temporal
-    behaviour blocks with non-temporal neural columns is penalised correctly.
+    behavior blocks with non-temporal neural columns is penalized correctly.
 
-    Each behaviour feature receives the parent's ``D^T D`` smoothness block over its lags; the neural
+    Each behavior feature receives the parent's ``D^T D`` smoothness block over its lags; the neural
     columns have no time axis and receive ridge only (``l2_reg`` reaches every column through the
     parent's ``+ l2_reg * I``). The parent's ``fit`` checks that ``X`` has ``n_features * n_time_bins``
     columns, so the design is reported as one "feature" of ``total_columns`` bins; those numbers are
@@ -59,13 +59,13 @@ class NestedTorusRegression(SmoothTorusManifoldRegression):
     Parameters
     ----------
     n_behaviour_features (int)
-        Number of behavioural features in the design; each contributes ``n_lags`` columns.
+        Number of behavioral features in the design; each contributes ``n_lags`` columns.
     n_lags (int)
-        Lags per behavioural feature (the history length in modelling bins).
+        Lags per behavioral feature (the history length in modeling bins).
     n_neural_columns (int)
-        Neural columns appended after the behaviour block; 0 gives the REDUCED model.
+        Neural columns appended after the behavior block; 0 gives the REDUCED model.
     lambda_smooth (float)
-        Temporal-smoothness strength, applied to the behaviour blocks only.
+        Temporal-smoothness strength, applied to the behavior blocks only.
     l2_reg (float)
         Ridge, applied uniformly to every column by the parent.
     smoothness_derivative_order (int)
@@ -76,17 +76,17 @@ class NestedTorusRegression(SmoothTorusManifoldRegression):
         Huber transition point of the parent's residual loss, in torus units; production passes
         ``nested_vocal_decoding.huber_delta``. The default equals the shipped value.
     learning_rate (float)
-        Initial Adam step size of the parent's optimiser (cosine-decayed to zero over ``max_iter``);
+        Initial Adam step size of the parent's optimizer (cosine-decayed to zero over ``max_iter``);
         production passes ``nested_vocal_decoding.learning_rate``. The default equals the
         shipped value.
     max_iter (int)
-        Optimiser step cap; production passes ``nested_vocal_decoding.max_iter``. The
+        Optimizer step cap; production passes ``nested_vocal_decoding.max_iter``. The
         default equals the shipped value.
     tol (float)
         Convergence tolerance on the parameter-change norm; production passes
         ``nested_vocal_decoding.tol``. The default equals the shipped value.
     random_state (int)
-        Seed of the weight initialisation; production passes
+        Seed of the weight initialization; production passes
         ``nested_vocal_decoding.random_state``. The default equals the shipped value.
 
     Returns
@@ -123,7 +123,7 @@ class NestedTorusRegression(SmoothTorusManifoldRegression):
         """
         Description
         -----------
-        Block-diagonal penalty: one temporal block per behavioural feature, zeros for the neural
+        Block-diagonal penalty: one temporal block per behavioral feature, zeros for the neural
         columns.
 
         The per-feature block is taken from a bare parent instance rather than rebuilt here, so the
@@ -150,11 +150,11 @@ class NestedTorusRegression(SmoothTorusManifoldRegression):
         return block_diag(*blocks) if len(blocks) > 1 else blocks[0]
 
 
-#: The two decoded targets. Every unit is decoded on both, each against its own behaviour control, so
-#: the neuron is always tested on the target the behavioural model predicts: the torus position, or the
+#: The two decoded targets. Every unit is decoded on both, each against its own behavior control, so
+#: the neuron is always tested on the target the behavioral model predicts: the torus position, or the
 #: category. ``vocalizations.vocal_target`` names the one the claims use.
 VOCAL_TARGETS = ("manifold", "multinomial")
-#: The targets a cohort behaviour control exists for: the two vocal targets and the onset (occurrence)
+#: The targets a cohort behavior control exists for: the two vocal targets and the onset (occurrence)
 #: axis, whose control predicts peri-onset window against quiet tile.
 CONTROL_TARGETS = (*VOCAL_TARGETS, "onset")
 #: The section the nested onset test is written as.
@@ -188,7 +188,7 @@ def check_control_target(target: str) -> str:
     """
     Description
     -----------
-    Refuse a behaviour-control target that is not one of :data:`CONTROL_TARGETS`.
+    Refuse a behavior-control target that is not one of :data:`CONTROL_TARGETS`.
 
     Parameters
     ----------
@@ -207,7 +207,7 @@ def check_control_target(target: str) -> str:
     """
 
     if target not in CONTROL_TARGETS:
-        msg = f"behaviour control target must be one of {list(CONTROL_TARGETS)}; got {target!r}."
+        msg = f"behavior control target must be one of {list(CONTROL_TARGETS)}; got {target!r}."
         raise ValueError(msg)
     return target
 
@@ -271,21 +271,21 @@ def reduced_model_features(settings: dict, target: str, require_selection_file: 
     """
     Description
     -----------
-    The behaviour control's feature set for one target: read from the selection result file and
+    The behavior control's feature set for one target: read from the selection result file and
     checked against the frozen list in settings, so a re-run of the selection cannot silently redefine
-    the behaviour the neuron is measured against. Both settings are dicts keyed by target.
+    the behavior the neuron is measured against. Both settings are dicts keyed by target.
 
-    Two artifact shapes are accepted: a cohort selection's ``selected_features``, or a behavioural
-    selection's ``steps``. A behavioural selection writes its result, ``final_model_features``, to
+    Two artifact shapes are accepted: a cohort selection's ``selected_features``, or a behavioral
+    selection's ``steps``. A behavioral selection writes its result, ``final_model_features``, to
     exactly one step, the last accepted one, and that list is read. A step's ``current_features`` is
     not the result: it is the model the step started from, before its winner was added. Only feature
-    names are taken from a behavioural selection; the control itself is always fitted in domain by
+    names are taken from a behavioral selection; the control itself is always fitted in domain by
     ``fit_control_models``.
 
     Parameters
     ----------
     settings (dict)
-        The whole neural-modelling settings dict; ``paths.behaviour_selection_result_path`` and
+        The whole neural-modeling settings dict; ``paths.behaviour_selection_result_path`` and
         ``nested_vocal_decoding.reduced_model_features`` are read at the target's key.
     target (str)
         One of :data:`VOCAL_TARGETS`.
@@ -296,7 +296,7 @@ def reduced_model_features(settings: dict, target: str, require_selection_file: 
     Returns
     -------
     features (list)
-        The behaviour control's feature names, in selection order.
+        The behavior control's feature names, in selection order.
     """
 
     check_control_target(target)
@@ -304,7 +304,7 @@ def reduced_model_features(settings: dict, target: str, require_selection_file: 
     path = pathlib.Path(configure_path(settings["paths"]["behaviour_selection_result_path"][target]))
     if not path.exists():
         if require_selection_file:
-            msg = (f"behaviour selection result not found at {path}; it defines the nested decoding's reduced "
+            msg = (f"behavior selection result not found at {path}; it defines the nested decoding's reduced "
                    f"model. Pass require_selection_file=False to run on the frozen list alone.")
             raise FileNotFoundError(msg)
         return frozen
@@ -314,24 +314,24 @@ def reduced_model_features(settings: dict, target: str, require_selection_file: 
     if "selected_features" in selection:
         selected = list(selection["selected_features"])
     elif "steps" in selection:
-        # A behavioural-modelling selection: only its feature names are adopted, never its
+        # A behavioral-modeling selection: only its feature names are adopted, never its
         # coefficients, since the control is fitted in domain by `fit_control_models`.
         carriers = [step for step in selection["steps"] if "final_model_features" in step]
         if len(carriers) != 1:
-            msg = (f"{path.name} has {len(carriers)} steps carrying 'final_model_features'; a behavioural "
+            msg = (f"{path.name} has {len(carriers)} steps carrying 'final_model_features'; a behavioral "
                    f"selection writes its result to exactly one step (the last accepted one).")
             raise ValueError(msg)
         selected = list(carriers[0]["final_model_features"])
     else:
         msg = (f"{path.name} is neither a cohort selection result ('selected_features') nor a "
-               f"behavioural-modelling selection ('steps'). Point "
+               f"behavioral-modeling selection ('steps'). Point "
                f"paths.behaviour_selection_result_path[{target!r}] at the artifact written by "
-               f"behaviour_control_model.select_control_features, or at a behavioural selection "
+               f"behaviour_control_model.select_control_features, or at a behavioral selection "
                f"whose feature set is being adopted.")
         raise ValueError(msg)
     if selected != frozen:
-        msg = (f"behaviour selection drift: {path.name} selected {selected}, but settings freeze "
-               f"{frozen}. The behaviour control would silently change meaning; update the settings "
+        msg = (f"behavior selection drift: {path.name} selected {selected}, but settings freeze "
+               f"{frozen}. The behavior control would silently change meaning; update the settings "
                f"deliberately if the selection was re-run.")
         raise ValueError(msg)
     return selected
@@ -342,16 +342,16 @@ def nested_design(events: dict, per_session: dict, feature_names: list, n_lags: 
     """
     Description
     -----------
-    Build the nested decoding's design: each event's behavioural history, plus the neuron as one column.
+    Build the nested decoding's design: each event's behavioral history, plus the neuron as one column.
 
-    Rows are USVs. Each behavioural feature contributes ``n_lags`` columns, its history ending at the
+    Rows are USVs. Each behavioral feature contributes ``n_lags`` columns, its history ending at the
     frame before onset, followed by a single neural column: the unit's spike count in the USV's
     window, z-scored per recording session (the blocks of a unit recorded in one session share one mean
     and one spread, as they share one recording). The neuron enters as a count, as in the
     vocalization-identity decoder, rather than as a lagged spike history, which would mostly carry its
     responses to earlier USVs in the bout.
 
-    Events without a full behavioural history are dropped, so this design can hold fewer events than
+    Events without a full behavioral history are dropped, so this design can hold fewer events than
     the identity decoder; both counts are returned per session.
 
     Parameters
@@ -363,7 +363,7 @@ def nested_design(events: dict, per_session: dict, feature_names: list, n_lags: 
         From ``assemble_unit_sessions``: per session ``feature_time_series``, ``feature_names``,
         ``fps`` and ``n_frames``.
     feature_names (list)
-        The behavioural features, in order. Selected by name, since per-session column order differs.
+        The behavioral features, in order. Selected by name, since per-session column order differs.
     n_lags (int)
         History length in frames.
     sigma_floor (float)
@@ -376,11 +376,11 @@ def nested_design(events: dict, per_session: dict, feature_names: list, n_lags: 
         ``behaviour`` ``(n_kept, n_features * n_lags)``, ``neural`` ``(n_kept, 1)``, ``positions``,
         ``session_index``, ``recording_index``, ``region_labels``, ``kept`` (index into the
         vocal-decoding event set), and ``per_session`` counts of events offered versus kept, with the
-        mean and spread the session's counts were standardised by.
+        mean and spread the session's counts were standardized by.
     """
 
     if not feature_names:
-        msg = "nested_design needs at least one behavioural feature."
+        msg = "nested_design needs at least one behavioral feature."
         raise ValueError(msg)
 
     behaviour_parts, keep_parts = [], []
@@ -390,7 +390,7 @@ def nested_design(events: dict, per_session: dict, feature_names: list, n_lags: 
         available = list(session["feature_names"])
         missing = [name for name in feature_names if name not in available]
         if missing:
-            msg = (f"{session_id}: behaviour control features {missing} are not in the assembled "
+            msg = (f"{session_id}: behavior control features {missing} are not in the assembled "
                    f"feature set. Available: {available}.")
             raise ValueError(msg)
         # By name, never by position: per-session column order differs.
@@ -398,7 +398,7 @@ def nested_design(events: dict, per_session: dict, feature_names: list, n_lags: 
         series = np.asarray(session["feature_time_series"], dtype=np.float64)[:, columns]
 
         rows = np.flatnonzero(events["session_index"] == slot)
-        # The frame before onset, the convention the cohort behaviour control is fitted at.
+        # The frame before onset, the convention the cohort behavior control is fitted at.
         frames = onset_history_anchor_frames(events["vocalization_start"][rows], session["fps"])
         usable = (frames >= n_lags - 1) & (frames < session["n_frames"])
         kept_rows, kept_frames = rows[usable], frames[usable]
@@ -411,7 +411,7 @@ def nested_design(events: dict, per_session: dict, feature_names: list, n_lags: 
                                    "n_dropped_short_history": int(rows.size - kept_rows.size)}
 
     kept = (np.concatenate(keep_parts) if keep_parts else np.empty(0, dtype=np.int64))
-    # The count is standardised per recording session, over the kept events of all its blocks.
+    # The count is standardized per recording session, over the kept events of all its blocks.
     counts = np.asarray(events["counts"], dtype=np.float64)[kept]
     recording = np.asarray(events["recording_index"])[kept]
     slot_of = np.asarray(events["session_index"])[kept]
@@ -443,18 +443,18 @@ def behaviour_prior_log_density(fold: dict, predicted_positions: np.ndarray, pos
     """
     Description
     -----------
-    Behaviour as a prior over the torus grid: for each event, the fold's occupancy prior multiplied by
-    the von Mises evidence the behaviour control supplies for that USV.
+    Behavior as a prior over the torus grid: for each event, the fold's occupancy prior multiplied by
+    the von Mises evidence the behavior control supplies for that USV.
 
     The control gives a point ``x_hat``; with the occupancy base rate ``p(x)`` the conditioned prior is
     ``p(x | x_hat) ~ occupancy(x) * vM(x; x_hat, kappa)``, so a control that knows nothing
-    (``kappa = 0``) reduces to the occupancy prior. The product is renormalised over
+    (``kappa = 0``) reduces to the occupancy prior. The product is renormalized over
     the fold's masked grid, which absorbs ``log I0(kappa)``.
 
     One shared ``kappa`` per fold is set on the training sessions alone, in one of two ways:
     ``train_residuals`` fits it to the training events' wrap-aware residuals around the control's
     prediction; ``train_tuned_inner_loso`` chooses it from ``kappa_grid`` by inner
-    leave-one-session-out, maximising the held-in log prior at the truth over the occupancy prior.
+    leave-one-session-out, maximizing the held-in log prior at the truth over the occupancy prior.
 
     Parameters
     ----------
@@ -462,7 +462,7 @@ def behaviour_prior_log_density(fold: dict, predicted_positions: np.ndarray, pos
         From ``neural_vocal_decoding.decoding_context``; its ``train_rows``, ``grid_positions``,
         ``mask`` and ``cell_area`` are read.
     predicted_positions (np.ndarray)
-        ``(n_events, 2)`` the behaviour control's predicted torus position per event, unpermuted.
+        ``(n_events, 2)`` the behavior control's predicted torus position per event, unpermuted.
     positions (np.ndarray)
         ``(n_events, 2)`` true torus positions, unpermuted.
     period (float)
@@ -475,7 +475,7 @@ def behaviour_prior_log_density(fold: dict, predicted_positions: np.ndarray, pos
     -------
     kappa, log_density (tuple)
         The fitted concentration, and ``(n_events, n_cells)`` log prior density per event over the
-        grid, masked and normalised, floored at identity's own ``log(1e-300)``.
+        grid, masked and normalized, floored at identity's own ``log(1e-300)``.
     """
 
     prior = settings["behaviour_prior"]
@@ -485,7 +485,7 @@ def behaviour_prior_log_density(fold: dict, predicted_positions: np.ndarray, pos
     scale = 2.0 * np.pi / period
 
     def tilted(kappa: float) -> np.ndarray:
-        # Bayes: the occupancy base rate times the behaviour evidence. Starting from the fold's own
+        # Bayes: the occupancy base rate times the behavior evidence. Starting from the fold's own
         # (masked) log occupancy prior is what makes a know-nothing control reduce to identity's prior.
         grid = fold["grid_positions"]
         log_density = np.repeat(fold["log_prior"][None, :], predicted_positions.shape[0], axis=0)
@@ -535,7 +535,7 @@ def behaviour_priors(folds: list, predicted_positions: np.ndarray, positions: np
     """
     Description
     -----------
-    The behaviour prior for every fold, built once.
+    The behavior prior for every fold, built once.
 
     A prior depends only on positions, the control's predictions and the fold's geometry, none of
     which a null draw changes, so it is computed here and handed to every draw.
@@ -545,7 +545,7 @@ def behaviour_priors(folds: list, predicted_positions: np.ndarray, positions: np
     folds (list)
         From ``decoding_context``.
     predicted_positions (np.ndarray)
-        The behaviour control's predicted position per event, unpermuted.
+        The behavior control's predicted position per event, unpermuted.
     positions (np.ndarray)
         True positions per event, unpermuted.
     nested (dict)
@@ -576,15 +576,15 @@ def posterior_nested_gain(counts: np.ndarray, folds: list, decoding: dict, prior
     Description
     -----------
     The nested statistic in identity's currency: what the neuron adds, in nats per event, once
-    behaviour has already set the prior.
+    behavior has already set the prior.
 
     It is ``decode_gain`` (same tuning surface, ridge, exposure offsets, amplitude calibration, grid
     and mask) with the fold's occupancy prior replaced by :func:`behaviour_prior_log_density`, so
-    ``added`` is log posterior(truth | neuron, behaviour) minus log prior(truth | behaviour), averaged
+    ``added`` is log posterior(truth | neuron, behavior) minus log prior(truth | behavior), averaged
     over held-out events. The identity gain is the same quantity under the unconditioned prior.
 
-    Reported beside it: ``behaviour_over_no_behaviour`` (log prior(truth | behaviour) minus log
-    occupancy prior(truth), what behaviour alone buys) and ``full_over_no_behaviour`` (the sum). The
+    Reported beside it: ``behaviour_over_no_behaviour`` (log prior(truth | behavior) minus log
+    occupancy prior(truth), what behavior alone buys) and ``full_over_no_behaviour`` (the sum). The
     first is invariant under the permutation null, since a prior row travels with its position; only
     ``added`` is tested.
 
@@ -637,7 +637,7 @@ def posterior_nested_gain(counts: np.ndarray, folds: list, decoding: dict, prior
                "kappas": kappas,
                "behaviour_over_no_behaviour": behaviour_gain,
                "full_over_no_behaviour": full["gain"] + behaviour_gain,
-               # what the behaviour prior alone scored per event, beside what the neuron added to it
+               # what the behavior prior alone scored per event, beside what the neuron added to it
                "per_event_behaviour_over": behaviour_over}
     detail = {key: full[key] for key in ("per_event_gain", "decode_error", "posterior_entropy",
                                           "mean_decode_error", "mean_posterior_entropy",
@@ -677,7 +677,7 @@ def nested_settings(settings: dict) -> dict:
     Parameters
     ----------
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
 
     Returns
     -------
@@ -731,14 +731,14 @@ def _fit_predict(behaviour: np.ndarray, neural: np.ndarray, positions: np.ndarra
     -----------
     Fit one model on the training rows and predict the held-out ones.
 
-    ``neural`` of None gives the reduced model (behaviour alone); passing the column gives the full
+    ``neural`` of None gives the reduced model (behavior alone); passing the column gives the full
     model. Both use the same estimator and penalty policy, so the pair differs in exactly the neural
     column.
 
     Parameters
     ----------
-    behaviour (np.ndarray)
-        ``(n_events, n_features * n_lags)`` behaviour block.
+    behavior (np.ndarray)
+        ``(n_events, n_features * n_lags)`` behavior block.
     neural (np.ndarray)
         ``(n_events, 1)`` neural column, or None for the reduced model.
     positions (np.ndarray)
@@ -778,7 +778,7 @@ def reduced_predictions(design: dict, settings: dict, n_lags: int) -> np.ndarray
     The reduced model's pooled held-out predictions, computed once and handed to
     :func:`nested_scores`.
 
-    The reduced fit depends only on behaviour, positions and region labels, none of which the neural
+    The reduced fit depends only on behavior, positions and region labels, none of which the neural
     column changes.
 
     Parameters
@@ -934,12 +934,12 @@ def no_behaviour_predictions(design: dict, settings: dict, n_lags: int) -> np.nd
     """
     Description
     -----------
-    Held-out predictions of a model given no behaviour: the behaviour model's own estimator, weights and
+    Held-out predictions of a model given no behavior: the behavior model's own estimator, weights and
     leave-one-session-out folds, fitted on an all-zero design, so all it can learn is each fold's weighted
     mean position.
 
-    Beating the behaviour control is only worth claiming where that control predicts, so the control's
-    pooled score minus this model's is stored per unit as its held-out improvement over no behaviour and
+    Beating the behavior control is only worth claiming where that control predicts, so the control's
+    pooled score minus this model's is stored per unit as its held-out improvement over no behavior and
     judged at the cohort step. No null is attached to this improvement.
 
     Parameters
@@ -974,13 +974,13 @@ def onset_nested_design(events: dict, per_session: dict, feature_names: list, n_
     """
     Description
     -----------
-    Build the nested onset test's behaviour design: the kinematic history behind every occurrence
+    Build the nested onset test's behavior design: the kinematic history behind every occurrence
     window, USV windows and quiet tiles alike.
 
     Rows are the occurrence decoder's windows (``events["occurrence_windows"]``). Every window's
-    history ends at the frame before its centre, ``edge + pre_offset`` (``onset_history_anchor_frames``):
+    history ends at the frame before its center, ``edge + pre_offset`` (``onset_history_anchor_frames``):
     for a USV window that is the onset itself, the anchor the content controls use; for a quiet tile it
-    is the tile's centre, so the two classes differ only in the USV at the end of the history. Windows
+    is the tile's center, so the two classes differ only in the USV at the end of the history. Windows
     whose history runs off the start of the session are dropped, and the kept rows' counts, labels,
     session slots and edges are returned beside the design so the decoder and the control see the same
     windows.
@@ -993,11 +993,11 @@ def onset_nested_design(events: dict, per_session: dict, feature_names: list, n_
         From ``assemble_unit_sessions``: per session ``feature_time_series``, ``feature_names``,
         ``fps`` and ``n_frames``.
     feature_names (list)
-        The behaviour control's features, in order.
+        The behavior control's features, in order.
     n_lags (int)
         History length in frames.
     pre_offset (float)
-        ``vocalizations.spike_window.pre_offset_seconds``: how far before a window's centre its left
+        ``vocalizations.spike_window.pre_offset_seconds``: how far before a window's center its left
         edge lies.
 
     Returns
@@ -1014,7 +1014,7 @@ def onset_nested_design(events: dict, per_session: dict, feature_names: list, n_
     """
 
     if not feature_names:
-        msg = "onset_nested_design needs at least one behavioural feature."
+        msg = "onset_nested_design needs at least one behavioral feature."
         raise ValueError(msg)
     windows = events["occurrence_windows"]
     edges = np.asarray(windows["edges"], dtype=np.float64)
@@ -1026,7 +1026,7 @@ def onset_nested_design(events: dict, per_session: dict, feature_names: list, n_
         available = list(session["feature_names"])
         missing = [name for name in feature_names if name not in available]
         if missing:
-            msg = (f"{session_id}: behaviour control features {missing} are not in the assembled "
+            msg = (f"{session_id}: behavior control features {missing} are not in the assembled "
                    f"feature set. Available: {available}.")
             raise ValueError(msg)
         columns = [available.index(name) for name in feature_names]

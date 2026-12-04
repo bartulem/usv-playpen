@@ -42,7 +42,7 @@ class TestBenjaminiHochberg:
         assert count == 0
 
     def test_nan_units_are_non_rejections_and_do_not_change_the_multiplicity(self):
-        """A unit that could not be tested must not make its neighbours easier or harder to reject."""
+        """A unit that could not be tested must not make its neighbors easier or harder to reject."""
         without = benjamini_hochberg(np.array([0.001, 0.008, 0.030]), 0.05)
         with_nan = benjamini_hochberg(np.array([0.001, np.nan, 0.008, 0.030, np.nan]), 0.05)
 

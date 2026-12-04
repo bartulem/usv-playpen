@@ -892,7 +892,7 @@ class TestFilterDescriptors:
         -----------
         Five lags at 10 frames per second, lag age counting back from the LAST column (age 0.4, 0.3, 0.2,
         0.1, 0.0 s). For ``[0, 0, 1, 3, 0]``: the largest weight is 3 at age 0.1 s; norm sqrt(1 + 9);
-        roughness is the norm of the differences ``[0, 1, 2, -3]``, sqrt(14); the centre of mass of
+        roughness is the norm of the differences ``[0, 1, 2, -3]``, sqrt(14); the center of mass of
         ``|w|`` is (1 * 0.2 + 3 * 0.1) / 4 = 0.125 s.
 
         Parameters
@@ -929,7 +929,7 @@ class TestFilterDescriptors:
         assert second["centre_of_mass_seconds"] == pytest.approx(0.0)
 
     def test_an_all_zero_filter_has_no_centre_of_mass(self):
-        """A filter with no weight has no defined centre of mass, which is reported as NaN rather than a
+        """A filter with no weight has no defined center of mass, which is reported as NaN rather than a
         division by zero; its norm and roughness are zero."""
         (row,) = filter_descriptors(np.zeros(4), ["flat"], 4, 10.0)
         assert np.isnan(row["centre_of_mass_seconds"])
@@ -1196,11 +1196,11 @@ class TestLagBasisKnownAnswer:
         Description
         -----------
         Every column of the B-spline basis is divided by ``sqrt(1 + alpha * f**2)``, where ``f`` is the
-        column's centre of mass counted back from the LAST lag (the spike's frame) as a fraction of
+        column's center of mass counted back from the LAST lag (the spike's frame) as a fraction of
         ``n_lags - 1``, and the whole basis is then divided by its mean column sum. The expected basis is
         rebuilt from ``gam_bspline_basis`` with that formula. The cases cover a ridge weaker than one
         (``alpha`` 0.5), the shipped ridge on the spike-end-corrected basis, and a two-lag window, where
-        the four columns of the cubic basis sit at centres 0, 0.2, 0.8 and 1 frames, so ``f`` is
+        the four columns of the cubic basis sit at centers 0, 0.2, 0.8 and 1 frames, so ``f`` is
         ``[1, 0.8, 0.2, 0]`` with a denominator of exactly one frame.
 
         Parameters
@@ -2269,7 +2269,7 @@ class TestReadoutEdgeCases:
         """
         Description
         -----------
-        Any non-zero filter has a centre of mass, however small its weights. For ``[0, 0.25, 0.5, 0]`` at
+        Any non-zero filter has a center of mass, however small its weights. For ``[0, 0.25, 0.5, 0]`` at
         10 frames per second (ages 0.3, 0.2, 0.1, 0.0 s) it is (0.25 * 0.2 + 0.5 * 0.1) / 0.75 = 0.1333 s.
 
         Parameters

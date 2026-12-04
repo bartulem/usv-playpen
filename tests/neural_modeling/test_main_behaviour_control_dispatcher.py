@@ -2,7 +2,7 @@
 @author: bartulem
 
 Unit tests for ``usv_playpen.neural_modeling.main_behaviour_control_dispatcher``: the command line that
-fits the cohort behaviour controls. The cohort assembly and the fits are stubbed (they are tested in
+fits the cohort behavior controls. The cohort assembly and the fits are stubbed (they are tested in
 ``test_behaviour_control_model``); what is tested here is the routing: which assembler and which fit
 each target uses, where the artifact is written, what it records about the run, and which requests are
 refused before any slow work starts.
@@ -124,10 +124,10 @@ class TestFitStage:
 
 
 class TestRefusals:
-    """Requests the select stage cannot honour are refused before any assembly."""
+    """Requests the select stage cannot honor are refused before any assembly."""
 
     def test_select_needs_an_output(self, monkeypatch):
-        """The behavioural selection named in the settings must never be overwritten by a re-run."""
+        """The behavioral selection named in the settings must never be overwritten by a re-run."""
         calls = []
         _install(monkeypatch, calls)
         monkeypatch.setattr(sys, "argv", ["dispatcher", "--stage", "select", "--target", "manifold"])

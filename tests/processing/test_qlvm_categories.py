@@ -117,7 +117,7 @@ def test_content_fields_and_change_on_a_step():
 
 def test_join_basins_joins_small_regions_first_then_the_weakest_ridge():
     """Four vertical stripe basins on a torus: with a floor, the smallest region joins
-    its lower-ridge neighbour first even when another ridge is lower; without one, the
+    its lower-ridge neighbor first even when another ridge is lower; without one, the
     lowest ridge joins first; an unreachable floor gives None."""
     resolution = 8
     basins = np.repeat(np.repeat(np.arange(1, 5)[None, :], 2, axis=1), resolution, axis=0)

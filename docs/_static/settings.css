@@ -3,7 +3,7 @@ Styling for the settings reference pages.
 
 A setting block is a definition list whose description holds a field list
 (:Options: / :Default: / :Notes:). The selectors below match that shape,
-so a page needs no extra markup to use them. Colours are translucent
+so a page needs no extra markup to use them. Colors are translucent
 accents, so the same rules read in the light and the dark theme.
 */
 

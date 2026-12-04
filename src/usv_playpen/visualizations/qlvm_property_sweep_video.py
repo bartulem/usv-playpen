@@ -15,12 +15,12 @@ block of ``visualizations_settings.json``). Each panel draws:
 * the window's USV density on the category grid of the regular map (counts per
   pixel convolved with a periodic Gaussian of ``density_bandwidth`` torus
   units, divided by the field's own ``brightness_percentile`` (99th)
-  percentile), in the colour of the window's median value on the property's
-  colour scale (the ``color_percentiles``, 1st-99th, percentile of all USVs on
+  percentile), in the color of the window's median value on the property's
+  color scale (the ``color_percentiles``, 1st-99th, percentile of all USVs on
   the colormap), brightness = density, on black;
 * the QLVM category boundaries (``os_utils.load_qlvm_category_bundle``) as
   dotted white lines;
-* a colour bar in the property's unit, with the current window shaded and its
+* a color bar in the property's unit, with the current window shaded and its
   median marked.
 
 All text renders in the project font (Helvetica Light) through the shared
@@ -120,7 +120,7 @@ class PropertySweepPanel:
     Description
     -----------
     One property's panel of the sweep: the torus image, the category boundaries
-    and the colour bar are drawn once; ``update`` redraws the current window.
+    and the color bar are drawn once; ``update`` redraws the current window.
     """
 
     def __init__(self, subfigure, rows: np.ndarray, cols: np.ndarray, values: np.ndarray, order: np.ndarray,
@@ -129,7 +129,7 @@ class PropertySweepPanel:
         """
         Description
         -----------
-        Builds the panel's axes, boundaries and colour bar.
+        Builds the panel's axes, boundaries and color bar.
 
         Parameters
         ----------
@@ -144,7 +144,7 @@ class PropertySweepPanel:
         order (np.ndarray)
             USV indices sorted by value, ties in random order.
         label (str)
-            Property name shown in the title and on the colour bar.
+            Property name shown in the title and on the color bar.
         scale (float)
             Factor from the stored value to the shown unit.
         unit (str)
@@ -152,13 +152,13 @@ class PropertySweepPanel:
         label_grid (np.ndarray)
             Category grid of the regular map, ``[y, x]``.
         colormap (ListedColormap)
-            The property colour scale (the project colormap from its floor up).
+            The property color scale (the project colormap from its floor up).
         cfg (dict)
             The ``qlvm_property_sweep_video`` settings block: ``window`` (share of
             the USVs in each window), ``density_bandwidth`` (Gaussian standard
             deviation of the density, torus units), ``color_percentiles`` and
-            ``brightness_percentile`` (colour-scale and brightness ranges), and the
-            panel colours and colour-bar font sizes.
+            ``brightness_percentile`` (color-scale and brightness ranges), and the
+            panel colors and color-bar font sizes.
 
         Returns
         -------
@@ -197,14 +197,14 @@ class PropertySweepPanel:
         """
         Description
         -----------
-        Draws the window of USVs centred on the ``position`` quantile of the
-        property: its density in the colour of its median value, the title
-        with its value range, and the window and median on the colour bar.
+        Draws the window of USVs centered on the ``position`` quantile of the
+        property: its density in the color of its median value, the title
+        with its value range, and the window and median on the color bar.
 
         Parameters
         ----------
         position (float)
-            Window centre, as a quantile in [window / 2, 1 - window / 2].
+            Window center, as a quantile in [window / 2, 1 - window / 2].
 
         Returns
         -------
@@ -243,7 +243,7 @@ def render_qlvm_property_sweep_video(
     Description
     -----------
     Renders the property-sweep video (module docstring) to ``output_path``, or,
-    with ``preview_quantile``, one still frame of the window centred on that
+    with ``preview_quantile``, one still frame of the window centered on that
     quantile, saved as a ``.png`` next to ``output_path``.
 
     Parameters
@@ -256,22 +256,22 @@ def render_qlvm_property_sweep_video(
     output_path (str)
         The ``.mp4`` to write (run through ``configure_path``; parent created).
     cmap_name (str)
-        Matplotlib colormap of the property colour scales (the project's ``sequential_cmap``).
+        Matplotlib colormap of the property color scales (the project's ``sequential_cmap``).
     cfg (dict)
         The ``qlvm_property_sweep_video`` settings block: ``colormap_floor``
         (lowest point of the colormap used, in [0, 1), so the lowest values stay
         visible on black), ``window`` (share of the USVs in each window),
-        ``step`` (window-centre step between frames, as a share of the USVs),
+        ``step`` (window-center step between frames, as a share of the USVs),
         ``hold`` (frames held at the first and at the last window), ``fps``
         (video frame rate), ``dpi`` (frame resolution; the frame is
         ``figure_size`` inches), ``density_bandwidth`` (Gaussian standard
-        deviation of the density, torus units), the colour-scale and brightness
-        percentiles, the panel colours and font sizes, and the encoder's
+        deviation of the density, torus units), the color-scale and brightness
+        percentiles, the panel colors and font sizes, and the encoder's
         ``codec`` / ``pixel_format`` / ``crf``.
     seed (int)
         Seed of the random order within tied values.
     preview_quantile (float | None)
-        When set, render only the window centred on this quantile and save it
+        When set, render only the window centered on this quantile and save it
         as a still instead of the video.
     message_output (Callable | None)
         Logger; defaults to ``print``.
@@ -317,7 +317,7 @@ def render_qlvm_property_sweep_video(
         Parameters
         ----------
         position (float)
-            Centre of the percentile window, a quantile in ``[window / 2, 1 - window / 2]``.
+            Center of the percentile window, a quantile in ``[window / 2, 1 - window / 2]``.
 
         Returns
         -------

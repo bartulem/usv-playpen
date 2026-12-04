@@ -6,7 +6,7 @@ Coverage:
 
   * The override → ``figures`` block → hard-coded fallback chain for
     ``resolve_save_path``.
-  * Timestamp toggle behaviour (default-on, explicit-off, settings-off).
+  * Timestamp toggle behavior (default-on, explicit-off, settings-off).
   * Directory creation side effect (parent created when missing).
   * ``configure_path`` is applied to the resolved directory (we point
     it at a ``tmp_path`` subtree that exists, so the round-trip is
@@ -101,7 +101,7 @@ def test_resolve_save_path_overrides_take_precedence(tmp_path):
 
 
 def test_resolve_save_path_format_lowercased(tmp_path):
-    """Format is normalised: leading dot stripped, lower-cased."""
+    """Format is normalized: leading dot stripped, lower-cased."""
     s = _settings(tmp_path)
     _, fmt, _ = resolve_save_path("x", s, override_format=".PDF")
     assert fmt == "pdf"

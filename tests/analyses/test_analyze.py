@@ -504,7 +504,7 @@ def test_generate_feature_distributions_1d_returns_seconds():
 
 def test_generate_feature_distributions_2d_grid_when_space_bool():
     """With ``space_bool`` the occupancy is a square grid whose side is ceil(sqrt(num_bins)), with
-    matching centre and edge lengths."""
+    matching center and edge lengths."""
     rng = np.random.default_rng(0)
     arr = rng.uniform(low=-1, high=1, size=(50, 2))
     occ, centers, edges = generate_feature_distributions(
@@ -544,7 +544,7 @@ def test_calculate_derivatives_linear_input_first_der_is_constant():
 
 def test_calculate_derivatives_propagates_nan_locations():
     """A NaN input frame stays NaN in both derivatives instead of being filled from its
-    neighbours."""
+    neighbors."""
     x = np.zeros((30, 1))
     x[10] = np.nan
     first_der, second_der = calculate_derivatives(
@@ -685,7 +685,7 @@ def test_get_euler_ang_identity_returns_zero_angles():
 
 def test_generate_ratemaps_1d_returns_expected_shapes():
     """A 1-D rate map returns the (bins, 2) spike / occupancy table, the (shuffles, bins) shuffled
-    counts, and centre / edge arrays of matching length."""
+    counts, and center / edge arrays of matching length."""
     feature = np.linspace(0, 1, 200)
     spikes = np.array([10, 50, 100, 150])
     sh_spikes = np.tile(spikes, (3, 1))
@@ -741,7 +741,7 @@ def test_generate_ratemaps_1d_spike_count_matches_input():
 
 
 def test_generate_ratemaps_2d_returns_expected_shapes():
-    """A spatial rate map is a (side, side, 2) grid with side = ceil(sqrt(num_bins)) and centre /
+    """A spatial rate map is a (side, side, 2) grid with side = ceil(sqrt(num_bins)) and center /
     edge arrays sized to it."""
     rng = np.random.default_rng(0)
     feature_xy = rng.uniform(low=-1, high=1, size=(100, 2))
@@ -889,7 +889,7 @@ def test_extract_params_returns_consistent_shapes(cov_type):
 
 
 def test_extract_params_rejects_unknown_covariance_type():
-    """An unrecognised covariance type raises ValueError instead of returning wrongly shaped
+    """An unrecognized covariance type raises ValueError instead of returning wrongly shaped
     parameters."""
     rng = np.random.default_rng(0)
     X = rng.normal(size=(50, 1))
@@ -911,7 +911,7 @@ def test_log_gauss_matches_scipy_for_2d():
 
 
 def test_alpha_returns_nonnegative_responsibilities():
-    """The unnormalised responsibilities at a point are finite and non-negative, one per component,
+    """The unnormalized responsibilities at a point are finite and non-negative, one per component,
     and the log-max shift makes the largest exactly 1."""
     rng = np.random.default_rng(0)
     X = rng.normal(size=(100, 1))
@@ -1326,13 +1326,13 @@ def test_skaggs_sparsity_all_nan_returns_nan():
 
 
 def test_spatial_coherence_gradient_high():
-    """A smooth gradient map has neighbour coherence above 0.9."""
+    """A smooth gradient map has neighbor coherence above 0.9."""
     grid = np.tile(np.arange(10), (10, 1)).astype(float)
     assert _spatial_coherence(grid) > 0.9
 
 
 def test_spatial_coherence_random_low():
-    """A white-noise map has neighbour coherence near zero (|r| < 0.3)."""
+    """A white-noise map has neighbor coherence near zero (|r| < 0.3)."""
     rng = np.random.default_rng(42)
     assert abs(_spatial_coherence(rng.standard_normal((20, 20)))) < 0.3
 
@@ -1362,7 +1362,7 @@ def test_ramp_index_equal_endpoints_returns_zero():
 
 
 def test_ramp_index_both_zero_returns_nan():
-    """Zero rate at both ends gives NaN, since the normalised difference is 0 / 0."""
+    """Zero rate at both ends gives NaN, since the normalized difference is 0 / 0."""
     centers = np.linspace(-2, 0, 41)
     rate = np.zeros(41)
     assert math.isnan(_ramp_index(rate, centers, near_anchor_s=-0.1, far_anchor_s=-1.5))
@@ -1888,7 +1888,7 @@ def test_fit_log_t_mixture_recovers_one_component():
 
 
 def test_fit_log_t_mixture_two_modes_recovered_centers():
-    """A two-mode t-mixture fit to log intervals centred at -2 and +2 puts one sorted mean on each
+    """A two-mode t-mixture fit to log intervals centered at -2 and +2 puts one sorted mean on each
     side of zero."""
     rng = np.random.default_rng(4)
     intervals = _t_mixture_intervals(rng, n_per=400)
@@ -2313,7 +2313,7 @@ def test_load_vocal_inputs_returns_expected_keys(synthetic_compute_session):
 
 
 def test_vocal_sides_take_sex_from_metadata_not_track_slot(synthetic_compute_session):
-    """A female in track slot 0 (here the only track) is labelled female on its vocal
+    """A female in track slot 0 (here the only track) is labeled female on its vocal
     side; a slot-0-is-male rule would have called it male."""
     root, _ = synthetic_compute_session
     (root / "session_metadata.yaml").write_text("Subjects:\n- subject_id: 'm1'\n  sex: female\n")
@@ -2494,7 +2494,7 @@ def test_load_vocal_inputs_requires_the_vocal_flags(synthetic_compute_session):
 
 def test_build_vocal_side_precompute_notices_missing_qlvm_labels(synthetic_compute_session):
     """Without the qlvm_category column (e.g. a summary assign-qlvm-categories has not
-    labelled yet) the precompute prints a one-line notice naming it, instead of leaving
+    labeled yet) the precompute prints a one-line notice naming it, instead of leaving
     the category outputs empty without a word; with the column present nothing is
     printed."""
     root, _ = synthetic_compute_session
@@ -3112,7 +3112,7 @@ def test_compute_session_usv_intervals_missing_session_returns_empty(monkeypatch
 
 
 def test_compute_session_usv_intervals_basic_pairs(monkeypatch):
-    """Synthesise 4 USVs (M, M, F, F) → expect one M-M interval and one F-F."""
+    """Synthesize 4 USVs (M, M, F, F) → expect one M-M interval and one F-F."""
     monkeypatch.setattr(cmod, "extract_session_metadata", lambda _root: {
         "track_names": ["M", "F"], "frame_rate": 150.0,
     })
@@ -3526,7 +3526,7 @@ _BEH_NODES = [
     "Tail_0", "Tail_1", "Tail_2", "TailTip",
 ]
 
-# Per-node body-frame offsets (metres): a head-to-tail axis along +x with
+# Per-node body-frame offsets (meters): a head-to-tail axis along +x with
 # the snout points slightly elevated. Distinct, non-coincident positions
 # keep `get_back_root` / `get_head_root` out of their degenerate (NaN)
 # branches so the geometry actually exercises the math.
@@ -3555,7 +3555,7 @@ def _build_behavioral_tracking_h5(
     carrying every dataset `save_behavioral_features_to_file` reads:
     `tracks` (n_frames, 2 mice, 11 nodes, 3), `node_names`, `track_names`,
     `experimental_code`, and `recording_frame_rate`. Each mouse is a rigid
-    body-axis cloud (`_BEH_NODE_OFFSETS`) translated to its own x-centre
+    body-axis cloud (`_BEH_NODE_OFFSETS`) translated to its own x-center
     and drifted slowly across frames with light per-frame jitter, so speed
     / derivatives / Euler-angle paths all see non-degenerate motion. All
     coordinates stay within ±0.32 m so the centroid (×100 → cm) lands
@@ -3913,7 +3913,7 @@ def test_get_back_root_returns_nan_when_neck_and_tti_coincident():
 
 
 def test_get_back_angles_zero_when_back_along_x_axis():
-    """A back direction along +x is the canonical "centred" frame: after the
+    """A back direction along +x is the canonical "centered" frame: after the
     Nelder-Mead alignment finds zero rotation, the residual pitch/yaw should
     be ~0 (numerical noise only). Output is in DEGREES per the source."""
     back = np.array([[1.0, 0.0, 0.0]])
@@ -4005,14 +4005,14 @@ def test_gaussian_smooth_1d_sigma_nonpositive_returns_input():
 
 
 def test_gaussian_smooth_1d_nan_aware():
-    """With ``preserve_nan`` NaN bins stay NaN and their neighbours stay finite; without it the NaN
-    bin is filled from its neighbours."""
+    """With ``preserve_nan`` NaN bins stay NaN and their neighbors stay finite; without it the NaN
+    bin is filled from its neighbors."""
     data = np.array([1.0, np.nan, 3.0, 4.0])
     out = _gaussian_smooth_1d(data, sigma=1.0, preserve_nan=True)
     assert np.isnan(out[1])                   # NaN restored
     assert np.all(np.isfinite(out[[0, 2, 3]]))
     filled = _gaussian_smooth_1d(data, sigma=1.0, preserve_nan=False)
-    assert np.isfinite(filled[1])             # NaN filled by neighbours
+    assert np.isfinite(filled[1])             # NaN filled by neighbors
 
 
 def test_gaussian_smooth_2d_sigma_nonpositive_and_nan():
@@ -4113,7 +4113,7 @@ def test_spatial_coherence_edges():
 
 def test_ramp_index_edges():
     """The ramp index is finite on a full window, NaN when the window does not reach the -1.5 s
-    anchor, and NaN when rate and centre lengths differ."""
+    anchor, and NaN when rate and center lengths differ."""
     centers = np.linspace(-2.0, 0.0, 40)
     rate = np.linspace(1.0, 2.0, 40)
     assert np.isfinite(_ramp_index(rate, centers, near_anchor_s=-0.1, far_anchor_s=-1.5))
@@ -4219,7 +4219,7 @@ def test_anchor_bin_validity_grid_cuts_post_onset_bins_at_the_next_onset():
 
 
 def test_consecutive_interval_pairs_stay_within_one_animal_of_one_session():
-    """Neighbouring intervals pair only when they share the session AND the animal: the switch
+    """Neighboring intervals pair only when they share the session AND the animal: the switch
     from female A to female B, and from one session to the next, never forms a pair."""
     values = np.array([0.1, 0.2, 0.3, 5.0, 6.0, 0.4, 0.5])
     sessions = np.array(["s1"] * 5 + ["s2"] * 2)
@@ -4432,7 +4432,7 @@ def test_playback_response_block_drops_bouts_whose_baseline_holds_sound():
 
 
 def test_peri_onset_window_rates_keeps_only_clean_usvs_in_a_clean_window():
-    """A USV whose prior window holds a neighbouring USV's tail is left out of that window only."""
+    """A USV whose prior window holds a neighboring USV's tail is left out of that window only."""
     starts = np.array([10.0, 10.05, 20.0])
     stops = np.array([10.03, 10.1, 20.05])
     windows = {"prior": {"seconds": [-0.06, -0.02], "clean": True},

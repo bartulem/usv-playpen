@@ -57,7 +57,7 @@ def spec_to_yolo_image(spec: np.ndarray, duration: int, colormap: str) -> tuple[
     -----------
     Renders one spectrogram to the YOLO training image exactly as the inference
     detector renders it: flip vertically (``np.flipud``), slice to the signal
-    window ``[0, max(1, min(duration, T)))``, and colour-map to a uint8 RGB image.
+    window ``[0, max(1, min(duration, T)))``, and color-map to a uint8 RGB image.
     Returns the image plus its ``(width, height)`` for label normalization. The
     ``max(1, ...)`` floor guarantees a non-empty image (at least one time bin).
 

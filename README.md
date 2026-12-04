@@ -113,7 +113,7 @@ Replace `v0.9.5` with whichever version you want. The
 `--reinstall-package usv-playpen` flag is required to force uv to recompute the
 package version from the new git tag; without it the GUI may display a stale
 version number. All machines should be set to the same tag to guarantee
-identical behaviour.
+identical behavior.
 
 ### Development installs
 

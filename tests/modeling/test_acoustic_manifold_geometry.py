@@ -5,7 +5,7 @@ Unit tests for the cluster-geometry helpers
 `usv_in_circle`) that back the CNN saliency phase and any other
 region-conditional analysis on the USV manifold.
 
-The tests synthesise per-cluster point clouds with KNOWN centres on both
+The tests synthesize per-cluster point clouds with KNOWN centers on both
 the Euclidean plane and the unit torus, so the recovered geometry can be
 checked against analytic expectations rather than against a frozen
 snapshot. Wrap-boundary cases are exercised explicitly because the
@@ -14,10 +14,10 @@ silent on standard fixtures.
 
 Coverage:
 
-* ``derive_cluster_centers_empirically`` -- known-centre recovery, noise-label
+* ``derive_cluster_centers_empirically`` -- known-center recovery, noise-label
   handling, minimum-point skips, NaN labels, torus seam recovery, validation.
 * ``derive_cluster_geometry`` -- adaptive / uniform radii, alpha tangency, radius
-  clamp, torus nearest neighbour, argument guards.
+  clamp, torus nearest neighbor, argument guards.
 * ``usv_in_circle`` -- closed-disk membership, zero radius, torus wrap, shape.
 """
 
@@ -38,7 +38,7 @@ from usv_playpen.modeling.acoustic_manifold_geometry import (
 _SHIPPED_SETTINGS = (pathlib.Path(__file__).resolve().parents[2] / "src" / "usv_playpen"
                      / "_parameter_settings" / "modeling_settings.json")
 with _SHIPPED_SETTINGS.open() as _settings_file:
-    # The shipped KDE grid margin the CNN saliency phase passes to the centre finder.
+    # The shipped KDE grid margin the CNN saliency phase passes to the center finder.
     GRID_MARGIN = json.load(_settings_file)["hyperparameters"]["deep_learning"]["cnn_continuous"][
         "saliency"]["center_grid_margin_fraction"]
 
@@ -70,7 +70,7 @@ def _make_euclidean_clusters(rng_seed: int = 0,
     labels (np.ndarray)
         int64 cluster labels, 1-4 for the blobs and 0 for noise.
     true_centres (dict)
-        Label -> (2,) blob centre at the corners of [0.2, 0.8]^2.
+        Label -> (2,) blob center at the corners of [0.2, 0.8]^2.
     """
 
     rng = np.random.default_rng(rng_seed)
@@ -100,13 +100,13 @@ def _make_torus_wrap_cluster(rng_seed: int = 0,
     """
     Description
     -----------
-    Build a single cluster whose true centre sits at the origin (a
+    Build a single cluster whose true center sits at the origin (a
     wrap-boundary corner of the unit torus).
 
-    Roughly half of the synthesised points end up with each coordinate
+    Roughly half of the synthesized points end up with each coordinate
     just above 0 and half just below `period` after the modulo wrap, so
     a naive (non-wrap-aware) KDE on the canonical cell would put the
-    estimated mode near `period/2` — the antipode of the true centre.
+    estimated mode near `period/2` — the antipode of the true center.
 
     Parameters
     ----------
@@ -126,7 +126,7 @@ def _make_torus_wrap_cluster(rng_seed: int = 0,
     labels (np.ndarray)
         int64 labels, all 1.
     true_centre (np.ndarray)
-        (2,) true centre, the origin.
+        (2,) true center, the origin.
     """
 
     rng = np.random.default_rng(rng_seed)
@@ -141,11 +141,11 @@ def _make_torus_wrap_cluster(rng_seed: int = 0,
 
 
 class TestDeriveClusterCenters:
-    """``derive_cluster_centers_empirically``: KDE-mode centres per label, wrap-aware on the torus."""
+    """``derive_cluster_centers_empirically``: KDE-mode centers per label, wrap-aware on the torus."""
 
     def test_euclidean_recovers_known_centres_and_drops_noise(self):
-        """KDE-mode centres on tight Gaussian blobs should land within a
-        small tolerance of the true centres, and label 0 should NOT appear
+        """KDE-mode centers on tight Gaussian blobs should land within a
+        small tolerance of the true centers, and label 0 should NOT appear
         in the returned dict when `drop_label=0` is passed."""
 
         Y, labels, true_centres = _make_euclidean_clusters()
@@ -163,7 +163,7 @@ class TestDeriveClusterCenters:
             c_est = out[lbl]
             assert c_est.shape == (2,)
             err = float(np.linalg.norm(c_est - c_true))
-            assert err < 0.02, f"label {lbl}: centre estimate off by {err:.4f}"
+            assert err < 0.02, f"label {lbl}: center estimate off by {err:.4f}"
 
     def test_drop_label_none_keeps_every_label(self):
         """Passing `drop_label=None` should retain label 0 in the output
@@ -205,7 +205,7 @@ class TestDeriveClusterCenters:
         rng = np.random.default_rng(0)
         Y = rng.normal(loc=[0.5, 0.5], scale=0.05, size=(400, 2))
         labels = np.full(400, 3.0, dtype=np.float64)
-        # Inject NaN labels — these are not biological vocalisations and
+        # Inject NaN labels — these are not biological vocalizations and
         # should be skipped, not crash the KDE fit.
         nan_extra = rng.uniform(0.0, 1.0, size=(50, 2))
         Y = np.vstack([Y, nan_extra])
@@ -217,7 +217,7 @@ class TestDeriveClusterCenters:
         assert set(out.keys()) == {3.0}
 
     def test_torus_wrap_boundary_recovers_origin(self):
-        """A cluster whose true centre is at the wrap-boundary corner
+        """A cluster whose true center is at the wrap-boundary corner
         `(0, 0)` should be recovered near `(0, 0)` (or, equivalently,
         near `(period, period)`) on torus — but never near the antipode
         `(period/2, period/2)` which is what a naive KDE on the canonical
@@ -233,7 +233,7 @@ class TestDeriveClusterCenters:
             grid_resolution=400, grid_margin_fraction=GRID_MARGIN
         )
         c_est = out[1]
-        # Wrap-aware distance to the true centre at the origin must be
+        # Wrap-aware distance to the true center at the origin must be
         # small — measure under the torus metric so a recovery at
         # `(0.98, 0.02)` counts as close to `(0, 0)`.
         d_axis = np.minimum(c_est, period - c_est)
@@ -245,10 +245,10 @@ class TestDeriveClusterCenters:
 
     def test_torus_wrap_recovers_seam_with_recommended_bandwidth(self):
         """Regression: with the docstring-recommended ``kde_bandwidth=0.8`` a
-        TIGHT seam-straddling cluster must still recover the seam centre. Fitting
+        TIGHT seam-straddling cluster must still recover the seam center. Fitting
         the KDE on the 9x lattice-replicated cloud (the previous approach) made
         ``gaussian_kde`` infer a period-scale bandwidth, over-smoothing the density
-        so its peak collapsed to the cell centre ``(0.5, 0.5)``."""
+        so its peak collapsed to the cell center ``(0.5, 0.5)``."""
 
         period = 1.0
         Y, labels, _ = _make_torus_wrap_cluster(scale=0.03, period=period)
@@ -263,14 +263,14 @@ class TestDeriveClusterCenters:
         c_est = out[1]
         d_axis = np.minimum(c_est % period, period - (c_est % period))
         wrap_aware_err = float(np.linalg.norm(d_axis))
-        # The cell-centre collapse would give err ~0.7; require seam recovery.
+        # The cell-center collapse would give err ~0.7; require seam recovery.
         assert wrap_aware_err < 0.1, (
             f"seam cluster collapsed with bw=0.8: estimate={c_est}, "
             f"wrap-aware error={wrap_aware_err:.4f}"
         )
 
     def test_torus_seam_centre_matches_the_mid_cell_centre(self):
-        """A skewed (gamma-shaped) cluster must get the same centre relative to its
+        """A skewed (gamma-shaped) cluster must get the same center relative to its
         own position whether it sits mid-cell or straddles the 0/1 seam: the
         estimator is wrap-aware only if moving the cluster across the seam does not
         pull its mode toward the cluster mean."""
@@ -303,7 +303,7 @@ class TestDeriveClusterCenters:
 
 
 class TestDeriveClusterGeometry:
-    """``derive_cluster_geometry``: nearest-neighbour distances and per-cluster radii from the centres."""
+    """``derive_cluster_geometry``: nearest-neighbor distances and per-cluster radii from the centers."""
 
     def test_adaptive_radii_match_alpha_dnn_over_two(self):
         """In adaptive mode each cluster's radius must equal
@@ -318,7 +318,7 @@ class TestDeriveClusterGeometry:
         geo = derive_cluster_geometry(
             centres, alpha=alpha, mode='adaptive', metric='euclidean',
         )
-        # Nearest neighbour distances: a->b=1, b->a=1, c->a=3.
+        # Nearest neighbor distances: a->b=1, b->a=1, c->a=3.
         expected_dnn = {'a': 1.0, 'b': 1.0, 'c': 3.0}
         for k, dnn in expected_dnn.items():
             assert geo[k]['nearest_neighbour_distance'] == pytest.approx(dnn)
@@ -340,13 +340,13 @@ class TestDeriveClusterGeometry:
         expected_radius = alpha * 1.0 / 2.0  # min d_nn is 1.0
         radii = [geo[k]['radius'] for k in centres]
         assert all(r == pytest.approx(expected_radius) for r in radii)
-        # `nearest_neighbour_distance` should still be the per-centre raw
+        # `nearest_neighbour_distance` should still be the per-center raw
         # value for diagnostic purposes.
         assert geo['c']['nearest_neighbour_distance'] == pytest.approx(3.0)
 
     def test_alpha_one_produces_tangent_no_overlap(self):
         """With `alpha = 1.0` every pair of adjacent circles is tangent
-        (the sum of their radii equals their centre-to-centre distance);
+        (the sum of their radii equals their center-to-center distance);
         for any pair the sum of radii must not exceed the distance."""
 
         centres = {
@@ -383,7 +383,7 @@ class TestDeriveClusterGeometry:
         assert geo['a']['nearest_neighbour_distance'] == pytest.approx(10.0)
 
     def test_torus_metric_picks_wrap_neighbour(self):
-        """On a unit torus the nearest neighbour of `(0.05, 0.5)` is
+        """On a unit torus the nearest neighbor of `(0.05, 0.5)` is
         `(0.95, 0.5)` (distance 0.10 via wrap), not `(0.5, 0.5)`
         (distance 0.45 on the canonical cell)."""
 
@@ -414,8 +414,8 @@ class TestDeriveClusterGeometry:
             derive_cluster_geometry(centres, alpha=0.5, mode='quadratic')
 
     def test_raises_on_fewer_than_two_centres(self):
-        """A single centre has no nearest neighbour, so its radius is undefined and the helper must raise."""
-        with pytest.raises(ValueError, match='needs at least 2 centres'):
+        """A single center has no nearest neighbor, so its radius is undefined and the helper must raise."""
+        with pytest.raises(ValueError, match='needs at least 2 centers'):
             derive_cluster_geometry({'a': np.array([0.0, 0.0])}, alpha=0.5)
 
 
@@ -430,7 +430,7 @@ class TestUsvInCircle:
         strictly farther points are outside."""
 
         Y = np.array([
-            [0.5, 0.5],  # at centre
+            [0.5, 0.5],  # at center
             [0.6, 0.5],  # inside  (d=0.10)
             [0.7, 0.5],  # on boundary (d=0.20)
             [0.8, 0.5],  # outside (d=0.30)

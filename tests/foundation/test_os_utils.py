@@ -295,7 +295,7 @@ def test_configure_path_unknown_os_passthrough(as_os):
 
 
 def test_configure_path_bare_root(as_os):
-    """A bare drive root ('F:') must translate to the bare share root, not to a path with a trailing artefact."""
+    """A bare drive root ('F:') must translate to the bare share root, not to a path with a trailing artifact."""
     as_os("Linux")
     assert os_utils.configure_path("F:") == "/mnt/falkner"
 
@@ -394,11 +394,11 @@ def test_to_cluster_path_bare_root():
 @pytest.mark.parametrize(("pa", "expected"), [
     ("", ""),                                       # empty -> unchanged
     ("/home/user/not/a/share", "/home/user/not/a/share"),
-    ("C:\\Windows\\System32", "C:/Windows/System32"),   # only separators normalised
+    ("C:\\Windows\\System32", "C:/Windows/System32"),   # only separators normalized
     ("/mnt/other_lab/x", "/mnt/other_lab/x"),       # /mnt but not a known share
 ])
 def test_to_cluster_path_passthrough(pa, expected):
-    """Empty, unrelated and unknown-share paths must pass through with only separators normalised."""
+    """Empty, unrelated and unknown-share paths must pass through with only separators normalized."""
     assert os_utils.to_cluster_path(pa) == expected
 
 
@@ -790,7 +790,7 @@ def test_qlvm_map_cell_directory_covers_the_usv_and_squeak_maps():
 
 def test_load_qlvm_category_bundle_reads_the_one_bundle(qlvm_category_bundle):
     """load_qlvm_category_bundle reads the bundle the module constant names: the label grid
-    (1..k, [y, x]), density, pixel-centre axis, label positions as centres, names, the map
+    (1..k, [y, x]), density, pixel-center axis, label positions as centers, names, the map
     and production cell it partitions, and a provenance line from build_config.json."""
     bundle = os_utils.load_qlvm_category_bundle()
     res = bundle["resolution"]

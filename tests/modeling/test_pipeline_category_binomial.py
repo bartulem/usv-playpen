@@ -124,7 +124,7 @@ TARGET_CATEGORY = 1
 OTHER_CATEGORY = 2
 NOISE_CATEGORY = 0
 
-# The USV category column the synthetic summaries are labelled with; mirrors
+# The USV category column the synthetic summaries are labeled with; mirrors
 # the shipped JSON default so the loaders / metadata route through it.
 CATEGORY_COLUMN = 'qlvm_category'
 

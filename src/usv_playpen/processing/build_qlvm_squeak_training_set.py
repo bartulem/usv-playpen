@@ -24,7 +24,7 @@ the resize (:func:`build_qlvm_training_set.stretch_specs`). The steps:
    ``infer-qlvm-squeak-latents`` embeds it. Its audio window is the segment
    widened to hold the envelope plus the context frames
    (:func:`detect_usv_squeaks.squeak_crop_window`: a squeak often extends past its
-   segment), its first and last squeak frames are the window frames whose centres
+   segment), its first and last squeak frames are the window frames whose centers
    lie inside the envelope (:func:`detect_usv_squeaks.squeak_extent_frames`), and
    its frame count is that of the window's sonic spectrogram
    (``1 + n_samples // 512``, :func:`detect_usv_squeaks.squeak_window_n_frames`).
@@ -54,7 +54,7 @@ the resize (:func:`build_qlvm_training_set.stretch_specs`). The steps:
    normalized (``crop_normalization``: ``"per_crop"``,
    ``(x - min) / (max - min + 1e-6)``, or ``"absolute"``,
    ``(clip(x_dB, -100, 50) + 25) / 75``), written from column 0 of a 128-frame
-   zero frame and centred with ``stretch_specs`` (no time stretch).
+   zero frame and centered with ``stretch_specs`` (no time stretch).
 5. **Split and write.** Whole sessions are held out per type
    (:func:`split_sessions_by_type`), and ``train_data.npz`` / ``val_data.npz``
    (then ``full_data.npz``) and ``metadata.npz`` are written in the format
@@ -138,7 +138,7 @@ def squeak_candidates_from_summary(usv_summary: pls.DataFrame, exclude_noise: bo
     (``squeak_start`` / ``squeak_end``) and an audio window of at least one frame.
     Each candidate's audio window is the segment widened to hold the envelope plus
     its context (:func:`detect_usv_squeaks.squeak_crop_window`), and its extent
-    frames are the window frames whose centres lie inside the envelope
+    frames are the window frames whose centers lie inside the envelope
     (:func:`detect_usv_squeaks.squeak_extent_frames`). Null flags count as false.
 
     Parameters

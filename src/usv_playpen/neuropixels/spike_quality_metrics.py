@@ -307,12 +307,12 @@ class SpikeQualityMetricsExtractor:
         Whether the sorting was manually curated in phy. Recorded in the
         catalog's ``phy_curated`` column.
     num_channels_sparsity : int, default 7
-        Number of channels per unit in the phy-peak-centred sparsity.
+        Number of channels per unit in the phy-peak-centered sparsity.
     shank_width_microns : float, default 70
         Shank width used to convert channel ``lateral`` offsets into the
         anatomical coordinate frame in :meth:`compute_unit_locations`.
     shank_spacing_microns : float, default 250
-        Centre-to-centre spacing between adjacent shanks. Used to strip
+        Center-to-center spacing between adjacent shanks. Used to strip
         the inter-shank offset from each channel's ``lateral`` value
         (via ``lateral % shank_spacing_microns``) so the
         :meth:`compute_unit_locations` transform always sees a
@@ -396,11 +396,11 @@ class SpikeQualityMetricsExtractor:
         phy_curated : bool, default True
             Whether the sorting was manually curated in phy.
         num_channels_sparsity : int, default 7
-            Channels per unit in the phy-peak-centred sparsity.
+            Channels per unit in the phy-peak-centered sparsity.
         shank_width_microns : float, default 70
             Shank width for the anatomical channel-coordinate transform.
         shank_spacing_microns : float, default 250
-            Centre-to-centre shank spacing stripped from each ``lateral`` value.
+            Center-to-center shank spacing stripped from each ``lateral`` value.
         somatic_classifier : dict or None, default None
             Override merged onto :func:`classify_somatic`'s default params.
         histology_dirname : str, default ``"histology"``
@@ -428,7 +428,7 @@ class SpikeQualityMetricsExtractor:
             :data:`TEMPLATE_METRIC_PARAMS`; ``None`` keeps the defaults.
         triangulation_max_distance_um : float, default ``DEFAULT_TRIANGULATION_MAX_DISTANCE_UM``
             Maximum reach (in microns, default 1000) of the monopolar triangulation
-            used to localise units.
+            used to localize units.
 
         Returns
         -------
@@ -518,7 +518,7 @@ class SpikeQualityMetricsExtractor:
         -----------
         Read the SpikeGLX recording and the phy-curated Kilosort 4
         sorting, median-center the recording, optionally slice the
-        sorting to ``unit_subset``, build the phy-peak-centred channel
+        sorting to ``unit_subset``, build the phy-peak-centered channel
         sparsity, and create the ``SortingAnalyzer``.
 
         The analyzer is created with ``return_in_uV=False`` — templates
@@ -1014,7 +1014,7 @@ class SpikeQualityMetricsExtractor:
         SpikeInterface's ``templates`` extension
         (:attr:`dense_templates`) — are then fed to
         :func:`solve_monopolar_triangulation_3d` with the
-        ``"minimize_with_log_penality"`` optimiser. The closest channel
+        ``"minimize_with_log_penality"`` optimizer. The closest channel
         to the estimated location supplies the unit's brain region
         (again by physical position).
 
@@ -1573,7 +1573,7 @@ class SpikeQualityMetricsExtractor:
                 )
                 if this_session.any():
                     session_catalog = existing_catalog[this_session].reset_index(drop=True)
-                    print(  # noqa: T201 - interactive skip-notice when the session is already catalogued
+                    print(  # noqa: T201 - interactive skip-notice when the session is already cataloged
                         f"{self.session_date} {self.probe_id} already in {catalog_path} "
                         f"({session_catalog.shape[0]} units); skipping — pass overwrite=True to recompute."
                     )

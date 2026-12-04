@@ -148,7 +148,7 @@ class TestParallelNullsAreExact:
 
 
 class TestTheWrittenSections:
-    """The written sections name held-out sessions, carry the behaviour control's identity, and store no
+    """The written sections name held-out sessions, carry the behavior control's identity, and store no
     gating decisions."""
 
     def test_vocal_gating_writes_statistics_and_p_values_but_no_decisions(self, tmp_path):
@@ -281,7 +281,7 @@ class TestTheGatingSwitch:
             vocal.check_tuning_threshold_is_reachable(0.01, {"vocal_occurrence": 99})
 
     def test_an_unknown_step_is_refused(self, tmp_path):
-        """An unrecognised step name must raise ``ValueError`` ("unknown vocal step") rather than be skipped,
+        """An unrecognized step name must raise ``ValueError`` ("unknown vocal step") rather than be skipped,
         so a typo cannot silently run nothing."""
         with pytest.raises(ValueError, match="unknown vocal step"):
             vocal.run_vocal(UNIT, _settings(), "unused", str(tmp_path), 1, steps=("not_an_analysis",),
@@ -1155,7 +1155,7 @@ class TestTheAnalysisSteps:
         assert calls["assemble_unit_sessions"][0][0][1:5] == (
             "/data", settings["kinematic_features"], encoding["history_pre_seconds"],
             encoding["clean_post_seconds"])
-        # The controls were fitted on per-session z-scores, so their inputs are standardised the same way.
+        # The controls were fitted on per-session z-scores, so their inputs are standardized the same way.
         assert calls["assemble_unit_sessions"][0][1] == {"standardise": "per_session"}
         floor = nested_settings(settings)["sigma_floor"]
         assert [call[0][2:] for call in calls["nested_design"]] == [
@@ -1163,7 +1163,7 @@ class TestTheAnalysisSteps:
         assert calls["run_manifold_nested_decoding"][0][0][1] is events
         assert calls["run_manifold_nested_decoding"][0][0][2] == {"features": ["head-head"]}
         assert calls["run_category_nested_decoding"][0][0][2] == {"features": ["allo_yaw-head", "other.speed"]}
-        # The onset design is built once at every occurrence window's centre, on the onset control's
+        # The onset design is built once at every occurrence window's center, on the onset control's
         # features, and handed to the onset step with the data root.
         assert calls["onset_nested_design"][0][0][2:] == (
             features["onset"], 40, settings["vocalizations"]["spike_window"]["pre_offset_seconds"])

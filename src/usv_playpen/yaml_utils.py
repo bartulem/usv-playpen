@@ -342,7 +342,7 @@ def sync_equipment_dynamic_fields(metadata_settings: dict, exp_settings_dict: di
     (because the user unchecked its equipment checkbox in record_three),
     its fields are skipped.
 
-    Fields synchronised, by block:
+    Fields synchronized, by block:
 
       Equipment.sync_LEDs.device_port
           <- exp_settings_dict['arduino_sync_port']

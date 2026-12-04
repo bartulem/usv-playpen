@@ -1470,7 +1470,7 @@ def test_estimate_line_noise_finds_comb_and_doublet_on_a_sloping_floor(tmp_path)
     doublet 0.26 Hz apart (2090.05 / 2090.31 Hz plus 2150.00 Hz), at the right
     frequencies, on a background that drops by ~80 dB inside the band (noise
     low-passed at 2125 Hz with a steep elliptic filter), and keeps no band-edge
-    or slope artefact.
+    or slope artifact.
 
     Parameters
     ----------
@@ -2255,7 +2255,7 @@ def test_broadband_filter_audio_rejects_missing_or_mismatched_sources_and_even_s
     wavs raises a ``FileNotFoundError`` naming the glob and folder; a source
     wav at another sampling rate raises a ``ValueError`` naming the offending
     file; and an even ``line_noise_smoothing_blocks`` (the running median needs
-    a centre block) raises a ``ValueError`` naming the value. None of them leaves
+    a center block) raises a ``ValueError`` naming the value. None of them leaves
     a broadband memmap behind.
 
     Parameters

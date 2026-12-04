@@ -416,7 +416,7 @@ def get_confidence_set(
     # *before* it (cumsum minus the cell's own mass) is still below the level;
     # this is the minimal high-density region whose total mass is >= the
     # requested confidence_level. The old `cumsum < confidence_level` mask
-    # dropped the boundary-crossing cell, so the realised coverage was always
+    # dropped the boundary-crossing cell, so the realized coverage was always
     # one cell short of the nominal level (under-coverage). This convention
     # still yields the empty set at confidence_level == 0 (the first cell's
     # pre-mass of 0 is not < 0) and the full set at confidence_level == 1.
@@ -650,7 +650,7 @@ def are_points_in_conf_set(
     # that grid it must be mapped to its NEAREST grid coordinate, which means
     # digitizing against the MIDPOINTS between adjacent grid coordinates -- not
     # against the grid coordinates themselves. Digitizing against the grid
-    # coordinates (the previous behaviour) shifted every point by half a cell,
+    # coordinates (the previous behavior) shifted every point by half a cell,
     # so a point sitting just past a grid coordinate was assigned the lower cell
     # even though the upper grid coordinate was closer. The angular axis is
     # genuinely binned (an `n_angle_bins - 1`-bin histogram with edges

@@ -4,14 +4,14 @@ Tests for ``usv_playpen.visualizations.modeling_plots`` (the modeling-figure mod
 that lives under ``visualizations/``, hence its tests mirror it here
 rather than under ``tests/modeling/``).
 
-Coverage: the pure helpers (the predictor-feature group classifier, the centred
+Coverage: the pure helpers (the predictor-feature group classifier, the centered
 rolling mean, the consecutive-run locator, the final-step null filter weights, the
 Benjamini-Hochberg step-up and the reportable-effect scale), figure-emission smoke
 tests of every plotter against minimal synthetic artifacts written under
 ``tmp_path`` (feature ranking, filters, model selection, multinomial performance and
 filters, raw feature differences, collinearity and timescale audits, selection
 trajectories, the manifold filter atlas, the CNN results visualizer, and the
-behavioural-response figures), the refusals of malformed artifacts, and a source
+behavioral-response figures), the refusals of malformed artifacts, and a source
 check that library plotting code neither shows figures nor prints. The matplotlib
 backend is forced to ``Agg`` before import so loading the module never tries to
 open a window.
@@ -113,7 +113,7 @@ def test_figure_dpi_seed_cmap_derive_from_settings():
     """The module-level figure resolution, RNG seed, and colormap are read from
     the shared ``figures`` block of ``visualizations_settings.json`` rather than
     hard-coded, so every ``plt.subplots(...)`` / ``savefig(...)`` / estimator call
-    honours the single configured source."""
+    honors the single configured source."""
 
     assert _VIZ_SETTINGS["figures"]["dpi"] == _FIGURE_DPI
     assert _VIZ_SETTINGS["figures"]["seed"] == _FIGURE_SEED
@@ -209,7 +209,7 @@ class TestClassifyPredictorFeature:
 
 
 class TestRollingMean1d:
-    """The centred rolling mean used to smooth plotted curves: no-op, constant, variance, window-size edges."""
+    """The centered rolling mean used to smooth plotted curves: no-op, constant, variance, window-size edges."""
 
     def test_window_le_one_returns_input(self):
         """A window of 1 (or less) is a no-op smoother."""
@@ -225,7 +225,7 @@ class TestRollingMean1d:
         np.testing.assert_allclose(out, np.full(20, 3.0), atol=1e-6)
 
     def test_reduces_variance_of_noisy_signal(self):
-        """A centred rolling mean lowers the variance of a noisy signal
+        """A centered rolling mean lowers the variance of a noisy signal
         while preserving its length."""
 
         rng = np.random.default_rng(0)
@@ -235,7 +235,7 @@ class TestRollingMean1d:
         assert np.var(out) < np.var(arr)
 
     def test_even_window_bumped_to_odd(self):
-        """An even window is bumped to the next odd size (centred); the
+        """An even window is bumped to the next odd size (centered); the
         output is finite and length-preserving."""
 
         arr = np.arange(11, dtype=float)
@@ -406,13 +406,13 @@ def _write_univariate_pickle(tmp_path, rng) -> str:
     Write a synthetic consolidated-univariate-style pickle to `tmp_path`.
 
     The artifact name carries the ``_male_`` token so the plotters pick
-    the male/female self/other colour split. It contains five feature
-    entries. Four span every colour branch the plotters classify on:
+    the male/female self/other color split. It contains five feature
+    entries. Four span every color branch the plotters classify on:
     a ``self.*`` feature, an ``other.*`` feature, a ``-sei`` engagement
     feature, and a ``nose-nose`` dyadic feature; these four are made
     significant so the filter plots draw a panel for each. A fifth
     ``other.acceleration`` entry is intentionally not significant so the
-    neutral-colour branch in the ranking plot is exercised too.
+    neutral-color branch in the ranking plot is exercised too.
 
     Parameters
     ----------
@@ -433,7 +433,7 @@ def _write_univariate_pickle(tmp_path, rng) -> str:
         'other.speed': _univariate_feature_entry(rng, sig=True, lower_is_better=False),
         'orofacial-sei': _univariate_feature_entry(rng, sig=True, lower_is_better=False),
         'nose-nose': _univariate_feature_entry(rng, sig=True, lower_is_better=False),
-        # An intentionally not-significant feature so the neutral-colour
+        # An intentionally not-significant feature so the neutral-color
         # branch in the ranking plot is exercised too.
         'other.acceleration': _univariate_feature_entry(rng, sig=False, lower_is_better=False),
     }
@@ -603,7 +603,7 @@ def _write_selection_pickle(tmp_path, rng) -> str:
     step) so the trajectory plot draws accepted bars, the rejected-row
     branch, and the right-panel univariate/final bars; the last accepted
     step carries ``filter_shapes`` so the final-model filter grid renders.
-    The filename carries ``_male_`` for the colour split and the
+    The filename carries ``_male_`` for the color split and the
     ``selection_`` prefix so ``load_selection_results`` accepts it.
 
     Returns
@@ -758,7 +758,7 @@ def _multinomial_feature_entry(rng, n_classes: int, sig: bool,
         Description
         -----------
         Build the ``actual`` or ``null`` half of the entry: per-fold metrics
-        (``ll`` pushed low only for a significant actual model), string-labelled
+        (``ll`` pushed low only for a significant actual model), string-labeled
         ``y_true`` / ``y_pred`` and a per-fold weight tensor.
 
         Parameters
@@ -1069,9 +1069,9 @@ def _write_collinearity_pickle(tmp_path, rng, n_features: int = 5) -> str:
     ``spearman_rho`` (symmetric ``(n, n)`` with unit diagonal), ``vif``
     (length-``n``, one entry set to ``+inf`` to exercise the singular-
     design branch), ``flagged_pairs``, ``n_events``, ``condition_number``,
-    and ``source_pickle`` (its ``_male_`` token drives the colour split).
+    and ``source_pickle`` (its ``_male_`` token drives the color split).
     The feature names span the self / other / sei / dyadic groups so the
-    group-ordering + per-group colouring code runs.
+    group-ordering + per-group coloring code runs.
 
     Returns
     -------
@@ -1187,7 +1187,7 @@ def _write_timescale_pickle(tmp_path, rng, n_features: int = 4,
         Number of positive ACF lag bins.
     n_signal_lags : int, default 161
         Number of symmetric cross-correlation lag bins (odd so zero lag
-        is centred).
+        is centered).
 
     Returns
     -------
@@ -1423,7 +1423,7 @@ def _write_multinomial_selection_pickle(tmp_path, rng, n_classes: int = 3) -> st
     carries a ``candidates_summary`` keyed by feature) plus one rejection
     step (``selected_feature`` is ``None``) so the plotter exercises the
     accepted-bar, rejected-row, and best-univariate-bar code paths. The
-    filename carries ``_male_`` for the colour split and ``selection_`` so
+    filename carries ``_male_`` for the color split and ``selection_`` so
     ``load_selection_results`` accepts it.
 
     Returns
@@ -1553,7 +1553,7 @@ def _write_manifold_selection_pickle(tmp_path, rng, metadata: dict | None = None
     Two accepted steps plus one rejection step, each carrying a
     ``candidates_summary`` keyed by feature, so the trajectory plotter
     exercises the accepted-bar, rejected-row, and best-univariate-bar
-    paths. Filename carries ``_male_`` for the colour split and the
+    paths. Filename carries ``_male_`` for the color split and the
     ``selection_`` prefix so ``load_selection_results`` accepts it.
 
     Parameters
@@ -1738,7 +1738,7 @@ def _write_multinomial_multivariate_pickle(tmp_path, rng, n_classes: int = 3,
     ``nanmean``-averages across the fold axis), ``final_model_features``
     (length-``n_features``), and ``classes``. A trailing rejection step is
     appended so the "last step that selected a feature" scan is exercised.
-    Filename carries ``_male_`` + ``selection_`` so the loader / colour
+    Filename carries ``_male_`` + ``selection_`` so the loader / color
     split work. ``weights`` replaces the random ``weights_reshaped`` tensor
     (shape ``(5, n_classes, n_features, n_time)``) and ``heldout`` is stored as
     the trailing step's held-out record (where the selection stores the
@@ -1861,7 +1861,7 @@ class TestPlotMultinomialMultivariateFilters:
         RGBA overlay whose alpha is 0.7 exactly on the cells whose fold-mean
         |weight| is at or below the per-class, per-lag 95th percentile of the
         permuted |weights| of the same feature, and 0 elsewhere; the figure carries
-        the band note as a caption at the top centre."""
+        the band note as a caption at the top center."""
 
         rng = np.random.default_rng(311)
         n_classes, n_features, n_time, n_perm = 3, 3, 12, 6
@@ -2074,7 +2074,7 @@ class TestPlotManifoldFilterAtlas:
     @pytest.mark.usefixtures("qlvm_category_bundle")
     def test_filmstrip_titles_are_plain(self, tmp_path, monkeypatch):
         """Every filmstrip deck is titled with the feature's label in the plain text
-        colour at full opacity (no cohort colour, no fading between features)."""
+        color at full opacity (no cohort color, no fading between features)."""
 
         rng = np.random.default_rng(74)
         monkeypatch.setattr(modeling_plots, "SPECTROGRAMS_DIRECTORY", str(_write_fake_spectrogram_store(tmp_path, rng)))
@@ -2093,11 +2093,11 @@ class TestPlotManifoldFilterAtlas:
         """With a stored no-signal band the magnitude panel draws, per feature, a
         dashed line at the 95th percentile (over permutations) of the permuted
         filters' magnitude |W(t)| -- read in the plotted feature order although
-        the record stores another order -- plus one grey legend entry
-        "permuted target, 95th pct". The shared affinity colour scale is the
+        the record stores another order -- plus one gray legend entry
+        "permuted target, 95th pct". The shared affinity color scale is the
         strongest onset field rounded UP to one significant figure: an onset
         filter of (0.0023, 0, 0, 0) peaks at 0.0023 * cos(pi / 120) on the
-        120-point field grid, so the colourbar runs -0.003 / 0 / +0.003. With
+        120-point field grid, so the colorbar runs -0.003 / 0 / +0.003. With
         ``smooth_sigma`` on, the band is the 95th percentile of the SMOOTHED
         permuted magnitude traces."""
 
@@ -2153,7 +2153,7 @@ class TestPlotManifoldFilterAtlas:
 
     @pytest.mark.usefixtures("qlvm_category_bundle")
     def test_zero_onset_filters_without_band_fall_back_to_default_scale(self, tmp_path, monkeypatch):
-        """When every onset filter is exactly zero the colour scale cannot be
+        """When every onset filter is exactly zero the color scale cannot be
         rounded from the data and falls back to +-0.1; an artifact without a
         stored band still draws the magnitude panel, with no dashed band line and
         no "permuted target" legend entry."""
@@ -2292,7 +2292,7 @@ def _write_multinomial_diagnosis_pickle(tmp_path, rng, n_classes: int = 3,
     row-stochastic arrays), and ``confusion_matrix`` (``(K, K)``) lists the
     diagnosis reads, plus ``classes`` and ``final_model_features``. Every
     fold's confusion matrix is given a strong diagonal so per-class recall
-    is well-defined; ``y_probs`` are normalised to sum to 1 per row so the
+    is well-defined; ``y_probs`` are normalized to sum to 1 per row so the
     pairwise binary-AUC computation has valid scores.
 
     Returns
@@ -2431,7 +2431,7 @@ def _write_cnn_results_pickle(tmp_path, rng, n_folds: int = 8,
     used by ``plot_feature_importance``). The actual errors / predictions
     are placed closer to ground truth than the null-free ones so the model
     reads as skillful. The filename carries ``male`` so the ``__init__``
-    sex/colour detection picks the male colour.
+    sex/colour detection picks the male color.
 
     Returns
     -------
@@ -2466,7 +2466,7 @@ def _write_cnn_results_pickle(tmp_path, rng, n_folds: int = 8,
     stds['knockoff_probe'] = 0.01
     ranked = [*sorted(features, key=lambda f: means[f], reverse=True), 'knockoff_probe']
 
-    # Pre-computed saliency entry for one circular region centred on the
+    # Pre-computed saliency entry for one circular region centered on the
     # data cloud (so a generous radius captures >= 3 in-region samples).
     # ``contrastive_saliency`` is (n_avg, n_features, n_bins); the plotter
     # averages over axis 0 to get the (features × time) heatmap.
@@ -2637,7 +2637,7 @@ class TestDeepResultsVisualizer:
         ``scatter`` fallback) each render and write a single SVG.
 
         The default ``contour`` path is exercised by
-        ``test_regional_saliency_inset_writes_svg`` above; this parametrised
+        ``test_regional_saliency_inset_writes_svg`` above; this parametrized
         case fills in the remaining three prediction-overlay code paths."""
 
         rng = np.random.default_rng(72)
@@ -2665,9 +2665,9 @@ class TestDeepResultsVisualizer:
     )
     def test_spatial_precision_grid_euclidean_nn_fallback(self, tmp_path):
         """A precision grid with a ``min_samples`` threshold no K-means
-        centre patch can meet drives every centre through the wrap-aware
-        nearest-neighbour snap-back branch. The ``patch_size`` is kept wide
-        enough that the patch re-centred on the snapped data point still
+        center patch can meet drives every center through the wrap-aware
+        nearest-neighbor snap-back branch. The ``patch_size`` is kept wide
+        enough that the patch re-centered on the snapped data point still
         captures multiple points (so the per-patch KDE is non-singular)."""
 
         rng = np.random.default_rng(73)
@@ -2683,9 +2683,9 @@ class TestDeepResultsVisualizer:
             plot_type='density',
             patch_size=4.0,
             # An 80-point cloud spread over ~[-5, 5]^2 has no 4.0-side
-            # patch holding 500 samples, so every K-means centre falls
-            # into the nearest-neighbour fallback; the re-centred 4.0-side
-            # patch around a real point still captures several neighbours.
+            # patch holding 500 samples, so every K-means center falls
+            # into the nearest-neighbor fallback; the re-centered 4.0-side
+            # patch around a real point still captures several neighbors.
             min_samples=500,
             save_plot=True,
             output_dir=str(out_dir),
@@ -2710,7 +2710,7 @@ def _write_cnn_torus_results_pickle(tmp_path, rng, n_folds: int = 6,
     circular-mean bias all operate on in-cell data. The actual model's
     predictions are placed nearer ground truth than the null model's so
     the torus error-landscape skill contrast is non-trivial. The
-    saliency region is centred mid-cell with a radius wide enough to
+    saliency region is centered mid-cell with a radius wide enough to
     capture >= 3 in-region samples. The filename carries ``male`` for the
     sex/colour detection.
 
@@ -2761,7 +2761,7 @@ def _write_cnn_torus_results_pickle(tmp_path, rng, n_folds: int = 6,
     stds['knockoff_probe'] = 0.01
     ranked = [*sorted(features, key=lambda f: means[f], reverse=True), 'knockoff_probe']
 
-    # Region centred mid-cell with a generous radius so the in-region
+    # Region centered mid-cell with a generous radius so the in-region
     # mask (wrap-aware) captures plenty of samples.
     saliency_maps = {
         'region_0': {
@@ -3004,7 +3004,7 @@ def _divergence_artifact(tmp_path, n_pairs: int = 40, n_frames: int = 120):
 
 
 class TestBenjaminiHochberg:
-    """Correction shared by both behavioural-response figures."""
+    """Correction shared by both behavioral-response figures."""
 
     def test_nothing_passes_when_every_p_is_large(self):
         """With every p-value far above the rate, no feature is marked significant."""
@@ -3059,14 +3059,14 @@ class TestReportableEffect:
 
 
 class TestBehavioralResponseFigures:
-    """Both behavioural-response plotters run end to end on a written artifact."""
+    """Both behavioral-response plotters run end to end on a written artifact."""
 
     @staticmethod
     def _draw(function, **kwargs):
         """
         Description
         -----------
-        Run a behavioural-response plotter, check it returns a figure, and close
+        Run a behavioral-response plotter, check it returns a figure, and close
         every open figure.
 
         Parameters
@@ -3225,7 +3225,7 @@ def test_multinomial_trajectory_minimised_metric_prints_signed_deltas(tmp_path):
     """
     Description
     -----------
-    With a minimised primary metric (negative log-likelihood) each accepted step is
+    With a minimized primary metric (negative log-likelihood) each accepted step is
     annotated with its fold-mean value and the raw signed change from the previous
     value (from the ``log(K)`` chance level for the first step), so a reduction prints as
     a negative delta, and the primary axis is inverted so better sits to the right.
@@ -3323,7 +3323,7 @@ def test_regional_saliency_singular_region_draws_its_points(tmp_path, prediction
     -----------
     When the in-region predictions are collinear their density estimate is singular; the
     manifold-context panel reports that and scatters the in-region predicted points in
-    the highlight colour instead of failing the figure.
+    the highlight color instead of failing the figure.
 
     Parameters
     ----------
@@ -3520,7 +3520,7 @@ def _shift_numeric_leaves(node, offset: float):
     Return a deep copy of a candidate block with ``offset`` added to every numeric
     array / list leaf, so the copy outranks the original on every display metric
     (higher-is-better metrics rise; it is used only where the plotters rank the
-    rejected row by a maximised metric).
+    rejected row by a maximized metric).
 
     Parameters
     ----------
@@ -3548,7 +3548,7 @@ def _plant_rejected_step_test(pkl: str, block_key: str) -> None:
     test record whose winner ('nose-nose', p_adjusted 0.0465) is NOT the best
     candidate on the display metrics: a decoy candidate 'decoy.feature' is added
     with every metric raised by 0.3, which the pre-fix plotters would draw in the
-    grey row.
+    gray row.
 
     Parameters
     ----------

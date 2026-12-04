@@ -1200,7 +1200,7 @@ def peri_onset_window_rates(spike_times: np.ndarray, usv_starts: np.ndarray, usv
     example prior -60 to -20 ms, USV -20 to +20 ms, post +20 to +60 ms). A
     window marked clean keeps only the USVs for which no other played USV
     overlaps that window, so a prior or post rate is never taken while a
-    neighbouring USV plays; an unmarked window keeps every USV.
+    neighboring USV plays; an unmarked window keeps every USV.
 
     Parameters
     ----------
@@ -2911,7 +2911,7 @@ class NeuronalTuning(FeatureZoo):
         Side selection
         --------------
         - One candidate side per tracked animal (`track_names`, file
-          order), labelled with that animal's sex from the session
+          order), labeled with that animal's sex from the session
           metadata (`animal_sex`), never with its track slot: a
           female-female session yields two female sides, a male-male
           session two male sides.
@@ -2977,7 +2977,7 @@ class NeuronalTuning(FeatureZoo):
         usv_df = voc_inputs["usv_df"]
         is_usv = voc_inputs["is_usv"]
 
-        # A summary that assign-qlvm-categories has not labelled yet lacks
+        # A summary that assign-qlvm-categories has not labeled yet lacks
         # qlvm_category; say so once per session instead of leaving the QLVM category
         # tuning empty without a word (the categorical loop below yields no categories
         # for a missing column).
@@ -3091,7 +3091,7 @@ class NeuronalTuning(FeatureZoo):
                     cat_values = usv_df[cat_feat].to_numpy()[anchor_idx]
                 else:
                     # Optional categorical column absent (e.g. a session assign-qlvm-categories
-                    # has not labelled); all-NaN -> the null-drop below yields an empty category set
+                    # has not labeled); all-NaN -> the null-drop below yields an empty category set
                     # (n_cats == 0), so this feature produces no tuning instead of crashing.
                     cat_values = np.full(anchor_durations.shape[0], np.nan, dtype=float)
                 # Anchors that are not pure USVs (squeak-only segments and segments holding a

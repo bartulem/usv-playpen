@@ -7,14 +7,14 @@ checks every shipped notebook without executing it:
 
 * **syntax** — every code cell must parse (``ast.parse``);
 * **undefined names** — each notebook's code cells, concatenated in order (so
-  cell-to-cell name flow is modelled as a single module), must be free of
+  cell-to-cell name flow is modeled as a single module), must be free of
   pyflakes' undefined-name rule (ruff ``F821``): a typo or a reference to a name
   that does not exist fails the suite.
 
 IPython line/cell magics (``%…`` / ``!…``) are stripped before checking, and the
 names IPython injects into a live notebook namespace (``display`` etc.) are
 whitelisted. This does NOT execute the notebooks — data-dependent runtime
-behaviour still needs a real ``jupyter nbconvert --execute`` run on a machine
+behavior still needs a real ``jupyter nbconvert --execute`` run on a machine
 with the data mounted. The undefined-name check is skipped (not failed) when the
 ``ruff`` executable is unavailable.
 
@@ -120,7 +120,7 @@ def test_no_undefined_names_in_notebooks():
     Description
     -----------
     Assert no notebook references an undefined name. Each notebook's code cells
-    are concatenated in order (modelling cell-to-cell name flow as one module),
+    are concatenated in order (modeling cell-to-cell name flow as one module),
     prefixed with the IPython-builtin whitelist, and checked with ruff's ``F821``
     rule. Skipped when the ``ruff`` executable is not on PATH.
 

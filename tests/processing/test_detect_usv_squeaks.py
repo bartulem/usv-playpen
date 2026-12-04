@@ -14,13 +14,13 @@ the segment, so every row's class, probabilities and extent are known: that pins
 probabilities summing to 1, the single extent on squeak rows only, the fallback count, and the merge
 that removes the columns of earlier encodings.
 
-Training: the labelling tool's label sets with review overrides, the frame targets, one training seed
+Training: the labeling tool's label sets with review overrides, the frame targets, one training seed
 from a noise trunk, and an end-to-end training run on the synthetic session whose bundle the detector's
 loader accepts.
 
 The squeak QLVM embedding is tested on the same kind of synthetic session: the crop window that
 widens a segment to hold a squeak running past it, the frame rule, the crop normalization and
-centring, the row selection (squeak and overlap, never noise or usv) and exclusions, the old-layout cell
+centering, the row selection (squeak and overlap, never noise or usv) and exclusions, the old-layout cell
 loader and its checks, and the merge of ``qlvm_squeak1`` / ``qlvm_squeak2`` with the decoder mocked.
 """
 
@@ -319,7 +319,7 @@ def test_squeak_envelope_frames_rule():
 
 def test_squeak_envelope_frames_fallback_isolated_peak_stays_one_frame():
     """With no frame above the threshold touching the segment, the extent grows from the best segment
-    frame (not a higher context frame) only over neighbours above half its score; an isolated peak
+    frame (not a higher context frame) only over neighbors above half its score; an isolated peak
     over a background below half of it stays one frame."""
     track = np.full(40, 0.1)
     track[3] = 0.95
@@ -349,7 +349,7 @@ def test_squeak_envelope_frames_one_frame_run_uses_the_half_peak_extent():
 
 
 def test_frames_to_session_seconds_uses_half_hop_edges():
-    """An extent runs from half a hop before its first frame's centre to half a hop after its last."""
+    """An extent runs from half a hop before its first frame's center to half a hop after its last."""
     start, end = squeaks.frames_to_session_seconds(3, 14, 10.0)
     assert start == pytest.approx(10.0 + 2.5 * HOP_S, abs=1e-6)
     assert end == pytest.approx(10.0 + 14.5 * HOP_S, abs=1e-6)
@@ -357,7 +357,7 @@ def test_frames_to_session_seconds_uses_half_hop_edges():
 
 def test_usv_squeak_window_input_marks_the_segment(tmp_path):
     """The window holds 49 context hops before the segment (fewer at the file start), frame 0 is
-    centred at the read start, and the indicator marks exactly the segment frames."""
+    centered at the read start, and the indicator marks exactly the segment frames."""
     root = _build_session(tmp_path)
     handles = squeaks.squeak_audio_channels(root, False, print)
     try:
@@ -610,7 +610,7 @@ def _write_label_set(directory: pathlib.Path, session_root: pathlib.Path) -> tup
     """
     Description
     -----------
-    Writes a labelling-tool label set on the synthetic session (rows 0, 1, 4 and the noise row 3 as an
+    Writes a labeling-tool label set on the synthetic session (rows 0, 1, 4 and the noise row 3 as an
     unsure answer) and a review CSV that turns panel P0 from usv into overlap.
 
     Parameters
@@ -717,7 +717,7 @@ def test_read_usv_squeak_labels_review_to_usv_with_empty_extents_clears_the_span
 
 
 def test_usv_squeak_frame_targets_mark_frame_centres_inside_spans():
-    """A frame is 1 when its centre lies inside a labelled span (closed), in the context too."""
+    """A frame is 1 when its center lies inside a labeled span (closed), in the context too."""
     window = {"x": np.zeros((3, 128, 20), dtype=np.float32), "read_start_s": 1.0}
     target = squeaks.usv_squeak_frame_targets([window], [json.dumps([[1.0 + 2 * HOP_S, 1.0 + 4.5 * HOP_S], [1.0 + 10 * HOP_S, 1.0 + 10 * HOP_S]])])[0]
     assert np.flatnonzero(target).tolist() == [2, 3, 4, 10]
@@ -901,7 +901,7 @@ def test_squeak_crop_window_widens_the_segment_only_when_needed():
 
 
 def test_squeak_crop_frames_take_frame_centres_inside_the_extent_plus_context():
-    """Extent frames are the frame centres inside [squeak_start, squeak_end]; two context frames are
+    """Extent frames are the frame centers inside [squeak_start, squeak_end]; two context frames are
     added and clipped to 0 .. n_frames - 1."""
     dt = squeaks.FRAME_DT_S
     window_start = np.array([10.0, 10.0, 10.0])
@@ -919,7 +919,7 @@ def test_squeak_crop_frames_take_frame_centres_inside_the_extent_plus_context():
 
 def test_squeak_crop_inputs_normalizes_per_crop_and_centres_the_crop():
     """
-    The crop is min-max normalized on its own (the dB values outside it play no part), centred in the
+    The crop is min-max normalized on its own (the dB values outside it play no part), centered in the
     128-frame frame with (128 - width) // 2 zero columns on the left, and min-max normalized again; a
     crop wider than 128 frames raises.
     """

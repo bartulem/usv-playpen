@@ -79,7 +79,7 @@ class TestGrid:
     """``torus_grid``: the regular node lattice the graph geodesics are built on."""
 
     def test_shape_and_range(self):
-        """The grid tiles ``[0, period)^2`` at cell centres (nothing on the seam)."""
+        """The grid tiles ``[0, period)^2`` at cell centers (nothing on the seam)."""
 
         g = torus_grid(7, period=1.0)
         assert g.shape == (49, 2)

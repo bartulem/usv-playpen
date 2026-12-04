@@ -4,7 +4,7 @@ Render a two-panel traversal video over the QLVM latent torus.
 
 A matplotlib ``FuncAnimation`` builder that renders a guided "torus walkthrough"
 from the QLVM analysis arrays + the consolidated spectrogram store. It builds a
-ball-tree nearest-neighbour index over the torus embedding of every USV's latent
+ball-tree nearest-neighbor index over the torus embedding of every USV's latent
 coordinate, assembles an ordered list of animation "phases", precomputes
 per-traversal reveal/inset positions, then animates the two panels frame by frame
 and writes an ``.mp4`` (FFmpeg) or ``.gif`` (Pillow).
@@ -33,23 +33,23 @@ bundle's regions would mislabel them, so it is refused.
 
 Layout:
   left  = [0,1]^2 latent map (heatmap + category-bundle contours, no axes/ticks) with a
-          recency-coloured trajectory trail (accent-colored at the moving head,
+          recency-colored trajectory trail (accent-colored at the moving head,
           fading to white going back) and an accent-colored head marker during
           traversals.
   right = phase-specific spectrogram panel -- a concentric ring of tiles
           (Part 1) or a 5x15 = 75-slot grid (Parts 2 & 3). All spectrograms are
-          SAM2-masked and centred with equal padding on both sides.
+          SAM2-masked and centered with equal padding on both sides.
 
 Phases (each preceded by a full-figure white title card):
   * Part 1 -- Category peaks. For each category the right ring shows the peak
     (center tile) surrounded by its ``m`` nearest samples in up to three
     concentric rings; the active cluster is outlined in a thick pulsating
-    accent-colored contour with an accent-colored dot at its centre.
+    accent-colored contour with an accent-colored dot at its center.
   * Part 2 -- Peak-to-peak walks (up to 5). Shortest torus path + small smooth
     jitter between random category peaks; the right 5x15 grid fills row-major.
   * Part 3 -- Boundary crossings (5). Curved walks that wrap edges/corners; the
     right 5x15 grid uses columns = trajectory positions, rows = nearest
-    neighbours.
+    neighbors.
 
 All text renders in the project mplstyle's font (Helvetica Light by default) via
 the shared ``apply_plot_style`` helper; every ``color=`` argument is a hex string.
@@ -103,7 +103,7 @@ def torus_forward(coords: np.ndarray) -> np.ndarray:
     Description
     -----------
     Pure-numpy torus embedding ``[cos(2*pi*coords), sin(2*pi*coords)]`` used for
-    nearest-neighbour queries on the torus (so wrap-around is respected).
+    nearest-neighbor queries on the torus (so wrap-around is respected).
 
     Parameters
     ----------
@@ -127,7 +127,7 @@ def pool_latents_from_h5(h5, qlvm_map: str) -> tuple[np.ndarray, list[tuple[str,
     coordinates, written by ``consolidate-spectrogram-store`` in either store
     mode, NaN where a USV was not embedded; row ``i`` is the
     session's spectrogram row ``i``) into one array, with a parallel
-    ``(session key, spectrogram row)`` list so a nearest-neighbour hit can be
+    ``(session key, spectrogram row)`` list so a nearest-neighbor hit can be
     mapped straight back to a spectrogram. Rows with NaN coords are dropped, and
     so are sessions without the map's dataset.
 
@@ -559,7 +559,7 @@ def precompute_reveals(phases, nn_query, samples_per_trace,
     Annotate each ``traversal`` phase in-place with its right-panel reveal plan.
 
     Boundary walks reveal ``boundary_positions_per_walk`` evenly-spaced positions,
-    each with its ``boundary_neighbors`` nearest neighbours; peak walks reveal
+    each with its ``boundary_neighbors`` nearest neighbors; peak walks reveal
     ``samples_per_trace`` positions with one NN each.
 
     Each phase gains ``'reveal_frames'`` (int frame indices, evenly spaced over
@@ -580,7 +580,7 @@ def precompute_reveals(phases, nn_query, samples_per_trace,
     boundary_positions_per_walk (int)
         Number of revealed positions per boundary walk.
     boundary_neighbors (int)
-        Number of nearest neighbours revealed at each boundary position.
+        Number of nearest neighbors revealed at each boundary position.
 
     Returns
     -------
@@ -710,7 +710,7 @@ class QLVMTorusTraversalVideo:
         accent_color = cfg['accent_color']
         accent_rgb255 = tuple(round(channel * 255) for channel in to_rgb(accent_color))
         # The neutral hex palette of the video (title card, contours, marker edges,
-        # tile borders, card subtitle) and the left panel's colour ceiling
+        # tile borders, card subtitle) and the left panel's color ceiling
         # (percentile of the non-zero density), both from the settings block.
         color_white = cfg['palette']['white']
         color_black = cfg['palette']['black']
@@ -788,7 +788,7 @@ class QLVMTorusTraversalVideo:
                 xy_unit (array-like)
                     Query point in ``[0, 1)^2``, shape ``(2,)``.
                 k (int)
-                    Number of neighbours requested.
+                    Number of neighbors requested.
 
                 Returns
                 -------
@@ -829,7 +829,7 @@ class QLVMTorusTraversalVideo:
                 -------
                 canvas (np.ndarray)
                     Spectrogram of the same ``(F, T)`` shape and dtype as the stored one,
-                    with the (masked) USV centred and zeros elsewhere.
+                    with the (masked) USV centered and zeros elsewhere.
                 """
                 session_key, row = pooled_index[int(data_idx)]
                 grp = h5["spectrogram"][session_key]
@@ -857,7 +857,7 @@ class QLVMTorusTraversalVideo:
                 canvas[:, pad_left:pad_left + dur] = vocalization
                 return canvas
 
-            # m+1 neighbours per cluster: index 0 = peak (center tile), 1.. = ring.
+            # m+1 neighbors per cluster: index 0 = peak (center tile), 1.. = ring.
             cluster_nn = [nn_query(c, k=m + 1) for c in centers]
 
             rng = np.random.default_rng(seed)
@@ -883,7 +883,7 @@ class QLVMTorusTraversalVideo:
             grid_nrows = 5
             grid_ncols = 15
             n_grid_slots = grid_nrows * grid_ncols
-            # Maps each of the 5 grid rows (top -> bottom) to a nearest-neighbour
+            # Maps each of the 5 grid rows (top -> bottom) to a nearest-neighbor
             # rank, placing the peak (rank 0) in the middle row so the boundary
             # walk's NN ranks fan out symmetrically around it. boundary_mid_row is
             # that middle row (the one given the accent-colored border).
@@ -958,7 +958,7 @@ class QLVMTorusTraversalVideo:
             vmax = float(np.percentile(nz, heatmap_vmax_percentile)) if nz.size else None
             ax_l.imshow(heatmap, origin='lower', extent=(0, 1, 0, 1),
                         cmap=spec_cmap, vmin=0, vmax=vmax, aspect='equal')
-            # The bundle's pixel centres ((k + 0.5) / res), where the heatmap's
+            # The bundle's pixel centers ((k + 0.5) / res), where the heatmap's
             # extent=(0, 1, 0, 1) places each pixel; linspace(0, 1, res) would shift
             # every outline by up to half a pixel against the heatmap.
             xx = yy = bundle['axis']
@@ -1043,7 +1043,7 @@ class QLVMTorusTraversalVideo:
                 """
                 Description
                 -----------
-                Initialise one tile axes: blank imshow + empty title; return (im, t).
+                Initialize one tile axes: blank imshow + empty title; return (im, t).
                 Ticks are removed and the border set to light gray, 0.5 pt; the image
                 is a zero ``(spec_H, spec_W)`` array in the spectrogram colormap with
                 clim ``[0, 1]``.
@@ -1051,7 +1051,7 @@ class QLVMTorusTraversalVideo:
                 Parameters
                 ----------
                 ax (matplotlib.axes.Axes)
-                    Tile axes to initialise.
+                    Tile axes to initialize.
                 fontsize (float)
                     Font size of the (initially empty) tile title.
 
@@ -1210,7 +1210,7 @@ class QLVMTorusTraversalVideo:
                 """
                 Description
                 -----------
-                Show/hide all ring tile axes (including the centre tile).
+                Show/hide all ring tile axes (including the center tile).
 
                 Parameters
                 ----------
@@ -1234,7 +1234,7 @@ class QLVMTorusTraversalVideo:
                 Description
                 -----------
                 Reconfigure all shared artists for the first frame of phase ``pi``.
-                Clears the trail, head and centre markers and the active contour, then
+                Clears the trail, head and center markers and the active contour, then
                 shows the title card (``title_card``), the ring of the peak and its
                 nearest samples (``cluster``) or a blank right grid (``traversal``),
                 and sets the titles; the reveal counter is reset (except on title

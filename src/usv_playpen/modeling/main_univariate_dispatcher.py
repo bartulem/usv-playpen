@@ -159,7 +159,7 @@ def get_basis_matrix_standardized(
         # `scipy.interpolate.splrep` (called inside `bsplines`) requires the
         # knot abscissae to be strictly increasing and would otherwise raise an
         # opaque error. `np.unique` both sorts and de-duplicates, yielding a
-        # valid strictly-increasing knot set; the realised spline count then
+        # valid strictly-increasing knot set; the realized spline count then
         # tracks the number of distinct knots that the short history can
         # actually support, and `splrep` needs at least `degree + 1` of them.
         knots = np.unique(knots)
@@ -199,7 +199,7 @@ def get_basis_matrix_standardized(
 
     # The configurable bases gate their verification plot on the per-basis
     # `plot_bool` setting; the `identity` basis has no settings block (no
-    # `plot_bool` to honour), so it keeps its always-on trivial plot. An
+    # `plot_bool` to honor), so it keeps its always-on trivial plot. An
     # unbuilt basis (`basis_matrix is None`) is skipped first, so `p` is only
     # read for the parametric bases that define it.
     plot_basis_bool = basis_matrix is not None and (basis_type == 'identity' or p['plot_bool'])

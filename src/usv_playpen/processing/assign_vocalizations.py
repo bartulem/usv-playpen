@@ -407,7 +407,7 @@ class Vocalocator:
 
         sound_loc_assignment_arr = np.load(pathlib.Path(self.root_directory) / 'audio' / 'sound_localization' / 'assessment_assn.npy')
 
-        # Initialise every emitter to None, then set only the assigned rows.
+        # Initialize every emitter to None, then set only the assigned rows.
         # Building the column off `pls.col('emitter')` would let an unassigned
         # USV (sound_loc_assignment_arr == -1) keep whatever stale emitter the
         # CSV already held from a prior assignment pass; starting from None

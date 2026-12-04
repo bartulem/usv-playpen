@@ -1417,7 +1417,7 @@ class ExperimentController:
             #     queue writes). PowerShell Move-Item used the cache
             #     manager via System.IO.File.Move and never produced
             #     the slave-channel failure mode; matching that
-            #     behaviour here.
+            #     behavior here.
             #
             #   - /R:60 /W:10 = up to 60 retries with 10 s between
             #     each => robocopy will patiently retry a single file

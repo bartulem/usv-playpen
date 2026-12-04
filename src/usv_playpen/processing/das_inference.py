@@ -327,7 +327,7 @@ def _ladder_gap_leading_stops(
     the stop time of the USV leading each such gap.
 
     The legacy (non-overlapping) DAS window tiling judged each stitched window
-    span without acoustic context from its neighbours, so a real inter-USV
+    span without acoustic context from its neighbors, so a real inter-USV
     pause whose faint flanking USV edges straddled window seams was emitted
     with both endpoints ON the seam grid: the measured gap width is exactly
     ``k * stride_samples + 1`` samples (the +1 is the segment-extraction
@@ -1124,7 +1124,7 @@ class FindMouseVocalizations:
 
         The legacy non-overlapping DAS tiling (stride equal to the window
         length minus a 32-sample trim) judged each stitched span without
-        acoustic context from its neighbours, so the faint edges of USVs
+        acoustic context from its neighbors, so the faint edges of USVs
         flanking a real pause were clipped exactly to the window seams: the
         summary records such a pause with a width of k stride multiples
         (k = 1..``seam_repair_max_rung``) and the flanking USVs lose up to one

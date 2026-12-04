@@ -3,8 +3,8 @@
 Smoke tests for ``usv_playpen.visualizations.make_coactivity_figures``.
 
 Coverage: every plotter returns a matplotlib Figure with the expected axis count
-(or None for the empty case), the summary builders emit their labelled sections,
-the default colours come from the shipped settings, and one integration test feeds
+(or None for the empty case), the summary builders emit their labeled sections,
+the default colors come from the shipped settings, and one integration test feeds
 real neuronal_coactivity_engine output through the figure / summary layer to catch
 any drift in the result-object contract between the two modules.
 """
@@ -32,7 +32,7 @@ with (pathlib.Path(engine.__file__).parent.parent / "_parameter_settings" / "ana
 
 
 def test_coactivity_default_colors_derive_from_settings():
-    """The default group / null / threshold colours are read from the
+    """The default group / null / threshold colors are read from the
     ``coactivity_colors`` block of ``visualizations_settings.json`` rather than
     hard-coded, so the module constants must equal the shipped palette."""
 
@@ -185,7 +185,7 @@ def test_plot_amplitude_stratified_figure_and_all_nan():
 
 
 def test_summaries_contain_labelled_sections():
-    """The three summary builders emit their key labelled rows / headers."""
+    """The three summary builders emit their key labeled rows / headers."""
     group = mcf.summarize_group_comparison(_results(), label_a="complex", label_b="simple")
     assert "DIRECT PERMUTATION" in group
     assert "vs CHAINED NULL" in group

@@ -1,6 +1,6 @@
 """
 @author: bartulem
-Regression tests for the manifold (behaviour -> acoustic-position) selection gates.
+Regression tests for the manifold (behavior -> acoustic-position) selection gates.
 
 Coverage: two rules are pinned here.
 
@@ -16,7 +16,7 @@ Coverage: two rules are pinned here.
 * On the torus the anchor / first forward feature is gated against a training-fold
   INTERCEPT-ONLY predictor (the circular mean of each fold's training targets), not the
   empirical-density random draw; the draw stays in the Step-0 file as the reported chance
-  floor. A model carrying no behavioural information is therefore rejected (it used to be
+  floor. A model carrying no behavioral information is therefore rejected (it used to be
   accepted because any concentrated prediction beats a random draw from the repertoire).
 """
 
@@ -135,7 +135,7 @@ class TestSignFlipPValue:
 
     def test_fold_margin_p_is_calibrated_under_the_null(self, monkeypatch):
         """
-        Under a symmetric null (per-fold margins centred on zero) the fold-margin p rejects
+        Under a symmetric null (per-fold margins centered on zero) the fold-margin p rejects
         at about the nominal rate and is never 0. The old fold-bootstrap probability rejected
         ~8% at alpha = 0.05 with 10 folds and returned exact zeros.
         """
@@ -209,7 +209,7 @@ class TestStepZeroGateBaseline:
         """
         End to end on the torus: the univariate ranking comes from a signal-bearing input,
         so the screen passes the first feature, but the selection itself runs on a target
-        with NO dependence on behaviour (a concentrated von Mises cloud). The anchor and every
+        with NO dependence on behavior (a concentrated von Mises cloud). The anchor and every
         forward step must be rejected against the intercept-only baseline, the Step-0 file
         must carry that baseline (first, named in ``baseline_strategy``) beside the
         separately stored density-draw chance floor, and the anchor gate must have compared
@@ -249,7 +249,7 @@ class TestStepZeroGateBaseline:
         with combined_path.open('wb') as fh:
             pickle.dump(combined, fh)
 
-        # The same events with a behaviour-free target: concentrated on the torus, independent of X.
+        # The same events with a behavior-free target: concentrated on the torus, independent of X.
         with signal_pkl.open('rb') as fh:
             artifact = pickle.load(fh)
         target_rng = np.random.default_rng(7)
@@ -267,7 +267,7 @@ class TestStepZeroGateBaseline:
         ms_dir = tmp_path / 'model_selection'
         ms_dir.mkdir()
 
-        # A behaviour-free anchor is accepted only when none of the B = floor(m / alpha)
+        # A behavior-free anchor is accepted only when none of the B = floor(m / alpha)
         # shifted refits reaches its in-sample gain, i.e. with probability 1 / (B + 1) under
         # exchangeability: alpha = 0.02 over the m screened candidates (the screen decides
         # how many of the three) makes that 1 / (floor(m / 0.02) + 1); the seeds fix the outcome.
@@ -283,7 +283,7 @@ class TestStepZeroGateBaseline:
         for path in step_pkls:
             with path.open('rb') as fh:
                 steps.append(pickle.load(fh))
-        # The selection accepted nothing: the behaviour-free anchor was rejected, so the
+        # The selection accepted nothing: the behavior-free anchor was rejected, so the
         # empty result sits on the accepted Step-0 baseline and on no other step file.
         assert steps[0]['final_model_features'] == []
         assert all('final_model_features' not in step for step in steps[1:])
@@ -320,7 +320,7 @@ class TestStepZeroGateBaseline:
     def test_pure_noise_anchor_ties_the_region_reweighted_intercept(self, tmp_path):
         """
         Repro basis: with imbalanced acoustic regions (70% of the USVs in one region, 30% in
-        another, at well-separated torus positions) and a target carrying NO behavioural
+        another, at well-separated torus positions) and a target carrying NO behavioral
         information, the candidates are fitted with the KDE weights times the equal-region
         reweighting, so as their coefficients shrink they predict the REGION-REWEIGHTED circular
         mean. The Step-0 intercept baseline used to be the KDE-weighted mean alone, which gave
@@ -363,7 +363,7 @@ class TestStepZeroGateBaseline:
         with combined_path.open('wb') as fh:
             pickle.dump(combined, fh)
 
-        # A behaviour-free target in two imbalanced, well-separated regions, with region labels.
+        # A behavior-free target in two imbalanced, well-separated regions, with region labels.
         with signal_pkl.open('rb') as fh:
             artifact = pickle.load(fh)
         target_rng = np.random.default_rng(11)

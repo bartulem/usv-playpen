@@ -17,10 +17,10 @@ SmartSPIM acquisition layout assumed
 Each ``{X}/{X}_{Y}/`` directory contains the Z-stack for one tile, with
 plane files sorted lexicographically by their zero-padded numeric name.
 The ``X`` and ``Y`` tokens in the directory names are integer stage
-coordinates in units of 0.1 micrometres (SmartSPIM convention).
+coordinates in units of 0.1 micrometers (SmartSPIM convention).
 
-``metadata.txt`` provides the lateral pixel size in micrometres and the
-axial Z step in micrometres, parsed from the data row immediately
+``metadata.txt`` provides the lateral pixel size in micrometers and the
+axial Z step in micrometers, parsed from the data row immediately
 following the ``Obj`` header line by the ``µm/pix`` and ``Z step (µm)``
 column labels.
 
@@ -67,7 +67,7 @@ def _parse_smartspim_metadata(metadata_path: Path) -> dict:
     Description
     -----------
     Parses a SmartSPIM ``metadata.txt`` file and returns the lateral
-    pixel size and the axial Z step in micrometres. Both values are
+    pixel size and the axial Z step in micrometers. Both values are
     read from the tab-separated data row immediately following the
     header line that begins with ``Obj``. Columns are found by their
     header label (``µm/pix`` and ``Z step (µm)``), not by position:
@@ -209,7 +209,7 @@ def _compute_tile_layout(
         Tile positions as ``(x_stage, y_stage)`` integer pairs in
         0.1 um units.
     pixel_size_um (float)
-        Lateral pixel size in micrometres.
+        Lateral pixel size in micrometers.
     tile_shape_yx (tuple[int, int])
         Tile image shape ``(height, width)`` in pixels.
 
@@ -311,7 +311,7 @@ def _resolve_channel_dir(raw_dir: Path, wavelength_nm: int) -> Path:
     raw_dir (Path)
         SmartSPIM acquisition root directory.
     wavelength_nm (int)
-        Fluorescence channel wavelength in nanometres.
+        Fluorescence channel wavelength in nanometers.
 
     Returns
     -------
@@ -396,7 +396,7 @@ def stitch_smartspim_tiles(
         one value. Parent directories are created if they do not
         already exist.
     wavelength_nm (int | Iterable[int])
-        Fluorescence channel wavelength(s) in nanometres. Each value
+        Fluorescence channel wavelength(s) in nanometers. Each value
         must be one of ``488`` (``Ex_488_Ch0``) or ``561``
         (``Ex_561_Ch1``). Defaults to ``(488, 561)``, which processes
         both channels.

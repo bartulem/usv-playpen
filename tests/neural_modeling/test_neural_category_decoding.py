@@ -4,7 +4,7 @@ Unit tests for ``usv_playpen.neural_modeling.neural_category_decoding``.
 
 Coverage: the categorical decoding target -- code mapping, per-category rates, the posterior, the
 leave-one-session-out context, the amplitude calibration and the gain's key roster -- and the nested
-decoding's categorical form: the behaviour tilt of the prior and the nested gain under it.
+decoding's categorical form: the behavior tilt of the prior and the nested gain under it.
 """
 
 from __future__ import annotations
@@ -117,7 +117,7 @@ class TestRates:
 
     def test_the_ridge_shrinks_toward_the_pooled_rate(self):
         """A heavy ridge must pull both category rates toward the pooled mean (the high one down, the low one
-        up) without overshooting it, so the ridge regularises rather than distorts the profile."""
+        up) without overshooting it, so the ridge regularizes rather than distorts the profile."""
         counts = np.array([10.0, 10.0, 0.0, 0.0])
         labels = np.array([0, 0, 1, 1])
         loose = category_rates(counts, labels, 2, ridge=0.0)
@@ -348,7 +348,7 @@ class TestSilentSessions:
 
 
 class TestSpikeSufficiency:
-    """Near-silent units destabilise the gain even though the null handles them correctly.
+    """Near-silent units destabilize the gain even though the null handles them correctly.
 
     Measured over 1,231 units: sd(gain) is 0.029 below 50 spikes against 0.014 above, and a unit with
     fewer than 25 spikes returned 0.70 -- three times the cohort's strongest genuinely tuned unit. The
@@ -390,7 +390,7 @@ def _behaviour_evidence(labels, n_categories, informativeness, seed=1):
     """
     Description
     -----------
-    Synthetic base-rate-free category probabilities from a behaviour control: a mixture of the true
+    Synthetic base-rate-free category probabilities from a behavior control: a mixture of the true
     category's indicator and a uniform distribution, so ``informativeness`` 0 carries nothing and 1
     names the category outright.
 
@@ -422,7 +422,7 @@ KAPPA_GRID = [0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
 
 
 class TestBehaviourTilts:
-    """The behaviour control's evidence as a per-USV tilt of the category prior."""
+    """The behavior control's evidence as a per-USV tilt of the category prior."""
 
     def test_uninformative_evidence_is_declined(self):
         """Evidence that is uniform for every event cannot improve the held-in prior, so every fold keeps
@@ -455,7 +455,7 @@ class TestBehaviourTilts:
         np.testing.assert_allclose(prior, np.tile(frequencies, (5, 1)))
 
     def test_the_tilted_prior_is_bayes_rule(self):
-        """A tilt of ``log e`` gives ``freq * e`` renormalised."""
+        """A tilt of ``log e`` gives ``freq * e`` renormalized."""
         frequencies = np.array([0.5, 0.25, 0.25])
         evidence = np.array([[0.2, 0.6, 0.2]])
         expected = frequencies * evidence[0] / np.sum(frequencies * evidence[0])
@@ -463,10 +463,10 @@ class TestBehaviourTilts:
 
 
 class TestNestedGain:
-    """The categorical nested statistic: the identity decoder under the behaviour-conditioned prior."""
+    """The categorical nested statistic: the identity decoder under the behavior-conditioned prior."""
 
     def test_zero_tilt_reproduces_vocalization_identity(self):
-        """With the evidence declined everywhere the nested statistic IS the identity gain, and behaviour
+        """With the evidence declined everywhere the nested statistic IS the identity gain, and behavior
         alone buys nothing."""
         counts, labels, session = _synthetic()
         folds = category_context(labels, session)
@@ -478,7 +478,7 @@ class TestNestedGain:
 
     def test_behaviour_that_names_the_category_leaves_the_neuron_less_to_add(self):
         """When the control already carries the category, the neuron's added information shrinks below
-        its identity gain, while behaviour alone buys a positive amount."""
+        its identity gain, while behavior alone buys a positive amount."""
         counts, labels, session = _synthetic(strength=3.0)
         folds = category_context(labels, session)
         kappas, tilts = category_behaviour_tilts(folds, labels, _behaviour_evidence(labels, 4, 0.8),
@@ -499,7 +499,7 @@ class TestNestedGain:
 
     def test_behaviour_alone_is_invariant_under_the_null(self):
         """A permutation moves only the counts; each USV keeps its category and its tilt, so what
-        behaviour alone buys does not change, while the neuron's added information collapses."""
+        behavior alone buys does not change, while the neuron's added information collapses."""
         counts, labels, session = _synthetic(strength=3.0)
         folds = category_context(labels, session)
         kappas, tilts = category_behaviour_tilts(folds, labels, _behaviour_evidence(labels, 4, 0.4),

@@ -13,7 +13,7 @@ the per-event history matrix:
    plus per-feature Variance Inflation Factors and the design-matrix
    condition number.
 
-2. `audit_predictor_timescales` — characterises how each predictor
+2. `audit_predictor_timescales` — characterizes how each predictor
    relates to the binary USV train, in time. Reports two complementary
    summaries:
      * Predictor autocorrelation (ACF) → how long each feature holds
@@ -21,8 +21,8 @@ the per-event history matrix:
      * Signal correlation → temporal cross-correlation between every
        predictor and the per-frame binary bout-onset trace, at lags
        spanning `[-max_lag_seconds, +max_lag_seconds]`. Negative lags
-       mean the feature precedes the bout (behaviour leads); positive
-       lags mean the bout precedes the feature (vocalisation leads).
+       mean the feature precedes the bout (behavior leads); positive
+       lags mean the bout precedes the feature (vocalization leads).
        A within-session circular-shift
        null is computed alongside as a per-lag noise floor.
    The response-side IBI thresholds and empirical IBI percentiles are
@@ -355,7 +355,7 @@ def audit_predictor_collinearity(processed_beh_dict: dict,
     per-event-onset summary matrix and persists the result to disk.
 
     The audit answers the question "are any of the kept predictors
-    redundant with each other to a degree that would destabilise forward
+    redundant with each other to a degree that would destabilize forward
     stepwise selection?"  It computes both Spearman ρ (primary; robust to
     monotonic non-linearities and not assuming Gaussian features) and
     Pearson ρ (secondary; matches the published 0.7 / 0.85 thresholds),
@@ -564,7 +564,7 @@ def _per_session_acf(trace: np.ndarray, max_lag_frames: int) -> np.ndarray:
     The trace is mean-centered before computing the ACF. NaN values are
     replaced by zero so the FFT remains well-defined. The returned array
     has length `max_lag_frames + 1` (lag 0 through `max_lag_frames`) and
-    is normalised so that `acf[0] == 1`.
+    is normalized so that `acf[0] == 1`.
 
     Parameters
     ----------
@@ -615,7 +615,7 @@ def _integrated_autocorr_time(acf: np.ndarray) -> float:
     ----------
     acf : np.ndarray
         Lag-indexed ACF starting at lag 0. Should have `acf[0] == 1` for
-        a sensibly normalised input.
+        a sensibly normalized input.
 
     Returns
     -------
@@ -756,17 +756,17 @@ def audit_predictor_timescales(processed_beh_dict: dict,
     autocorrelation at the lag scales we care about (±10 s),
     keeping the circular-shift null tight.
 
-    The ACF profile characterises each feature's own memory (how long
+    The ACF profile characterizes each feature's own memory (how long
     its values stay correlated with themselves). The signal-correlation
-    profile characterises how that feature aligns in time with `Y`, at
+    profile characterizes how that feature aligns in time with `Y`, at
     lags from `-max_lag_seconds` to `+max_lag_seconds`. Lag-sign
     convention:
 
         ρ_signal(k) = corr( feature[t], Y[t + k] )
 
     then mirrored so the REPORTED lag axis reads: negative `k` ⇒
-    feature leads bout (behaviour precedes vocalisation); positive
-    `k` ⇒ bout leads feature (vocalisation precedes behaviour).
+    feature leads bout (behavior precedes vocalization); positive
+    `k` ⇒ bout leads feature (vocalization precedes behavior).
 
     Signal-correlation implementation
     ---------------------------------
@@ -774,7 +774,7 @@ def audit_predictor_timescales(processed_beh_dict: dict,
     is computed once at `n_pad_sess` lags. Two views of that single
     curve are then read off: the symmetric `[-L_max, +L_max]` window
     (the per-session actual ρ_session(k)) and `n_shuffles` per-session
-    null windows centred at random shifts `S ∈ [shuffle_min,
+    null windows centered at random shifts `S ∈ [shuffle_min,
     shuffle_max]` seconds.
 
     The per-session actuals are then averaged across sessions (mean +
@@ -1286,8 +1286,8 @@ def audit_predictor_timescales(processed_beh_dict: dict,
                 # from the standard FFT lag layout (positive lags at
                 # the front, negative lags wrapped to the back), then
                 # MIRRORED onto the reported convention: negative lag =
-                # feature precedes bout (behaviour leads), positive lag
-                # = bout precedes feature (vocalisation leads).
+                # feature precedes bout (behavior leads), positive lag
+                # = bout precedes feature (vocalization leads).
                 xcorr_actual_raw = np.concatenate([
                     xcorr_full[n_pad_sess - max_lag_frames:],
                     xcorr_full[:max_lag_frames + 1],
@@ -1295,7 +1295,7 @@ def audit_predictor_timescales(processed_beh_dict: dict,
                 rho_per_sess[s_i, :] = (xcorr_actual_raw / denom).astype(np.float32)
 
                 # Null: n_shuffles random shifts per session. Each shift
-                # S samples a contiguous window centred at lag S.
+                # S samples a contiguous window centered at lag S.
                 # `null_per_sess_shuffle[s_i, j, :]` holds the j-th
                 # shuffle's lag window for this session.
                 # Vectorized gather of the per-shuffle lag windows: each shift S samples

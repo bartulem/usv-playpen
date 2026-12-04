@@ -26,7 +26,7 @@ import platformdirs
 import toml
 
 # torch MUST be imported before PyQt6. On Windows, importing Qt first makes
-# torch's c10.dll fail to initialise (OSError [WinError 1114]) because Qt and
+# torch's c10.dll fail to initialize (OSError [WinError 1114]) because Qt and
 # torch ship conflicting low-level DLLs and the first loader wins. The GUI pulls
 # torch in transitively anyway (via noisereduce in the analyses package), so it
 # is hoisted to the front here so its native DLLs load first. Keep it first;
@@ -1218,7 +1218,7 @@ class Credentials(QWidget):
     Description
     -----------
     Bare QWidget container for the credentials page of the usv-playpen GUI. The
-    class adds no behaviour of its own beyond ``QWidget``: it exists so the page
+    class adds no behavior of its own beyond ``QWidget``: it exists so the page
     has a distinct type and object to parent its widgets to. It is constructed
     (with the main window as ``parent``) and populated by
     ``USVPlaypenWindow.credentials_window``, which sets it as the window's central widget
@@ -1250,7 +1250,7 @@ class Record(QWidget):
     Description
     -----------
     Bare QWidget container for the first recording page of the usv-playpen GUI. The
-    class adds no behaviour of its own beyond ``QWidget``: it exists so the page
+    class adds no behavior of its own beyond ``QWidget``: it exists so the page
     has a distinct type and object to parent its widgets to. It is constructed
     (with the main window as ``parent``) and populated by
     ``USVPlaypenWindow.record_one``, which sets it as the window's central widget
@@ -1283,7 +1283,7 @@ class VideoSettings(QWidget):
     Description
     -----------
     Bare QWidget container for the second recording page of the usv-playpen GUI. The
-    class adds no behaviour of its own beyond ``QWidget``: it exists so the page
+    class adds no behavior of its own beyond ``QWidget``: it exists so the page
     has a distinct type and object to parent its widgets to. It is constructed
     (with the main window as ``parent``) and populated by
     ``USVPlaypenWindow.record_two``, which sets it as the window's central widget
@@ -1315,7 +1315,7 @@ class Metadata(QWidget):
     Description
     -----------
     Bare QWidget container for the third recording page of the usv-playpen GUI. The
-    class adds no behaviour of its own beyond ``QWidget``: it exists so the page
+    class adds no behavior of its own beyond ``QWidget``: it exists so the page
     has a distinct type and object to parent its widgets to. It is constructed
     (with the main window as ``parent``) and populated by
     ``USVPlaypenWindow.record_three``, which sets it as the window's central widget
@@ -1348,7 +1348,7 @@ class ConductRecording(QWidget):
     Description
     -----------
     Bare QWidget container for the conduct-recording page of the usv-playpen GUI. The
-    class adds no behaviour of its own beyond ``QWidget``: it exists so the page
+    class adds no behavior of its own beyond ``QWidget``: it exists so the page
     has a distinct type and object to parent its widgets to. It is constructed
     (with the main window as ``parent``) and populated by
     ``USVPlaypenWindow.record_four``, which sets it as the window's central widget
@@ -1380,7 +1380,7 @@ class ProcessSettings(QWidget):
     Description
     -----------
     Bare QWidget container for the processing-settings page of the usv-playpen GUI. The
-    class adds no behaviour of its own beyond ``QWidget``: it exists so the page
+    class adds no behavior of its own beyond ``QWidget``: it exists so the page
     has a distinct type and object to parent its widgets to. It is constructed
     (with the main window as ``parent``) and populated by
     ``USVPlaypenWindow.process_one``, which sets it as the window's central widget
@@ -1413,7 +1413,7 @@ class ConductProcess(QWidget):
     Description
     -----------
     Bare QWidget container for the conduct-processing page of the usv-playpen GUI. The
-    class adds no behaviour of its own beyond ``QWidget``: it exists so the page
+    class adds no behavior of its own beyond ``QWidget``: it exists so the page
     has a distinct type and object to parent its widgets to. It is constructed
     (with the main window as ``parent``) and populated by
     ``USVPlaypenWindow.process_two``, which sets it as the window's central widget
@@ -1445,7 +1445,7 @@ class AnalysesSettings(QWidget):
     Description
     -----------
     Bare QWidget container for the analyses-settings page of the usv-playpen GUI. The
-    class adds no behaviour of its own beyond ``QWidget``: it exists so the page
+    class adds no behavior of its own beyond ``QWidget``: it exists so the page
     has a distinct type and object to parent its widgets to. It is constructed
     (with the main window as ``parent``) and populated by
     ``USVPlaypenWindow.analyze_one``, which sets it as the window's central widget
@@ -1477,7 +1477,7 @@ class ConductAnalyses(QWidget):
     Description
     -----------
     Bare QWidget container for the conduct-analyses page of the usv-playpen GUI. The
-    class adds no behaviour of its own beyond ``QWidget``: it exists so the page
+    class adds no behavior of its own beyond ``QWidget``: it exists so the page
     has a distinct type and object to parent its widgets to. It is constructed
     (with the main window as ``parent``) and populated by
     ``USVPlaypenWindow.analyze_two``, which sets it as the window's central widget
@@ -1509,7 +1509,7 @@ class VisualizationsSettings(QWidget):
     Description
     -----------
     Bare QWidget container for the visualizations-settings page of the usv-playpen GUI. The
-    class adds no behaviour of its own beyond ``QWidget``: it exists so the page
+    class adds no behavior of its own beyond ``QWidget``: it exists so the page
     has a distinct type and object to parent its widgets to. It is constructed
     (with the main window as ``parent``) and populated by
     ``USVPlaypenWindow.visualize_one``, which sets it as the window's central widget
@@ -1542,7 +1542,7 @@ class ConductVisualizations(QWidget):
     Description
     -----------
     Bare QWidget container for the conduct-visualizations page of the usv-playpen GUI. The
-    class adds no behaviour of its own beyond ``QWidget``: it exists so the page
+    class adds no behavior of its own beyond ``QWidget``: it exists so the page
     has a distinct type and object to parent its widgets to. It is constructed
     (with the main window as ``parent``) and populated by
     ``USVPlaypenWindow.visualize_two``, which sets it as the window's central widget
@@ -3395,7 +3395,7 @@ class USVPlaypenWindow(QMainWindow):
             checkbox = QCheckBox(label_text, self.Metadata)
             checkbox.setFont(QFont(self.font_id, 11 + self.font_size_increase))
             checkbox.setStyleSheet("""QCheckBox {spacing: 5px;}
-                                      QCheckBox::indicator {border: 1px solid grey; width: 15px; height: 15px; border-radius: 7.5px;}
+                                      QCheckBox::indicator {border: 1px solid gray; width: 15px; height: 15px; border-radius: 7.5px;}
                                       QCheckBox::indicator:checked {background-color: #F58025;}""")
             checkbox.setChecked(is_checked)
 
@@ -4716,7 +4716,7 @@ class USVPlaypenWindow(QMainWindow):
         self.playback_seed_edit.setStyleSheet('QLineEdit { width: 85px; }')
         self.playback_seed_edit.move(analyses_col_two_x2, 672)
 
-        # Grey out the complexity sliders when complexity steering is off.
+        # Gray out the complexity sliders when complexity steering is off.
         self._update_complexity_enabled_state()
 
         self._create_buttons_analyze(seq=0, class_option=self.AnalysesSettings,
@@ -5331,7 +5331,7 @@ class USVPlaypenWindow(QMainWindow):
         self.usv_seq_exclude_squeaks_cb.move(vis_col_three_x2, 370)
 
         # The category boundaries exist on the regular map only, so the
-        # boundaries toggle greys out whenever a conditional map is selected;
+        # boundaries toggle grays out whenever a conditional map is selected;
         # set once now and again on every map change.
         self.qlvm_map_cb.currentIndexChanged.connect(self._update_usv_seq_boundaries_enabled_state)
         self._update_usv_seq_boundaries_enabled_state()
@@ -6123,7 +6123,7 @@ class USVPlaypenWindow(QMainWindow):
         -----------
         Enable the USV sequence figure's ``Draw embedding boundaries`` toggle (combo and
         label) only while the regular map (``os_utils.QLVM_CATEGORY_MAP``) is selected in
-        the ``QLVM map (all QLVM figures)`` box, and grey both out (their ``:disabled``
+        the ``QLVM map (all QLVM figures)`` box, and gray both out (their ``:disabled``
         styling, ``#cccccc``) for a conditional map (``qlvm_duration``, ``qlvm_entropy``,
         ``qlvm_bandwidth``, ``qlvm_loudness``). The category bundle partitions the regular
         map's torus only, so a conditional map's sequence panel never draws boundaries
@@ -6154,7 +6154,7 @@ class USVPlaypenWindow(QMainWindow):
         Description
         -----------
         Enable the complexity-steering sliders (threshold, start/end fraction, bandwidth)
-        and their labels only when ``Complexity enabled`` is 'Yes'; grey them out otherwise,
+        and their labels only when ``Complexity enabled`` is 'Yes'; gray them out otherwise,
         since they have no effect when steering is off.
 
         Parameters
@@ -6626,7 +6626,7 @@ class USVPlaypenWindow(QMainWindow):
 
         self.__dict__[f'{camera_id}_rec_checkbox'] = QCheckBox(self.VideoSettings, text=camera_id)
         self.__dict__[f'{camera_id}_rec_checkbox'].setStyleSheet("""QCheckBox {spacing: 2px;}
-                                                                    QCheckBox::indicator {border: 1px solid grey; width: 15px; height: 15px; border-radius: 7.5px;}
+                                                                    QCheckBox::indicator {border: 1px solid gray; width: 15px; height: 15px; border-radius: 7.5px;}
                                                                     QCheckBox::indicator:checked {background-color: #F58025;}""")
         self.__dict__[f'{camera_id}_rec_checkbox'].setChecked(self.__dict__[f'{camera_id}_rec_checkbox_bool'])
         self.__dict__[f'{camera_id}_rec_checkbox'].setFont(QFont(self.font_id, 10 + self.font_size_increase))
@@ -6655,7 +6655,7 @@ class USVPlaypenWindow(QMainWindow):
 
         self.__dict__[f'{lab_id}_checkbox'] = QCheckBox(self.Record, text=f"{lab_id.capitalize()} (/{self.exp_settings_dict['file_server']}/{lab_id}/{self.exp_id}/Data/)")
         self.__dict__[f'{lab_id}_checkbox'].setStyleSheet("""QCheckBox {spacing: 5px;}
-                                                             QCheckBox::indicator {border: 2px solid grey; width: 15px; height: 15px; border-radius: 7.5px;}
+                                                             QCheckBox::indicator {border: 2px solid gray; width: 15px; height: 15px; border-radius: 7.5px;}
                                                              QCheckBox::indicator:checked {background-color: #F58025;}""")
         self.__dict__[f'{lab_id}_checkbox'].setChecked(self.__dict__[f'{lab_id}_checkbox_bool'])
         self.__dict__[f'{lab_id}_checkbox'].setFont(QFont(self.font_id, 14 + self.font_size_increase))

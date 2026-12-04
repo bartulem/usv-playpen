@@ -11,7 +11,7 @@ from areas recorded beside it -- and a different set of sessions will not necess
   animal; the caller passes the list it wants drawn.
 * only a SAME-SESSION comparison is exact. Two areas recorded in one session share bins, labels,
   USVs and animal, so only their units differ. A comparison against an area from a different
-  session is confounded by how much that animal vocalised, because accuracy falls steeply with
+  session is confounded by how much that animal vocalized, because accuracy falls steeply with
   USV density, and the partner session has to be matched on that BY HAND -- there is no rule
   here for choosing it either.
 * the geometry is fixed at three square comparison panels stacked to the main panel's height.
@@ -22,7 +22,7 @@ Rather than draw something that looks finished when those do not hold, the build
 empty panel cannot be told apart from a null result by anyone reading the page, which is the
 worse failure.
 
-Opacity carries how much the animal vocalised, applied by BLENDING toward the page rather than
+Opacity carries how much the animal vocalized, applied by BLENDING toward the page rather than
 through an alpha channel, so markers stay opaque and hide the error bar where it would cross
 them. A filled marker means that rung cleared its OWN shift null; significance is exact per
 curve rather than read off a shared band, which could not exist here, since the null's 99.5th
@@ -56,24 +56,24 @@ def blend(colour: str, weight: float, background: str) -> str:
     """
     Description
     -----------
-    A colour mixed toward the page, returned opaque.
+    A color mixed toward the page, returned opaque.
 
     Used instead of an alpha channel so a marker drawn over an error bar hides it. Mixing
-    against the page gives the same appearance a transparent colour would have had.
+    against the page gives the same appearance a transparent color would have had.
 
     Parameters
     ----------
-    colour (str)
-        Hex colour to fade.
+    color (str)
+        Hex color to fade.
     weight (float)
-        How much of the colour survives, 0 fully faded to 1 untouched.
+        How much of the color survives, 0 fully faded to 1 untouched.
     background (str)
-        Hex colour of the page it fades into.
+        Hex color of the page it fades into.
 
     Returns
     -------
     mixed (str)
-        The resulting hex colour.
+        The resulting hex color.
     """
 
     front = [int(colour[1 + 2 * k:3 + 2 * k], 16) for k in range(3)]
@@ -135,7 +135,7 @@ class NeuronalDecodingFigureMaker:
         """
         Description
         -----------
-        The display colour for a catalog brain-area acronym.
+        The display color for a catalog brain-area acronym.
 
         The catalog carries raw acronyms (`CENT2`, `SCdw`) while the palette is keyed by display
         bucket (`CENT`, `SC`), so the acronym is pooled first through the project's own mapper
@@ -148,8 +148,8 @@ class NeuronalDecodingFigureMaker:
 
         Returns
         -------
-        colour (str)
-            Hex colour for that area's bucket.
+        color (str)
+            Hex color for that area's bucket.
         """
 
         palette = self.visualizations_parameter_dict["brain_area_colors"]
@@ -250,7 +250,7 @@ class NeuronalDecodingFigureMaker:
         curve (dict)
             The output of `_curve`.
         shade (str)
-            Hex colour, already blended to its opacity.
+            Hex color, already blended to its opacity.
         style (str)
             Line style.
         width (float)

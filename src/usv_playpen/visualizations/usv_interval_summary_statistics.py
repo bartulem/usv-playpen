@@ -43,7 +43,7 @@ from ..analyses.usv_interval_archive import (
 from ..os_utils import configure_path
 
 # `visualizations_settings.json`, loaded once at import: the mixture-component
-# colours come from its shared `component_colors` block and every figure knob of
+# colors come from its shared `component_colors` block and every figure knob of
 # this module (figure sizes, bin counts, opacities, inks, the broken-axis rule)
 # from its `usv_interval_figures` block; the function defaults below read it, so
 # they are evaluated after this load.
@@ -68,7 +68,7 @@ def plot_log_usv_interval_histograms(
     Description
     -----------
     Histograms of ``log_interval`` for males and females overlaid on a
-    single axis, normalised to integrate to 1 within each sex. Useful
+    single axis, normalized to integrate to 1 within each sex. Useful
     as a sanity check before any mixture model fitting.
 
     The caller is responsible for pre-filtering ``usv_interval_df`` to a single
@@ -84,9 +84,9 @@ def plot_log_usv_interval_histograms(
     bins (int)
         Number of histogram bins.
     male_color (str)
-        Colour for the male histogram.
+        Color for the male histogram.
     female_color (str)
-        Colour for the female histogram.
+        Color for the female histogram.
     male_label (str)
         Legend label for the male histogram, before its count; defaults to
         ``'male'``. When the two pools are different vocalizations -- the male's
@@ -111,7 +111,7 @@ def plot_log_usv_interval_histograms(
         Figure size.
     edge_color (str)
         ``usv_interval_figures.edge_color`` (shipped "#202020").
-        Colour for the step-filled histogram edges. The two
+        Color for the step-filled histogram edges. The two
         histograms' opacity is ``usv_interval_figures.log_histogram.alpha``
         (0.5) so the overlap of the pools stays readable.
 
@@ -180,7 +180,7 @@ def plot_ic_curves(
     bootstrap-LRT step-up rule. When ``selected_n_components`` is
     supplied, the K it nominates is highlighted as a larger filled
     circle outlined in black on top of the line plot. Each axis is
-    colour-tinted to its sex so the reader cannot misread which curve
+    color-tinted to its sex so the reader cannot misread which curve
     goes with which scale.
 
     Parameters
@@ -191,9 +191,9 @@ def plot_ic_curves(
         :func:`load_tied_ic_table_from_h5`). Must contain a column named
         ``ic_col``.
     male_color (str)
-        Colour for the male curve (left y-axis).
+        Color for the male curve (left y-axis).
     female_color (str)
-        Colour for the female curve (right y-axis).
+        Color for the female curve (right y-axis).
     ic_col (str)
         IC column to plot. Defaults to ``'bic'``.
     selected_n_components (dict | None)
@@ -255,7 +255,7 @@ def plot_ic_curves(
         # uniform-size data points; no argmin / parsimony markers
         ax.plot(n_arr, b_arr, "-o", color=col, markersize=8)
 
-        # filled circle (in the sex colour) outlined in black at the K
+        # filled circle (in the sex color) outlined in black at the K
         # selected by the bootstrap-LRT step-up procedure (passed in by
         # the caller)
         if selected_n_components is not None and sex in selected_n_components:
@@ -265,7 +265,7 @@ def plot_ic_curves(
                 sel_idx = n_list.index(sel_n)
                 sel_val = float(b_arr[sel_idx])
                 # Selected K marker: a larger filled circle (in the sex
-                # colour) outlined in black, drawn on top of the line
+                # color) outlined in black, drawn on top of the line
                 # plot's small circle. The black edge alone identifies
                 # the selected K -- no nested square.
                 ax.scatter(
@@ -304,7 +304,7 @@ def plot_ic_curves(
     # Component counts are integers; without this the axis ticks at 1.5, 2.5, ...
     ax_left.xaxis.set_major_locator(MaxNLocator(integer=True))
     # A sex with no rows (the tied analysis fits one pool) would leave its twin axis
-    # drawn with an unlabelled 0-1 scale; hide it so the figure shows only data.
+    # drawn with an unlabeled 0-1 scale; hide it so the figure shows only data.
     present = set(df_results["sex"].unique().to_list())
     for sex, axis in (("male", ax_left), ("female", ax_right)):
         if sex not in present:
@@ -337,7 +337,7 @@ def plot_best_fit_with_annotations(
     fitted component mean ``mu_k`` (each component's own peak in
     log-space, not the mixture-level local maxima). The bottom apex
     of every triangle sits exactly on the mixture curve; each
-    triangle is labelled with a ``(letter)`` (``(a)``, ``(b)``,
+    triangle is labeled with a ``(letter)`` (``(a)``, ``(b)``,
     ...) above it. A text-only legend block (no marker glyphs)
     lists the same letters mapped to component medians in seconds
     (``exp(mu_k)``); the legend can be placed in any corner via
@@ -358,7 +358,7 @@ def plot_best_fit_with_annotations(
     mixture_model_order (np.ndarray)
         Sort indices for the components (ascending by log-mean).
     color (str)
-        Histogram fill colour and Q-Q-inset dot colour.
+        Histogram fill color and Q-Q-inset dot color.
     bins (int)
         Number of histogram bins. Required: the interval notebook passes the
         per-sex ``bins_per_sex`` of ``analyses_settings.json ->
@@ -400,9 +400,9 @@ def plot_best_fit_with_annotations(
     show_components (bool)
         If True, overlay each individual mixture component's pdf
         (weighted by its mixing weight) on the histogram. Each
-        component is drawn with a distinct (colour, linestyle) pair
+        component is drawn with a distinct (color, linestyle) pair
         from a fixed palette so overlapping components remain
-        distinguishable; the original sex-coloured mixture-sum curve
+        distinguishable; the original sex-colored mixture-sum curve
         is preserved underneath. Defaults to False.
 
     Settings read
@@ -415,7 +415,7 @@ def plot_best_fit_with_annotations(
         Figure size.
     edge_color (str)
         ``usv_interval_figures.edge_color`` (shipped "#202020").
-        Histogram edge colour and triangle outline.
+        Histogram edge color and triangle outline.
     qq_n_q (int)
         ``usv_interval_figures.best_fit.qq_quantiles`` (shipped 200).
         Number of quantile probabilities used by the Q-Q inset.
@@ -523,8 +523,8 @@ def plot_best_fit_with_annotations(
         peaks_log = anchor_x.reshape(-1, 1)
         mixture_pdf_at_peaks = np.exp(mixture_model.score_samples(peaks_log))
 
-        # Triangles: marker='v' is centred on the data point so the
-        # bottom apex sits below the centre. Offsetting the marker
+        # Triangles: marker='v' is centered on the data point so the
+        # bottom apex sits below the center. Offsetting the marker
         # upward by half its height (in display points, via
         # offset_copy) lands the apex exactly on the curve.
         marker_size_pts2 = 80.0
@@ -656,7 +656,7 @@ def _draw_text_legend(
         ``'upper right'`` / ``'upper left'`` / ``'lower right'`` /
         ``'lower left'``. Defaults to ``'upper right'``.
     color (str)
-        Text colour.
+        Text color.
     fontsize (int)
         Font size in points.
     pad_axes_frac (float)
@@ -692,7 +692,7 @@ def _draw_text_legend(
     )
 
 
-# Per-mixture-component line styles (dash patterns are code; the colours come
+# Per-mixture-component line styles (dash patterns are code; the colors come
 # from the shared `component_colors` block of `visualizations_settings.json`).
 _COMPONENT_LINESTYLES: tuple[object, ...] = (
     "--",
@@ -725,7 +725,7 @@ def _draw_mixture_components(
     Overlays the **shape** of each fitted mixture component on the
     host axes, scaled so its peak lies exactly on the black
     mixture-sum curve drawn by :func:`mixture_model_utils.plot_gmm_fit`. Each
-    component is drawn with a distinct (colour, linestyle) pair from
+    component is drawn with a distinct (color, linestyle) pair from
     :data:`_COMPONENT_PALETTE`, cycling if the mixture has more
     components than palette entries.
 
@@ -820,9 +820,9 @@ def _draw_qq_into_axes(
     mixture_model (GaussianMixture | TMixture)
         The fitted mixture in log-space.
     dot_color (str)
-        Colour for the empirical-vs-model quantile dots.
+        Color for the empirical-vs-model quantile dots.
     line_color (str)
-        Colour for the reference y=x diagonal (callers pass a settings value:
+        Color for the reference y=x diagonal (callers pass a settings value:
         ``usv_interval_figures.edge_color`` for the inset,
         ``usv_interval_figures.qq_plot.line_color`` for :func:`plot_qq`).
     n_q (int)
@@ -899,7 +899,7 @@ def plot_qq(
     quantiles obtained by inverting the analytic mixture model CDF (no
     Monte-Carlo noise). The reference y=x line is drawn in
     ``line_color`` (``usv_interval_figures.qq_plot.line_color``); the dots are drawn in
-    ``dot_color`` (typically the male / female palette colour
+    ``dot_color`` (typically the male / female palette color
     depending on the panel).
 
     When ``ax`` is supplied the plot is drawn into that axes (useful
@@ -914,7 +914,7 @@ def plot_qq(
     mixture_model (GaussianMixture | TMixture)
         The fitted mixture in log-space.
     dot_color (str)
-        Colour for the empirical-vs-model quantile dots.
+        Color for the empirical-vs-model quantile dots.
     ax (plt.Axes | None)
         Pre-existing axes to draw into; defaults to None (new
         figure).
@@ -932,7 +932,7 @@ def plot_qq(
         Number of quantile probabilities.
     line_color (str)
         ``usv_interval_figures.qq_plot.line_color`` (shipped "#202020").
-        Colour for the reference y=x diagonal.
+        Color for the reference y=x diagonal.
 
     Returns
     -------
@@ -1027,7 +1027,7 @@ def plot_bootstrap_lrt_panel(
         applied when ``LR_obs - null_max > break_gap_factor *
         null_max`` (at the shipped 1.5 the gap must be at least 150% of the
         null's full width). The null
-        histogram's bin count, fill and the observed-statistic line colour
+        histogram's bin count, fill and the observed-statistic line color
         are ``bootstrap_lrt.bins`` / ``null_color`` / ``observed_color``.
 
     Returns
@@ -1097,11 +1097,11 @@ def plot_bootstrap_lrt_panel(
                     obs_label=obs_label,
                     threshold_label=threshold_label,
                 )
-                # Centre the title above the *whole* cell (both
+                # Center the title above the *whole* cell (both
                 # sub-axes), not just over ``ax_l``. We derive the
-                # cell's horizontal centre from the parent
+                # cell's horizontal center from the parent
                 # SubplotSpec's figure-coord bbox so the title stays
-                # centred regardless of the 3:1 width ratio between
+                # centered regardless of the 3:1 width ratio between
                 # ``ax_l`` and ``ax_r``.
                 cell_bbox = outer[row, col].get_position(f)
                 f.text(
@@ -1306,7 +1306,7 @@ def find_latest_archive(output_directory: str) -> Path:
 # self-describing archive written by InterUSVIntervalCalculator. The compute path
 # writes one ``usv_interval_analysis_<ts>.h5``; the plot cells call these helpers
 # to load and render. This is the seam separating computation from
-# visualisation in the notebook.
+# visualization in the notebook.
 
 
 def load_lrt_sweep_from_h5(
@@ -1618,7 +1618,7 @@ def serial_dependence_pairs(usv_interval_df: pls.DataFrame, sex: str) -> tuple[n
     pairing by session alone would chain the last interval of one female to the first of the
     other. Archives written before ``emitter_id`` existed hold one animal per sex per session,
     so for them the session alone identifies the animal and is used instead. The ``chain_id``
-    column says which neighbouring intervals of one animal share their middle vocalization;
+    column says which neighboring intervals of one animal share their middle vocalization;
     an archive without it cannot tell a consecutive pair from one across a break and is
     refused.
 
@@ -1730,7 +1730,7 @@ def _draw_serial_dependence_panel(
     line and its band drawn over it.
 
     Everything is drawn in log10(ms) coordinates with millisecond tick labels, on square axes.
-    The ink colours (density ramp end, diagonal, bout boundary, band, fitted line) come from
+    The ink colors (density ramp end, diagonal, bout boundary, band, fitted line) come from
     ``usv_interval_figures.serial_dependence``.
 
     Parameters
@@ -1742,7 +1742,7 @@ def _draw_serial_dependence_panel(
     log_current, log_following (np.ndarray)
         log10 of the current / next intervals in ms.
     color (str)
-        Density colour.
+        Density color.
     current_ms, line_ms, low_ms, high_ms (np.ndarray)
         The fitted line and its band on a grid of the current interval, in ms.
     line_label (str)
@@ -1856,7 +1856,7 @@ def plot_serial_dependence(
       ``boundary_ms`` line, which is the first mixture peak's bound.
 
     Each line carries its pointwise session-bootstrap band at the archived coverage level. The
-    density is a 2-D histogram of the pairs on log axes, Gouraud-shaded; the grey dashed line is
+    density is a 2-D histogram of the pairs on log axes, Gouraud-shaded; the gray dashed line is
     next = current; the axes are square and share one scale; a single pair-count colorbar sits
     outside the right panel.
 
@@ -1865,7 +1865,7 @@ def plot_serial_dependence(
     pairs (tuple)
         ``(current, next)`` intervals in seconds, e.g. from :func:`serial_dependence_pairs`.
     color (str)
-        Density colour (the pool's sex colour).
+        Density color (the pool's sex color).
     curves (pls.DataFrame)
         The archived fitted curves of this pool.
     fit (dict)

@@ -8,7 +8,7 @@ the nested decoding also on the onset axis (``nested_vocal_decoding_onset``);
 
 Each analysis is a single held-out computation per unit whose cost sits in its null, and they run in
 order: occurrence and identity score the same USV-grain event set, the nested decoding scores that set
-again with behaviour as the prior, and gating runs only on a unit whose occurrence or identity p-value
+again with behavior as the prior, and gating runs only on a unit whose occurrence or identity p-value
 shows tuning. Running them in one job also keeps their read-modify-write section writes from
 overlapping; the kinematic-encoding combine step for the same unit must not run at the same time.
 
@@ -165,7 +165,7 @@ def spawn_pool(n_workers: int, state: dict) -> ProcessPoolExecutor:
     """
     Description
     -----------
-    A pool of spawned workers, each initialised with ``state``.
+    A pool of spawned workers, each initialized with ``state``.
 
     Spawned, not forked: the parent has already run JAX, and forking a process with live threads can
     deadlock the child.
@@ -201,7 +201,7 @@ def parallel_draw_more(pool: ProcessPoolExecutor, chunk_function, n_workers: int
     Parameters
     ----------
     pool (ProcessPoolExecutor)
-        An initialised pool.
+        An initialized pool.
     chunk_function (Callable)
         ``chunk_function(start, n_draws) -> np.ndarray`` of null values.
     n_workers (int)
@@ -440,7 +440,7 @@ def posterior_nested_null_chunk(start: int, n_draws: int) -> np.ndarray:
     Description
     -----------
     One worker's share of the nested statistic's null: the exact within-session permutation, with the
-    behaviour prior travelling with its position.
+    behavior prior traveling with its position.
 
     A draw re-pairs positions, and the priors built on them, against the counts within each session,
     seeded ``seed + start + draw`` as in the identity chunk; only the neuron's pairing moves.
@@ -474,7 +474,7 @@ def category_nested_null_chunk(start: int, n_draws: int) -> np.ndarray:
     -----------
     One worker's share of the categorical nested statistic's null: the exact within-session
     permutation of the counts, seeded ``seed + start + draw`` as in the identity chunk. Each event keeps
-    its category and its behaviour tilt, so only the neuron's pairing with the USVs moves.
+    its category and its behavior tilt, so only the neuron's pairing with the USVs moves.
 
     Parameters
     ----------
@@ -506,7 +506,7 @@ def onset_nested_null_chunk(start: int, n_draws: int) -> np.ndarray:
     -----------
     One worker's share of the nested onset statistic's null: the occurrence jitter null -- each
     session's spike train replaced by a block-jitter surrogate, both classes recounted, the decoder refit
-    -- with every fold's behaviour prior held in place, so only the neuron's alignment to the windows
+    -- with every fold's behavior prior held in place, so only the neuron's alignment to the windows
     moves.
 
     Parameters
@@ -534,7 +534,7 @@ def onset_nested_payload(result: dict, design: dict, session_ids: list, null: np
     """
     Description
     -----------
-    The nested section for the onset axis: the statistic with its null and p-value, the behaviour
+    The nested section for the onset axis: the statistic with its null and p-value, the behavior
     prior's concentrations, and the control's provenance. Metrics and p-values only, no verdict.
 
     Parameters
@@ -542,7 +542,7 @@ def onset_nested_payload(result: dict, design: dict, session_ids: list, null: np
     result (dict)
         From ``nested_onset_statistic`` on the observed pass.
     design (dict)
-        From ``onset_nested_design``; its ``labels`` and ``per_session`` are summarised.
+        From ``onset_nested_design``; its ``labels`` and ``per_session`` are summarized.
     session_ids (list)
         Session id per slot, to name each fold's held-out session.
     null (np.ndarray)
@@ -575,7 +575,7 @@ def onset_nested_payload(result: dict, design: dict, session_ids: list, null: np
                                                for entry in design["per_session"].values())),
             "alphas": result["alphas"], "kappas": result["kappas"], "per_fold": per_fold,
             # per window, aligned to `windows`: the neuron's added log-score, its held-out probability,
-            # and what the behaviour prior alone scored
+            # and what the behavior prior alone scored
             "per_window_added": result["per_window_gain"],
             "per_window_probability": result["per_window_probability"],
             "per_window_behaviour_over": result["per_window_behaviour_over"],
@@ -662,7 +662,7 @@ def posterior_nested_payload(posterior: dict, regression: dict, no_behaviour: fl
     regression (dict)
         From ``nested_scores``: the point-regression form, observed only.
     no_behaviour (float)
-        The regression ladder's first rung, pooled macro score of the no-behaviour model.
+        The regression ladder's first rung, pooled macro score of the no-behavior model.
     session_ids (list)
         Session id per slot, to name each fold's held-out session.
     null (np.ndarray)
@@ -849,7 +849,7 @@ def vocalization_identity_payload(identity: dict, null: np.ndarray, p_value: flo
     # Draw counts and the mid-p use the finite draws only, as the p-value does.
     finite_draws = int(np.isfinite(null).sum())
     exceed = int(np.sum(null >= identity["gain"]))
-    # The scored events: every USV for the torus, the labelled ones for the categories.
+    # The scored events: every USV for the torus, the labeled ones for the categories.
     n_scored = int(events["counts"].size) - (int(identity["n_unlabelled"]) if "n_unlabelled" in identity else 0)
     return {**identity, "null": null, "p": p_value, "at_floor": at_floor, "n_permutations": finite_draws,
             "exceed_count": exceed, "mid_p": (0.5 + exceed) / (1.0 + finite_draws),
@@ -1124,7 +1124,7 @@ def run_nested_vocal_decoding(unit: dict, events: dict, settings: dict, data_roo
     Description
     -----------
     Nested vocal decoding for one unit, on both content targets and on the onset axis: does the neuron
-    add vocalization-identity (or onset) information beyond the behaviour control fitted for that target?
+    add vocalization-identity (or onset) information beyond the behavior control fitted for that target?
 
     The unit's kinematics are assembled once, z-scored per session as the controls were fitted (the
     unit's own kinematic model pools its sessions; a control's inputs must be on the scale it was
@@ -1187,13 +1187,13 @@ def run_manifold_nested_decoding(unit: dict, events: dict, design: dict, setting
     """
     Description
     -----------
-    The torus arm of the nested decoding, from a design whose behaviour block still holds the control's
+    The torus arm of the nested decoding, from a design whose behavior block still holds the control's
     features at full lag.
 
     The torus control (fitted once at cohort scale, held out by day) gives each USV a predicted
     position, which conditions the occupancy prior (``posterior_nested_gain``); the point-regression
-    form is stored as a descriptor. The null is the exact within-session permutation with the behaviour
-    prior travelling with its USV. The behaviour control's own held-out improvement over no behaviour on
+    form is stored as a descriptor. The null is the exact within-session permutation with the behavior
+    prior traveling with its USV. The behavior control's own held-out improvement over no behavior on
     the same USVs is stored beside the result, since beating the control only matters where it
     predicts. Written as ``nested_vocal_decoding_manifold``.
 
@@ -1223,7 +1223,7 @@ def run_manifold_nested_decoding(unit: dict, events: dict, design: dict, setting
     step_started = time.perf_counter()
     nested = nested_settings(settings)
     section = target_section("nested_vocal_decoding", "manifold")
-    # The behaviour control is fitted at cohort scale and enters as its prediction.
+    # The behavior control is fitted at cohort scale and enters as its prediction.
     # `n_lags` changes with the block, which is why the swap returns both.
     control = load_control_model(settings, "manifold")
     design, n_lags = apply_behaviour_control(design, control, str(unit["rec_date"]), settings)
@@ -1234,7 +1234,7 @@ def run_manifold_nested_decoding(unit: dict, events: dict, design: dict, setting
     no_behaviour = pooled_macro_score(no_behaviour_predictions(design, nested, n_lags), design["positions"],
                                       design["region_labels"], nested)
 
-    # The statistic: identity's decoder with behaviour as the prior, on the kept events (those with a
+    # The statistic: identity's decoder with behavior as the prior, on the kept events (those with a
     # full kinematic history).
     decoding = settings["vocal_decoding"]
     counts = np.asarray(events["counts"], dtype=np.float64)[design["kept"]]
@@ -1249,7 +1249,7 @@ def run_manifold_nested_decoding(unit: dict, events: dict, design: dict, setting
                                       design["positions"], nested)
     posterior = posterior_nested_gain(counts, folds, decoding, priors, kappas, with_detail=True)
     message_output(f"  NESTED DECODING (manifold)  added {posterior['added']:+.5f} nats/event over "
-                   f"{counts.size} events | behaviour over no behaviour {posterior['behaviour_over_no_behaviour']:+.5f} "
+                   f"{counts.size} events | behavior over no behavior {posterior['behaviour_over_no_behaviour']:+.5f} "
                    f"| point regression {regression['added']:+.5f}")
 
     state = {"counts": counts, "folds": folds, "decoding": decoding, "priors": priors, "kappas": kappas,
@@ -1281,7 +1281,7 @@ def run_category_nested_decoding(unit: dict, events: dict, design: dict, setting
     """
     Description
     -----------
-    The categorical arm of the nested decoding, from a design whose behaviour block still holds the
+    The categorical arm of the nested decoding, from a design whose behavior block still holds the
     control's features at full lag.
 
     The categorical control (fitted once at cohort scale, held out by day) gives each USV base-rate-free
@@ -1297,7 +1297,7 @@ def run_category_nested_decoding(unit: dict, events: dict, design: dict, setting
     events (dict)
         Output of ``assemble_unit_vocal_events``.
     design (dict)
-        From ``nested_design``: the kept events (``kept``), their sessions, and the behaviour block.
+        From ``nested_design``: the kept events (``kept``), their sessions, and the behavior block.
     settings (dict)
         Full neural-modeling settings.
     output_directory (str)
@@ -1325,7 +1325,7 @@ def run_category_nested_decoding(unit: dict, events: dict, design: dict, setting
     classes = [float(c) for c in np.asarray(control["classes"])]
     absent = [float(v) for v in values if float(v) not in classes]
     if absent:
-        msg = (f"categories {absent} occur in {unit['unit_uid']}'s events but not in the behaviour "
+        msg = (f"categories {absent} occur in {unit['unit_uid']}'s events but not in the behavior "
                f"control, which was fitted on {classes}.")
         raise ValueError(msg)
     columns = [classes.index(float(v)) for v in values]
@@ -1343,7 +1343,7 @@ def run_category_nested_decoding(unit: dict, events: dict, design: dict, setting
                                              nested["behaviour_prior"]["kappa_grid"])
     result = category_nested_gain(counts, codes, folds, decoding, tilts, kappas, with_detail=True)
     message_output(f"  NESTED DECODING (multinomial)  added {result['added']:+.5f} nats/event over "
-                   f"{counts.size} events | behaviour over no behaviour "
+                   f"{counts.size} events | behavior over no behavior "
                    f"{result['behaviour_over_no_behaviour']:+.5f} | kappas {result['kappas']}")
 
     state = {"counts": counts, "labels": codes, "folds": folds, "decoding": decoding, "tilts": tilts,
@@ -1359,7 +1359,7 @@ def run_category_nested_decoding(unit: dict, events: dict, design: dict, setting
                          "settings_sha256": control["settings_sha256"]}
     payload = category_nested_payload(result, events["session_ids"], null, p_value, at_floor,
                                       behaviour_control, values.tolist(), int((~labelled).sum()))
-    # The scored subset (kept with a full history, then labelled), the control's log evidence for each
+    # The scored subset (kept with a full history, then labeled), the control's log evidence for each
     # scored USV over the unit's categories, and the design's per-session drop counts.
     payload.update({"kept": np.asarray(design["kept"]), "labelled": np.asarray(labelled),
                     "control_log_evidence": log_evidence, "design_per_session": design["per_session"]})
@@ -1377,7 +1377,7 @@ def run_onset_nested_decoding(unit: dict, events: dict, design: dict, settings: 
     Description
     -----------
     The nested decoding on the onset axis for one unit: does the neuron add information about whether
-    a USV is being initiated beyond the cohort behaviour control? Written as section
+    a USV is being initiated beyond the cohort behavior control? Written as section
     ``nested_vocal_decoding_onset``.
 
     The occurrence decoder's fixed equal prior is replaced, window by window, by the onset control's
@@ -1428,7 +1428,7 @@ def run_onset_nested_decoding(unit: dict, events: dict, design: dict, settings: 
     result = nested_onset_statistic(windows["counts"], windows["labels"], windows["recording_index"],
                                     windows["edges"], folds, axis, crossfit_blocks, log_priors, kappas)
     message_output(f"  NESTED DECODING (onset)  added {result['added']:+.6f} nats/window over "
-                   f"{windows['counts'].size} windows | behaviour over no behaviour "
+                   f"{windows['counts'].size} windows | behavior over no behavior "
                    f"{result['behaviour_over_no_behaviour']:+.6f} | kappas {result['kappas']}")
     state = {"occurrence_windows": windows, "spike_seconds": session_spike_seconds(events, data_root, unit),
              "durations": session_durations(events), "seed": int(settings["inference"]["shuffle_seed"]),

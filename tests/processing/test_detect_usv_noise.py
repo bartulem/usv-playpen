@@ -271,7 +271,7 @@ def _write_training_files(tmp_path: pathlib.Path, root: pathlib.Path) -> tuple[p
     Description
     -----------
     Writes a four-row labels CSV over the synthetic session (two noise, two vocalization labels, one
-    segment labelled twice with opposite labels) and a calibration JSON with the decision block the
+    segment labeled twice with opposite labels) and a calibration JSON with the decision block the
     detector reads.
 
     Parameters

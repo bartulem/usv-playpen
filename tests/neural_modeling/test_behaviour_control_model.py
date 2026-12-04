@@ -1,6 +1,6 @@
 """
 @author: bartulem
-Coverage: the cohort-scale behaviour control -- its embedding, its acceptance rule, and its guards.
+Coverage: the cohort-scale behavior control -- its embedding, its acceptance rule, and its guards.
 
 Every regression test here pins a failure that actually occurred. The control was refitted per unit on
 ~2,000 USVs against thousands of columns and scored BELOW a constant fitted on the same USVs, so the added
@@ -12,7 +12,7 @@ added score without changing a single reported configuration value.
 The cohort-scale stages are covered by KNOWN-ANSWER tests on a tiny synthetic cohort (four recording days,
 forty USVs each, three features at two lags) in which one feature ("signal") drives the first torus
 coordinate and the other two are pure noise: the day holdout must never let a day into its own training
-set, the fitted control must recover the planted coefficient and beat the no-behaviour baseline, the
+set, the fitted control must recover the planted coefficient and beat the no-behavior baseline, the
 forward selection must pick the planted feature and nothing when nothing is planted, and the cohort
 assembly must stack sessions in order, record each USV's day and refuse an empty or inconsistent cohort.
 The categorical control is covered the same way: on a cohort whose category one feature sets, it must
@@ -234,7 +234,7 @@ def synthetic_cohort(seed: int, planted: bool, per_day: int = 40) -> dict:
     """
     Description
     -----------
-    A tiny cohort, in the exact shape ``assemble_cohort`` returns, with a KNOWN behaviour-to-position map.
+    A tiny cohort, in the exact shape ``assemble_cohort`` returns, with a KNOWN behavior-to-position map.
 
     Each USV carries three features (``signal``, ``noise_a``, ``noise_b``) drawn uniformly on [-1, 1];
     each feature's value is repeated over ``SYNTHETIC_N_LAGS`` lag columns (feature-major, the layout
@@ -380,7 +380,7 @@ class TestTorusEmbedding:
         assert np.allclose(embedded[:, 2] ** 2 + embedded[:, 3] ** 2, 1.0)
 
     def test_the_wrap_is_continuous(self) -> None:
-        """0.99 and 0.01 are neighbours on a torus; a raw coordinate would make them opposites."""
+        """0.99 and 0.01 are neighbors on a torus; a raw coordinate would make them opposites."""
         near_wrap = torus_embedding(np.array([[0.99, 0.5], [0.01, 0.5]]))
         far_apart = torus_embedding(np.array([[0.25, 0.5], [0.75, 0.5]]))
         assert np.linalg.norm(near_wrap[0] - near_wrap[1]) < np.linalg.norm(far_apart[0] - far_apart[1])
@@ -490,7 +490,7 @@ class TestPairedGain:
 
 
 class TestFeatureColumns:
-    """Column selection has to honour the ASKED order, not the design's."""
+    """Column selection has to honor the ASKED order, not the design's."""
 
     def test_columns_follow_the_requested_order(self) -> None:
         """Asking for ``["c", "a"]`` at three lags must return c's lag columns before a's, so the control's
@@ -580,7 +580,7 @@ class TestApplyBehaviourControl:
     """The swap that keeps the nesting and changes only the representation."""
 
     def test_the_block_becomes_four_columns_at_one_lag(self, settings: dict, artifact: dict) -> None:
-        """Four coefficients are fitted on the unit; the behaviour comes from the cohort."""
+        """Four coefficients are fitted on the unit; the behavior comes from the cohort."""
         generator = np.random.default_rng(3)
         design = {"behaviour": generator.normal(size=(20, 10)),
                   "feature_names": ["nose-nose", "other.speed"],
@@ -598,7 +598,7 @@ class TestApplyBehaviourControl:
         Description
         -----------
         The dispatcher reads ``behaviour_control["features"]`` into every banked result and
-        ``behaviour_control["predicted_positions"]`` to tune the behaviour prior, so the record must hold
+        ``behaviour_control["predicted_positions"]`` to tune the behavior prior, so the record must hold
         exactly those keys (plus the held-out day and settings hash): the control's features in order, and
         the predicted positions that ``control_predictions`` gives for the same block and day, which are
         also the positions the four embedding columns encode.
@@ -670,12 +670,12 @@ class TestLoadControlModel:
 
     def test_drifted_features_raise(self, settings: dict, artifact: dict, tmp_path) -> None:
         """A stored control whose features differ from the settings' reduced-model features must raise
-        ``ValueError`` ("behaviour control drift") instead of being applied."""
+        ``ValueError`` ("behavior control drift") instead of being applied."""
         path = tmp_path / "control.pkl"
         write_control_model(artifact, str(path))
         settings["paths"]["behaviour_control_model_path"]["manifold"] = str(path)
         settings["nested_vocal_decoding"]["reduced_model_features"]["manifold"] = ["nose-nose"]
-        with pytest.raises(ValueError, match="behaviour control drift"):
+        with pytest.raises(ValueError, match="behavior control drift"):
             load_control_model(settings, "manifold")
 
     def test_matching_features_load(self, settings: dict, artifact: dict, tmp_path) -> None:
@@ -717,18 +717,18 @@ class TestLoadControlModel:
                                       artifact["coefficients"]["20250919"]["coef"])
 
     def test_a_missing_control_names_the_dispatcher(self, settings: dict, tmp_path) -> None:
-        """A missing control file must raise ``FileNotFoundError`` naming the behaviour-control dispatcher, so the
+        """A missing control file must raise ``FileNotFoundError`` naming the behavior-control dispatcher, so the
         reader knows which job produces it."""
         settings["paths"]["behaviour_control_model_path"]["manifold"] = str(
             tmp_path / "absent.pkl")
-        with pytest.raises(FileNotFoundError, match="behaviour-control dispatcher"):
+        with pytest.raises(FileNotFoundError, match="behavior-control dispatcher"):
             load_control_model(settings, "manifold")
 
 
 class TestReducedModelFeaturesRepoint:
     """Either artifact shape may define the feature set, and both are checked against the freeze.
 
-    A behavioural selection's FEATURE SET is adopted while its COEFFICIENTS never are -- the control
+    A behavioral selection's FEATURE SET is adopted while its COEFFICIENTS never are -- the control
     is always refitted in domain, which is what the non-transferring fitted map requires. So the
     reader accepts both shapes and the drift assertion is what guards meaning, not the schema.
     """
@@ -757,7 +757,7 @@ class TestReducedModelFeaturesRepoint:
                                                   "final_model_features": ["head-head"]}]}))
         settings["paths"]["behaviour_selection_result_path"]["manifold"] = str(path)
         settings["nested_vocal_decoding"]["reduced_model_features"]["manifold"] = ["nose-nose"]
-        with pytest.raises(ValueError, match="behaviour selection drift"):
+        with pytest.raises(ValueError, match="behavior selection drift"):
             reduced_model_features(settings, "manifold")
 
     @pytest.mark.parametrize("n_carriers", [0, 2])
@@ -766,7 +766,7 @@ class TestReducedModelFeaturesRepoint:
         """
         Description
         -----------
-        A behavioural selection writes ``final_model_features`` to exactly one step. None (an
+        A behavioral selection writes ``final_model_features`` to exactly one step. None (an
         unfinished run) or two (an ambiguous file) must raise rather than guess which list is meant.
 
         Parameters
@@ -815,12 +815,12 @@ class TestReducedModelFeaturesRepoint:
         path.write_bytes(pickle.dumps({"selected_features": ["nose-nose"]}))
         settings["paths"]["behaviour_selection_result_path"]["manifold"] = str(path)
         settings["nested_vocal_decoding"]["reduced_model_features"]["manifold"] = ["other.speed"]
-        with pytest.raises(ValueError, match="behaviour selection drift"):
+        with pytest.raises(ValueError, match="behavior selection drift"):
             reduced_model_features(settings, "manifold")
 
 
 class TestSessionVocalizationDesign:
-    """The control trains on EXACTLY the rows the per-unit analysis scores: the analysed vocalization set
+    """The control trains on EXACTLY the rows the per-unit analysis scores: the analyzed vocalization set
     of the configured emitter, guarded against intrusions by the guard set, with every history ending at
     the frame before onset -- the frame the nested decoding builds the unit-side histories at."""
 
@@ -905,7 +905,7 @@ class TestSessionVocalizationDesign:
         """
         Repro basis: the control read the raw summary, so a noise row and a squeak row became training
         rows, and a noise row vetoed the vocalization after it as an "intrusion". It now keeps exactly
-        the analysed set (no noise, no squeaks), guarded by the guard set (no noise).
+        the analyzed set (no noise, no squeaks), guarded by the guard set (no noise).
         """
         block = self._design(monkeypatch, tmp_path, settings, "self")
         np.testing.assert_allclose(block["vocalization_start"], [50.0, 100.0])
@@ -930,7 +930,7 @@ class TestSessionVocalizationDesign:
         Description
         -----------
         One session built so that each filter decides exactly one row at its boundary. The recorded male
-        emits six analysed vocalizations and the per-session minimum is set to exactly six, so the session
+        emits six analyzed vocalizations and the per-session minimum is set to exactly six, so the session
         must be kept (the minimum is inclusive). With ``n_lags = 500`` at 10 fps and a kinematic series of
         1,000 frames (the frame index, with frame 10 missing):
 
@@ -1123,8 +1123,8 @@ class TestSessionVocalizationDesign:
         Description
         -----------
         The session carries four male rows, of which one is noise and one a squeak, plus one female row,
-        so exactly two analysed vocalizations from the recorded male remain. A per-session minimum of
-        three must skip it with the reason ``"2 emitter vocalizations"`` -- the count AFTER the analysed-set
+        so exactly two analyzed vocalizations from the recorded male remain. A per-session minimum of
+        three must skip it with the reason ``"2 emitter vocalizations"`` -- the count AFTER the analyzed-set
         and emitter filters, not the raw row count (5) -- and before any kinematics are loaded (none are
         patched here, so loading them would fail).
 
@@ -1381,7 +1381,7 @@ class TestHeldOutByDay:
         With the real estimator on the planted synthetic cohort, the held-out predictions from the full
         design must track the truth closely (median wrap-aware error under 0.03 torus units, against a
         noise sd of 0.02 and a signal range of 0.3), while predictions from an all-zero design -- the
-        no-behaviour baseline -- can only recover the training mean and so miss by far more (median error
+        no-behavior baseline -- can only recover the training mean and so miss by far more (median error
         above 0.05, the mean absolute value of ``0.15 * U(-1, 1)`` being 0.075). The held-out macro score
         must order the two the same way.
 
@@ -1451,8 +1451,8 @@ class TestFitControlModels:
         Description
         -----------
         The artifact must carry: the requested features and lag count; one per-day entry per day holding
-        that day's USV count (40) and a behaviour score that BEATS that day's no-behaviour score (the
-        planted feature is real); a pooled held-out score above the pooled no-behaviour score; the total
+        that day's USV count (40) and a behavior score that BEATS that day's no-behavior score (the
+        planted feature is real); a pooled held-out score above the pooled no-behavior score; the total
         USV count (160); the cohort's session ids and skip reasons copied through; and the SHA-256 of the
         exact settings it was fitted under, so a drifted control is detectable.
 
@@ -1485,7 +1485,7 @@ class TestFitControlModels:
         -----------
         Only ``coef_`` and ``intercept_`` are stored, on the claim that they are all ``predict`` consumes.
         Re-predicting each day from its stored fold through ``control_predictions`` and re-scoring must
-        therefore give back the artifact's own per-day behaviour score to numerical precision.
+        therefore give back the artifact's own per-day behavior score to numerical precision.
 
         Parameters
         ----------
@@ -1515,8 +1515,8 @@ class TestFitControlModels:
         fitted on the OTHER three days with the cohort-wide inverse-region-frequency weights restricted to
         those days. A fold fitted on its own day, or fitted unweighted, gives different coefficients
         (region 1 outnumbers region 2 by 55 to 25 per day, so the weights are far from uniform). The scores
-        must be the region MACRO: each day's behaviour score is the macro score of that fold's predictions
-        on that day, each day's no-behaviour score the macro score of the all-zero-design held-out
+        must be the region MACRO: each day's behavior score is the macro score of that fold's predictions
+        on that day, each day's no-behavior score the macro score of the all-zero-design held-out
         predictions, and the two pooled scores the macro over every USV, all computed with the region
         labels directly from ``macro_von_mises_logscore``. The guard confirms the pooled-per-USV score
         differs here, so a dropped label is detectable.
@@ -1658,7 +1658,7 @@ class TestSelectControlFeatures:
         With ``signal`` driving position, the first step must accept ``signal`` with a paired gain that
         clears its own standard error, the second step must REJECT the better of the two noise features
         (gain less error not above zero) and stop, and the selection must be exactly ``["signal"]``. The
-        selected model's pooled score must beat the no-behaviour score, the external reference (a noise
+        selected model's pooled score must beat the no-behavior score, the external reference (a noise
         feature chosen "elsewhere") must score below the selected model, and the bookkeeping (days, count,
         sessions, skips, settings hash) must describe the cohort it ran on. Each step opens one pool with
         the requested two workers and the module's pool context.
@@ -1700,7 +1700,7 @@ class TestSelectControlFeatures:
         Description
         -----------
         With no feature carrying position, the very first step must be rejected, so the selection is EMPTY,
-        no step is recorded, and the reported pooled score is the no-behaviour score itself (nothing was
+        no step is recorded, and the reported pooled score is the no-behavior score itself (nothing was
         added to it). Only one pool is opened, because the loop stops at the first rejection.
 
         Parameters
@@ -1793,7 +1793,7 @@ class TestSelectControlFeatures:
         Description
         -----------
         Run ``select_control_features`` with every model fit replaced, so the per-day scores are EXACTLY
-        those tabled: the no-behaviour baseline is 0.0 on every day (``held_out_by_day`` returns zeros
+        those tabled: the no-behavior baseline is 0.0 on every day (``held_out_by_day`` returns zeros
         and ``pooled_macro`` returns 0.0), and each candidate's per-day scores come from
         :class:`StubbedScores`. The paired gain of a candidate is therefore the mean of its tabled scores
         and its error their sample standard error.
@@ -1893,12 +1893,12 @@ class TestSelectControlFeatures:
         """
         Description
         -----------
-        On the two-region cohort the no-behaviour score, each day's incumbent score and each candidate's
+        On the two-region cohort the no-behavior score, each day's incumbent score and each candidate's
         per-day and pooled scores must all be REGION MACRO scores. The expected values are rebuilt
         independently: the all-zero-design and ``signal``-only held-out predictions from
         ``held_out_by_day``, scored per day and pooled with the region labels straight from
         ``macro_von_mises_logscore``. The first accepted step must be ``signal`` with exactly that paired
-        gain and pooled score, and the reported no-behaviour score must be the macro one; scoring without
+        gain and pooled score, and the reported no-behavior score must be the macro one; scoring without
         the labels would shift every one of them (the guard confirms by how much).
 
         Parameters
@@ -2205,7 +2205,7 @@ def category_settings(settings: dict) -> dict:
     -----------
     The shipped settings set up for the categorical control on the tiny synthetic cohort: the
     multinomial target, a four-spline basis (the cohort's histories are eight frames long) and a short
-    optimiser run, so a fold fits in about a second.
+    optimizer run, so a fold fits in about a second.
 
     Parameters
     ----------
@@ -2271,7 +2271,7 @@ def category_cohort(seed: int, planted: bool, per_day: int = 90) -> dict:
 
 
 class TestCategoryControl:
-    """The categorical behaviour control: the behavioural modelling's multinomial model, held out by day."""
+    """The categorical behavior control: the behavioral modeling's multinomial model, held out by day."""
 
     def test_a_planted_category_is_predicted_out_of_day(self, settings: dict) -> None:
         """The category one feature sets is predicted on every held-out day well above chance."""
@@ -2383,9 +2383,9 @@ class TestControlTargets:
 
     def test_an_unknown_target_is_refused(self, settings: dict) -> None:
         """A target outside ``CONTROL_TARGETS`` is refused before any file is read."""
-        with pytest.raises(ValueError, match="behaviour control target must be one of"):
+        with pytest.raises(ValueError, match="behavior control target must be one of"):
             reduced_model_features(settings, "categories", require_selection_file=False)
-        with pytest.raises(ValueError, match="behaviour control target must be one of"):
+        with pytest.raises(ValueError, match="behavior control target must be one of"):
             load_control_model(settings, "categories")
 
 
@@ -2394,7 +2394,7 @@ def onset_settings(settings: dict) -> dict:
     Description
     -----------
     The shipped settings set up for the onset control on the tiny synthetic cohort: a four-spline basis
-    (the cohort's histories are eight frames long) and a short optimiser run, so a fold fits in about a
+    (the cohort's histories are eight frames long) and a short optimizer run, so a fold fits in about a
     second.
 
     Parameters
@@ -2541,12 +2541,12 @@ class TestOnsetControl:
 
 
 class TestSessionOnsetDesign:
-    """The per-session onset-control rows: clean USV onsets against quiet tiles, histories at the centre."""
+    """The per-session onset-control rows: clean USV onsets against quiet tiles, histories at the center."""
 
     def test_onsets_and_tiles_are_anchored_at_their_window_centres(self, monkeypatch, tmp_path, settings) -> None:
         """The recorded male's clean USVs are the positives (a noise row and the partner's USV are not),
         the tiles are the occurrence decoder's quiet tiles, and every row's history ends at the frame
-        before its window's centre: the onset for a USV, ``edge + pre_offset`` for a tile."""
+        before its window's center: the onset for a USV, ``edge + pre_offset`` for a tile."""
         writer = TestSessionVocalizationDesign()
         session = writer.SESSION
         writer._write(tmp_path, [(50.0, 50.1, "male", False, False),

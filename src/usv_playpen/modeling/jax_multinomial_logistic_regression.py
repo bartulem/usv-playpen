@@ -3,12 +3,12 @@
 JAX-based multinomial logistic regression with temporal smoothing.
 
 This module implements a custom scikit-learn compatible estimator that solves
-multinomial logistic regression with two forms of regularisation:
+multinomial logistic regression with two forms of regularization:
 1. Standard L2 (Ridge) on the weights.
-2. Temporal smoothing (penalising the n-th derivative of the weights along
+2. Temporal smoothing (penalizing the n-th derivative of the weights along
    the time axis) to force filters to vary smoothly over time lags.
 
-L1 (lasso) regularisation is intentionally absent from this estimator: an
+L1 (lasso) regularization is intentionally absent from this estimator: an
 earlier revision supported it but we removed it because the temporal
 smoothness penalty (together with L2) already controls filter shape and
 magnitude, and mixing L1 into the loss produced poorly-conditioned
@@ -57,7 +57,7 @@ def _multinomial_loss_static(
 
     Existing as a free function so the cache-friendly training-loop JIT
     (`_multinomial_train_loop_jit` below) can be defined at module scope.
-    Avoids per-instance closure capture of regularisation scalars and
+    Avoids per-instance closure capture of regularization scalars and
     design-matrix arrays — the JIT cache is then keyed on shape +
     static integers only.
 
@@ -100,7 +100,7 @@ def _multinomial_loss_static(
     smoothness_derivative_order : int
         Order (1 or 2) of the finite difference taken along the time axis.
     smoothness_reflective_edges : bool, default True
-        For order 2 only: also penalise the edge slopes at both ends of every
+        For order 2 only: also penalize the edge slopes at both ends of every
         filter (reflective boundary) if True; plain open-boundary P-spline
         penalty if False.
 
@@ -132,7 +132,7 @@ def _multinomial_loss_static(
     dW = jnp.diff(W_reshaped, n=smoothness_derivative_order, axis=1)
     class_smooth_penalties = jnp.sum(dW ** 2, axis=(0, 1))
     if smoothness_derivative_order == 2 and smoothness_reflective_edges:
-        # Reflective (Neumann) boundary: also penalise the edge SLOPE at each end
+        # Reflective (Neumann) boundary: also penalize the edge SLOPE at each end
         # (as if the filter were mirrored, w_{-1}=w_0 / w_p=w_{p-1}), so the
         # endpoints are constrained like the interior instead of floating free --
         # matching SmoothTorusManifoldRegression._smoothness_penalty and removing the
@@ -225,7 +225,7 @@ def _multinomial_train_loop_jit(
     smoothness_derivative_order : int
         Order (1 or 2) of the smoothness penalty. Static JIT argument.
     smoothness_reflective_edges : bool, default True
-        Whether an order-2 penalty also penalises the edge slopes (reflective
+        Whether an order-2 penalty also penalizes the edge slopes (reflective
         boundary). Static JIT argument.
 
     Returns
@@ -430,7 +430,7 @@ def _multinomial_default_step(
         Total iterations, used as the cosine schedule's ``decay_steps``. Static
         JIT argument.
     smoothness_reflective_edges : bool
-        Whether an order-2 penalty also penalises the edge slopes (reflective
+        Whether an order-2 penalty also penalizes the edge slopes (reflective
         boundary). Static JIT argument.
 
     Returns
@@ -464,13 +464,13 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
     Multinomial logistic regression with temporal smoothing (JAX implementation).
 
     This estimator learns a weight matrix W of shape (n_features * n_time_bins, n_classes).
-    It minimises an alpha-balanced focal loss augmented by:
-    1. L2 regularisation (ridge) which penalises large weights.
-    2. Temporal smoothing penalty which penalises the discrete n-th derivative
+    It minimizes an alpha-balanced focal loss augmented by:
+    1. L2 regularization (ridge) which penalizes large weights.
+    2. Temporal smoothing penalty which penalizes the discrete n-th derivative
        of the weights along the time axis (order 1 or 2, see
        `smoothness_derivative_order`), forcing the learned filters to be
        smooth. The per-class smoothing penalty is additionally scaled by the
-       inverse-frequency class weight so rare-class filters are regularised
+       inverse-frequency class weight so rare-class filters are regularized
        more strongly (stronger prior where data is thin).
 
     Parameters
@@ -483,11 +483,11 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
         Number of time steps per feature.
         The input X must have `n_features * n_time_bins` columns.
     lambda_smooth : float, default=1
-        Regularisation strength for the temporal smoothing penalty (see
+        Regularization strength for the temporal smoothing penalty (see
         `smoothness_derivative_order` below for which derivative is
-        penalised). Higher values force smoother (stiffer) curves.
+        penalized). Higher values force smoother (stiffer) curves.
     l2_reg : float, default=0.1
-        Regularisation strength for standard L2 (Ridge) penalty.
+        Regularization strength for standard L2 (Ridge) penalty.
     smoothness_derivative_order : int, default=2
         Order of the finite-difference derivative used to build the
         temporal-smoothness penalty on every class's filter along the
@@ -507,7 +507,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
             Recommended when the scientific goal is to learn unbiased
             filter *shape* without a piecewise-constant prior.
     smoothness_reflective_edges : bool, default=True
-        For order 2 only: if True, also penalise the slope at both ends of every
+        For order 2 only: if True, also penalize the slope at both ends of every
         filter (a reflective boundary, as if the filter continued flat), so the
         end points are constrained like the interior; if False, the penalty is
         the plain open-boundary second-difference penalty of a P-spline (what
@@ -549,17 +549,17 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
         Learned weight matrix (sklearn convention — transposed from the
         internal `(n_inputs, n_classes)` JAX layout).
     intercept_ : np.ndarray, shape (n_classes,)
-        Learned per-class biases. Initialised from the log class prior.
+        Learned per-class biases. Initialized from the log class prior.
     log_priors_ : np.ndarray, shape (n_classes,)
         `log(count_c / N + eps)` captured at fit time; the intercepts are
-        initialised from it.
+        initialized from it.
     class_weights_ : np.ndarray, shape (n_classes,)
         The per-class loss weights the fit used (unit mean): all ones under
         `uniform_class_weights`, else the softened inverse frequencies.
     effective_log_priors_ : np.ndarray, shape (n_classes,)
         `log(w_c count_c / sum(w count) + eps)`, the prior the weighted loss
         makes the intercepts absorb; equals `log_priors_` under uniform class
-        weights. `predict_proba(balanced=True)` subtracts it to neutralise the
+        weights. `predict_proba(balanced=True)` subtracts it to neutralize the
         base-rate contribution absorbed into the intercept during fitting.
     classes_ : np.ndarray
         Ordered class labels in the layout used by `coef_` columns.
@@ -614,7 +614,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
         smoothness_derivative_order : int, default=2
             Order of the smoothness penalty; must be 1 or 2 (stored as int).
         smoothness_reflective_edges : bool, default=True
-            For order 2: also penalise the edge slopes (stored as bool).
+            For order 2: also penalize the edge slopes (stored as bool).
         focal_gamma : float, default=2.0
             Focusing parameter of the focal loss.
         uniform_class_weights : bool, default=False
@@ -666,7 +666,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
         # wrapped in a single `jax.lax.while_loop` inside a `@jax.jit`
         # closure — eliminates per-iteration Python dispatch at the
         # cost of a large one-time compile. Because the jitted function
-        # closes over `X_j`, `Y_j` and the regularisation scalars, the
+        # closes over `X_j`, `Y_j` and the regularization scalars, the
         # cache is keyed per-instance rather than per-shape, so any
         # caller that constructs many short-lived estimators (notably
         # the joint inner-CV tuner, which builds ~175 per outer fold)
@@ -685,7 +685,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
         Initializes weights (W) and bias (b) for the multinomial fit.
 
         Weights are drawn from a Xavier/Glorot normal distribution so early
-        Adam updates stay numerically stable, while the bias is initialised
+        Adam updates stay numerically stable, while the bias is initialized
         from the empirical log class prior so the un-trained model already
         predicts the training-set marginal distribution (any subsequent
         gradient pressure on the intercept is then purely a refinement on
@@ -701,19 +701,19 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
         n_classes : int
             Number of target classes (columns of the learned `W`).
         key : jax.random.PRNGKey
-            JAX random key for deterministic weight initialisation.
+            JAX random key for deterministic weight initialization.
         log_priors : jnp.ndarray
             Per-class `log(count_c / N + eps)` computed from the training
-            one-hot target matrix. Used verbatim as the bias initialiser
+            one-hot target matrix. Used verbatim as the bias initializer
             so that, at step 0, the model's softmax output is exactly the
             empirical class prior.
 
         Returns
         -------
         W : jnp.ndarray
-            Initialised weight matrix of shape `(n_inputs, n_classes)`.
+            Initialized weight matrix of shape `(n_inputs, n_classes)`.
         b : jnp.ndarray
-            Bias vector of shape `(n_classes,)`, initialised from
+            Bias vector of shape `(n_classes,)`, initialized from
             `log_priors`.
         """
 
@@ -742,7 +742,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
             smoothness_reflective_edges: bool = True,
     ) -> jnp.ndarray:
         """
-        Computes the total optimisation loss: alpha-balanced focal loss +
+        Computes the total optimization loss: alpha-balanced focal loss +
         L2 + class-specific temporal smoothness.
 
         The focal loss down-weights easy (high-confidence-correct) samples
@@ -750,7 +750,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
         concentrates on hard / misclassified examples; the per-class
         `alpha_t` factor further up-weights rare-class samples so the
         gradient is not swamped by majority-class residuals. The temporal
-        smoothness term penalises the discrete n-th derivative of each
+        smoothness term penalizes the discrete n-th derivative of each
         class's filter along the time axis (order selectable via
         `smoothness_derivative_order`) and is additionally scaled by the
         per-class weight so rare classes — whose filters have the
@@ -763,7 +763,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
             `W` shape `(n_features * n_time, n_classes)` and
             `b` shape `(n_classes,)`.
         X : jnp.ndarray
-            Input behavioural-history matrix of shape
+            Input behavioral-history matrix of shape
             `(n_samples, n_features * n_time)`.
         Y_onehot : jnp.ndarray
             One-hot-encoded class labels of shape
@@ -775,7 +775,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
             responsibility-weighted events (the GLM-HMM M-step). A vector of
             ones recovers the plain mean.
         n_feats : int
-            Number of distinct physical behavioural features. Static
+            Number of distinct physical behavioral features. Static
             JIT argument — used to reshape `W` back into
             `(n_features, n_time, n_classes)` so the smoothness penalty
             runs along the time axis only.
@@ -801,7 +801,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
             build the temporal-smoothness penalty. Static JIT argument —
             see the class docstring for the interpretability tradeoff.
         smoothness_reflective_edges : bool
-            For order 2: also penalise the edge slopes (reflective boundary) if
+            For order 2: also penalize the edge slopes (reflective boundary) if
             True; plain open-boundary P-spline penalty if False. Static JIT argument.
 
         Returns
@@ -844,7 +844,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
         # L2 Penalty
         l2_loss = 0.5 * lam_l2 * jnp.sum(W ** 2)
 
-        # Class-Specific Temporal Smoothness — penalise the discrete
+        # Class-Specific Temporal Smoothness — penalize the discrete
         # n-th derivative of each class's filter along the time axis.
         # `smoothness_derivative_order=1` biases toward piecewise-
         # constant filters; `=2` (default) biases toward smooth curves.
@@ -854,7 +854,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
         # Sum the penalty across features (axis=0) and time (axis=1), leaving shape (n_classes,)
         class_smooth_penalties = jnp.sum(dW ** 2, axis=(0, 1))
 
-        # Reflective (Neumann) boundary for order 2: also penalise the edge SLOPE at
+        # Reflective (Neumann) boundary for order 2: also penalize the edge SLOPE at
         # each end (as if the filter were mirrored), so the endpoints are constrained
         # like the interior instead of floating free -- matching
         # SmoothTorusManifoldRegression and removing the open-boundary edge blow-up.
@@ -865,7 +865,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
                 left_slope ** 2 + right_slope ** 2, axis=0)
 
         # Scale the per-class smoothing penalty by the inverse-frequency class weight:
-        # rare classes receive a larger weight, so their filters are regularised more
+        # rare classes receive a larger weight, so their filters are regularized more
         # strongly (stronger prior where data is thin and noise-to-signal is highest).
         smooth_loss = 0.5 * lam_smooth * jnp.sum(class_smooth_penalties * class_weights)
 
@@ -884,7 +884,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
             Target values, shape (n_samples,).
         sample_weight : np.ndarray, optional
             Per-sample non-negative weight, shape (n_samples,). Folded into the
-            focal loss as a weighted mean (normalised to unit mean internally, so
+            focal loss as a weighted mean (normalized to unit mean internally, so
             it changes the *relative* emphasis of samples, not the overall loss
             scale — this keeps `lambda_smooth` / `l2_reg` comparable to an
             unweighted fit). ``None`` -> a vector of ones (plain mean). This is the
@@ -922,8 +922,8 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
         X_j = jnp.array(X)
         Y_j = jnp.array(Y_onehot)
 
-        # Per-sample weights (unit-mean normalised so the loss scale, and hence
-        # the effective regularisation strength, is unchanged vs an unweighted
+        # Per-sample weights (unit-mean normalized so the loss scale, and hence
+        # the effective regularization strength, is unchanged vs an unweighted
         # fit). A vector of ones recovers the plain-mean focal loss exactly.
         if sample_weight is None:
             sw_j = jnp.ones(X.shape[0], dtype=jnp.float32)
@@ -955,12 +955,12 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
             sqrt_counts = jnp.sqrt(class_counts + 1e-8)
             c_weights = jnp.sum(sqrt_counts) / (n_classes * sqrt_counts)
 
-        # Normalise to unit mean in both branches so `lambda_smooth` has the
+        # Normalize to unit mean in both branches so `lambda_smooth` has the
         # same effective meaning regardless of whether the uniform or the
         # softened-inverse-frequency path is active. `_loss_fn` uses
         # `class_weights` twice — once as the focal-loss alpha, once as the
         # per-class scaler on the smoothness penalty — and both uses are
-        # scale-equivariant, so the mean-1 normalisation preserves the
+        # scale-equivariant, so the mean-1 normalization preserves the
         # intended *shape* of the reweighting while pinning the scale.
         c_weights = c_weights / (jnp.mean(c_weights) + 1e-12)
 
@@ -1045,7 +1045,7 @@ class SmoothMultinomialLogisticRegression(BaseEstimator, ClassifierMixin):
             # `jax.lax.while_loop` defined at module scope. The cache is
             # keyed on shape + the static integers (`n_feats`, `n_time`,
             # `smoothness_derivative_order`, `max_iter`); every per-fit
-            # scalar (regularisation strengths, learning rate,
+            # scalar (regularization strengths, learning rate,
             # tolerance, focal-gamma, class weights) is a traced
             # argument. Tuners that build many short-lived estimators
             # with matching input shapes hit the cached compile after

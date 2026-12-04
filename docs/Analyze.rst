@@ -576,7 +576,7 @@ The */usv-playpen/_parameter_settings/analyses_settings.json* file contains a se
 .. _ana-compute-behavioral-features-sei-speed-percentile:
 
 ``sei_speed_percentile``
-   Percentile (0-100) of each observer's speed trace used as the speed normaliser ``v_max`` of the Social Engagement Index (SEI).
+   Percentile (0-100) of each observer's speed trace used as the speed normalizer ``v_max`` of the Social Engagement Index (SEI).
 
    :Options: a percentile in 0-100
    :Default: ``99``
@@ -872,7 +872,7 @@ The */usv-playpen/_parameter_settings/analyses_settings.json* file contains a se
 
    :Options: two numbers of seconds, ``[start, stop]``
    :Default: ``[-2, 0.5]``
-   :Notes: bins before onset honour the two cleanliness rules below (:ref:`vocal_require_clean_post_anchor <ana-calculate-neuronal-tuning-curves-vocal-require-clean-post-anchor>` and :ref:`vocal_require_clean_prior_anchor <ana-calculate-neuronal-tuning-curves-vocal-require-clean-prior-anchor>`); a bin after onset is kept only while it ends before the next USV's onset (any emitter, squeak and overlap segments included), so the post-onset PETH covers the USV itself and the silence after it, never a following USV.
+   :Notes: bins before onset honor the two cleanliness rules below (:ref:`vocal_require_clean_post_anchor <ana-calculate-neuronal-tuning-curves-vocal-require-clean-post-anchor>` and :ref:`vocal_require_clean_prior_anchor <ana-calculate-neuronal-tuning-curves-vocal-require-clean-prior-anchor>`); a bin after onset is kept only while it ends before the next USV's onset (any emitter, squeak and overlap segments included), so the post-onset PETH covers the USV itself and the silence after it, never a following USV.
 
 .. _ana-calculate-neuronal-tuning-curves-peth-bin-seconds:
 
@@ -1565,11 +1565,11 @@ The */usv-playpen/_parameter_settings/analyses_settings.json* ``build_naturalist
 
    :Options:
       * ``courtship_male`` / ``courtship_female`` — keep only the target sex's attributed track
-      * ``lone_male`` / ``lone_female`` — keep **every** USV labelled by that sex
-      * ``same_sex_male`` / ``same_sex_female`` — keep **every** USV labelled by that sex
+      * ``lone_male`` / ``lone_female`` — keep **every** USV labeled by that sex
+      * ``same_sex_male`` / ``same_sex_female`` — keep **every** USV labeled by that sex
       * ``mixed`` — keep every USV with no sex split
    :Default: ``"courtship_female"``
-   :Notes: it sets three things at once: (1) *emitter handling* — a ``courtship_*`` build keeps only the target sex's attributed track (the two animals differ in sex; the target animal is the one the session metadata's ``Subjects`` records with that sex, never a track slot, and a session whose metadata does not name exactly one such animal is skipped and logged), while ``same_sex_*`` / ``lone_*`` keep **every** USV labelled by that sex (no per-USV attribution needed), and ``mixed`` keeps every USV with no sex split; (2) the output *subdirectory* (``male`` / ``female`` / ``mixed``); and (3) the filename *context token*.
+   :Notes: it sets three things at once: (1) *emitter handling* — a ``courtship_*`` build keeps only the target sex's attributed track (the two animals differ in sex; the target animal is the one the session metadata's ``Subjects`` records with that sex, never a track slot, and a session whose metadata does not name exactly one such animal is skipped and logged), while ``same_sex_*`` / ``lone_*`` keep **every** USV labeled by that sex (no per-USV attribution needed), and ``mixed`` keeps every USV with no sex split; (2) the output *subdirectory* (``male`` / ``female`` / ``mixed``); and (3) the filename *context token*.
 
 .. _ana-build-naturalistic-usv-repository-ibi-z-score:
 
@@ -1620,7 +1620,7 @@ The */usv-playpen/_parameter_settings/analyses_settings.json* ``build_naturalist
 
    :Options: a non-negative number of bins; ``0`` keeps the mask **tight**
    :Default: ``0``
-   :Notes: dilation pulls in neighbouring energy and muddies the reconstruction.
+   :Notes: dilation pulls in neighboring energy and muddies the reconstruction.
 
 .. _ana-build-naturalistic-usv-repository-feather-sigma-time:
 
@@ -1662,7 +1662,7 @@ The repository root itself lives under the shared ``data_roots`` block: :ref:`na
 Create naturalistic playback .WAV
 ---------------------------------
 This function creates a .WAV file that replays **real vocalization bouts** drawn from a naturalistic USV repository (built by ``build-naturalistic-usv-repository``, above). Instead of stitching randomly-chosen single snippets, it replays whole recorded bouts in their natural emission order (``1-2-3-4-5-6``) with their real timing, so the playback reproduces natural USV sequences. The resulting .WAV file can be used for playback experiments.
-To achieve this in the GUI, select *Create naturalistic playback .WAV file* (no need to list root directories!), set the parameters described below — the **vocalization context** (a dropdown listing only the contexts that have actually been built; a context picked before that listing returns is kept when it is among them), the **playback duration** and **number of files**, the optional **complexity steering** (a Yes/No dropdown plus threshold / start / end / bandwidth sliders that grey out when it is off), and the **playback seed** — then click *Next* and *Analyze*:
+To achieve this in the GUI, select *Create naturalistic playback .WAV file* (no need to list root directories!), set the parameters described below — the **vocalization context** (a dropdown listing only the contexts that have actually been built; a context picked before that listing returns is kept when it is among them), the **playback duration** and **number of files**, the optional **complexity steering** (a Yes/No dropdown plus threshold / start / end / bandwidth sliders that gray out when it is off), and the **playback seed** — then click *Next* and *Analyze*:
 
 .. figure:: https://raw.githubusercontent.com/bartulem/usv-playpen/refs/heads/main/docs/media/analyze_step_5.png
    :align: center
@@ -1689,7 +1689,7 @@ The three files are written into the ``naturalistic_usv_playback_dir`` directory
     ├── **female_usv_playback_1080s_20250506_190808_usvids.txt**
     ...
 
-Every setting below is exposed in the GUI's *Create naturalistic playback .WAV* block: ``context_label`` is a dropdown (populated only with contexts that have a built repository); ``total_acceptable_naturalistic_playback_time``, ``num_naturalistic_usv_files`` and ``playback_seed`` are text fields; ``complexity_enabled`` is a Yes/No dropdown; and ``complexity_mask_threshold``, ``complexity_start_fraction``, ``complexity_end_fraction`` and ``complexity_bandwidth`` are sliders that grey out while complexity is disabled; ``edge_silence_seconds``, ``max_isi_seconds`` and ``max_consecutive_bout_skips`` are edited in the JSON only. The same values can equally be edited directly in *analyses_settings.json*:
+Every setting below is exposed in the GUI's *Create naturalistic playback .WAV* block: ``context_label`` is a dropdown (populated only with contexts that have a built repository); ``total_acceptable_naturalistic_playback_time``, ``num_naturalistic_usv_files`` and ``playback_seed`` are text fields; ``complexity_enabled`` is a Yes/No dropdown; and ``complexity_mask_threshold``, ``complexity_start_fraction``, ``complexity_end_fraction`` and ``complexity_bandwidth`` are sliders that gray out while complexity is disabled; ``edge_silence_seconds``, ``max_isi_seconds`` and ``max_consecutive_bout_skips`` are edited in the JSON only. The same values can equally be edited directly in *analyses_settings.json*:
 
 .. code-block:: json
 
@@ -1798,7 +1798,7 @@ Every setting below is exposed in the GUI's *Create naturalistic playback .WAV* 
 
    :Options: an integer mask count (``2`` = multi-component)
    :Default: ``2``
-   :Notes: GUI field: the *Complexity threshold* slider (2 to 6), greyed out while complexity is disabled.
+   :Notes: GUI field: the *Complexity threshold* slider (2 to 6), grayed out while complexity is disabled.
 
 .. _ana-create-naturalistic-usv-playback-wav-complexity-fractions:
 
@@ -1809,7 +1809,7 @@ Every setting below is exposed in the GUI's *Create naturalistic playback .WAV* 
       * equal values — hold a constant simple:complex ratio (e.g. ``1.0 / 1.0`` = all-complex throughout)
       * unequal values — a ramp; ``0.0 → 1.0`` starts simple and grows more complex
    :Default: ``0.0`` and ``1.0``
-   :Notes: because bouts are drawn with replacement, a target is met by repeating complex-heavy bouts as needed (whole bouts, natural order preserved), bounded by what the available bouts contain; the achieved ratio and number of distinct bouts used are logged. GUI fields: the *Start fraction* and *End fraction* sliders, greyed out while complexity is disabled.
+   :Notes: because bouts are drawn with replacement, a target is met by repeating complex-heavy bouts as needed (whole bouts, natural order preserved), bounded by what the available bouts contain; the achieved ratio and number of distinct bouts used are logged. GUI fields: the *Start fraction* and *End fraction* sliders, grayed out while complexity is disabled.
 
 .. _ana-create-naturalistic-usv-playback-wav-complexity-bandwidth:
 
@@ -1818,7 +1818,7 @@ Every setting below is exposed in the GUI's *Create naturalistic playback .WAV* 
 
    :Options: a width in complex-fraction units; **smaller** (e.g. ``0.05``) steers tightly to the target but from a narrow pool of bouts (more repetition); **larger** (e.g. ``0.5``) keeps more variety but tracks the target more loosely
    :Default: ``0.15``, a moderate middle
-   :Notes: GUI field: the *Steering bandwidth* slider, greyed out while complexity is disabled.
+   :Notes: GUI field: the *Steering bandwidth* slider, grayed out while complexity is disabled.
 
 .. _ana-create-naturalistic-usv-playback-wav-edge-silence-seconds:
 
@@ -1892,10 +1892,10 @@ Bouts are grouped from the emitter's pure USVs, but silence is not class-specifi
 bin's kept time and a negative bin must both be free of every vocalization of the emitter (pure
 USVs, pure squeaks, overlap segments and unscored segments alike) and of every vocalization
 assigned to no animal, so a squeak, or an overlap segment, which holds a USV, never sits inside a
-window labelled silent.
+window labeled silent.
 
 Each bin becomes a population vector of **raw** spike counts — nothing is divided by time and
-nothing is standardised — three contiguous thirds rotate as train and test, and a test bin takes
+nothing is standardized — three contiguous thirds rotate as train and test, and a test bin takes
 the label of the training bin its vector correlates with most. Accuracy is balanced across the two
 classes, because the negatives outnumber the positives several times over. The sweep repeats with
 increasingly large random subsets of each area's units, so the curve says how much of the
@@ -1910,7 +1910,7 @@ its ``n_shuffles`` null draws (one shift, ``runs_per_count`` subsets): the p-val
 
    Per-unit z-scoring must not be introduced here. Under the shift null a positive bin's counts
    are a fixed fraction of a negative bin's for *every* unit, because it contributes less
-   counting time, and Pearson correlation is blind to that uniform factor. Standardising each
+   counting time, and Pearson correlation is blind to that uniform factor. Standardizing each
    unit first turns it into a per-unit offset that varies across units, which correlation *can*
    read: measured on one session it lifted the 415-unit null from 0.509 to 0.751.
 
@@ -2137,7 +2137,7 @@ pooled**: assembling across them is a later step, done in the notebook (see :doc
 .. _ana-decode-usv-bout-occupancy-shuffle-seed:
 
 ``shuffle_seed``
-   Seed of the random generator that draws the unit subsets, the circular shifts and the nearest-neighbour classifier's random choices.
+   Seed of the random generator that draws the unit subsets, the circular shifts and the nearest-neighbor classifier's random choices.
 
    :Options: an integer seed
    :Default: ``0``

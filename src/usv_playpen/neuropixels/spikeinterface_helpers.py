@@ -5,7 +5,7 @@ spike-quality-metrics pipeline depends on.
 
 The pipeline historically ran against a patched fork of SpikeInterface.
 Pinning stock ``spikeinterface`` and re-implementing the relevant pieces
-here removes the fork dependency while keeping the exact behaviour the
+here removes the fork dependency while keeping the exact behavior the
 pipeline was validated against. Everything below is faithful to the
 fork; the rest of the pipeline uses stock SpikeInterface unchanged.
 
@@ -13,7 +13,7 @@ Four groups of functions live here:
 
 1. Phy-peak sparsity — :func:`sparsity_around_phy_peak`
    The fork patched ``ChannelSparsity.from_closest_channels`` so that the
-   sparse channel set of each unit is centred on the **phy-reported peak
+   sparse channel set of each unit is centered on the **phy-reported peak
    channel** (the ``ch`` unit property written by phy / Kilosort
    curation) rather than on the extremum channel SpikeInterface
    recomputes from the templates. The two can disagree — most often
@@ -24,7 +24,7 @@ Four groups of functions live here:
 
 2. Somatic classifier — :func:`classify_somatic`
    A waveform peak/trough shape rule, grounded in Deligkaris et al. (2016):
-   axonal / dendritic (passing-fibre) units show a large, narrow positive
+   axonal / dendritic (passing-fiber) units show a large, narrow positive
    peak BEFORE the main trough, whereas somatic units are trough-dominated.
    It computes the waveform-shape features (peak-before / peak-after /
    trough sizes and widths and the derived ratios) from the trough + peak
@@ -52,7 +52,7 @@ Four groups of functions live here:
    instead take a per-spike amplitude array directly — in the pipeline,
    the amplitudes of the random-spike subsample derived from the
    windowed waveform extraction — so the metrics can be computed without
-   materialising the ``spike_amplitudes`` extension the pipeline
+   materializing the ``spike_amplitudes`` extension the pipeline
    deliberately avoids.
 """
 
@@ -137,7 +137,7 @@ def sparsity_around_phy_peak(recording, sorting, num_channels: int) -> ChannelSp
     unit is read from the ``ch`` unit property (the channel index phy /
     Kilosort assigned to the unit), rather than recomputed from the
     templates as stock SpikeInterface does — guaranteeing the sparse set
-    is centred on the same channel the rest of the pipeline uses.
+    is centered on the same channel the rest of the pipeline uses.
 
     The helper takes the ``recording`` and ``sorting`` separately,
     rather than a ``SortingAnalyzer``, because the pipeline needs the
@@ -200,7 +200,7 @@ def classify_somatic(
     return the waveform-shape features the decision rests on.
 
     A waveform peak/trough shape rule grounded in Deligkaris et al. (2016): axonal /
-    dendritic (passing-fibre) units show a large, narrow positive peak BEFORE the main
+    dendritic (passing-fiber) units show a large, narrow positive peak BEFORE the main
     trough, whereas somatic units are trough-dominated. It replaces the fork's one-line
     classifier, which flagged a unit non-somatic purely when its most-positive sample
     preceded its most-negative one — a noise-sensitive sample-order test with no
@@ -388,7 +388,7 @@ def transform_column_range(template, channel_locations, column_range, depth_dire
     channel_locations : numpy.ndarray
         ``(num_channels, 2)`` channel coordinates.
     column_range : float or None
-        Half-width (um) of the lateral band, centred on the peak
+        Half-width (um) of the lateral band, centered on the peak
         channel, that channels must fall within to be kept. ``None``
         keeps every channel.
     depth_direction : str, default "y"
@@ -414,7 +414,7 @@ def transform_column_range(template, channel_locations, column_range, depth_dire
         channel_locations_column_range = channel_locations
     else:
         # Lateral coordinate of the peak (max peak-to-peak) channel; the
-        # lateral band that `column_mask` keeps is centred on this value.
+        # lateral band that `column_mask` keeps is centered on this value.
         max_channel_x = channel_locations[np.argmax(np.ptp(template, axis=0)), 0]
         column_mask = np.abs(channel_locations[:, column_dim] - max_channel_x) <= column_range
         template_column_range = template[:, column_mask]
@@ -513,7 +513,7 @@ def get_exp_decay(template, channel_locations, sampling_frequency=None, **kwargs
     elif exp_peak_function == "min":
         fun = np.min
     else:
-        # Match stock SI: any unrecognised value falls back to peak-to-peak
+        # Match stock SI: any unrecognized value falls back to peak-to-peak
         # rather than leaving `fun` unbound (which would raise an uncaught
         # UnboundLocalError before the try/except NaN fallback below).
         fun = np.ptp
@@ -592,7 +592,7 @@ def get_spread(template, channel_locations, sampling_frequency, **kwargs) -> flo
     template, channel_locations = sort_template_and_locations(template, channel_locations, depth_direction)
 
     # MM: per-channel peak-to-peak amplitude profile across depth — the
-    # quantity the spread is measured on (smoothed, normalised, thresholded
+    # quantity the spread is measured on (smoothed, normalized, thresholded
     # below).
     MM = np.ptp(template, 0)
     channel_depths = channel_locations[:, depth_dim]

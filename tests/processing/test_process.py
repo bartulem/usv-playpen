@@ -15,7 +15,7 @@ glob-or-raise lookups and subprocess waiting in os_utils; dotted-path TOML
 overrides and the StringTuple click type; the YAML-1.1-safe metadata dumper;
 the WAV DataLoader; the LED / LSB event detection behind audio-video sync; the
 rotation helpers and skeleton parsing; phidget gathering; the SLEAP cluster
-job list; the sound-source-localization maths and H5 round trips; and the
+job list; the sound-source-localization math and H5 round trips; and the
 Operator's rectify, cluster-split, binary-concatenation, HPSS and Sox-filter
 steps on synthetic data.
 """
@@ -2193,7 +2193,7 @@ def test_to_float_normalizes_int16_to_unit_range():
 
 
 def test_make_xy_grid_shape_and_extents():
-    """The evaluation grid has shape (y, x, 2) and spans the arena centred on zero."""
+    """The evaluation grid has shape (y, x, 2) and spans the arena centered on zero."""
     arena_dims = np.array([800.0, 600.0])
     render_dims = np.array([100, 80])
     grid = make_xy_grid(arena_dims, render_dims)
@@ -3316,7 +3316,7 @@ def test_prepare_data_all_at_once_split_and_sleap_cluster(processing_settings, m
     Description
     -----------
     The "all root directories at once" branch must run the split-clusters and
-    prepare-SLEAP-cluster steps when their booleans are set, initialising the
+    prepare-SLEAP-cluster steps when their booleans are set, initializing the
     Operator / PrepareClusterJob once with the whole root-directory list.
 
     Parameters

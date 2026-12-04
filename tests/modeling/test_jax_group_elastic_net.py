@@ -15,7 +15,7 @@ the prior setting restored after, including an already-enabled x64); the per-sam
 against hand-computed Bernoulli and ``scipy.stats.poisson`` values; the constructor and design-shape
 guards; the Poisson backtracking FISTA path against an L-BFGS-B optimum of the documented objective
 (weights, offset, second-difference smoothness, ridge) and the scale-freedom of the sample weights;
-exact group sparsity with the group-lasso KKT conditions, the relaxed refit against an unpenalised
+exact group sparsity with the group-lasso KKT conditions, the relaxed refit against an unpenalized
 fit of the selected columns (both families), and an all-zero solution at a huge penalty; and the
 prediction and held-out log-loss methods against direct numpy computations.
 """
@@ -72,7 +72,7 @@ def _reference_objective(x_design: np.ndarray, y: np.ndarray, ridge: float) -> t
     Description
     -----------
     The exact optimum of the mean Bernoulli negative log-likelihood plus ``0.5 * ridge * ||w||^2``
-    (intercept unpenalised), from a tightly converged L-BFGS-B fit.
+    (intercept unpenalized), from a tightly converged L-BFGS-B fit.
 
     Parameters
     ----------
@@ -208,7 +208,7 @@ def _poisson_reference(
     The exact optimum of the documented objective for ``lambda_group = 0`` and
     ``smoothness_order = 2`` on a 2-feature x 3-bin design: the sample-weighted mean
     Poisson NLL plus ``0.5 * lambda_smooth * ||D_2 W||^2`` plus
-    ``0.5 * lambda_ridge * ||w||^2`` (intercept unpenalised), from a tightly converged
+    ``0.5 * lambda_ridge * ||w||^2`` (intercept unpenalized), from a tightly converged
     L-BFGS-B fit.
 
     Parameters
@@ -258,7 +258,7 @@ class TestDoublePrecisionScope:
         """
         Description
         -----------
-        Starting from x64 off (the package-wide float32 default), the block must honour a
+        Starting from x64 off (the package-wide float32 default), the block must honor a
         float64 request and the flag must be off again afterwards, so importing or fitting
         this solver never leaks float64 into the float32 CNN code.
 
@@ -493,7 +493,7 @@ class TestPoissonBacktrackingPath:
         """
         Description
         -----------
-        Weights are normalised to unit mean internally, so multiplying every weight by
+        Weights are normalized to unit mean internally, so multiplying every weight by
         seven must leave the fitted weights and intercept unchanged to rounding.
 
         Parameters
@@ -560,7 +560,7 @@ class TestPoissonBacktrackingPath:
         """
         Description
         -----------
-        One proximal-gradient step taken under a valid majorisation can only lower the
+        One proximal-gradient step taken under a valid majorization can only lower the
         objective. With ``backtrack_factor = 1e13`` the first rejected trial step pushes
         the Lipschitz estimate straight past the 1e12 cap; the step then taken must still
         not raise the objective above its warm-start value (zero weights, intercept at
@@ -608,7 +608,7 @@ class TestGroupSparsity:
         -----------
         Without the refit, the returned point must satisfy the group-lasso optimality
         conditions: the noise feature's filter is EXACTLY zero and its smooth-gradient
-        norm is at most ``lambda_group``; the kept feature's smooth gradient is cancelled
+        norm is at most ``lambda_group``; the kept feature's smooth gradient is canceled
         by ``lambda_group * w_g / ||w_g||``.
 
         Parameters
@@ -1002,7 +1002,7 @@ class TestPowerIterationStart:
         Description
         -----------
         After a single iteration the estimate is ``||G u||`` with ``G`` the weighted,
-        mean-normalised Gram of ``[X, 1]`` and ``u`` the all-ones vector of UNIT norm, so it
+        mean-normalized Gram of ``[X, 1]`` and ``u`` the all-ones vector of UNIT norm, so it
         is a lower bound on the top eigenvalue at every iteration count. A start vector of
         any other norm scales the first estimate by that norm (and can overshoot the true
         eigenvalue, which would make the fixed FISTA step too small).
@@ -1234,7 +1234,7 @@ class TestPoissonConvergenceCheck:
         Every true weight is negative and the intercept is near zero, so any convergence
         scale built from signed sums or odd powers of the weights instead of their squared
         norm would go negative; the fit must still report convergence and match the
-        L-BFGS-B optimum of the unpenalised Poisson NLL.
+        L-BFGS-B optimum of the unpenalized Poisson NLL.
 
         Parameters
         ----------
@@ -1299,7 +1299,7 @@ class TestPoissonBacktrackingStep:
         With ``max_iter = 1`` the Poisson fit must return exactly one backtracked proximal
         gradient step from the warm start: starting at the default ``L = lipschitz_init = 1``
         and multiplying by the default ``backtrack_factor = 2`` until the candidate
-        ``prox(z - g / L)`` satisfies the majorisation
+        ``prox(z - g / L)`` satisfies the majorization
         ``F(cand) <= F(z) + <g, cand - z> + L/2 ||cand - z||^2`` (weights and intercept
         together). Recomputed here in numpy with the group soft-threshold at
         ``lambda_group / L``. The large-scale, high-rate design needs several doublings;
@@ -1365,7 +1365,7 @@ class TestPoissonBacktrackingStep:
         Lipschitz estimate is far above 1 and the prox threshold ``lambda_group / L``
         differs from ``lambda_group * L``), the converged group-lasso point must satisfy
         the optimality conditions: noise feature exactly zero with smooth-gradient norm at
-        most ``lambda_group``, kept feature's gradient cancelled by
+        most ``lambda_group``, kept feature's gradient canceled by
         ``lambda_group * w_g / ||w_g||``, and the intercept score at zero.
 
         Parameters
@@ -1399,7 +1399,7 @@ class TestPoissonBacktrackingStep:
         Strongly correlated columns (a shared factor of weight 0.9) make the problem
         ill-conditioned, so the accelerated iterates run far from the optimum before
         settling; the momentum must keep them where the objective is finite, so the fit
-        must report convergence and match the L-BFGS-B optimum of the ridge-penalised
+        must report convergence and match the L-BFGS-B optimum of the ridge-penalized
         Poisson NLL.
 
         Parameters

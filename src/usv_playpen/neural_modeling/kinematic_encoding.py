@@ -5,7 +5,7 @@ Fitting kinematic encoding models on quiet frames, and choosing which features e
 The procedure is nested: a unit's sessions split into a pool and a held-out test session, and screening and
 forward selection see only the pool, through an inner leave-one-pool-session-out split. The model is a
 Bernoulli GLM on lagged features, fitted on subsampled quiet anchors with the case-control log-prior
-offset and one baseline per recording session, with each filter parametrised on a spline lag basis.
+offset and one baseline per recording session, with each filter parametrized on a spline lag basis.
 
 A unit recorded in one session, and the inner split of a pool of one session, work on contiguous blocks
 of that session in place of sessions. The blocks define what is held out and nothing else: they share
@@ -118,7 +118,7 @@ def lag_basis(n_lags: int, temporal_basis: dict) -> np.ndarray | None:
     """
     Description
     -----------
-    The lag-axis basis the quiet fit is parametrised in, or None for one free weight per frame.
+    The lag-axis basis the quiet fit is parametrized in, or None for one free weight per frame.
 
     ``"bspline"`` (the shipped path) is the modeling pipeline's ``gam_bspline_basis``: ``n_splines``
     B-splines on knots spaced evenly over the history. Three adjustments follow:
@@ -128,7 +128,7 @@ def lag_basis(n_lags: int, temporal_basis: dict) -> np.ndarray | None:
        ``sqrt(largest in-window mass / its own in-window mass)``, so a uniform ridge does not pull the
        filter toward zero just before the spike. ``"none"`` keeps the uncorrected basis.
     2. Each column is scaled by ``1 / sqrt(1 + alpha * lag_fraction**2)``, where ``lag_fraction`` is the
-       spline centre's distance from the spike frame as a fraction of the window, so a uniform ridge on
+       spline center's distance from the spike frame as a fraction of the window, so a uniform ridge on
        the scaled coefficients grows with lag.
     3. The whole basis is divided by its mean column sum, which turns each projected column into a
        lag-average on the feature's own scale and keeps the solver's step size workable.
@@ -358,7 +358,7 @@ def fit_quiet_model(per_session: dict, train_session_ids: list, feature_indices:
     class is subsampled with the log-prior offset correction and the fit is unweighted. The global
     ``max_train_total`` cap is divided across training sessions, since the design holds all of them at once.
 
-    Each recording session among the training sessions carries its own unpenalised baseline
+    Each recording session among the training sessions carries its own unpenalized baseline
     (``session_intercepts``), so the filters describe within-session modulation only. Blocks of one
     session (``<session>#block<i>``) share that session's baseline: a block is a unit of holding out,
     not a recording.
@@ -426,7 +426,7 @@ def fit_quiet_model(per_session: dict, train_session_ids: list, feature_indices:
         design = (design.reshape(design.shape[0], len(columns), n_lags) @ basis).reshape(design.shape[0], -1)
 
     def solve(session_offsets: np.ndarray, x: np.ndarray, n_groups: int) -> GroupElasticNetGLM:
-        """One penalised fit of ``x`` (``n_groups`` column groups) with per-anchor session baselines added
+        """One penalized fit of ``x`` (``n_groups`` column groups) with per-anchor session baselines added
         to the case-control offsets."""
         if basis is None:
             solver = GroupElasticNetGLM(
@@ -446,7 +446,7 @@ def fit_quiet_model(per_session: dict, train_session_ids: list, feature_indices:
         solver.fit(x, labels_all, offset=offsets_all + session_offsets)
         return solver
 
-    # Per-recording-session baselines. The solver has one intercept and penalises every column, so:
+    # Per-recording-session baselines. The solver has one intercept and penalizes every column, so:
     #   spline basis -- the k - 1 session indicators (relative to the first session) enter as one extra
     #     column group scaled by `indicator_scale`, which weakens the ridge on them by indicator_scale**2.
     #     This is safe only because the basis path has no smoothness penalty across columns.
@@ -840,7 +840,7 @@ def step_shift_test(per_session: dict, pool_session_ids: list, incumbent: list, 
     The per-step shift test of forward selection: does the step's winner W improve on the incumbent model
     M by more than a copy of W that has lost its alignment with the spikes would?
 
-    The test is the behavioural pipelines' per-step shift test (Nevjen & Dunn 2024, CSBonf), on this
+    The test is the behavioral pipelines' per-step shift test (Nevjen & Dunn 2024, CSBonf), on this
     model's own statistic:
 
     1. M and M + W are each fitted on ALL pool sessions. The observed gain is

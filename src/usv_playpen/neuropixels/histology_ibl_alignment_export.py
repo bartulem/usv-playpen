@@ -18,13 +18,13 @@ extract_data`` does two things per probe:
   density). For multi-hour concatenated recordings of hundreds of GB
   this step is the dominant cost.
 
-In practice the IBL alignment GUI does not need the RMS map artefacts;
+In practice the IBL alignment GUI does not need the RMS map artifacts;
 no ``_iblqc_*`` files are produced by the reference workflow for this
 project's Neuropixels 2.0 sessions, and the GUI loads happily without
 them. The remaining ALF outputs are computable from the Kilosort
 directory plus the SpikeGLX ``.ap.meta`` alone — no raw-binary streaming
 required — because Kilosort 4 already writes the
-``_phy_spikes_subset.*.npy`` triplet (the only artefact that would
+``_phy_spikes_subset.*.npy`` triplet (the only artifact that would
 otherwise require touching the raw binary for waveform-snippet
 extraction).
 
@@ -88,7 +88,7 @@ from typing import Any
 import numpy as np
 
 ALLEN_BREGMA_MLAPDV_UM = np.array([5739.0, 5400.0, 332.0], dtype=np.float64)
-"""numpy.ndarray: Bregma landmark in Allen CCF v3 (ML, AP, DV) micrometres.
+"""numpy.ndarray: Bregma landmark in Allen CCF v3 (ML, AP, DV) micrometers.
 
 Public constant from the Allen Mouse Brain Common Coordinate Framework
 (v3); identical to ``iblatlas.atlas.ALLEN_CCF_LANDMARKS_MLAPDV_UM
@@ -179,13 +179,13 @@ def ccf_apdvml_to_xyz_mlapdv_um(xyz_apdvml_um: np.ndarray) -> np.ndarray:
        positive lateral-right in both conventions).
 
     The Allen atlas resolution (25 µm) cancels out algebraically
-    because the input is already expressed in micrometres (voxel index
+    because the input is already expressed in micrometers (voxel index
     × resolution), so the result does not depend on ``res_um``.
 
     Parameters
     ----------
     xyz_apdvml_um : numpy.ndarray
-        Coordinates in CCF (AP, DV, ML) voxel-origin micrometres. May
+        Coordinates in CCF (AP, DV, ML) voxel-origin micrometers. May
         be a single point of shape ``(3,)`` or an array of shape
         ``(..., 3)``; the conversion is broadcast over the leading
         dimensions.
@@ -193,7 +193,7 @@ def ccf_apdvml_to_xyz_mlapdv_um(xyz_apdvml_um: np.ndarray) -> np.ndarray:
     Returns
     -------
     numpy.ndarray
-        Coordinates in (ML, AP, DV) bregma-origin micrometres, same
+        Coordinates in (ML, AP, DV) bregma-origin micrometers, same
         leading shape as the input.
     """
     xyz_apdvml_um = np.asarray(xyz_apdvml_um, dtype=np.float64)
@@ -207,7 +207,7 @@ def parse_imro_table(value: str) -> list[list[Any]]:
     -----------
     Parse a SpikeGLX IMRO-table-style metadata string of the form
     ``(group1)(group2)...`` into a list of token lists, one per
-    parenthesised group.
+    parenthesized group.
 
     Each group is split on the first delimiter found among ``,``, ``:``
     and space, in that order. Tokens that look like base-10 integers
@@ -223,12 +223,12 @@ def parse_imro_table(value: str) -> list[list[Any]]:
     ----------
     value : str
         The raw right-hand-side of a SpikeGLX metadata line containing
-        one or more parenthesised groups. May be empty.
+        one or more parenthesized groups. May be empty.
 
     Returns
     -------
     list[list[int | str]]
-        One list per parenthesised group, in source order. Returns an
+        One list per parenthesized group, in source order. Returns an
         empty list when ``value`` is empty.
     """
     if not value:
@@ -1041,7 +1041,7 @@ class IBLAlignmentExporter:
         (non-sparse) case: for each cluster, find the templates that
         contributed spikes and take the spike-count-weighted average
         of their whitened waveforms; that yields a ``sparse_clusters
-        .data`` analogue which is then unwhitened and rescaled to
+        .data`` analog which is then unwhitened and rescaled to
         volts exactly as in the template pass.
 
         Empty clusters (cluster ids in ``range(max + 1)`` that received
@@ -1150,7 +1150,7 @@ class IBLAlignmentExporter:
         Implementation uses ``np.unique`` on the encoded
         ``cluster_id * n_templates_max + template_id`` pair integers
         (where ``n_templates_max = spike_templates.max() + 1``) so the
-        per-spike Python loop in phylib is replaced with one vectorised
+        per-spike Python loop in phylib is replaced with one vectorized
         sort. The multiplier is chosen strictly greater than every
         template id so the ``(cluster_id, template_id)`` pairing is
         lossless and recoverable by floor-division / modulo.
@@ -1217,7 +1217,7 @@ class IBLAlignmentExporter:
         vector without any transpose.
 
         Spikes are processed in batches of 50 000 (matching phylib) so
-        the memmapped ``pc_features.npy`` is not fully materialised.
+        the memmapped ``pc_features.npy`` is not fully materialized.
 
         Parameters
         ----------
@@ -1230,7 +1230,7 @@ class IBLAlignmentExporter:
         -------
         numpy.ndarray
             Per-spike depth in the same units as
-            ``channel_positions[:, 1]`` (micrometres for Kilosort 4
+            ``channel_positions[:, 1]`` (micrometers for Kilosort 4
             output), shape ``(n_spikes,)``.
         """
         pc_features = ks['pc_features']
@@ -1327,7 +1327,7 @@ class IBLAlignmentExporter:
         channels (its ``channel_distance[channel_probes != current_
         probe] += np.inf`` line guards against multi-*probe*
         recordings, not multi-shank). This module mirrors that
-        behaviour exactly so the resulting
+        behavior exactly so the resulting
         ``templates.waveforms{Channels,}.npy`` and
         ``clusters.waveforms{Channels,}.npy`` arrays match the IBL
         reference output byte for byte (up to argsort tie-breaking on

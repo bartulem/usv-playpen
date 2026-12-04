@@ -314,7 +314,7 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file also contai
 
    **Neuropixels ADC phase-shift correction (**\ ``apply_phase_shift``\ **).** A
    Neuropixels probe multiplexes its analog channels onto a small number of ADCs,
-   so within a single sample period the channels are digitised at slightly
+   so within a single sample period the channels are digitized at slightly
    staggered times (a fixed, per-channel fraction-of-a-sample delay). When
    ``apply_phase_shift`` is ``true`` (the default), the e-phys/video sync check
    additionally de-skews this offset on each session's AP binary with a Fourier
@@ -925,7 +925,7 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file also contai
 ``constant_rate_factor``
    FFMPEG constant rate factor for re-encoding.
 
-   :Options: an integer; the GUI field is labelled *FFMPEG crf (0–51)*
+   :Options: an integer; the GUI field is labeled *FFMPEG crf (0–51)*
    :Default: ``16``
 
 .. _proc-rectify-video-fps-encoding-preset:
@@ -2120,7 +2120,7 @@ The step takes its parameters from the ``broadband_filter_audio`` block of */usv
 .. _proc-broadband-filter-audio-transition-width-hz:
 
 ``transition_width_hz``
-   Width of the high-pass transition band, centred on the cutoff.
+   Width of the high-pass transition band, centered on the cutoff.
 
    :Options: a width in Hz
    :Default: ``1000`` (usually 1000)
@@ -2225,7 +2225,7 @@ The step takes its parameters from the ``broadband_filter_audio`` block of */usv
 
       **How it is used:** since full-band variance = low-band variance + high-band variance and the high band is the broadband audio, the report stores each column's typical low-band variance (the median over the random windows of the source wav's variance minus the broadband column's), and the classifiers add it to a window's broadband variance, which reproduces the full-band weights (Spearman 0.997).
 
-      **Effect:** through this path the noise model keeps its precision and recall (0.988 / 0.993 on 1,118 labelled segments, scores r 0.984 with the wav input) at a cost of about 11 more real vocalizations per 10,000 segments, 9 of them from the tone removal alone, and the vocal-class and squeak QLVM outputs agree with the wav input at 99.98 % or better.
+      **Effect:** through this path the noise model keeps its precision and recall (0.988 / 0.993 on 1,118 labeled segments, scores r 0.984 with the wav input) at a cost of about 11 more real vocalizations per 10,000 segments, 9 of them from the tone removal alone, and the vocal-class and squeak QLVM outputs agree with the wav input at 99.98 % or better.
 
       **Older reports:** reports written before this field existed get it from ``add-broadband-low-band-variance`` (a few seconds of audio per session; the memmap is not rewritten), and a classifier refuses a report without it.
 
@@ -2443,7 +2443,7 @@ Microphones recorded as hardware-compromised for a session -- the ``excluded_cha
    There is deliberately no GUI field or CLI flag for this: an exclusion
    describes the *recording*, not the analysis run, so it travels with the
    session rather than with the settings of whoever processes it. Two steps
-   honour the list -- ``das-summarize`` (the excluded channels' annotation
+   honor the list -- ``das-summarize`` (the excluded channels' annotation
    files never enter the merge) and
    ``generate-usv-spectrograms`` (they are dropped from the variance-weighted
    average) -- so a channel excluded after those steps have run only takes
@@ -2652,13 +2652,13 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file contains a 
      - width, height in inches
    * - :ref:`noise_histogram_face_color <proc-summarize-das-findings-noise-histogram-colors>`
      - ``#BBD5E8``
-     - hex colour
+     - hex color
    * - :ref:`noise_histogram_edge_color <proc-summarize-das-findings-noise-histogram-colors>`
      - ``#202020``
-     - hex colour
+     - hex color
    * - :ref:`noise_histogram_cutoff_line_color <proc-summarize-das-findings-noise-histogram-cutoff-line-color>`
      - ``#202020``
-     - hex colour
+     - hex color
 
 .. _proc-summarize-das-findings-filter-putative-noise-bool:
 
@@ -2759,7 +2759,7 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file contains a 
 ``consensus_remerge_max_depth``
    How many times a corrected interval may itself be re-examined.
 
-   :Options: a non-negative integer; ``0`` reproduces the single-pass behaviour
+   :Options: a non-negative integer; ``0`` reproduces the single-pass behavior
    :Default: ``4``
 
 .. _proc-summarize-das-findings-consensus-remerge-min-gap-s:
@@ -2903,22 +2903,22 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file contains a 
 .. _proc-summarize-das-findings-noise-histogram-colors:
 
 ``noise_histogram_face_color`` / ``noise_histogram_edge_color``
-   Hex fill and edge colours of the two histograms.
+   Hex fill and edge colors of the two histograms.
 
-   :Options: hex colour strings
+   :Options: hex color strings
    :Default: ``#BBD5E8`` / ``#202020``
 
 .. _proc-summarize-das-findings-noise-histogram-cutoff-line-color:
 
 ``noise_histogram_cutoff_line_color``
-   Hex colour of the dash-dotted lines marking ``noise_corr_cutoff_min`` and ``coherence_cutoff_min``.
+   Hex color of the dash-dotted lines marking ``noise_corr_cutoff_min`` and ``coherence_cutoff_min``.
 
-   :Options: a hex colour string
+   :Options: a hex color string
    :Default: ``#202020``
 
 Seam check-and-repair
 ~~~~~~~~~~~~~~~~~~~~~
-DAS models inferring with non-overlapping window tiling (stride equal to the window length minus a 32-sample edge trim, i.e. ``stride: 8128`` / ``nb_hist: 8192`` at 250 kHz) judge each stitched span without acoustic context from its neighbours. The consequence is a boundary artifact on *real inter-USV pauses*: the faint edges of the USVs flanking a pause that straddles window seams are clipped exactly to the seam positions, so the pause is recorded with a width of exactly ``k`` stride multiples (a "ladder" at 32.5 / 65.0 / 97.5 ... ms, sample-exact in the raw annotations) and the flanking USVs lose up to one stride of quiet edge material. Nothing is split or duplicated -- the audio between the recorded endpoints is genuinely silent -- but the affected gap widths are quantized (which corrupts inter-USV interval statistics) and the adjacent onsets/offsets are misplaced by up to ~32 ms.
+DAS models inferring with non-overlapping window tiling (stride equal to the window length minus a 32-sample edge trim, i.e. ``stride: 8128`` / ``nb_hist: 8192`` at 250 kHz) judge each stitched span without acoustic context from its neighbors. The consequence is a boundary artifact on *real inter-USV pauses*: the faint edges of the USVs flanking a pause that straddles window seams are clipped exactly to the seam positions, so the pause is recorded with a width of exactly ``k`` stride multiples (a "ladder" at 32.5 / 65.0 / 97.5 ... ms, sample-exact in the raw annotations) and the flanking USVs lose up to one stride of quiet edge material. Nothing is split or duplicated -- the audio between the recorded endpoints is genuinely silent -- but the affected gap widths are quantized (which corrupts inter-USV interval statistics) and the adjacent onsets/offsets are misplaced by up to ~32 ms.
 
 .. note::
    This repair is **disabled by default** (``seam_repair_bool: false``) and exists for annotations that were already
@@ -3230,13 +3230,13 @@ On a re-run, a row that becomes noise loses the vocal class (``usv`` / ``squeak`
 
 A segment is *noise* only when it holds no vocalization at all -- neither a USV nor a squeak -- which is the rule its training labels follow, so a faint vocalization heard on one microphone, or a vocalization mixed with noise, is a vocalization, not noise.
 
-The decision is fixed by the model bundle, not by a setting. The ensemble's probability splits the segments into confident vocalizations (below 0.14), an uncertain band (0.14-0.82) and confident noise (0.82 and above), and ``noise`` is ``true`` for the last two: uncertain segments are excluded with the noise rather than guessed. The cut-offs are the narrowest uncertain band whose confident decisions reach precision and recall of 0.95 on 1,118 segments drawn at random from all listed sessions and labelled by consensus (the majority of up to four blind passes), weighted to the cohort.
+The decision is fixed by the model bundle, not by a setting. The ensemble's probability splits the segments into confident vocalizations (below 0.14), an uncertain band (0.14-0.82) and confident noise (0.82 and above), and ``noise`` is ``true`` for the last two: uncertain segments are excluded with the noise rather than guessed. The cut-offs are the narrowest uncertain band whose confident decisions reach precision and recall of 0.95 on 1,118 segments drawn at random from all listed sessions and labeled by consensus (the majority of up to four blind passes), weighted to the cohort.
 
 Applied held out -- the cut-offs chosen on four session folds and scored on the fifth, each segment judged by an ensemble that never saw its session -- the confident decisions reach **precision 0.944 and recall 0.955**, with 0.9% of segments uncertain. The exclusion costs about 71 real vocalizations per 10,000 segments (65 of them in the uncertain band, which holds mostly faint, short vocalizations heard on one or two microphones). The step prints these numbers on every run.
 
 An earlier bundle (``noise_timemil_ens5_n3562_20260916.pt``) described its calibration as measured on sessions the models never trained on; it was not -- 422 of its 633 calibration segments were training labels -- and on new, cohort-representative labels it reached precision 0.78 and recall 0.95 at its threshold, not the 0.987 / 0.973 it reported. The detector refuses bundles without the validated decision block.
 
-Each segment's input is the two-band absolute-dB spectrogram (30-120 kHz and 3-30 kHz, 128 linear bins each) of the channels of the session's broadband memmap (*audio/broadband_filtered*: the per-channel HPSS audio high-passed at 2 kHz with the line-noise tones removed, written by *Broadband MEMMAP* (``broadband-filter-audio``); its ``line_noise.json`` names the channel of every column), averaged across channels by variance -- each channel's broadband variance over the window plus its stored low-band variance from ``line_noise.json``, which equals the full-band variance the model was trained with (see *Broadband MEMMAP*) -- with metadata-excluded channels dropped. The audio window extends ~100 ms either side of the segment so the channel weights and STFT edges match the training inputs, and the spectrogram is then cropped back to the segment's own frames: the model judges the segment, not its neighbourhood.
+Each segment's input is the two-band absolute-dB spectrogram (30-120 kHz and 3-30 kHz, 128 linear bins each) of the channels of the session's broadband memmap (*audio/broadband_filtered*: the per-channel HPSS audio high-passed at 2 kHz with the line-noise tones removed, written by *Broadband MEMMAP* (``broadband-filter-audio``); its ``line_noise.json`` names the channel of every column), averaged across channels by variance -- each channel's broadband variance over the window plus its stored low-band variance from ``line_noise.json``, which equals the full-band variance the model was trained with (see *Broadband MEMMAP*) -- with metadata-excluded channels dropped. The audio window extends ~100 ms either side of the segment so the channel weights and STFT edges match the training inputs, and the spectrogram is then cropped back to the segment's own frames: the model judges the segment, not its neighborhood.
 
 Run *Produce noise labels* after *Curate DAS outputs* (re-curating rewrites *usv_summary.csv* with its base columns only) and before *Produce squeak labels*; the processing run places both after USV assignment, which neither reads nor drops their columns. The summary's column layout is fixed regardless of the order. A GPU is used when present but is not required: a 424-USV session takes about 64 s on one and 90 s on the CPU, because most of the time goes on reading and transforming the audio rather than on the network.
 
@@ -3247,7 +3247,7 @@ A *squeak* is a broadband harmonic stack (fundamental around 3-8 kHz) that the u
 
 * ``usv`` / ``squeak`` -- two booleans from the class of highest ensemble-mean probability: a pure USV (a USV only) is ``usv`` true and ``squeak`` false, a pure squeak is ``usv`` false and ``squeak`` true, and an overlap segment (a squeak and a USV together) has both true; both are empty on noise rows (and on the rare segment too short for one STFT window). ``usv`` alone does not mean "USV only": a pure-USV selection is ``usv & ~squeak`` (``os_utils.pure_usv_mask``; ``pure_squeak_mask``, ``overlap_mask`` and ``squeak_bearing_mask`` give the others), and every consumer in the package selects through these helpers;
 * ``usv_probability`` / ``squeak_probability`` / ``overlap_probability`` -- the ensemble-mean probabilities of the three classes, pure USV, pure squeak and overlap (they sum to 1), so an analysis can re-threshold without re-running the step; empty where the booleans are. The probability that a segment holds a squeak at all is ``squeak_probability + overlap_probability``;
-* ``squeak_start`` / ``squeak_end`` -- ONE squeak extent per segment, in session seconds (the clock of ``start`` / ``stop``), on rows with ``squeak`` true only (empty otherwise): the envelope from the first to the last frame whose ensemble-mean squeak probability exceeds the bundle's threshold (0.6), counting only the above-threshold runs that touch the segment's own frames (a run lying wholly in the context belongs to a neighbouring segment) and with no minimum run length, from half a hop before the first frame's centre to half a hop after the last. A segment holding several squeaks gets their envelope, gaps included. The extent may reach into the context past the segment. A ``squeak`` row with no above-threshold frame touching the segment falls back to the one segment frame of highest squeak probability (a one-frame extent); the step reports how many rows needed the fallback.
+* ``squeak_start`` / ``squeak_end`` -- ONE squeak extent per segment, in session seconds (the clock of ``start`` / ``stop``), on rows with ``squeak`` true only (empty otherwise): the envelope from the first to the last frame whose ensemble-mean squeak probability exceeds the bundle's threshold (0.6), counting only the above-threshold runs that touch the segment's own frames (a run lying wholly in the context belongs to a neighboring segment) and with no minimum run length, from half a hop before the first frame's center to half a hop after the last. A segment holding several squeaks gets their envelope, gaps included. The extent may reach into the context past the segment. A ``squeak`` row with no above-threshold frame touching the segment falls back to the one segment frame of highest squeak probability (a one-frame extent); the step reports how many rows needed the fallback.
 
 The columns of earlier encodings (``squeak_frame_runs``, ``call_class``, ``squeak_spans``, ``n_squeaks``, and ``p_usv`` / ``p_squeak`` / ``p_both``, the first names of the three class probabilities) are removed and an older ``squeak`` column is replaced when a summary is rewritten. The squeak map's columns (``qlvm_squeak1`` / ``qlvm_squeak2`` and any category read off them) are dropped, because they were embedded from the previous classification's squeak rows and extents (run *infer-qlvm-squeak-latents* again), and a row that becomes a pure squeak loses its USV-map coordinates and category, which every USV map leaves empty on pure squeaks (a row that stops being a pure squeak has none until *infer-qlvm-latents* runs again); every other column is left exactly as it was.
 
@@ -3255,19 +3255,19 @@ The classifier reads the noise model's input (see *Produce noise labels*): two a
 
 The audio window is the noise model's too -- the segment plus 49 hops (100 ms) of context either side -- but the spectrogram is **not** cropped back to the segment, because squeaks often run past the segment the ultrasonic segmenter cut; a third input channel marks the segment's own frames, so the network knows which frames the class decision is about.
 
-The network is the noise model's trunk (its trained weights are the starting point of every member) with two heads: a three-class head attention-pooled over the segment's frames (plus a linear term in the log channel count and log duration), and a per-frame squeak head over every frame of the window, whose mean track gives the squeak extent above. The labelled training spans (several per segment where the labeller marked several squeaks, the context included) are the squeak head's targets; the envelope rule is applied at inference only. The threshold and every input constant are read from the bundle.
+The network is the noise model's trunk (its trained weights are the starting point of every member) with two heads: a three-class head attention-pooled over the segment's frames (plus a linear term in the log channel count and log duration), and a per-frame squeak head over every frame of the window, whose mean track gives the squeak extent above. The labeled training spans (several per segment where the labeler marked several squeaks, the context included) are the squeak head's targets; the envelope rule is applied at inference only. The threshold and every input constant are read from the bundle.
 
-Held out by session (5-fold grouped cross-fitting on the 2,476 non-unsure labels of two labelling rounds, the first drawn blind and stratified across the cohort), the three classes reach precision / recall of 0.999 / 0.993 (usv), 0.983 / 0.950 (squeak) and 0.915 / 0.985 (overlap) on the blind round's 1,981 segments; the commonest confusion is a usv segment classed as overlap (12 of 1,664), and squeak and usv are never confused with each other (the bundle's ``cv_summary`` records the tables).
+Held out by session (5-fold grouped cross-fitting on the 2,476 non-unsure labels of two labeling rounds, the first drawn blind and stratified across the cohort), the three classes reach precision / recall of 0.999 / 0.993 (usv), 0.983 / 0.950 (squeak) and 0.915 / 0.985 (overlap) on the blind round's 1,981 segments; the commonest confusion is a usv segment classed as overlap (12 of 1,664), and squeak and usv are never confused with each other (the bundle's ``cv_summary`` records the tables).
 
-On three sessions (2,951 segments; 2023, 2025 and 2026 recordings, one with metadata-excluded microphones), this step reproduced the 49 labelled segments' inputs bit for bit against the inputs the bundle was trained on, their class on all 49, their class probabilities to within 6.4e-6 (batching only) and their extents on all 49, and left every other column of the summaries unchanged.
+On three sessions (2,951 segments; 2023, 2025 and 2026 recordings, one with metadata-excluded microphones), this step reproduced the 49 labeled segments' inputs bit for bit against the inputs the bundle was trained on, their class on all 49, their class probabilities to within 6.4e-6 (batching only) and their extents on all 49, and left every other column of the summaries unchanged.
 
-On the 42 labelled squeak / both segments among them, the extent's onset and offset lay a median 1.6 ms and 2.3 ms (90th percentile 8.0 and 7.7 ms) from the envelope of the labelled spans; over all 812 labelled squeak / both segments of the training labels (in-sample) the medians are 1.9 and 2.6 ms, and 2.8 and 3.2 ms on the 63 segments labelled with several squeaks. There, 22 of the 1,034 squeak-bearing segments (2.1 %) needed the one-frame fallback (none of the labelled ones), and 708 extents reached past their segment.
+On the 42 labeled squeak / both segments among them, the extent's onset and offset lay a median 1.6 ms and 2.3 ms (90th percentile 8.0 and 7.7 ms) from the envelope of the labeled spans; over all 812 labeled squeak / both segments of the training labels (in-sample) the medians are 1.9 and 2.6 ms, and 2.8 and 3.2 ms on the 63 segments labeled with several squeaks. There, 22 of the 1,034 squeak-bearing segments (2.1 %) needed the one-frame fallback (none of the labeled ones), and 708 extents reached past their segment.
 
 Run *Produce squeak labels* after *Curate DAS outputs* and *Produce noise labels*: re-curating rewrites *usv_summary.csv* with its base columns only, which removes the vocal-class columns, and the step needs the ``noise`` column (the processing run orders the steps accordingly). A GPU is recommended. The ensemble is trained by ``train-usv-squeak-model`` (see *Vocal-class model* below).
 
 .. note::
 
-   The ensemble was fitted on the labelled segments of 2,476 panels across the cohort (the label files the bundle's ``labels`` / ``label_overrides`` name). Its output on those segments is a fit, not a prediction: leave them out of any held-out accuracy claim.
+   The ensemble was fitted on the labeled segments of 2,476 panels across the cohort (the label files the bundle's ``labels`` / ``label_overrides`` name). Its output on those segments is a fit, not a prediction: leave them out of any held-out accuracy claim.
 
 Spectrograms, masks, features and QLVM latents
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -3327,7 +3327,7 @@ The spectrogram rows are 1:1 with *usv_summary.csv*; each mask row carries a *sp
 
 Sessions come from ``--root-directories`` and / or ``--session-lists`` (``*.txt`` files, one session root per line, ``#`` comments and blank lines skipped; each root once, in first-seen order) or from ``--package-corpus`` (the v3 package's session list; no SHA-256 check in this mode), so ``consolidate-spectrogram-store --store-mode production --package-corpus`` rebuilds the store over the 402 sessions of the v3 corpus, and ``--session-lists`` with the cohort's session lists builds it over every embedded session.
 
-A session is refused when its summary does not have one row per H5 row; lacks a coordinate column of any map, ``qlvm_category`` or the ``usv`` / ``squeak`` flags; when the regular map does not place a USV exactly where its status is 0 (the rule ``infer-qlvm-latents`` embeds by: USV frames, duration below the regular cell's ``length_threshold``, a SAM mask, not a pure squeak), a conditional map places a USV the status excludes, or the squeak map places a USV without a squeak; or when ``qlvm_category`` is not present exactly where ``qlvm1`` / ``qlvm2`` are or differs from the bundle's category of the USV's pixel (the summary was labelled with another bundle: run ``assign-qlvm-categories`` on it). The regular cell's contract must set ``require_mask``, which the status rule assumes.
+A session is refused when its summary does not have one row per H5 row; lacks a coordinate column of any map, ``qlvm_category`` or the ``usv`` / ``squeak`` flags; when the regular map does not place a USV exactly where its status is 0 (the rule ``infer-qlvm-latents`` embeds by: USV frames, duration below the regular cell's ``length_threshold``, a SAM mask, not a pure squeak), a conditional map places a USV the status excludes, or the squeak map places a USV without a squeak; or when ``qlvm_category`` is not present exactly where ``qlvm1`` / ``qlvm2`` are or differs from the bundle's category of the USV's pixel (the summary was labeled with another bundle: run ``assign-qlvm-categories`` on it). The regular cell's contract must set ``require_mask``, which the status rule assumes.
 
 .. code-block:: text
 
@@ -3387,8 +3387,8 @@ The root attrs record ``created_by``, ``created_date`` (UTC), ``git_commit``, ``
 **The squeak spectrogram store.** The consolidated store's spectrograms span 30-125 kHz, which shows only the ultrasonic tail of a squeak (a broadband harmonic stack with its fundamental around 3-8 kHz). ``build-squeak-spectrogram-store`` (``build_squeak_spectrogram_store`` settings block) writes a second, squeak-only store to ``spectrograms_root`` that the embedding explorer's *Squeaks* map shows instead (see :doc:`Notebooks`): ``squeak_spectrograms_<F>logbins_<S>sessions_<N>squeaks_<UTC timestamp>.h5``, resolved (newest first) by ``os_utils.resolve_squeak_spectrogram_store_path``; the name never matches the consolidated store's ``spectrograms_*.h5`` pattern. Sessions come from ``--root-directories`` and/or ``--session-lists`` (``*.txt`` files, one session root per line) and are processed in ``n_workers`` parallel processes; a session that fails is reported (and recorded in the ``failed_sessions`` attr) and left out.
 
 * **Rows**: per session, the rows with ``squeak`` true (pure squeaks and segments holding both) and ``noise`` not true, the rows *Embed squeaks in a QLVM torus* considers, so every row that carries ``qlvm_squeak1`` / ``qlvm_squeak2`` is in the store, and the explorer's squeak-class filter (squeak / overlap / squeak + overlap) needs no rebuild.
-* **Spectrogram**: rebuilt from the session's broadband memmap (``audio/broadband_filtered``) over the row's squeak crop window -- the segment, widened where needed to hold the squeak envelope plus two frames of context, the window *Embed squeaks in a QLVM torus* reads -- dropping the metadata-excluded channels (``exclude_metadata_audio_channels``) exactly as *Produce squeak labels* does, with the sonic front end's STFT: Blackman-Harris, ``nperseg`` 2048 (8.19 ms, 122 Hz bins; the main lobe of about 1 kHz separates harmonics 3 kHz apart), hop 512 (2.048 ms frames, centred), so frame ``t`` sits at ``audio_start_s + t * 0.002048`` s like the embedding's frames. The linear bins are mapped onto ``n_frequency_bins`` (128) log-spaced bins with geometric edges from ``min_freq`` (2 kHz) to ``max_freq`` (125 kHz): a log bin averages the power of the linear bins whose centres fall inside it, and a log bin narrower than the 122 Hz linear spacing (below about 7.6 kHz at 128 bins) takes the power interpolated at its geometric centre. The power is converted to absolute dB (``ref`` 1.0, no ``top_db`` clamp; silence at -100 dB) and averaged across channels with audio-variance weights (the rule of *Generate spectrograms*).
-* **Time extent**: every USV sits from column 0 of a fixed ``window_frames`` window (256 frames, 524 ms), its frame count in ``durations``, so a thumbnail padded to the window shows its true duration, as in the consolidated store. An audio window longer than the display window keeps the ``window_frames`` frames centred on its squeak crop (the frames inside ``squeak_start`` .. ``squeak_end`` plus two, the embedding's crop), clipped to the audio window; ``window_first`` records the first kept frame and ``audio_start_s`` the session time of the audio window's frame 0.
+* **Spectrogram**: rebuilt from the session's broadband memmap (``audio/broadband_filtered``) over the row's squeak crop window -- the segment, widened where needed to hold the squeak envelope plus two frames of context, the window *Embed squeaks in a QLVM torus* reads -- dropping the metadata-excluded channels (``exclude_metadata_audio_channels``) exactly as *Produce squeak labels* does, with the sonic front end's STFT: Blackman-Harris, ``nperseg`` 2048 (8.19 ms, 122 Hz bins; the main lobe of about 1 kHz separates harmonics 3 kHz apart), hop 512 (2.048 ms frames, centered), so frame ``t`` sits at ``audio_start_s + t * 0.002048`` s like the embedding's frames. The linear bins are mapped onto ``n_frequency_bins`` (128) log-spaced bins with geometric edges from ``min_freq`` (2 kHz) to ``max_freq`` (125 kHz): a log bin averages the power of the linear bins whose centers fall inside it, and a log bin narrower than the 122 Hz linear spacing (below about 7.6 kHz at 128 bins) takes the power interpolated at its geometric center. The power is converted to absolute dB (``ref`` 1.0, no ``top_db`` clamp; silence at -100 dB) and averaged across channels with audio-variance weights (the rule of *Generate spectrograms*).
+* **Time extent**: every USV sits from column 0 of a fixed ``window_frames`` window (256 frames, 524 ms), its frame count in ``durations``, so a thumbnail padded to the window shows its true duration, as in the consolidated store. An audio window longer than the display window keeps the ``window_frames`` frames centered on its squeak crop (the frames inside ``squeak_start`` .. ``squeak_end`` plus two, the embedding's crop), clipped to the audio window; ``window_first`` records the first kept frame and ``audio_start_s`` the session time of the audio window's frame 0.
 * **Storage**: dB values clipped to ``[db_floor, db_ceil]`` (-100 to 60 dB) and quantized to uint8 (0.63 dB per step; code 0 = ``db_floor``, so the padding reads as silence), gzip-compressed in one chunk per USV.
 
 .. code-block:: text
@@ -3430,11 +3430,11 @@ It replaces the v3 model package's phase 3 broadband-vocalization cells (``/mnt/
 
 * ``qlvm_squeak1`` / ``qlvm_squeak2`` -- the squeak's torus coordinates in ``[0, 1)`` (the posterior mean, the same convention as ``qlvm1`` / ``qlvm2``), null on every other row. No cluster labels are written.
 
-The input of each segment is rebuilt the way the cell's training set was built (the squeak package's ``scripts/s01_build_sets.py`` for the ``train-qlvm`` cells, the reference builder ``build_bbv_dataset.py`` for the phase 3 cells): the cells' sonic spectrogram (3-30 kHz, 128 linear bins, absolute dB, from the session's broadband memmap *audio/broadband_filtered*; the front end of the retired squeak classifier) is cropped to the frames whose centres lie inside the squeak extent ``squeak_start`` .. ``squeak_end``, plus two frames of context either side, min-max normalized per crop and written into a 128-frame zero frame, then time-stretched to fill all 128 frames (the production cell, ``time_stretch`` true in its contract) or centred without stretching (the phase 3 cells), and normalized once more as the decoder's data loader did (per-spectrogram min-max; the contract's loudness floor, when a cell has one, then a second min-max).
+The input of each segment is rebuilt the way the cell's training set was built (the squeak package's ``scripts/s01_build_sets.py`` for the ``train-qlvm`` cells, the reference builder ``build_bbv_dataset.py`` for the phase 3 cells): the cells' sonic spectrogram (3-30 kHz, 128 linear bins, absolute dB, from the session's broadband memmap *audio/broadband_filtered*; the front end of the retired squeak classifier) is cropped to the frames whose centers lie inside the squeak extent ``squeak_start`` .. ``squeak_end``, plus two frames of context either side, min-max normalized per crop and written into a 128-frame zero frame, then time-stretched to fill all 128 frames (the production cell, ``time_stretch`` true in its contract) or centered without stretching (the phase 3 cells), and normalized once more as the decoder's data loader did (per-spectrogram min-max; the contract's loudness floor, when a cell has one, then a second min-max).
 
 Because a squeak often extends past its segment, the audio is read over the segment widened, where needed, to hold the envelope and its two context frames (the segment itself otherwise, as for the training crops), so a crop is never cut at the segment boundary.
 
-The frame rule is closed (a frame is kept when its centre lies in ``[squeak_start, squeak_end]``, ends included), and this makes the crop one frame wider when the squeak starts before its segment: the detector writes extent edges half a hop from frame centres, so an ``n``-frame squeak spans exactly ``n`` hops; with the window starting at the segment start its edges fall between frame centres and ``n`` frames are kept, but with the window starting two context frames before ``squeak_start`` both edges fall exactly on frame centres and ``n + 1`` frames are kept (the extra one centred on ``squeak_end``). The time-stretched production cell therefore stretches the same squeak very slightly differently depending on where the segmenter cut.
+The frame rule is closed (a frame is kept when its center lies in ``[squeak_start, squeak_end]``, ends included), and this makes the crop one frame wider when the squeak starts before its segment: the detector writes extent edges half a hop from frame centers, so an ``n``-frame squeak spans exactly ``n`` hops; with the window starting at the segment start its edges fall between frame centers and ``n`` frames are kept, but with the window starting two context frames before ``squeak_start`` both edges fall exactly on frame centers and ``n + 1`` frames are kept (the extra one centered on ``squeak_end``). The time-stretched production cell therefore stretches the same squeak very slightly differently depending on where the segmenter cut.
 
 The rule is kept until the next retrain of the squeak cell, because every stored ``qlvm_squeak1`` / ``qlvm_squeak2`` was embedded with it and which rule the shipped cell's training crops used is not verified; the half-open rule belongs with that retrain, after which every session is re-embedded.
 
@@ -3452,7 +3452,7 @@ These checks were made with the extents of the retired binary classifier; the cr
 
 The cell is the ``infer_qlvm_squeak_latents.model_cell_directory`` setting. The shipped settings leave it empty, and an empty setting is filled with the production squeak cell ``qlvm/qlvm_squeak`` (trained as ``squeaks/cell/stretch_nofloor``; ``os_utils.QLVM_SQUEAK_PACKAGE_ROOT`` / ``QLVM_SQUEAK_PRODUCTION_CELL``) whenever ``spectrograms_root`` is set; name another cell with ``--model-cell-directory``.
 
-Two cell layouts are read. A ``train-qlvm`` cell (``checkpoint.tar``, ``config/training_contract.json``, ``config/run_config.json``, ``metrics/``) states its input rule in its contract, and the step reads and checks it there: ``masking_type`` ``"none"`` and ``require_mask`` false (squeaks have no SAM masks), ``time_stretch`` (stretched or centred crops), ``floor`` (null or in ``[0, 1)``), ``input_normalization`` / ``normalization_epsilon``, a ``[128, 128]`` ``target_shape``, an unconditional 2-D decoder whose ``decoder_head`` is the weights' head, and the ``embedding_fib_m`` of its Fibonacci lattice.
+Two cell layouts are read. A ``train-qlvm`` cell (``checkpoint.tar``, ``config/training_contract.json``, ``config/run_config.json``, ``metrics/``) states its input rule in its contract, and the step reads and checks it there: ``masking_type`` ``"none"`` and ``require_mask`` false (squeaks have no SAM masks), ``time_stretch`` (stretched or centered crops), ``floor`` (null or in ``[0, 1)``), ``input_normalization`` / ``normalization_epsilon``, a ``[128, 128]`` ``target_shape``, an unconditional 2-D decoder whose ``decoder_head`` is the weights' head, and the ``embedding_fib_m`` of its Fibonacci lattice.
 
 The phase 3 cells keep the old package layout (every file at the cell root, no ``training_contract.json``), so the step reads and checks what they do ship: the decoder weights of ``checkpoint.tar`` (read without torch), ``run_config.json`` (a 2-D, unmasked BBV run) and ``manifest.json`` (an unmasked, un-stretched 128 x 128 corpus and its ``lattice_m``).
 
@@ -3512,7 +3512,7 @@ A ``model_cells`` run writes torus coordinates only: a package cell's own cluste
 
 Switching sessions to a QLVM model package cell also changes what these readers see:
 
-* the QLVM visualizations draw the map chosen by ``shared_resources.qlvm_map`` (``visualizations_settings.json``; one of ``os_utils.QLVM_MAPS``, ``qlvm`` by default), and every category grid, boundary, centre or density they draw comes from ONE place, the category bundle ``os_utils.QLVM_CATEGORY_BUNDLE_DIRECTORY`` (``/mnt/falkner/Bartul/spectrograms/categories``, written by ``build-qlvm-categories``), loaded through ``os_utils.load_qlvm_category_bundle``: its ``label_grid`` (R-1 … R-k), the partition the summaries' ``qlvm_category`` is assigned from (``assign-qlvm-categories`` defaults to the same bundle), its smoothed corpus ``density`` and its category label positions. The bundle is a partition of the regular map's torus, so the neuronal tuning watersheds, the sequence figure's landscape, the embedding thumbnails' boundaries and centres, the embedding explorer's boundaries, the torus-traversal video, the manifold filter atlas and the category-embedding panel draw it on the regular map only; on a conditional map they draw no category boundaries and show each USV's category by its ``qlvm_category`` colour instead (each says so), and nothing estimates boundaries from the data. A module constant, like the production cells, because the settings' experimenter folders are re-keyed to the active experimenter. The ``<spectrograms_dir>/qlvm_v3/<map>/arrays_{fine,coarse}.npz`` reference arrays, their writer ``export-qlvm-reference-arrays`` and the old in-house model's ``<spectrograms_dir>/qlvm/`` arrays and ``qlvm_clusters_*.h5`` are no longer read or written
+* the QLVM visualizations draw the map chosen by ``shared_resources.qlvm_map`` (``visualizations_settings.json``; one of ``os_utils.QLVM_MAPS``, ``qlvm`` by default), and every category grid, boundary, center or density they draw comes from ONE place, the category bundle ``os_utils.QLVM_CATEGORY_BUNDLE_DIRECTORY`` (``/mnt/falkner/Bartul/spectrograms/categories``, written by ``build-qlvm-categories``), loaded through ``os_utils.load_qlvm_category_bundle``: its ``label_grid`` (R-1 … R-k), the partition the summaries' ``qlvm_category`` is assigned from (``assign-qlvm-categories`` defaults to the same bundle), its smoothed corpus ``density`` and its category label positions. The bundle is a partition of the regular map's torus, so the neuronal tuning watersheds, the sequence figure's landscape, the embedding thumbnails' boundaries and centers, the embedding explorer's boundaries, the torus-traversal video, the manifold filter atlas and the category-embedding panel draw it on the regular map only; on a conditional map they draw no category boundaries and show each USV's category by its ``qlvm_category`` color instead (each says so), and nothing estimates boundaries from the data. A module constant, like the production cells, because the settings' experimenter folders are re-keyed to the active experimenter. The ``<spectrograms_dir>/qlvm_v3/<map>/arrays_{fine,coarse}.npz`` reference arrays, their writer ``export-qlvm-reference-arrays`` and the old in-house model's ``<spectrograms_dir>/qlvm/`` arrays and ``qlvm_clusters_*.h5`` are no longer read or written
 * the torus geodesic pullback metric (``vocal_features.usv_manifold_geodesic_metrics.pullback_metric`` in ``modeling_settings.json``) and the manifold filter atlas decode with the production cell of the map the run's coordinates come from, ``os_utils.qlvm_map_cell_directory(<map>)`` (``qlvm`` -> ``.../spectrograms/qlvm/qlvm``, the conditional maps -> ``.../spectrograms/qlvm/<map>``, ``qlvm_squeak`` -> ``.../spectrograms/qlvm/qlvm_squeak``; read without torch), a conditional cell at one fixed training-corpus quantile of its conditioning value (``pullback_condition_quantile`` / the atlas's ``condition_quantile``, default ``0.5``), taken from the code constants rather than a settings path the experimenter re-keying could rewrite (the earlier ``decoder_model_cell_directory`` and the legacy ``decoder_weights_npz_path`` settings are ignored)
 * the pooled-embedding parquet caches record a fingerprint of the summaries they were built from (each summary's path, size and modification time) and rebuild themselves when a summary changes; the cohort cache is ``<spectrograms_dir>/embeddings/pooled_embeddings_production.parquet`` (``os_utils.POOLED_EMBEDDINGS_CACHE_NAME``), and it carries every map's coordinates and the ``qlvm_category`` labels; the consolidated store's ``qlvm/<session>/<map>`` coordinates and labels keep the columns as they were when built, so rebuild it after re-embedding
 * the tuning figures tune to ``qlvm_category`` only and draw its region map and size its per-category axis from the category bundle's ``label_grid``; an unreadable bundle stops the figures (no placeholder panels)
@@ -3966,7 +3966,7 @@ An explicitly configured ``model_cells`` is left untouched, ``masking_type`` and
       * ``true`` — drop masks whose SAM2 self-predicted IoU is below ``iou_floor``
       * ``false`` — keep them
    :Default: ``true``
-   :Notes: enabled, but paired with a low ``iou_floor``: measured over 1,209 masks the predicted-IoU distribution has median 0.925 with no gap in its low tail, so the original 0.70 floor cut through a continuum -- 28% of what it removed sat within 0.05 of the line. A 0.30 floor removes only the ~18% of low-IoU masks SAM2 rates as outright wrong and leaves the grey zone intact.
+   :Notes: enabled, but paired with a low ``iou_floor``: measured over 1,209 masks the predicted-IoU distribution has median 0.925 with no gap in its low tail, so the original 0.70 floor cut through a continuum -- 28% of what it removed sat within 0.05 of the line. A 0.30 floor removes only the ~18% of low-IoU masks SAM2 rates as outright wrong and leaves the gray zone intact.
 
 .. _proc-generate-masks-split-disconnected:
 
@@ -4413,7 +4413,7 @@ When left empty (the default) the SAM2/YOLO paths are derived from ``spectrogram
    The label sets the ensemble is trained on.
 
    :Options: a list of label sets, each with a ``name``, its ``labels_csv`` (``panel_id``, ``label`` 0 usv / 1 squeak / 2 overlap / 3 unsure, ``squeak_extents_s``) and its ``sample_csv`` (``panel_id``, ``session_dir``, ``row_index``, ``start``, ``stop``)
-   :Default: the production bundle's two labelling rounds (see the JSON above)
+   :Default: the production bundle's two labeling rounds (see the JSON above)
 
 .. _proc-train-usv-squeak-model-label-overrides:
 
@@ -4864,11 +4864,11 @@ The ``build_qlvm_training_set`` settings block (every key is also a ``build-qlvm
 
 **Squeaks** (``build_qlvm_squeak_training_set`` settings block). The candidates are the rows *Produce squeak labels* marked ``squeak`` true (pure squeaks and segments holding both) that carry a squeak extent (with ``exclude_noise`` also not noise; noise rows carry empty booleans, so this is a guard), sessions in sorted order; a row with several squeaks is one candidate over their envelope (its one extent), as *Embed squeaks in a QLVM torus* embeds it. ``exclude_noise`` is on by default; the shipped squeak sets were drawn without it (``--no-exclude-noise`` to reproduce them).
 
-Each candidate's audio window is the segment widened to hold the envelope and its context (the embedding's window), its first and last frames are the window frames whose centres lie inside ``squeak_start`` / ``squeak_end``; the extent is widened by ``context_frames`` (2) either side, clipped to the window, and crops narrower than ``min_trimmed_frames`` (8) or wider than the 128-frame frame are dropped. The written ``squeak_probability`` is ``p_squeak + p_both``, the probability that the segment holds a squeak. ``crop_window`` ``full_length`` (the shipped setting, and the rule *Embed squeaks in a QLVM torus* follows) crops from the whole segment; ``first_128_frames`` cuts every segment to its first 128 frames, as the reference 128-frame spectrogram store did, and drops the squeaks still going at frame 127 (right-censored).
+Each candidate's audio window is the segment widened to hold the envelope and its context (the embedding's window), its first and last frames are the window frames whose centers lie inside ``squeak_start`` / ``squeak_end``; the extent is widened by ``context_frames`` (2) either side, clipped to the window, and crops narrower than ``min_trimmed_frames`` (8) or wider than the 128-frame frame are dropped. The written ``squeak_probability`` is ``p_squeak + p_both``, the probability that the segment holds a squeak. ``crop_window`` ``full_length`` (the shipped setting, and the rule *Embed squeaks in a QLVM torus* follows) crops from the whole segment; ``first_128_frames`` cuts every segment to its first 128 frames, as the reference 128-frame spectrogram store did, and drops the squeaks still going at frame 127 (right-censored).
 
 The crop width sets the duration stratum (``duration_bin_edges`` 26 / 40 / 62 frames, four strata). With one generator seeded with ``random_state``, ``per_session_bin_cap`` (48, the ``session`` cells; 0 for the ``lumped`` cells) first keeps at most that many squeaks of any one session in any one stratum, and ``n_total`` (11,000) squeaks are then drawn, ``natural`` (uniformly) or ``uniform`` (equal across strata).
 
-The drawn squeaks' sonic spectrograms are rebuilt from the session audio with the *Produce squeak labels* front end (``exclude_metadata_audio_channels`` as there), each crop is min-max normalized (``(x - min) / (max - min + 1e-6)``, ``crop_normalization`` ``per_crop``; ``absolute`` is the classifier's fixed dB transform) and centred in a 128 x 128 frame; ``masks`` / ``masks_len`` are zero and ``apply_mask`` false. The split is the USV builder's, and so are the removal of an earlier build's data files and the atomic writes. When no candidate passes the gates (and the cap) the build stops before writing anything, with the count each gate left.
+The drawn squeaks' sonic spectrograms are rebuilt from the session audio with the *Produce squeak labels* front end (``exclude_metadata_audio_channels`` as there), each crop is min-max normalized (``(x - min) / (max - min + 1e-6)``, ``crop_normalization`` ``per_crop``; ``absolute`` is the classifier's fixed dB transform) and centered in a 128 x 128 frame; ``masks`` / ``masks_len`` are zero and ``apply_mask`` false. The split is the USV builder's, and so are the removal of an earlier build's data files and the atomic writes. When no candidate passes the gates (and the cap) the build stops before writing anything, with the count each gate left.
 
 The shipped settings are those of the production squeak cell (``natural_session_N11000``) except the two rules squeak embedding follows: full-length crops and the metadata channel exclusion.
 
@@ -4976,7 +4976,7 @@ QLVM categories
 
 The content-ridge categories of the regular map, built once from a corpus of embedded USVs and then assigned to every session's summary.
 
-``build-qlvm-categories`` (``build_qlvm_categories`` settings block) writes a category directory from a per-USV positions file (``spec_id``, ``x``, ``y``) and a per-USV properties file (``spec_id``, ``session_id`` and the property columns, e.g. a ``build-qlvm-training-set`` split): each property becomes its rank over all USVs, each rank's Gaussian kernel average on a periodic grid is a content field, the root sum of squares of the fields' periodic central differences is the content change, a marker watershed of it gives basins bounded by its ridges (a marker crossing a torus seam is one marker, so it gives one basin), neighbouring basins are joined (under-sized regions first, then the pair across the lowest ridge) down to ``n_categories``, and session resamples rebuild the categories to vote a consensus and a per-pixel agreement.
+``build-qlvm-categories`` (``build_qlvm_categories`` settings block) writes a category directory from a per-USV positions file (``spec_id``, ``x``, ``y``) and a per-USV properties file (``spec_id``, ``session_id`` and the property columns, e.g. a ``build-qlvm-training-set`` split): each property becomes its rank over all USVs, each rank's Gaussian kernel average on a periodic grid is a content field, the root sum of squares of the fields' periodic central differences is the content change, a marker watershed of it gives basins bounded by its ridges (a marker crossing a torus seam is one marker, so it gives one basin), neighboring basins are joined (under-sized regions first, then the pair across the lowest ridge) down to ``n_categories``, and session resamples rebuild the categories to vote a consensus and a per-pixel agreement.
 
 ``assign-qlvm-categories`` (``assign_qlvm_categories`` settings block; the last part of the processing run's *Infer QLVM latents*) labels a session's USVs from that directory by the pixel under their coordinates, writing ``<prefix>_category`` only. The production bundle is ``os_utils.QLVM_CATEGORY_BUNDLE_DIRECTORY`` (``/mnt/falkner/Bartul/spectrograms/categories``), the one partition every QLVM figure draws; see the CLI reference for the full description of both commands and *Label, render and embed USVs* above for the column.
 
@@ -5384,7 +5384,7 @@ The two settings blocks (every key is also a flag of its command):
 Noise model
 ^^^^^^^^^^^
 
-The ensemble *Produce noise labels* scores with. ``train-noise-model`` trains it on a labels CSV and writes a bundle ``detect-usv-noise`` loads unchanged (set it as ``noise_model_path``). Drawing the segments to label, the labelling itself, the cross-fitted calibration and the choice of the decision cut-offs are not part of it: they are done once per labelling round and come in as the labels CSV and the ``calibration_path`` JSON.
+The ensemble *Produce noise labels* scores with. ``train-noise-model`` trains it on a labels CSV and writes a bundle ``detect-usv-noise`` loads unchanged (set it as ``noise_model_path``). Drawing the segments to label, the labeling itself, the cross-fitted calibration and the choice of the decision cut-offs are not part of it: they are done once per labeling round and come in as the labels CSV and the ``calibration_path`` JSON.
 
 * **Labels** -- one row per training example: ``sample_id``, ``session_dir``, ``start`` and ``stop`` (s, as in the session's *usv_summary.csv*), ``chs_count`` (the summary's channel count) and ``noise`` (``1``: the segment holds no vocalization at all, neither a USV nor a squeak; ``0``: it holds one). Unsure answers must be dropped or resolved first. The segment is defined by these columns, not by a summary row, so re-curating a session later cannot change what a label points at. A segment may appear twice (it is then trained on twice, as the production ensemble was); repeats and conflicting repeats are reported.
 * **Inputs** -- built by the same function *Produce noise labels* scores with (same broadband memmap channels with their stored low-band variance weights, channel exclusion, ~100 ms context window, crop, dB transform), so a model is trained on exactly the input it will be run on. The scalars (log channel count, log duration) are standardized over the training set, and their mean and standard deviation go into the bundle.
@@ -5393,15 +5393,15 @@ The ensemble *Produce noise labels* scores with. ``train-noise-model`` trains it
 
 Retraining the production bundle from its 4,680 labels and five seeds (one RTX 4080, 23 min including the input build) reproduced it in its decisions. Every input matched the cached training inputs of the original run bit for bit (that check read the full-band HPSS wavs, the input the step took then; on the broadband memmap the inputs differ by the tone removal and the reconstructed channel weights, see *Broadband MEMMAP*), as did the scalar standardization, and on the CPU the training loop gives weights identical to the original code's.
 
-On the 1,118 consensus-labelled segments the cut-offs were chosen on (all of them training labels of both ensembles), weighted to the cohort, the confident decisions reach precision 0.988 / recall 0.993 (production 0.988 / 0.993) with 0.74% of segments uncertain (production 0.75%), and 99.85% of three-way decisions agree (99.91% of ``noise`` values). No segment moved between confident vocalization and confident noise. Unweighted, 94.8% of decisions agree (58 of 1,118, all between a confident decision and the uncertain band), because the set was drawn heavily from the uncertain score range (22% of it is uncertain).
+On the 1,118 consensus-labeled segments the cut-offs were chosen on (all of them training labels of both ensembles), weighted to the cohort, the confident decisions reach precision 0.988 / recall 0.993 (production 0.988 / 0.993) with 0.74% of segments uncertain (production 0.75%), and 99.85% of three-way decisions agree (99.91% of ``noise`` values). No segment moved between confident vocalization and confident noise. Unweighted, 94.8% of decisions agree (58 of 1,118, all between a confident decision and the uncertain band), because the set was drawn heavily from the uncertain score range (22% of it is uncertain).
 
 Vocal-class model
 ^^^^^^^^^^^^^^^^^
 
-The ensemble *Produce squeak labels* scores with. ``train-usv-squeak-model`` (``train_usv_squeak_model`` settings block) trains it on the labelling tool's files and writes a bundle ``detect-usv-squeaks`` loads unchanged (set it as ``squeak_model_path``). Drawing the segments to label, the labelling, the session-grouped cross-validation and the choice of the span rule are not part of it: they are done once per labelling round, outside the package, and come in as the label files and the ``span_threshold`` setting.
+The ensemble *Produce squeak labels* scores with. ``train-usv-squeak-model`` (``train_usv_squeak_model`` settings block) trains it on the labeling tool's files and writes a bundle ``detect-usv-squeaks`` loads unchanged (set it as ``squeak_model_path``). Drawing the segments to label, the labeling, the session-grouped cross-validation and the choice of the span rule are not part of it: they are done once per labeling round, outside the package, and come in as the label files and the ``span_threshold`` setting.
 
-* **Labels** -- one or more label sets (``label_sets``), each a labels CSV (``panel_id``, ``label``: 0 usv, 1 squeak, 2 overlap, 3 unsure; ``squeak_extents_s``: the labelled spans as a JSON list of ``[start_s, end_s]``, every squeak in view, the context included; several spans per segment stay separate training targets of the squeak head, the envelope rule being an inference step) with its sample CSV (``panel_id``, ``session_dir``, ``row_index``, ``start``, ``stop``). Sample ids are ``<set name>_<panel_id>``. Review CSVs in the labels format (``label_overrides``) replace the label and spans of the panels they list in the named set (an empty spans cell in a review row means no span, so a review can turn a squeak / overlap panel into a usv one); the set's own CSV is never edited, and a review that lists a panel more than once stops the run, naming the repeated panels. Unsure answers are dropped; a ``usv`` label with spans, or a ``squeak`` / ``both`` label without one, stops the run. Each segment's ``chs_count`` is read from its session's *usv_summary.csv* row, which must still start where the sample says. The shipped settings list the production bundle's two rounds and review override.
-* **Inputs** -- built by the same function *Produce squeak labels* scores with (same broadband memmap channels with their stored low-band variance weights, channel exclusion, context window and segment indicator), so a model is trained on exactly the input it will be run on; frame targets are 1 on every frame whose centre lies inside a labelled span. The scalars (log channel count, log duration) are standardized over the training set, and their mean and standard deviation go into the bundle.
+* **Labels** -- one or more label sets (``label_sets``), each a labels CSV (``panel_id``, ``label``: 0 usv, 1 squeak, 2 overlap, 3 unsure; ``squeak_extents_s``: the labeled spans as a JSON list of ``[start_s, end_s]``, every squeak in view, the context included; several spans per segment stay separate training targets of the squeak head, the envelope rule being an inference step) with its sample CSV (``panel_id``, ``session_dir``, ``row_index``, ``start``, ``stop``). Sample ids are ``<set name>_<panel_id>``. Review CSVs in the labels format (``label_overrides``) replace the label and spans of the panels they list in the named set (an empty spans cell in a review row means no span, so a review can turn a squeak / overlap panel into a usv one); the set's own CSV is never edited, and a review that lists a panel more than once stops the run, naming the repeated panels. Unsure answers are dropped; a ``usv`` label with spans, or a ``squeak`` / ``both`` label without one, stops the run. Each segment's ``chs_count`` is read from its session's *usv_summary.csv* row, which must still start where the sample says. The shipped settings list the production bundle's two rounds and review override.
+* **Inputs** -- built by the same function *Produce squeak labels* scores with (same broadband memmap channels with their stored low-band variance weights, channel exclusion, context window and segment indicator), so a model is trained on exactly the input it will be run on; frame targets are 1 on every frame whose center lies inside a labeled span. The scalars (log channel count, log duration) are standardized over the training set, and their mean and standard deviation go into the bundle.
 * **Recipe** -- per seed, the network is initialized from ``torch.manual_seed(seed)``, its trunk loaded from member ``seed mod 5`` of the noise ensemble (``pretrained``; the noise bundle of ``detect_usv_noise.noise_model_path``), and trained with the noise model's recipe (40 epochs, batch 32, Adam 0.001 / weight decay 0.0001 under a cosine schedule, the same augmentation) on the class cross-entropy (label smoothing 0.05) plus the frame binary cross-entropy (weight 1), which supervises every frame of a squeak / both segment but only the segment's own frames of a usv segment (its label says nothing about the context).
 * **Bundle** -- the five ``state_dicts``, the input contract, the scalar standardization, the class names, the extent threshold (``extent_rule``), the recipe with every seed and the label files. An existing bundle path is refused, never overwritten, and the written bundle is loaded back through the detector's loader before the run ends.
 
@@ -5749,28 +5749,28 @@ The look of the *summary* figure is set in a section not modifiable in the GUI, 
      - ``[width, height]`` in inches
    * - :ref:`discrepancy_face_color <proc-preprocessing-summary-discrepancy-colors>`
      - ``#BBD5E826``
-     - hex colour with alpha
+     - hex color with alpha
    * - :ref:`discrepancy_edge_color <proc-preprocessing-summary-discrepancy-colors>`
      - ``#00000040``
-     - hex colour with alpha
+     - hex color with alpha
    * - :ref:`zero_line_color <proc-preprocessing-summary-zero-line-color>`
      - ``#202020``
-     - hex colour
+     - hex color
    * - :ref:`median_color <proc-preprocessing-summary-median-mean-colors>`
      - ``#FF6347``
-     - hex colour
+     - hex color
    * - :ref:`mean_color <proc-preprocessing-summary-median-mean-colors>`
      - ``#00C78C``
-     - hex colour
+     - hex color
    * - :ref:`humidity_color <proc-preprocessing-summary-phidget-colors>`
      - ``#8EE5EE``
-     - hex colour
+     - hex color
    * - :ref:`illumination_color <proc-preprocessing-summary-phidget-colors>`
      - ``#EEB422``
-     - hex colour
+     - hex color
    * - :ref:`temperature_color <proc-preprocessing-summary-phidget-colors>`
      - ``#FF7F50``
-     - hex colour
+     - hex color
 
 .. _proc-preprocessing-summary-figure-size:
 
@@ -5783,38 +5783,38 @@ The look of the *summary* figure is set in a section not modifiable in the GUI, 
 .. _proc-preprocessing-summary-discrepancy-colors:
 
 ``discrepancy_face_color`` / ``discrepancy_edge_color``
-   Hex fill and edge colours (with alpha) of the A-V IPI discrepancy histograms and scatter plots, and of the NIDQ-V inset.
+   Hex fill and edge colors (with alpha) of the A-V IPI discrepancy histograms and scatter plots, and of the NIDQ-V inset.
 
    :Options:
-      * ``discrepancy_face_color`` — the fill colour, a hex string with alpha
-      * ``discrepancy_edge_color`` — the edge colour, a hex string with alpha
+      * ``discrepancy_face_color`` — the fill color, a hex string with alpha
+      * ``discrepancy_edge_color`` — the edge color, a hex string with alpha
    :Default: ``#BBD5E826`` / ``#00000040``
 
 .. _proc-preprocessing-summary-zero-line-color:
 
 ``zero_line_color``
-   Hex colour of the zero-discrepancy line.
+   Hex color of the zero-discrepancy line.
 
-   :Options: a hex colour string
+   :Options: a hex color string
    :Default: ``#202020``
 
 .. _proc-preprocessing-summary-median-mean-colors:
 
 ``median_color`` / ``mean_color``
-   Hex colours of the median and mean discrepancy lines and their labels.
+   Hex colors of the median and mean discrepancy lines and their labels.
 
    :Options:
-      * ``median_color`` — the median line and its label, a hex colour string
-      * ``mean_color`` — the mean line and its label, a hex colour string
+      * ``median_color`` — the median line and its label, a hex color string
+      * ``mean_color`` — the mean line and its label, a hex color string
    :Default: ``#FF6347`` / ``#00C78C``
 
 .. _proc-preprocessing-summary-phidget-colors:
 
 ``humidity_color`` / ``illumination_color`` / ``temperature_color``
-   Hex colours of the phidget humidity, illumination and temperature panels.
+   Hex colors of the phidget humidity, illumination and temperature panels.
 
    :Options:
-      * ``humidity_color`` — the humidity panel, a hex colour string
-      * ``illumination_color`` — the illumination panel, a hex colour string
-      * ``temperature_color`` — the temperature panel, a hex colour string
+      * ``humidity_color`` — the humidity panel, a hex color string
+      * ``illumination_color`` — the illumination panel, a hex color string
+      * ``temperature_color`` — the temperature panel, a hex color string
    :Default: ``#8EE5EE`` / ``#EEB422`` / ``#FF7F50``

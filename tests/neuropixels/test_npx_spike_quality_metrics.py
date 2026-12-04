@@ -9,7 +9,7 @@ the per-shank channel ordering.
 
 Coverage: catalog-path resolution, the metric-name split and the 55-column
 catalog, per-shank channel ordering, the session-in-catalog check and the
-``run`` skip / overwrite behaviour, ``SpikeQualityMetricsExtractor``
+``run`` skip / overwrite behavior, ``SpikeQualityMetricsExtractor``
 construction (paths, meta, metric-parameter overrides, hemisphere and meta
 errors), the template / amplitude / unit-location / cross-session firing-rate
 computations on duck-typed analyzer stubs, and the idempotent session-catalog
@@ -164,7 +164,7 @@ def test_is_session_in_catalog_false_when_catalog_missing(tmp_path):
     -----------
     :meth:`is_session_in_catalog` must return ``False`` — not raise —
     when the global catalog file does not exist yet, so the very first
-    run of a session is never mistaken for an already-catalogued one.
+    run of a session is never mistaken for an already-cataloged one.
     """
     extractor = _new_extractor()
     extractor.session_date = '20241107'
@@ -191,17 +191,17 @@ def test_is_session_in_catalog_matches_on_rec_date_mouse_probe(tmp_path):
     extractor = _new_extractor()
     extractor.mouse_id = '158112_0'
 
-    # present: both probes of the 20241107 session are catalogued
+    # present: both probes of the 20241107 session are cataloged
     extractor.session_date, extractor.probe_id = '20241107', 'imec0'
     assert extractor.is_session_in_catalog(catalog_path) is True
     extractor.session_date, extractor.probe_id = '20241107', 'imec1'
     assert extractor.is_session_in_catalog(catalog_path) is True
 
-    # absent: 20250909 has only imec0 rows, so its imec1 is not catalogued
+    # absent: 20250909 has only imec0 rows, so its imec1 is not cataloged
     extractor.session_date, extractor.probe_id = '20250909', 'imec1'
     assert extractor.is_session_in_catalog(catalog_path) is False
 
-    # absent: a different mouse never matches, even on a catalogued date
+    # absent: a different mouse never matches, even on a cataloged date
     extractor.session_date, extractor.probe_id = '20241107', 'imec0'
     extractor.mouse_id = '999999_0'
     assert extractor.is_session_in_catalog(catalog_path) is False
@@ -217,7 +217,7 @@ def test_run_skips_pipeline_when_session_already_catalogued(tmp_path):
     carrying none of the attributes :meth:`load` needs, so any attempt to
     compute would raise ``AttributeError``. The returned frame,
     :attr:`session_catalog` and :attr:`catalog_path` must all reflect the
-    catalogued rows for this session + probe.
+    cataloged rows for this session + probe.
     """
     catalog_path = tmp_path / 'unit_catalog.csv'
     _write_stub_catalog(catalog_path)
@@ -239,7 +239,7 @@ def test_run_overwrite_true_bypasses_the_catalog_skip(tmp_path):
     Description
     -----------
     ``overwrite=True`` must bypass the catalog-presence check even when
-    the session + probe is already catalogued — :meth:`run` then proceeds
+    the session + probe is already cataloged — :meth:`run` then proceeds
     straight into :meth:`load`, which on this bare extractor (no
     ``ephys_path`` and friends) raises ``AttributeError``. Reaching that
     error is the proof the skip gate was not taken.

@@ -188,7 +188,7 @@ def create_colormap(input_parameter_dict: dict | None = None) -> ListedColormap:
     if input_parameter_dict is None:
         msg = "create_colormap requires an input_parameter_dict (got None)."
         raise ValueError(msg)
-    # Work on a copy: the luminance step below replaces the end colours, and writing
+    # Work on a copy: the luminance step below replaces the end colors, and writing
     # them into the caller's dict would re-equalize them on every later call with it.
     input_parameter_dict = dict(input_parameter_dict)
 
@@ -221,7 +221,7 @@ def create_colormap(input_parameter_dict: dict | None = None) -> ListedColormap:
                 )
             )
 
-    # create colormap: the end colours are 0-255 RGB, scaled to matplotlib's 0-1 by 255
+    # create colormap: the end colors are 0-255 RGB, scaled to matplotlib's 0-1 by 255
     # whatever the colormap's length
     cm_values = np.ones((input_parameter_dict["cm_length"], 4))
     if input_parameter_dict["cm_type"] == "sequential":
@@ -285,22 +285,22 @@ def draw_category_outlines(
     contour per category puts every shared border at exactly one position, so the
     line is the same width everywhere (each shared border is drawn by the two
     categories it separates, on the same path). Pixels that are NaN (a float grid
-    with unlabelled pixels) belong to no category.
+    with unlabeled pixels) belong to no category.
 
     Parameters
     ----------
     ax (matplotlib.axes.Axes)
         Axes to draw the outlines on.
     x_axis (np.ndarray)
-        1-D pixel-centre coordinates of the grid's columns (``label_grid[:, j]``).
+        1-D pixel-center coordinates of the grid's columns (``label_grid[:, j]``).
     y_axis (np.ndarray)
-        1-D pixel-centre coordinates of the grid's rows (``label_grid[i, :]``); the
+        1-D pixel-center coordinates of the grid's rows (``label_grid[i, :]``); the
         grid is indexed ``[y, x]``.
     label_grid (np.ndarray)
-        2-D grid of category labels (integers, or floats with NaN for unlabelled
+        2-D grid of category labels (integers, or floats with NaN for unlabeled
         pixels), shape ``(len(y_axis), len(x_axis))``.
     colors (str)
-        Hex colour of the outlines.
+        Hex color of the outlines.
     linewidths (float)
         Outline width in points.
     zorder (float)

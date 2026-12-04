@@ -235,7 +235,7 @@ def test_summarize_das_findings_zero_after_merge(processing_settings, tmp_path,
 
     The post-fix regex parser tolerates timestamps with arbitrary embedded
     underscores (e.g. "20260101_120000"), so this test uses such a name to
-    pin that behaviour."""
+    pin that behavior."""
     annot_dir = tmp_path / "audio" / "das_annotations"
     annot_dir.mkdir(parents=True)
     pls.DataFrame({
@@ -964,9 +964,9 @@ def test_merge_bridging_segment_joins_usvs(processing_settings, tmp_path, mocker
     """A single channel whose detection spans the gap joins the USVs either side.
 
     This is the accepted cost of the union: transitive overlap means one long
-    detection fuses its neighbours. The coverage-watershed merge that replaced it
+    detection fuses its neighbors. The coverage-watershed merge that replaced it
     avoided this but clipped faint USV edges to do so, which is the worse error,
-    so the behaviour is pinned here deliberately rather than guarded against.
+    so the behavior is pinned here deliberately rather than guarded against.
     """
     df = _run_merge_only(tmp_path, mocker, processing_settings, {
         "ch01": [(0.10, 0.15), (0.30, 0.35)],
@@ -1089,7 +1089,7 @@ def test_summarize_das_findings_drops_single_channel_blip(
 ):
     """A single-channel detection whose pattern appears on no other channel (the
     classic isolated noise blip) is gated by coherence alone -> dropped. This is
-    the behaviour that replaced the retired single-channel variance test."""
+    the behavior that replaced the retired single-channel variance test."""
     sr = 250000
     rng = np.random.default_rng(0)
     audio = np.zeros((sr, 24), dtype=np.int16)

@@ -146,7 +146,7 @@ def _sweep_cfg(window: float, step: float) -> dict:
     Description
     -----------
     The shipped ``qlvm_property_sweep_video`` settings block with a short, coarse,
-    low-resolution sweep (the look -- colours, sizes, percentiles, encoder -- is
+    low-resolution sweep (the look -- colors, sizes, percentiles, encoder -- is
     the production one).
 
     Parameters
@@ -154,7 +154,7 @@ def _sweep_cfg(window: float, step: float) -> dict:
     window (float)
         Share of the USVs in each window.
     step (float)
-        Window-centre step between frames, as a share of the USVs.
+        Window-center step between frames, as a share of the USVs.
 
     Returns
     -------

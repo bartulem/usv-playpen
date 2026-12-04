@@ -29,10 +29,10 @@ USV's torus position and six acoustic properties:
    pixel window are the markers (every copy of a marker carries the same label),
    and the central tile is kept (:func:`periodic_basins`). Basin boundaries thus
    run along the ridges of content change.
-5. **Joins.** Neighbouring basins are joined one pair at a time. While a region
+5. **Joins.** Neighboring basins are joined one pair at a time. While a region
    holds less than ``size_floor`` of the (weighted) USVs, the smallest such
-   region joins the neighbour it shares the lowest mean ridge with; otherwise
-   the pair of neighbours with the lowest mean ridge height along their shared
+   region joins the neighbor it shares the lowest mean ridge with; otherwise
+   the pair of neighbors with the lowest mean ridge height along their shared
    boundary joins; down to ``n_categories`` regions, which must all satisfy the
    floor (:func:`join_basins`). Categories are numbered by (weighted) USV
    count, largest first (:func:`partition_grid`).
@@ -268,7 +268,7 @@ def periodic_basins(change: np.ndarray, marker_sigma: float, marker_distance: in
     blurred (``marker_sigma`` pixels, wrapped); its markers are the pixels equal
     to the minimum of the blurred field over a ``2 * marker_distance + 1`` pixel
     window (wrapped), joined into connected markers (8-connectivity) on the
-    torus: the minima are labelled on the single tile, and two labels that touch
+    torus: the minima are labeled on the single tile, and two labels that touch
     across the opposite edges (8-connectivity, corners included) are merged, so a
     marker crossing a seam stays one marker. The merged markers are numbered
     ``1..n`` in the raster order of their first pixel in the tile (the order a
@@ -319,8 +319,8 @@ def basin_ridges(basins: np.ndarray, change: np.ndarray) -> tuple[dict, dict]:
     """
     Description
     -----------
-    The ridge between every pair of neighbouring basins: for each pair of
-    4-neighbouring pixels (periodic, rows then columns) in different basins, the
+    The ridge between every pair of neighboring basins: for each pair of
+    4-neighboring pixels (periodic, rows then columns) in different basins, the
     larger content change of the two pixels is one ridge sample of that pair. The
     pairs are keyed ``(smaller label, larger label)`` in the order they are first
     met, which fixes how ties are broken during the joins.
@@ -382,11 +382,11 @@ def join_basins(basins: np.ndarray, change: np.ndarray, basin_size: np.ndarray, 
     """
     Description
     -----------
-    Joins neighbouring basins one pair at a time until ``n_categories`` regions
+    Joins neighboring basins one pair at a time until ``n_categories`` regions
     remain, every one of them holding at least ``size_floor`` of the (weighted)
     USVs. At each step: if some region holds less than ``size_floor`` of the
-    USVs, the smallest of them joins the neighbour it shares the lowest mean
-    ridge with; otherwise the pair of neighbours with the lowest mean ridge
+    USVs, the smallest of them joins the neighbor it shares the lowest mean
+    ridge with; otherwise the pair of neighbors with the lowest mean ridge
     height (:func:`basin_ridges`; ties go to the pair met first) joins. The
     larger region (by weighted USVs) keeps its label, and the ridges of the
     absorbed one are added to the survivor's.
@@ -565,7 +565,7 @@ def align_to_reference(reference: np.ndarray, grid: np.ndarray, n_categories: in
     Returns
     -------
     aligned (np.ndarray)
-        ``(res, res)`` relabelled grid.
+        ``(res, res)`` relabeled grid.
     """
 
     overlap = np.zeros((n_categories, n_categories))
@@ -690,7 +690,7 @@ def category_label_position(grid: np.ndarray, category: int) -> tuple[float, flo
     """
     Description
     -----------
-    Where to write a category's name on the map: the centre of its pixel
+    Where to write a category's name on the map: the center of its pixel
     farthest from its boundary (Euclidean distance transform on a 3 x 3 tiling,
     so the torus seams are not boundaries).
 
@@ -1212,7 +1212,7 @@ class QLVMCategoryAssigner:
             merged.write_csv(file=str(tmp_summary_path))
         counts = np.bincount(labels['category'][placed], minlength=len(bundle['nomenclature']['categories']) + 1)[1:]
         self.message_output(
-            f"{int(placed.sum())} of {usv_df.height} USVs labelled with {cfg['category_directory']} "
+            f"{int(placed.sum())} of {usv_df.height} USVs labeled with {cfg['category_directory']} "
             f"({', '.join(f'R-{index + 1}: {int(count)}' for index, count in enumerate(counts))}; "
             f"{int(labels['uncertain'].sum())} uncertain, not written) into {category_column} of {usv_summary_loc.name}."
         )

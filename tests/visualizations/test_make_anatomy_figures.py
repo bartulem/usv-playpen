@@ -6,7 +6,7 @@ The module renders the multi-panel anatomy overview of the Neuropixels
 dataset from a `unit_catalog.csv` plus the `brain_area_colors` palette.
 Most rendering paths were previously untested (0 % coverage) because the
 heavy 3D methods download Allen CCFv3 meshes over the network and the
-waveform panel needs on-disk ephys / histology artefacts.
+waveform panel needs on-disk ephys / histology artifacts.
 
 Coverage: these tests exercise the tractable surface without any network or ephys
 dependency:
@@ -169,7 +169,7 @@ def catalog_path(tmp_path: pathlib.Path) -> pathlib.Path:
     """
     Description
     -----------
-    Materialise the synthetic catalog CSV in the test's tmp directory.
+    Materialize the synthetic catalog CSV in the test's tmp directory.
 
     Parameters
     ----------
@@ -451,7 +451,7 @@ def _build_ks_probe(ephys_root: pathlib.Path, rec_date: int) -> pathlib.Path:
     """
     Description
     -----------
-    Materialise a synthetic `<ephys_root>/<rec_date>_imec0/kilosort4/`
+    Materialize a synthetic `<ephys_root>/<rec_date>_imec0/kilosort4/`
     directory carrying the Kilosort assets `_gather_probe_context_for_unit`
     and the waveform renderers read: `spike_clusters.npy`,
     `spike_templates.npy`, `templates.npy`, `channel_positions.npy`, and
@@ -659,7 +659,7 @@ def test_draw_single_unit_waveforms_adds_line_collections(tmp_path, viz_settings
     """
     Description
     -----------
-    `_draw_single_unit_waveforms` must render the peak + neighbour-channel
+    `_draw_single_unit_waveforms` must render the peak + neighbor-channel
     waveforms as opacity-binned `LineCollection`s onto the axes and zoom to
     a box around the peak channel. Asserts at least one collection is added.
 
@@ -701,7 +701,7 @@ def test_draw_single_unit_waveforms_in_brain_space_returns_positions(tmp_path, v
     Description
     -----------
     `_draw_single_unit_waveforms_in_brain_space` must render the same
-    neighbour set and return the lateral/axial centres of every drawn
+    neighbor set and return the lateral/axial centers of every drawn
     channel (peak + sibling + 2 above + 2 below = 6). Asserts the returned
     arrays' length and that a collection was added.
 

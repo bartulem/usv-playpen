@@ -282,7 +282,7 @@ class TestRunUnit:
         assert [int(fold["fold_index"]) for fold in archived] == [0, 1]
 
     def test_a_session_set_changed_since_planning_is_refused(self, tmp_path, monkeypatch):
-        """A unit is never analysed on other sessions than the cohort lists."""
+        """A unit is never analyzed on other sessions than the cohort lists."""
         self._stub(monkeypatch, {}, rebuilt={"vocal_sessions": ["20250101_100000"]})
         with pytest.raises(ValueError, match="re-plan"):
             run_unit(RECORD, load_settings(), None, "/data", str(tmp_path), 4, 2, message_output=lambda *_a: None)

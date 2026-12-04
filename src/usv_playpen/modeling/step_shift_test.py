@@ -228,7 +228,7 @@ class SelectionPool:
         -----------
         Runs tasks and hands every result to ``on_result`` as it completes; stops
         submitting new tasks once ``on_result`` returns True (tasks already running
-        finish and their results are also delivered, cancelled ones are not). Keeps
+        finish and their results are also delivered, canceled ones are not). Keeps
         at most ``2 x n_workers`` tasks in flight.
 
         Parameters

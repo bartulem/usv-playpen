@@ -61,7 +61,7 @@ def extract_snippet_matrix(
     # Spike arrays are sorted on disk (Kilosort output) and
     # `apply_circular_shift` re-sorts after wraparound, so we can use
     # binary search to count spikes in each window in O(log N_spikes)
-    # per onset, vectorised across the whole onset vector at once.
+    # per onset, vectorized across the whole onset vector at once.
     # The previous double-loop was O(N_neurons * N_trials * N_spikes)
     # which dominated chained-shuffle / bootstrap runtimes.
     for n_idx, n_key in enumerate(neuron_keys):
@@ -91,7 +91,7 @@ def extract_snippet_acoustics(
     Description
     -----------
     Per-USV acoustic features over a FIXED ``window_s`` window from each USV's
-    onset -- the audio analogue of :func:`extract_snippet_matrix` (which counts
+    onset -- the audio analog of :func:`extract_snippet_matrix` (which counts
     spikes in the same window). For each onset the loudest-channel waveform
     snippet ``[onset, onset + window_s)`` is read from the session's concatenated
     ``*_int16.mmap`` audio and reduced to:
@@ -392,7 +392,7 @@ def bootstrap_coactivity_distribution(
     """
     Performs trial-level resampling of a coactivity count matrix to build
     an empirical distribution of each metric at a fixed subsample size.
-    Used to equalise trial counts between two vocalization groups before
+    Used to equalize trial counts between two vocalization groups before
     comparing their coactivity, so the statistical power for both is
     identical.
 
@@ -409,7 +409,7 @@ def bootstrap_coactivity_distribution(
     without-replacement subsamples is an unbiased estimate of the
     full-pool value, because each metric is a mean over pairs. The
     per-iteration metric values are accumulated into per-metric arrays
-    which the caller can summarise as means, percentiles or confidence
+    which the caller can summarize as means, percentiles or confidence
     intervals.
 
     Parameters
@@ -1018,7 +1018,7 @@ def load_animal_sessions(
     -----------
     Builds the ``sessions_data`` list for one focal mouse, restricted to the SINGLE
     recording day with the largest catalog-filtered unit pool -- so the neural
-    population is fixed across the sessions actually analysed AND the probe is in a
+    population is fixed across the sessions actually analyzed AND the probe is in a
     requested brain area. Kilosort is run per day, so cluster IDs are not stable
     across days; the loader therefore never mixes days. Each candidate date is scored
     by the size of the catalog-filtered unit set on a representative (first) session
@@ -1030,7 +1030,7 @@ def load_animal_sessions(
     ``usv & ~squeak``, and segments holding both a squeak and a USV, ``usv & squeak``
     -- enter a group: noise segments, pure squeaks and unscored rows are dropped first,
     and a summary without the ``noise`` / ``usv`` / ``squeak`` columns raises), and spike-time arrays for the filtered unit set common to all
-    of the chosen day's sessions. The tracks array is not materialised -- only its
+    of the chosen day's sessions. The tracks array is not materialized -- only its
     leading dimension is read so ``total_duration = n_frames / fs`` is cheap.
 
     The per-session ``*_good.npy`` tree is globbed ONCE and the resulting
@@ -1387,7 +1387,7 @@ def compare_groups(
     -----------
     Matched-N comparison of the coactivity of two already-pooled trial groups.
     Subsamples ``pooled_a`` and ``pooled_b`` (without replacement) to the same trial
-    count (equalising statistical power) via :func:`bootstrap_coactivity_distribution`.
+    count (equalizing statistical power) via :func:`bootstrap_coactivity_distribution`.
     That count is ``bootstrap_n`` when it is below both group sizes, otherwise
     ``floor(subsample_fraction * min(n_a, n_b))`` (:func:`resolve_subsample_size`), and
     it is resolved once here so both groups use the same size. The function also

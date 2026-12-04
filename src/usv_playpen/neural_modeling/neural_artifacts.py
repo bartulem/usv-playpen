@@ -74,7 +74,7 @@ def build_provenance(settings: dict) -> dict:
     -----------
     The provenance block every per-unit file carries: what code and what configuration produced it.
 
-    Reuses the modeling pipeline's helpers, so neural and behavioural artifacts are traced the same
+    Reuses the modeling pipeline's helpers, so neural and behavioral artifacts are traced the same
     way; the settings hash makes the configuration checkable after the fact.
 
     Parameters
@@ -227,7 +227,7 @@ def section_is_current(artifact: dict, section: str, settings: dict) -> bool:
 
     A resumed run skips a section only when this holds, so a section written under other settings (or
     by code that did not yet record per-section provenance) is recomputed rather than mixed into a file
-    labelled with the current settings.
+    labeled with the current settings.
 
     Parameters
     ----------

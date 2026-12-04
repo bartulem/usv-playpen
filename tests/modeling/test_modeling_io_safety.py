@@ -13,7 +13,7 @@ through ``os_utils.atomic_output_path`` (temp sibling + ``os.replace``).
 Coverage:
 - a static guard: every ``pickle.dump`` call in ``src/usv_playpen/modeling``
   sits inside a ``with`` statement that enters ``atomic_output_path``;
-- behaviour: a failed write in either consolidator propagates and leaves the
+- behavior: a failed write in either consolidator propagates and leaves the
   previously published consolidated artifact byte-identical, with no
   temporary sibling left behind.
 """

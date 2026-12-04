@@ -100,7 +100,7 @@ def bump_nodes(train_positions: np.ndarray, grid_n: int, sigma: float,
     """
     Description
     -----------
-    Node centres for a local bump basis, kept only where training events actually live.
+    Node centers for a local bump basis, kept only where training events actually live.
 
     The occupancy gate stops the basis placing unconstrained weights in empty regions of the torus.
 
@@ -120,7 +120,7 @@ def bump_nodes(train_positions: np.ndarray, grid_n: int, sigma: float,
     Returns
     -------
     nodes (np.ndarray)
-        ``(n_kept, 2)`` surviving node centres.
+        ``(n_kept, 2)`` surviving node centers.
     """
 
     nodes, _cell_area = torus_grid(grid_n, period)
@@ -142,7 +142,7 @@ def bump_basis(positions: np.ndarray, nodes: np.ndarray, sigma: float, period: f
     positions (np.ndarray)
         ``(n_events, 2)`` positions.
     nodes (np.ndarray)
-        ``(n_nodes, 2)`` centres.
+        ``(n_nodes, 2)`` centers.
     sigma (float)
         Bump width.
     period (float)
@@ -172,7 +172,7 @@ def torus_occupancy(train_positions: np.ndarray, grid_positions: np.ndarray,
     train_positions (np.ndarray)
         ``(n_events, 2)`` training positions.
     grid_positions (np.ndarray)
-        ``(n_cells, 2)`` grid cell centres.
+        ``(n_cells, 2)`` grid cell centers.
     bandwidth (float)
         Kernel bandwidth.
     period (float)
@@ -192,9 +192,9 @@ def torus_grid(grid_n: int, period: float) -> tuple[np.ndarray, float]:
     """
     Description
     -----------
-    Cell centres of a regular ``grid_n x grid_n`` grid on the torus, and the area of one cell.
+    Cell centers of a regular ``grid_n x grid_n`` grid on the torus, and the area of one cell.
 
-    The centres come from the geodesic module's grid. The cell area turns a summed posterior into a
+    The centers come from the geodesic module's grid. The cell area turns a summed posterior into a
     density, so the gain does not depend on the grid resolution.
 
     Parameters
@@ -207,7 +207,7 @@ def torus_grid(grid_n: int, period: float) -> tuple[np.ndarray, float]:
     Returns
     -------
     grid_positions (np.ndarray)
-        ``(grid_n ** 2, 2)`` centres.
+        ``(grid_n ** 2, 2)`` centers.
     cell_area (float)
         Area of one cell.
     """
@@ -309,8 +309,8 @@ def inner_rotation_splits(train_sessions: list, rows_by_session: dict, event_tim
     training session (a unit with two vocal sessions, or two vocal blocks) there is no session to hold
     out, so that session's events are ordered in time and cut into ``single_session_blocks`` contiguous
     blocks of equal event count, rotated leave-one-block-out -- the same fallback the kinematic encoding
-    uses for a pool of one session. Contiguous blocks keep neighbouring events, which share a bout and a
-    behavioural state, on the same side of a split. Without event times or with fewer than two blocks
+    uses for a pool of one session. Contiguous blocks keep neighboring events, which share a bout and a
+    behavioral state, on the same side of a split. Without event times or with fewer than two blocks
     there are no inner splits, and the caller falls back to its uncalibrated default.
 
     Parameters
@@ -476,7 +476,7 @@ def decoding_context(positions: np.ndarray, session_index: np.ndarray, settings:
         occupancy = torus_occupancy(train_positions, grid_positions, surface["kde_bandwidth"], period)
         prior = occupancy / (occupancy.sum() * cell_area)
         mask = occupancy >= surface["decode_grid_min_occupancy"]
-        # A mask that excludes the whole grid leaves nothing to normalise; skip the division
+        # A mask that excludes the whole grid leaves nothing to normalize; skip the division
         # rather than emit a NaN prior.
         masked_prior = np.where(mask, prior, 0.0)
         total = float(masked_prior.sum())
@@ -507,7 +507,7 @@ def surface_rate(beta: np.ndarray, fold: dict, alpha: float, scored_counts: np.n
     Description
     -----------
     The calibrated tuning surface's expected count in every grid cell for one scored session: the
-    surface SHAPE centred on its occupancy-prior-weighted mean and scaled by ``alpha``, plus the LEVEL
+    surface SHAPE centered on its occupancy-prior-weighted mean and scaled by ``alpha``, plus the LEVEL
     read from the scored session's own mean count.
 
     This is the single definition of the predicted rate, used by :func:`score_events` and by the
@@ -532,7 +532,7 @@ def surface_rate(beta: np.ndarray, fold: dict, alpha: float, scored_counts: np.n
     """
 
     shape = fold["grid_basis"] @ beta[:-1]
-    # centred on the occupancy prior whichever prior the posterior uses: the centre fixes what
+    # centered on the occupancy prior whichever prior the posterior uses: the center fixes what
     # `alpha` scales
     weights = fold["masked_prior"] * fold["cell_area"]
     centre = float(np.sum(shape * weights) / max(float(np.sum(weights)), 1e-12))
@@ -549,11 +549,11 @@ def score_events(beta: np.ndarray, rows: np.ndarray, counts: np.ndarray, fold: d
     Per-event decode gain -- log posterior minus log prior at the event's true position, in nats.
 
     By default every event shares the fold's occupancy prior and the gain is the vocalization-identity
-    statistic. Given ``log_prior_events`` (a per-event prior, such as a von Mises around the behaviour
+    statistic. Given ``log_prior_events`` (a per-event prior, such as a von Mises around the behavior
     control's prediction), the same posterior is formed against that prior and the gain becomes what the
     neuron adds beyond it; nothing else changes.
 
-    The surface is split into a shape, centred on its prior-weighted mean and scaled by ``alpha``, and
+    The surface is split into a shape, centered on its prior-weighted mean and scaled by ``alpha``, and
     a level: the scored session's mean count (a single number with no position information), read from
     the scored events of a held-out session, or from ``level_rows`` -- the training events of the same
     recording -- for a held-out block, so one session has one level. Events whose true position is
@@ -578,7 +578,7 @@ def score_events(beta: np.ndarray, rows: np.ndarray, counts: np.ndarray, fold: d
         observed pass only.
     log_prior_events (np.ndarray)
         ``(n_events, n_cells)`` log prior density per event over the fold's grid, already masked and
-        normalised, indexed in the order counts are paired with; or None for the fold's shared
+        normalized, indexed in the order counts are paired with; or None for the fold's shared
         occupancy prior. The gain is measured against the prior the posterior was formed with.
     level_rows (np.ndarray | None)
         Training rows of the scored rows' recording (:func:`same_recording_rows`), whose mean count sets
@@ -1045,7 +1045,7 @@ def flagged_descriptors(counts: np.ndarray, positions: np.ndarray, session_index
     """
     Description
     -----------
-    Compute the vocalization-identity descriptors the settings ask to record, honouring each flag.
+    Compute the vocalization-identity descriptors the settings ask to record, honoring each flag.
 
     Reads the ``record_bump_basis_gain`` and ``record_left_tail_anti_alignment`` flags; the
     overdispersion flag is read in :func:`decode_gain`.

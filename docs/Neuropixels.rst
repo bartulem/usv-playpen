@@ -691,7 +691,7 @@ template-peak shank, with IBL anatomy looked up by physical electrode
 position rather than by raw channel index. Pass ``overwrite=True`` to
 recompute a session already in the catalog.
 
-The *phy*-peak-centred channel sparsity is implemented in
+The *phy*-peak-centered channel sparsity is implemented in
 ``spikeinterface_helpers``,
 alongside the somatic / non-somatic single-channel classifier — a waveform
 peak/trough shape rule (after Deligkaris et al. 2016) that flags a unit
@@ -858,7 +858,7 @@ The metrics tunables live in the ``npx_spike_quality_metrics`` block of
 .. _npx-spike-quality-metrics-num-channels-sparsity:
 
 ``num_channels_sparsity``
-   Channels per unit in the *phy*-peak-centred sparsity.
+   Channels per unit in the *phy*-peak-centered sparsity.
 
    :Options: a positive integer number of channels
    :Default: ``7``
@@ -1040,9 +1040,9 @@ Every unit becomes one row of ``unit_catalog.csv``. Its columns, by group:
 
 * **isolation_distance** — Mahalanobis isolation distance of the unit's cluster.
 * **l_ratio** — L-ratio (cluster contamination).
-* **d_prime** — linear-discriminant separation from neighbouring units.
+* **d_prime** — linear-discriminant separation from neighboring units.
 * **silhouette** — silhouette score (cluster separation).
-* **nn_hit_rate** / **nn_miss_rate** — nearest-neighbour hit / miss rates.
+* **nn_hit_rate** / **nn_miss_rate** — nearest-neighbor hit / miss rates.
 
 The rate/refractory/presence/contamination, amplitude and isolation metrics come from
 *SpikeInterface* (``compute_quality_metrics`` and the template metrics); the ``somatic``

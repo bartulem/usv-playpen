@@ -20,10 +20,10 @@ Coverage:
   labels, history unrolling, train/test shuffling, bounded test proportion);
 * the paired 1SE forward-selection improvement;
 * mouse-role resolution and kinematic / vocal-signal column selection;
-* session-list loading, empty-event session detection, column harmonisation,
+* session-list loading, empty-event session detection, column harmonization,
   cross-session z-scoring and the predictor-audit orchestration (including its
   keyword forwarding);
-* the standardised console-output formatters and the univariate headline;
+* the standardized console-output formatters and the univariate headline;
 * the seeded session holdout, held-out ids from metadata, development /
   held-out masks, session-grouped inner CV and the manifold tag segment;
 * mutation-round known-answer checks across the core helpers.
@@ -236,7 +236,7 @@ class TestRegressionMetrics:
         assert mean_absolute_error_1d(y, y) == pytest.approx(0.0)
 
     def test_rmse_ge_mae(self):
-        """RMSE penalises large residuals more, so for any residuals it is
+        """RMSE penalizes large residuals more, so for any residuals it is
         >= MAE."""
 
         y_true = np.array([0.0, 0.0, 0.0, 0.0])
@@ -722,7 +722,7 @@ class TestPrepareModelingSessions:
 
 
 class TestBuildVocalSignalColumns:
-    """Vocal predictor columns honour the self-exclusion and partner-only rules and skip mice
+    """Vocal predictor columns honor the self-exclusion and partner-only rules and skip mice
     absent from the vocal dict, so a mouse's own vocal trace never predicts itself."""
 
     def _usv_dict(self):
@@ -868,7 +868,7 @@ class TestIdentifyEmptyEventSessions:
 
 
 class TestHarmonizeSessionColumns:
-    """Column harmonisation renames dyad-prefixed columns to their suffix, zero-fills columns a
+    """Column harmonization renames dyad-prefixed columns to their suffix, zero-fills columns a
     session lacks and gates USV columns by the existence map, so every session shares one
     column set."""
 
@@ -1013,7 +1013,7 @@ class TestRunPredictorAudits:
         """
         Description
         -----------
-        A one-session audit input: a three-frame behavioural table, the female's two
+        A one-session audit input: a three-frame behavioral table, the female's two
         USV events, the mouse names and the camera frame rate.
 
         Returns
@@ -1505,7 +1505,7 @@ class TestDevelopmentHeldoutMasks:
         """With no reserved sessions the development mask is all-True and the
         held-out mask all-False, so `np.where(dev_mask)[0]` is the identity index
         map -- the property that makes every downstream dev-fold remap byte-
-        identical to the pre-holdout behaviour."""
+        identical to the pre-holdout behavior."""
         groups = np.array(['s0', 's0', 's1', 's2', 's2'])
         dev_mask, held_mask = development_heldout_masks(groups, [])
         assert dev_mask.all()

@@ -221,7 +221,7 @@ def test_build_draw_crop_and_split(tmp_path, cohort):
 
 
 def test_build_crop_values_and_centring(tmp_path, cohort):
-    """Every stored spectrogram is the per-crop min-max of its crop, centred in the
+    """Every stored spectrogram is the per-crop min-max of its crop, centered in the
     128-frame frame (columns outside the crop are zero)."""
     out_dir = _build(tmp_path, cohort, {**_CFG, "full_dataset": True})
     full = np.load(out_dir / "full_data.npz")

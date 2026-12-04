@@ -317,7 +317,7 @@ def pooled_poisson_explained_deviance(x: np.ndarray, counts: np.ndarray, session
     """
     Description
     -----------
-    :func:`pooled_calibrated_explained_deviance` for COUNTS: one shared gain on the standardised predictor,
+    :func:`pooled_calibrated_explained_deviance` for COUNTS: one shared gain on the standardized predictor,
     one intercept per session, ``log(exposure)`` as a fixed offset, scored as Poisson deviance explained
     over the intercepts-only model.
 
@@ -435,7 +435,7 @@ def batched_calibrated_explained_deviance(eta: np.ndarray, labels: np.ndarray,
     Calibrated explained deviance for many label vectors sharing one linear predictor.
 
     The in-sample null-draw inner loop. Every draw of a circular-shift null re-scores the same frozen
-    ``eta`` against a different relabelling, so the design ``[z(eta), 1]`` is shared and only the response
+    ``eta`` against a different relabeling, so the design ``[z(eta), 1]`` is shared and only the response
     moves. The Newton iteration runs on an ``(n_frames, n_draws)`` block, and the per-draw 2x2 Hessian is
     inverted in closed form. The result matches :func:`calibrated_explained_deviance` to floating-point
     tolerance.
@@ -526,11 +526,11 @@ def binned_calibrated_explained_deviance(eta: np.ndarray, labels: np.ndarray, n_
     """
     Description
     -----------
-    Calibrated explained deviance for many label vectors, with the frozen predictor summarised into bins.
+    Calibrated explained deviance for many label vectors, with the frozen predictor summarized into bins.
 
     The fast in-sample null path. With the standardized predictor fixed, the responses enter the Newton
     iteration and the deviance only through two exact sums per draw, ``z @ y`` and ``sum(y)``. Only the
-    predictor-side sums are approximated, by summarising ``z`` into equal-count bins, which follow the
+    predictor-side sums are approximated, by summarizing ``z`` into equal-count bins, which follow the
     predictor's density rather than its range. The responses are never approximated.
 
     Parameters
@@ -764,7 +764,7 @@ def contiguous_blocks(group_index: np.ndarray, n_blocks: int) -> np.ndarray:
     -----------
     Contiguous blocks within each group, numbered ``0 .. n_blocks - 1``, for cross-fitted scoring.
 
-    Rows are assumed to be in time order within each group. Blocks are contiguous because neighbouring
+    Rows are assumed to be in time order within each group. Blocks are contiguous because neighboring
     frames share their history, so an interleaved split would put near-copies of a scored frame into its
     own calibration data.
 
@@ -892,7 +892,7 @@ def crossfitted_explained_deviance(x: np.ndarray, y: np.ndarray, group_index: np
     WITHOUT that row.
 
     The scored rows are cut into contiguous blocks within each group. For every block, the calibration (one
-    intercept per group and one shared scale on the standardised predictor) is fitted on the other blocks
+    intercept per group and one shared scale on the standardized predictor) is fitted on the other blocks
     and the block is scored with it. The reference is the cross-fitted per-group intercepts alone, so both
     sides are out of sample. The scale is fitted rather than fixed at 1, since at a fixed scale the null
     draws score far below zero and the test loses its resolution.
@@ -922,7 +922,7 @@ def crossfitted_explained_deviance(x: np.ndarray, y: np.ndarray, group_index: np
         varies, and those whose events all fall in one block. NaN when the predictor is flat or nothing
         remains.
     slope (float)
-        Mean over blocks of the cross-fitted scale on the standardised predictor.
+        Mean over blocks of the cross-fitted scale on the standardized predictor.
     """
 
     x, y, group_index = drop_uncrossfittable_groups(x, y, group_index, n_blocks, family)
@@ -972,7 +972,7 @@ def batched_crossfitted_explained_deviance(eta: np.ndarray, labels: np.ndarray, 
     group -- the inner loop of a quiet-frame circular-shift null.
 
     The same identity as :func:`binned_calibrated_explained_deviance` makes it fast: given the fixed
-    standardised predictor, the responses enter a block's training fit only through ``z @ y`` and
+    standardized predictor, the responses enter a block's training fit only through ``z @ y`` and
     ``sum(y)`` over its training rows, and its test log-likelihood only through the same two sums over its
     test rows, all computed exactly. Only the predictor-side sums over ``log(1 + exp(a + b z))`` are taken
     over equal-count bins (``n_bins > 0``); ``n_bins == 0`` treats every row as its own bin, i.e. exact.
@@ -1078,13 +1078,13 @@ def reference_cells(standardized: np.ndarray, n_bins: int) -> tuple[np.ndarray, 
     """
     Description
     -----------
-    Group rows into equal-count cells of the standardised predictor for the predictor-side sums of a batched
+    Group rows into equal-count cells of the standardized predictor for the predictor-side sums of a batched
     logistic fit, or keep every row as its own cell (``n_bins == 0``, exact).
 
     Parameters
     ----------
     standardized (np.ndarray)
-        Standardised predictor per row.
+        Standardized predictor per row.
     n_bins (int)
         Equal-count bins, or 0 for one cell per row.
 
@@ -1096,7 +1096,7 @@ def reference_cells(standardized: np.ndarray, n_bins: int) -> tuple[np.ndarray, 
         Sum of the predictor per occupied cell.
     second (np.ndarray)
         Sum of the squared predictor per occupied cell.
-    centre (np.ndarray)
+    center (np.ndarray)
         Mean predictor per occupied cell.
     """
 
@@ -1133,8 +1133,8 @@ def batched_transferred_calibration_scores(eta: np.ndarray, labels: np.ndarray, 
     gets a level of its own, and a block whose rate differs from the rest is predicted as well as the
     predictor allows: a block that fires more because its predictor is higher is credited for it.
 
-    The predictor is standardised with the reference rows' mean and spread, so ``b`` is the scale on that
-    standardised predictor. Each column of ``labels`` pairs with the same column of ``reference_labels``
+    The predictor is standardized with the reference rows' mean and spread, so ``b`` is the scale on that
+    standardized predictor. Each column of ``labels`` pairs with the same column of ``reference_labels``
     (one circular-shift draw relabels both); the responses enter through exact sums, and only the
     predictor-side sums of the reference fit and of the scored log-likelihood are taken over equal-count
     cells when ``n_bins > 0``.
@@ -1265,7 +1265,7 @@ def frozen_model_score(x: np.ndarray, y: np.ndarray, group_index: np.ndarray, n_
     explained_deviance (float)
         The score.
     slope (float)
-        The scale on the standardised predictor (cross-fitted mean, the in-sample fit, or the scale fitted
+        The scale on the standardized predictor (cross-fitted mean, the in-sample fit, or the scale fitted
         on the reference rows).
 
     Raises

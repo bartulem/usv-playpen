@@ -8,7 +8,7 @@ Consumes the same continuous-manifold modeling input pickle the acoustic-manifol
 selection uses (``D[feature][session] = {'X', 'Y', 'w', 'category'}``, rows
 already in temporal USV-onset order) and turns each session into one observation
 sequence: the emission design matrix ``X`` is the horizontal stack of the
-configured behavioural features' history windows, and the target is the shared
+configured behavioral features' history windows, and the target is the shared
 2-D manifold position ``Y``. It then fits :class:`~usv_playpen.modeling.glm_hmm.GLMHMM`
 for a range of state counts, scoring each on the reserved held-out sessions
 (Project-1's ``held_out_session_ids``) by held-out log-likelihood, with BIC on the
@@ -21,7 +21,7 @@ emission and the categorical (multinomial) emission both fit the EM-based
 categorical path additionally offers ``transition_mode='input_driven'``, which
 fits the reference-coded, direct-marginal
 :class:`~usv_playpen.modeling.glm_hmm.InputDrivenGLMHMM` with per-timestep
-transition GLMs of the behavioural design -- the Calhoun/Pillow/Murthy-faithful
+transition GLMs of the behavioral design -- the Calhoun/Pillow/Murthy-faithful
 engine validated on the Coen-2014 fly to reproduce its state-selection without the
 state collapse the EM engine suffers on weakly-identified categorical data.
 """
@@ -58,9 +58,9 @@ def _read_selected_features(model_selection_path: str) -> list:
     -----------
     Read the acoustic-manifold selection's chosen feature set from its output.
 
-    The GLM-HMM emission uses exactly the behavioural features the manifold
+    The GLM-HMM emission uses exactly the behavioral features the manifold
     selection kept (``final_model_features``), so the two stages stay coupled:
-    "given the behaviours that predict acoustic position, do latent states use
+    "given the behaviors that predict acoustic position, do latent states use
     them differently?". The feature set is therefore read from the selection
     output rather than configured, so it can never silently drift from the model
     that produced it.
@@ -81,7 +81,7 @@ def _read_selected_features(model_selection_path: str) -> list:
     Returns
     -------
     features (list)
-        The selected behavioural feature names, in selection order.
+        The selected behavioral feature names, in selection order.
     """
     path = Path(model_selection_path)
     if path.is_dir() and any(candidate for pattern in CONSOLIDATED_SELECTION_PATTERNS for candidate in path.glob(pattern)):
@@ -130,13 +130,13 @@ def _build_session_sequences(raw_data: dict, emission_features: list,
     Turn each session into one GLM-HMM observation sequence.
 
     For every session the configured ``emission_features`` contribute their
-    per-event behavioural history windows, each truncated to its most recent
+    per-event behavioral history windows, each truncated to its most recent
     ``history_frames`` frames (the columns closest to the vocalization onset --
     the stored window is ordered oldest-first, ``onset - history_frames_full ...
     onset - 1``, so the last columns are the most recent) and horizontally stacked
     (feature-major, matching the emission's ``(n_features, n_time_bins, ...)``
     coefficient layout) into the emission design matrix ``X``. Truncating to the
-    behaviourally-predictive recent window keeps the emission's per-cue temporal
+    behaviorally-predictive recent window keeps the emission's per-cue temporal
     filter at full resolution while holding its parameter count (and hence the
     BIC state penalty) in check. The target is read from ``target_key`` of the
     first feature's session entry (identical across features): ``'Y'`` (2-D
@@ -149,7 +149,7 @@ def _build_session_sequences(raw_data: dict, emission_features: list,
     raw_data (dict)
         The input pickle's ``feature -> session -> {'X', 'Y', ...}`` mapping.
     emission_features (list)
-        Behavioural feature names whose history windows form ``X`` (in the given
+        Behavioral feature names whose history windows form ``X`` (in the given
         order, feature-major).
     session_ids (list)
         Sessions to build sequences for (already filtered to a partition).
@@ -157,7 +157,7 @@ def _build_session_sequences(raw_data: dict, emission_features: list,
         Per-session key holding the emission target (``'Y'`` for manifold, the
         categorical column for multinomial).
     drop_nan_target (bool)
-        When True (categorical target), events whose label is NaN (unlabelled)
+        When True (categorical target), events whose label is NaN (unlabeled)
         are dropped from the sequence, together with their design-matrix rows,
         and the labels are cast to integers. When False (manifold position
         target) the extraction stage has already dropped USVs without torus
@@ -239,7 +239,7 @@ def _manifold_emission_factory(n_features: int, n_time_bins: int, *,
     Parameters
     ----------
     n_features (int)
-        Number of behavioural features in the stacked design matrix.
+        Number of behavioral features in the stacked design matrix.
     n_time_bins (int)
         History-window length per feature.
     metric (str)
@@ -260,11 +260,11 @@ def _manifold_emission_factory(n_features: int, n_time_bins: int, *,
         Initial Adam step size of each state's regressor
         (``glm_hmm.emission_learning_rate``).
     max_iter (int)
-        Optimiser step cap of each state's regressor (``glm_hmm.manifold_max_iter``).
+        Optimizer step cap of each state's regressor (``glm_hmm.manifold_max_iter``).
     tol (float)
         Convergence tolerance of each state's regressor (``glm_hmm.emission_tol``).
     random_state (int)
-        Seed of each state's regressor initialisation
+        Seed of each state's regressor initialization
         (``glm_hmm.emission_random_state``).
 
     Returns
@@ -297,7 +297,7 @@ def _multinomial_emission_factory(n_features: int, n_time_bins: int, *,
     Parameters
     ----------
     n_features (int)
-        Number of behavioural features in the stacked design matrix.
+        Number of behavioral features in the stacked design matrix.
     n_time_bins (int)
         History-window length per feature.
     lambda_smooth (float)
@@ -307,7 +307,7 @@ def _multinomial_emission_factory(n_features: int, n_time_bins: int, *,
     focal_gamma (float)
         Focal-loss focusing parameter (``0.0`` = plain cross-entropy).
     max_iter (int)
-        Optimiser iterations for each state's classifier.
+        Optimizer iterations for each state's classifier.
     smoothness_derivative_order (int)
         Finite-difference order (1 or 2) of each state's temporal-smoothness
         penalty (``glm_hmm.emission_smoothness_derivative_order``).
@@ -317,7 +317,7 @@ def _multinomial_emission_factory(n_features: int, n_time_bins: int, *,
     tol (float)
         Convergence tolerance of each state's classifier (``glm_hmm.emission_tol``).
     random_state (int)
-        Seed of each state's classifier initialisation
+        Seed of each state's classifier initialization
         (``glm_hmm.emission_random_state``).
     class_labels (np.ndarray)
         The full label set (every development and reserved session), fixed before
@@ -348,7 +348,7 @@ def run_glm_hmm_state_selection(input_data_path: str, settings_path: str,
     Fit a GLM-HMM over latent vocal states across a range of state counts and
     select the number of states on the reserved held-out sessions.
 
-    The behavioural features that form the emission design matrix are NOT
+    The behavioral features that form the emission design matrix are NOT
     configured -- they are read from the acoustic-manifold selection's output
     (``final_model_features`` at ``model_selection_path``), so the GLM-HMM always
     emits from exactly the features that selection kept and cannot drift from the
@@ -395,8 +395,8 @@ def run_glm_hmm_state_selection(input_data_path: str, settings_path: str,
     if emission_type not in ('manifold', 'multinomial'):
         msg = (
             f"run_glm_hmm_state_selection supports emission_type 'manifold' "
-            f"(behaviour -> acoustic-manifold position, von Mises density) or "
-            f"'multinomial' (behaviour -> USV category, categorical density); got "
+            f"(behavior -> acoustic-manifold position, von Mises density) or "
+            f"'multinomial' (behavior -> USV category, categorical density); got "
             f"{emission_type!r}."
         )
         raise ValueError(msg)
@@ -419,7 +419,7 @@ def run_glm_hmm_state_selection(input_data_path: str, settings_path: str,
     n_em_iters = int(glm_hmm_settings['n_em_iters'])
     n_lbfgs = int(glm_hmm_settings['n_lbfgs'])
     n_restarts = int(glm_hmm_settings['n_restarts'])
-    # Initialisation heuristics: k-means starts behind the EM restarts' initial responsibilities,
+    # Initialization heuristics: k-means starts behind the EM restarts' initial responsibilities,
     # the initial self-transition of the static chain, and the sd of the input-driven bias draws.
     init_kmeans_n_init = int(glm_hmm_settings['init_kmeans_n_init'])
     init_self_transition = float(glm_hmm_settings['init_self_transition'])
@@ -657,7 +657,7 @@ def run_glm_hmm_state_selection(input_data_path: str, settings_path: str,
         print(f"  K={n_states} | CV held-out loglik={cv_log_likelihood:.1f} | "
               f"dev BIC={dev_bic:.1f} (diagnostic)", flush=True)
 
-    # Selection: maximise the cross-validated held-out log-likelihood.
+    # Selection: maximize the cross-validated held-out log-likelihood.
     selected = max(selection_table, key=lambda row: row['cv_log_likelihood'])
     selected_n_states = selected['n_states']
     selected_model = fitted_models[selected_n_states]

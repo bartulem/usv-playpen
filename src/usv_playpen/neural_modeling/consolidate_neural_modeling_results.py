@@ -32,7 +32,7 @@ cannot be made from one unit. This module makes those decisions once, over the w
 
 Identity and the nested decoding are stored per target (``<analysis>_<target>``). The target named by
 ``vocalizations.vocal_target`` supplies the corrected identity and nested p-values; both
-targets' p-values, effect sizes and behaviour gains are carried in the table as uncorrected
+targets' p-values, effect sizes and behavior gains are carried in the table as uncorrected
 descriptors (``p_identity_<target>`` and the like), so the claims can be re-read on the other target
 by re-running only this step.
 
@@ -343,7 +343,7 @@ def unit_row(record: dict, artifact: dict, target: str) -> dict:
     the unit then drops out of that test's correction and of anything that needs it.
 
     Identity and nested are read from ``target``'s sections. Both targets' p-values, effect sizes and
-    behaviour gains are also copied as descriptors, suffixed by target, and are never corrected.
+    behavior gains are also copied as descriptors, suffixed by target, and are never corrected.
 
     Parameters
     ----------
@@ -411,9 +411,9 @@ def unit_row(record: dict, artifact: dict, target: str) -> dict:
                                      else "not_run")
     occurrence = _section(artifact, "vocal_occurrence")
     row["response_sign"] = occurrence["response_sign"] if _ran(occurrence) and "response_sign" in occurrence else None
-    # What behaviour alone buys this unit's USVs over no behaviour. A unit is never dropped for it, since it
-    # is a property of the behaviour model, not of the neuron; it is carried as a modifier so a nested
-    # pass on a day where behaviour predicts nothing is visible as such.
+    # What behavior alone buys this unit's USVs over no behavior. A unit is never dropped for it, since it
+    # is a property of the behavior model, not of the neuron; it is carried as a modifier so a nested
+    # pass on a day where behavior predicts nothing is visible as such.
     nested = _section(artifact, target_section("nested_vocal_decoding", target))
     row["behaviour_gain"] = (_number(nested, "behaviour_over_no_behaviour") if _ran(nested)
                              else float("nan"))
@@ -772,8 +772,8 @@ def _area_report(frame: pls.DataFrame, q: float, draws: dict) -> dict:
         the units on which it was tested (a missing test is neither a pass nor a fail), and
         ``transfer_among_quiet_encoding``, the transfer states of the same units. The correlation matrix of
         the z-scores of the quiet, transfer, occurrence, identity and both nested tests; the category and
-        subclass counts; and how many transformation units sit where the behaviour control buys nothing
-        over no behaviour, which are kept and counted.
+        subclass counts; and how many transformation units sit where the behavior control buys nothing
+        over no behavior, which are kept and counted.
     """
 
     report: dict = {"n_units": frame.height, "tests": {}}

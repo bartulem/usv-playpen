@@ -41,16 +41,16 @@ metadata marks as excluded when ``exclude_metadata_audio_channels`` is on
 ``detect-usv-squeaks`` averages over). Each channel is mean-removed and turned
 into a power STFT with the squeak classifier's own front end: Blackman-Harris
 window, ``nperseg`` 2048 (8.19 ms, 122 Hz bin spacing), hop 512 (2.048 ms per
-frame), centred (``detect_usv_squeaks.SQUEAK_SPEC_PARAMS``). That window is
+frame), centered (``detect_usv_squeaks.SQUEAK_SPEC_PARAMS``). That window is
 long enough to separate harmonics 3 kHz apart at the low end (main lobe about
 1 kHz wide) and short enough to follow a 20-50 ms squeak, and it keeps frame
-``t`` centred at ``window_start + t * 0.002048`` s, so the frames line up with
+``t`` centered at ``window_start + t * 0.002048`` s, so the frames line up with
 the squeak envelope and with the embedding's crops. The linear
 bins are mapped onto ``n_frequency_bins`` log-spaced bins between ``min_freq``
 and ``max_freq`` (geometric edges; the power of a log bin is the mean power of
-the linear bins whose centres fall inside it, or, where a log bin is narrower
+the linear bins whose centers fall inside it, or, where a log bin is narrower
 than the 122 Hz linear spacing -- below about 7.6 kHz with 128 bins -- the
-power linearly interpolated at its geometric centre; :func:`log_frequency_weights`),
+power linearly interpolated at its geometric center; :func:`log_frequency_weights`),
 converted to absolute dB (``ref`` 1.0, no ``top_db`` clamp, librosa's
 ``amin`` 1e-10 puts silence at -100 dB) and averaged across channels with
 weights equal to each channel's audio variance (the rule of
@@ -60,7 +60,7 @@ Time extent. As in the consolidated store, every vocalization sits in a fixed wi
 (``window_frames``, 256 frames = 524 ms by default) from column 0 with its
 native frame count in ``durations``, so a thumbnail padded to the window shows
 the vocalization's true duration. An audio window longer than the display window keeps
-the ``window_frames`` frames centred on the squeak's crop (the frames inside its
+the ``window_frames`` frames centered on the squeak's crop (the frames inside its
 envelope plus the embedding's two context frames,
 :func:`detect_usv_squeaks.squeak_crop_frames`), clipped to the audio window;
 ``window_first`` records the first kept frame and ``audio_start_s`` the session
@@ -69,9 +69,9 @@ time of the audio window's frame 0.
 Storage. dB values are clipped to ``[db_floor, db_ceil]`` and quantized to
 uint8 (0 = ``db_floor``, 255 = ``db_ceil``; :func:`quantize_db` /
 :func:`dequantize_db`), gzip-compressed in one chunk per vocalization so the explorer
-reads a vocalization without decompressing its neighbours. Layout:
+reads a vocalization without decompressing its neighbors. Layout:
 
-* ``frequency_bins`` -- ``(F,)`` float64 geometric centres (Hz) of the log bins;
+* ``frequency_bins`` -- ``(F,)`` float64 geometric centers (Hz) of the log bins;
   ``frequency_bin_edges`` -- ``(F + 1,)`` their edges;
 * ``spectrogram/<session>/spectrograms`` -- ``(n, F, window_frames)`` uint8;
 * ``spectrogram/<session>/row_index`` -- ``(n,)`` int64 0-based summary rows,
@@ -149,7 +149,7 @@ def log_frequency_bins(min_freq: float, max_freq: float, n_bins: int) -> tuple[n
     -----------
     Geometric (log-spaced) frequency bins between ``min_freq`` and ``max_freq``:
     ``n_bins + 1`` edges from ``np.geomspace`` and, per bin, the geometric mean
-    of its two edges as its centre.
+    of its two edges as its center.
 
     Parameters
     ----------
@@ -164,8 +164,8 @@ def log_frequency_bins(min_freq: float, max_freq: float, n_bins: int) -> tuple[n
     -------
     edges (np.ndarray)
         ``(n_bins + 1,)`` float64 bin edges in Hz.
-    centres (np.ndarray)
-        ``(n_bins,)`` float64 geometric bin centres in Hz.
+    centers (np.ndarray)
+        ``(n_bins,)`` float64 geometric bin centers in Hz.
 
     Raises
     ------
@@ -187,16 +187,16 @@ def log_frequency_weights(linear_freqs: np.ndarray, edges: np.ndarray) -> np.nda
     -----------
     The linear map from linear STFT bins to log-spaced bins, applied to POWER.
     A log bin whose ``[lower edge, upper edge)`` interval (the last one closed on
-    the right) contains the centres of one or more linear bins averages their
+    the right) contains the centers of one or more linear bins averages their
     power with equal weights. A log bin narrower than the linear spacing that
-    contains no linear centre takes the power linearly interpolated between the
-    two linear bins around its geometric centre. Every row sums to 1, so a flat
+    contains no linear center takes the power linearly interpolated between the
+    two linear bins around its geometric center. Every row sums to 1, so a flat
     spectrum stays flat.
 
     Parameters
     ----------
     linear_freqs (np.ndarray)
-        ``(K,)`` ascending centre frequencies (Hz) of the linear STFT bins
+        ``(K,)`` ascending center frequencies (Hz) of the linear STFT bins
         (``librosa.fft_frequencies``).
     edges (np.ndarray)
         ``(F + 1,)`` ascending log-bin edges (Hz) inside
@@ -253,7 +253,7 @@ def log_frequency_spectrogram(
     The variance-weighted, multi-channel average log-frequency spectrogram of
     one audio segment, in absolute dB. Per channel: mean removal, the squeak
     classifier's power STFT (``SQUEAK_SPEC_PARAMS``: Blackman-Harris,
-    ``nperseg`` 2048, hop 512, centred), the log-bin map ``weights`` on power
+    ``nperseg`` 2048, hop 512, centered), the log-bin map ``weights`` on power
     (:func:`log_frequency_weights`), and ``librosa.power_to_db`` with ``ref``
     1.0 and no ``top_db`` clamp. The channel spectrograms are averaged with
     weights equal to each channel's audio variance plus its
@@ -325,7 +325,7 @@ def display_window_first(
     -----------
     The first frame of the stored window of one segment. A segment that fits
     in the window starts at frame 0. A longer one keeps the ``window_frames``
-    frames centred on its squeak crop (``(crop_first + crop_last) / 2``),
+    frames centered on its squeak crop (``(crop_first + crop_last) / 2``),
     clipped so the window stays inside the segment; without a crop (no squeak
     extent) it keeps the first ``window_frames`` frames.
 
@@ -799,7 +799,7 @@ class SqueakSpectrogramStoreBuilder:
                 "db_ref": SQUEAK_STORE_DB_REF,
                 "top_db": None,
                 "frequency_scale": "log (geometric edges; mean power of the linear bins inside a log bin, "
-                                   "linear interpolation at the geometric centre where none falls inside)",
+                                   "linear interpolation at the geometric center where none falls inside)",
                 "channel_average": "audio-variance weighted, in dB",
             }, sort_keys=True)
             store_h5.attrs["frame_dt_s"] = FRAME_DT_S

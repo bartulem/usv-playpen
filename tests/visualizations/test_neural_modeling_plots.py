@@ -9,7 +9,7 @@ category map), the catalog lookup of brain areas, the settings-hash guard of the
 the registered command line.
 
 Also covered, on synthetic sections shaped like the stored ones: the layout arithmetic (``subplot_span``,
-``gridspec_widths``, ``row_cells``, ``bottom_row_layout``); the pure helpers (feature colour and label,
+``gridspec_widths``, ``row_cells``, ``bottom_row_layout``); the pure helpers (feature color and label,
 ``screened_only``, ``kinematic_encoding_holds``, ``standard_error``, ``transfer_block``, ``format_p``,
 ``selection_fold_scores``, ``lighten``, ``relative_luminance``, ``named_corner``, ``freest_corner``,
 ``one_significant_figure_ceiling``, ``nested_section``); the per-frame arithmetic (``predictor_outputs``,
@@ -189,7 +189,7 @@ def category_bundle(monkeypatch):
     Returns
     -------
     bundle (dict)
-        ``label_grid`` (40 x 40, rows along dimension 2) and ``axis`` (the cell centres).
+        ``label_grid`` (40 x 40, rows along dimension 2) and ``axis`` (the cell centers).
     """
 
     resolution = 40
@@ -551,8 +551,8 @@ def _nested(positions: np.ndarray, target: str, seed: int = 0) -> tuple[dict, di
     Description
     -----------
     A nested-decoding section in the posterior form and the rebuild that reproduces it: the same
-    concentrations, one stored gain per rebuilt USV, and a stored behaviour rung equal to the rebuilt
-    per-USV behaviour gains' finite mean (a few of them NaN, as for USVs in masked cells).
+    concentrations, one stored gain per rebuilt USV, and a stored behavior rung equal to the rebuilt
+    per-USV behavior gains' finite mean (a few of them NaN, as for USVs in masked cells).
 
     Parameters
     ----------
@@ -920,7 +920,7 @@ class TestGridImage:
         assert grid_centres(10)[row] == pytest.approx(0.85)
 
     def test_centres_match_the_torus_grid(self):
-        """The contour coordinates must be the torus grid's own cell centres."""
+        """The contour coordinates must be the torus grid's own cell centers."""
         grid, _cell = torus_grid(12, 1.0)
         assert np.allclose(np.unique(grid[:, 0]), grid_centres(12))
 
@@ -938,7 +938,7 @@ class TestCategoryConfusion:
         assert confusion["matrix"].shape == (4, 4)
 
     def test_a_tuned_unit_points_at_the_right_category(self):
-        """For a unit whose rate rises with category, the extreme categories favour themselves."""
+        """For a unit whose rate rises with category, the extreme categories favor themselves."""
         events, section, settings = _category_unit()
         matrix = category_confusion("synthetic", events, section, settings)["matrix"]
         assert matrix[0, 0] > matrix[0, 3]
@@ -953,7 +953,7 @@ class TestCategoryConfusion:
             category_confusion("synthetic", events, tampered, settings)
 
     def test_panel_draws_every_cell(self):
-        """The confusion panel must write one value per cell and label its colour bar."""
+        """The confusion panel must write one value per cell and label its color bar."""
         events, section, settings = _category_unit()
         confusion = category_confusion("synthetic", events, section, settings)
         figure, axis = plt.subplots()
@@ -964,7 +964,7 @@ class TestCategoryConfusion:
 
 
 class TestCategoryScatter:
-    """The USVs on the torus coloured by category, with the category map's borders."""
+    """The USVs on the torus colored by category, with the category map's borders."""
 
     def test_draws_borders_and_one_number_per_category(self, monkeypatch):
         """With a synthetic four-quadrant category map, the panel draws the borders and numbers 1-4."""
@@ -1072,7 +1072,7 @@ class TestHelpers:
     """The small helpers every panel leans on."""
 
     def test_feature_color_follows_the_animal(self):
-        """Self, partner and dyadic features carry the selection figures' three colours."""
+        """Self, partner and dyadic features carry the selection figures' three colors."""
         assert feature_color("self.speed") == SELF_COLOR
         assert feature_color("other.speed") == OTHER_COLOR
         assert feature_color("nose-nose") == DYADIC_COLOR
@@ -1117,7 +1117,7 @@ class TestHelpers:
         assert selection_fold_scores(path) == {0: [0.1, 0.2]}
 
     def test_lighten_blends_toward_white(self):
-        """No blend keeps the colour, a full blend is white, half of black is mid grey."""
+        """No blend keeps the color, a full blend is white, half of black is mid gray."""
         assert lighten("#123456", 0.0) == "#123456"
         assert lighten("#123456", 1.0) == "#ffffff"
         assert lighten("#000000", 0.5) == "#808080"
@@ -1348,10 +1348,10 @@ class TestNestedRebuildCheck:
     """The nested row is drawn only from a rebuild that reproduces the run."""
 
     def test_a_matching_rebuild_passes(self, capsys):
-        """Same concentrations, same event count and the same behaviour rung pass and are reported."""
+        """Same concentrations, same event count and the same behavior rung pass and are reported."""
         section, rebuilt = _nested(np.random.default_rng(0).uniform(size=(90, 2)), "manifold")
         check_nested_rebuild(UNIT_UID, section, rebuilt)
-        assert "behaviour rung rebuilt" in capsys.readouterr().out
+        assert "behavior rung rebuilt" in capsys.readouterr().out
 
     def test_other_concentrations_are_refused(self):
         """A different tuned concentration means a different design."""
@@ -1368,10 +1368,10 @@ class TestNestedRebuildCheck:
             check_nested_rebuild(UNIT_UID, section, rebuilt)
 
     def test_another_behaviour_rung_is_refused(self):
-        """A rebuilt behaviour rung off by more than rounding is not the run's own."""
+        """A rebuilt behavior rung off by more than rounding is not the run's own."""
         section, rebuilt = _nested(np.random.default_rng(0).uniform(size=(90, 2)), "manifold")
         section["behaviour_over_no_behaviour"] += 1e-3
-        with pytest.raises(ValueError, match="behaviour rung"):
+        with pytest.raises(ValueError, match="behavior rung"):
             check_nested_rebuild(UNIT_UID, section, rebuilt)
 
 
@@ -1393,7 +1393,7 @@ class TestKinematicPanels:
         plt.close(figure)
 
     def test_fold_selection_grid_rejected_style_and_dropped_rows(self):
-        """Best-screened folds are drawn grey and italic, and rows beyond the cap are counted in the title."""
+        """Best-screened folds are drawn gray and italic, and rows beyond the cap are counted in the title."""
         encoding = _encoding(["head-head", "self.speed"], False)
         figure, axis = plt.subplots()
         draw_fold_selection_grid(axis, encoding, True, max_rows=1)
@@ -1418,7 +1418,7 @@ class TestKinematicPanels:
         plt.close(figure)
 
     def test_selection_bars_mark_the_rejected_step(self):
-        """Each accepted step is labelled with its feature, the rejected one is italic grey and marked ns."""
+        """Each accepted step is labeled with its feature, the rejected one is italic gray and marked ns."""
         encoding = _encoding(["head-head", "self.speed"], True)
         path = encoding["forward_path_per_fold"][2]
         figure, axis = plt.subplots()
@@ -1484,7 +1484,7 @@ class TestGatingPanels:
         plt.close(figure)
 
     def test_gate_by_category_is_higher_close(self):
-        """Every category fires more on close USVs than on far ones, and the unlabelled USV is left out."""
+        """Every category fires more on close USVs than on far ones, and the unlabeled USV is left out."""
         figure, axis = plt.subplots()
         draw_gate_by_category(axis, _proximity(), "head")
         heights = [bar.get_height() for bar in axis.patches]
@@ -1494,7 +1494,7 @@ class TestGatingPanels:
         plt.close(figure)
 
     def test_gate_heatmap_shades_along_distance(self):
-        """One row per category, shaded along distance, with a colour bar; an empty cell is drawn as zero."""
+        """One row per category, shaded along distance, with a color bar; an empty cell is drawn as zero."""
         data = _proximity()
         far = data["usv_distance"]["nose"] > np.quantile(data["usv_distance"]["nose"], 0.8)
         data["usv_category"][far & (data["usv_category"] == 4.0)] = 3.0
@@ -1594,7 +1594,7 @@ class TestManifoldPanels:
         assert share == 0.0
 
     def test_manifold_field_limits(self):
-        """A symmetric field is centred on zero at its rounded peak; a sequential one uses robust percentiles."""
+        """A symmetric field is centered on zero at its rounded peak; a sequential one uses robust percentiles."""
         field = np.linspace(-0.23, 0.1, 100).reshape(10, 10)
         _figure, axis = plt.subplots()
         draw_manifold_field(axis, field, "BrBG_r", "gain", "title", symmetric=True, signal_share=0.5)
@@ -1955,7 +1955,7 @@ class TestRebuildBodies:
                               "qlvm_category": [2.0, np.nan, 1.0, 3.0, 4.0]})
 
         def load_features(behavior_file_paths, csv_sep):
-            """The behavioural features of every requested session, in the loader's return shape."""
+            """The behavioral features of every requested session, in the loader's return shape."""
             assert len(behavior_file_paths) == len(SESSION_IDS)
             assert csv_sep == ","
             return raw, {}, track_names
@@ -2022,7 +2022,7 @@ class TestOnsetNestedRow:
         Description
         -----------
         A stored onset nested section over two sessions and its occurrence section, with per-window
-        behaviour scores that differ by class and session.
+        behavior scores that differ by class and session.
 
         Parameters
         ----------

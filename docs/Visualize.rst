@@ -243,7 +243,7 @@ The rendering-side knobs live in the project-wide ``figures`` block of */usv-pla
 .. _vis-figures-diverging-cmap:
 
 ``diverging_cmap``
-   The white-centred diverging colormap for **signed** modeling-filter figures — the selection-trajectory difference maps and the ``e(theta).W`` torus affinity fields in the manifold filter atlas (``plot_manifold_filter_atlas``).
+   The white-centered diverging colormap for **signed** modeling-filter figures — the selection-trajectory difference maps and the ``e(theta).W`` torus affinity fields in the manifold filter atlas (``plot_manifold_filter_atlas``).
 
    :Options: any Matplotlib diverging map (``RdBu_r``, ``coolwarm``, ``bwr``, …)
    :Default: ``BrBG_r`` (teal for negative, white at zero, yellow-brown for positive; chosen so neither side can be read as the male blue or the female red)
@@ -261,7 +261,7 @@ The rendering-side knobs live in the project-wide ``figures`` block of */usv-pla
       * ``magma``
    :Default: ``inferno``
    :Notes:
-      * Its users: the per-cluster ratemaps and neuronal-tuning densities, the ``make_behavioral_videos`` spectrogram subplot, the ``qlvm_torus_traversal_video`` spectrogram tiles, the USV-summary heatmaps, the vocal-space atlas of real USVs in ``plot_manifold_filter_atlas``, the QLVM figures of ``qlvm_figures`` (maps, fields and spectrograms) and the property colour scales of the ``qlvm_property_sweep_video`` (used from its colormap floor upward).
+      * Its users: the per-cluster ratemaps and neuronal-tuning densities, the ``make_behavioral_videos`` spectrogram subplot, the ``qlvm_torus_traversal_video`` spectrogram tiles, the USV-summary heatmaps, the vocal-space atlas of real USVs in ``plot_manifold_filter_atlas``, the QLVM figures of ``qlvm_figures`` (maps, fields and spectrograms) and the property color scales of the ``qlvm_property_sweep_video`` (used from its colormap floor upward).
       * This is the colormap the GUI's colormap dropdown edits.
       * Read directly by the neuronal tuning figures: a settings file missing it raises ``KeyError`` instead of drawing at a substituted value.
 
@@ -274,11 +274,11 @@ The rendering-side knobs live in the project-wide ``figures`` block of */usv-pla
    :Default: ``0``
    :Notes: read directly by the neuronal tuning figures: a settings file missing it raises ``KeyError`` instead of drawing at a substituted value.
 
-Colour palettes
+Color palettes
 ~~~~~~~~~~~~~~~
 Top-level ``*_colors`` blocks in *visualizations_settings.json* hold the semantic
-(data-meaning) colours shared across figures; every entry is a hex string, so a
-whole figure family can be recoloured in one place. Sex / emitter colours are
+(data-meaning) colors shared across figures; every entry is a hex string, so a
+whole figure family can be recolored in one place. Sex / emitter colors are
 lists (index ``0`` primary, ``1`` secondary) while the grouped palettes are named
 maps.
 
@@ -313,50 +313,50 @@ maps.
      - Options
    * - :ref:`male_colors <vis-emitter-colors>`
      - ``["#9AC0CD", "#8CA252"]``
-     - list of hex colours (primary, secondary)
+     - list of hex colors (primary, secondary)
    * - :ref:`female_colors <vis-emitter-colors>`
      - ``["#FF6347", "#B851B4"]``
-     - list of hex colours (primary, secondary)
+     - list of hex colors (primary, secondary)
    * - :ref:`unassigned_colors <vis-emitter-colors>`
      - ``["#C0C0C0"]``
-     - list of hex colours
+     - list of hex colors
    * - :ref:`session_condition_styles <vis-session-condition-styles>`
      - see JSON above
      - ``color`` + ``label`` per session condition
    * - :ref:`social_colors <vis-social-colors>`
      - ``["#5A6470"]``
-     - one hex colour
+     - one hex color
    * - :ref:`brain_area_colors <vis-brain-area-colors>`
      - see JSON above
-     - hex colour per brain-region bucket
+     - hex color per brain-region bucket
    * - :ref:`cell_type_colors <vis-cell-type-colors>`
      - ``["#1A1A1A", "#7A7A7A", "#CFCFCF"]``
-     - three hex colours
+     - three hex colors
    * - :ref:`coactivity_colors <vis-coactivity-colors>`
      - see JSON above
-     - hex colour per coactivity role
+     - hex color per coactivity role
    * - :ref:`component_colors <vis-component-colors>`
      - see JSON above
-     - list of hex colours (a cycle)
+     - list of hex colors (a cycle)
    * - :ref:`corner_colors <vis-corner-colors>`
      - see JSON above
-     - hex colour per arena corner
+     - hex color per arena corner
 
 .. _vis-emitter-colors:
 
 ``male_colors`` / ``female_colors`` / ``unassigned_colors``
-   Per-emitter USV colours (male / female / no-emitter-assigned), used by the USV-timeline, spectrogram-overlay, embedding-scatter and modeling figures.
+   Per-emitter USV colors (male / female / no-emitter-assigned), used by the USV-timeline, spectrogram-overlay, embedding-scatter and modeling figures.
 
    :Options: a list of hex strings, index ``0`` primary, ``1`` secondary
    :Default: ``["#9AC0CD", "#8CA252"]`` (male), ``["#FF6347", "#B851B4"]`` (female) and ``["#C0C0C0"]`` (unassigned)
-   :Notes: an emitter's sex is always read from the ``Subjects`` block of the session's ``*_metadata.yaml`` (the ``subject_id`` matching the emitter / track name, ``yaml_utils.extract_animal_sexes``), never from the slot its track occupies, so same-sex sessions are coloured correctly; a tracked animal the metadata cannot resolve raises.
+   :Notes: an emitter's sex is always read from the ``Subjects`` block of the session's ``*_metadata.yaml`` (the ``subject_id`` matching the emitter / track name, ``yaml_utils.extract_animal_sexes``), never from the slot its track occupies, so same-sex sessions are colored correctly; a tracked animal the metadata cannot resolve raises.
 
 .. _vis-session-condition-styles:
 
 ``session_condition_styles``
    Per-condition ``color`` and ``label`` of the session types (courtship intact partners, courtship mute female, female-female, male-male, isolated male), used by the per-session squeak-timing heatmap (``plot_session_squeak_time_heatmap``).
 
-   :Options: per condition, a ``color`` (hex string) and a ``label`` (string); colours may carry an alpha channel (8-digit hex)
+   :Options: per condition, a ``color`` (hex string) and a ``label`` (string); colors may carry an alpha channel (8-digit hex)
    :Default: see the JSON above:
 
       * female-female takes ``female_colors[0]``
@@ -368,7 +368,7 @@ maps.
 .. _vis-social-colors:
 
 ``social_colors``
-   The single colour for social / dyadic features (e.g. the social-feature ratemaps and the timescale-audit "social" trace).
+   The single color for social / dyadic features (e.g. the social-feature ratemaps and the timescale-audit "social" trace).
 
    :Options: a one-entry list holding a hex string
    :Default: ``["#5A6470"]``
@@ -384,7 +384,7 @@ maps.
 .. _vis-cell-type-colors:
 
 ``cell_type_colors``
-   The mono-grey triad for the per-mouse cell-type stacked bars in the anatomy figures.
+   The mono-gray triad for the per-mouse cell-type stacked bars in the anatomy figures.
 
    :Options: a list of three hex strings
    :Default: ``["#1A1A1A", "#7A7A7A", "#CFCFCF"]``
@@ -392,7 +392,7 @@ maps.
 .. _vis-coactivity-colors:
 
 ``coactivity_colors``
-   The ``group_a`` / ``group_b`` / ``null`` / ``threshold`` colours for the neuronal-coactivity figures.
+   The ``group_a`` / ``group_b`` / ``null`` / ``threshold`` colors for the neuronal-coactivity figures.
 
    :Options: a map of ``group_a`` / ``group_b`` / ``null`` / ``threshold``, each a hex string
    :Default: see the JSON above
@@ -401,21 +401,21 @@ maps.
 .. _vis-component-colors:
 
 ``component_colors``
-   The per-mixture-component colour cycle for the inter-USV-interval mixture-model figures.
+   The per-mixture-component color cycle for the inter-USV-interval mixture-model figures.
 
    :Options: a list of hex strings
-   :Default: see the JSON above (eight colours)
+   :Default: see the JSON above (eight colors)
    :Notes: paired in code with distinct line styles.
 
 .. _vis-corner-colors:
 
 ``corner_colors``
-   The arena-corner marker colours for the behavioral-video arena overlay.
+   The arena-corner marker colors for the behavioral-video arena overlay.
 
    :Options: a map of ``North`` / ``West`` / ``South`` / ``East``, each a hex string
    :Default: see the JSON above
 
-These blocks hold the analysis choices, sizes, colours and statistical levels of particular figures (structural grid geometry and line-style cycles stay in the code):
+These blocks hold the analysis choices, sizes, colors and statistical levels of particular figures (structural grid geometry and line-style cycles stay in the code):
 
 .. code-block:: json
 
@@ -815,7 +815,7 @@ These blocks hold the analysis choices, sizes, colours and statistical levels of
    The per-session feature-histogram PDF that ``compute_behavioral_features`` writes next to each behavioral-features CSV (``*_behavioral_features_histograms.pdf``).
 
    :Options:
-      * ``figure_dpi`` — the resolution the figure is laid out and rasterised at; 600 (the PDF pages themselves are saved at ``figures.dpi``)
+      * ``figure_dpi`` — the resolution the figure is laid out and rasterized at; 600 (the PDF pages themselves are saved at ``figures.dpi``)
       * ``panels_per_row`` — feature panels per row of the grid; 6
       * ``figure_width_inches`` — 6.4
       * ``row_height_inches`` — per row of panels, so a page is ``6.4 x n_rows`` in; 1.0
@@ -827,7 +827,7 @@ These blocks hold the analysis choices, sizes, colours and statistical levels of
    The figures of ``usv_summary_statistics``.
 
    :Options:
-      * ``density_clip_percentile`` — every polar KDE is colour-capped at this percentile so a few dense pixels do not wash out the map; 98
+      * ``density_clip_percentile`` — every polar KDE is color-capped at this percentile so a few dense pixels do not wash out the map; 98
       * ``colorbar_nbins`` — colorbar ticks on the polar KDE; 5
       * ``distance_kde_bw_adjust`` — the seaborn bandwidth multiplier of the distance-by-assignment KDE, smoother than Scott's rule for the sparse unassigned group; 1.5
       * ``anova_alpha`` — the ANOVA level that gates the Tukey HSD and the Tukey level itself; 0.05
@@ -858,12 +858,12 @@ These blocks hold the analysis choices, sizes, colours and statistical levels of
    The figures of ``make_coactivity_figures`` (the coactivity notebook).
 
    :Options:
-      * ``significance_alpha`` — the two-tailed level that colours an animal's slope line and puts a star over an amplitude bin; 0.05
+      * ``significance_alpha`` — the two-tailed level that colors an animal's slope line and puts a star over an amplitude bin; 0.05
       * ``acoustic_confound`` — ``bins`` 40 and ``alpha`` 0.5 of the overlaid feature histograms
       * ``null_distributions`` — the 3 x 2 chained-null grid: ``percentile`` 99 of the dashed threshold, ``bins`` 40, ``null_alpha`` 0.5, ``obs_linewidth`` 3.0, ``threshold_linewidth`` 1.0, ``legend_fontsize`` 8
       * ``per_session_pop_corr`` — the smaller per-session panels: ``percentile`` 99, ``bins`` 30, ``null_alpha`` 0.55, ``obs_linewidth`` 2.2, ``threshold_linewidth`` 0.8, ``legend_fontsize`` 7
    :Default: see the JSON above (each sub-key's shipped value is given in its bullet)
-   :Notes: colours stay in ``coactivity_colors``.
+   :Notes: colors stay in ``coactivity_colors``.
 
 Visualize 3D behavior (figure/video)
 ------------------------------------
@@ -1456,16 +1456,16 @@ Parameters setting the ink palette of each ``plot_theme`` (``color_modes``; one 
 .. _vis-color-modes-edge-colors:
 
 ``node_edge_color`` / ``body_edge_color``
-   Edge colour of the body-node spheres and of the body polygons.
+   Edge color of the body-node spheres and of the body polygons.
 
    :Options: a hex string
    :Default: ``#8B8B8B`` in both themes
-   :Notes: a mid grey that reads on either background.
+   :Notes: a mid gray that reads on either background.
 
 .. _vis-color-modes-text-tick-colors:
 
 ``text_color`` / ``tick_color``
-   Text, tick and spine colour.
+   Text, tick and spine color.
 
    :Options: a hex string
    :Default: ``#202020`` (light), ``#FFFFFF`` (dark)
@@ -1492,7 +1492,7 @@ Parameters setting the ink palette of each ``plot_theme`` (``color_modes``; one 
 .. _vis-color-modes-faded-feature-color:
 
 ``faded_feature_color``
-   Trace colour of a partner-pair (dyadic) behavioral feature that is not among the highlighted ``special_beh_features``.
+   Trace color of a partner-pair (dyadic) behavioral feature that is not among the highlighted ``special_beh_features``.
 
    :Options: an 8-digit hex string with an alpha channel
    :Default: ``#00000033`` (light), ``#FFFFFF33`` (dark)
@@ -1954,11 +1954,11 @@ Parameters specific to subplots include:
 
 Render the QLVM torus-traversal
 -------------------------------
-The ``usv_playpen.visualizations.qlvm_torus_traversal_video`` module renders a two-panel toroidal (doughnut-shaped) "torus walkthrough" animation (the in-house, torch-free port of ``qmc_deep_gen``'s ``inference_latents_video.py``). The **left** panel is the QLVM (the in-house quasi-Monte Carlo latent variable model) latent map of the regular map — the QLVM category bundle's density heatmap with its R-1 … R-k category contours (no axes/ticks) and a recency-coloured trajectory trail (cyan at the current position, fading to white going back, built with ``create_colormap``); the **right** panel is a phase-specific spectrogram board. All spectrograms have their SAM2 (Segment Anything Model 2) mask applied (``apply_mask``) and the USV centred in its window with equal padding on both sides (so duration is preserved, not stretched). It runs in three parts, each introduced by a title card:
+The ``usv_playpen.visualizations.qlvm_torus_traversal_video`` module renders a two-panel toroidal (doughnut-shaped) "torus walkthrough" animation (the in-house, torch-free port of ``qmc_deep_gen``'s ``inference_latents_video.py``). The **left** panel is the QLVM (the in-house quasi-Monte Carlo latent variable model) latent map of the regular map — the QLVM category bundle's density heatmap with its R-1 … R-k category contours (no axes/ticks) and a recency-colored trajectory trail (cyan at the current position, fading to white going back, built with ``create_colormap``); the **right** panel is a phase-specific spectrogram board. All spectrograms have their SAM2 (Segment Anything Model 2) mask applied (``apply_mask``) and the USV centered in its window with equal padding on both sides (so duration is preserved, not stretched). It runs in three parts, each introduced by a title card:
 
-- **Part 1 — Category peaks**: one phase per category, the right panel showing the spectrogram nearest its peak (the category's label position in the bundle, the pixel farthest from its boundary) surrounded by its ``m`` nearest USVs in concentric rings; on the left the active category is outlined in a thick **pulsating cyan** contour with a cyan dot at its centre.
+- **Part 1 — Category peaks**: one phase per category, the right panel showing the spectrogram nearest its peak (the category's label position in the bundle, the pixel farthest from its boundary) surrounded by its ``m`` nearest USVs in concentric rings; on the left the active category is outlined in a thick **pulsating cyan** contour with a cyan dot at its center.
 - **Part 2 — Peak-to-peak walks**: shortest-torus-path walks between random category peaks; the right 5×15 grid fills row-major with the nearest USV at each visited position (the current tile bordered in cyan).
-- **Part 3 — Boundary crossings**: curved walks that wrap the torus edges/corners; the right grid's columns are trajectory positions and rows are nearest neighbours (the current trajectory tile bordered in cyan).
+- **Part 3 — Boundary crossings**: curved walks that wrap the torus edges/corners; the right grid's columns are trajectory positions and rows are nearest neighbors (the current trajectory tile bordered in cyan).
 
 It is **cohort-level** — it reads the QLVM category bundle + the consolidated store, not a session directory — and is exposed both as the ``qlvm-torus-traversal-video`` CLI and in the GUI *Visualize* window (third column): "Render QLVM demo video" (Yes/No) and a **Video sampling rate (fps)** slider (the category grid has one level, so there is no clustering selector). A single **Spectrograms directory** **Browse** field lives in the left column under **Credentials directory** (the shared ``shared_resources.spectrograms_dir`` base, under which the consolidated store is resolved by convention).
 
@@ -1974,16 +1974,16 @@ To render it, set the *Spectrograms directory*, select *Render QLVM demo video*,
 
 **Which QLVM map.** The USV sequence figure and the embedding thumbnails draw ONE QLVM map, chosen by ``shared_resources.qlvm_map`` in */usv-playpen/_parameter_settings/visualizations_settings.json* (the GUI's **QLVM map (all QLVM figures)** selector at the top of the third column, whose tooltip says the same; the embedding explorer starts on it too). This video is the exception: it always uses the regular map ``qlvm`` and ignores ``shared_resources.qlvm_map`` (a conditional choice there is reported in a message and passed over, not refused), because the category bundle it draws exists on the regular map only.
 
-The maps are the production models of ``os_utils.QLVM_MAPS``: ``qlvm`` (the regular model, the default), ``qlvm_duration``, ``qlvm_entropy``, ``qlvm_bandwidth`` and ``qlvm_loudness`` (the duration-, spectral-entropy-, bandwidth- and loudness-conditional models; all five masked and time-stretched, ``os_utils.QLVM_PRODUCTION_MODEL_CELLS``). A map ``P`` places USVs at the summary columns ``P1`` / ``P2``. There is one category column, ``qlvm_category`` (R-1 … R-k, written by ``assign-qlvm-categories``): the categories are defined on the regular map and label the USV, so every map's figure colours or groups USVs by ``qlvm_category``.
+The maps are the production models of ``os_utils.QLVM_MAPS``: ``qlvm`` (the regular model, the default), ``qlvm_duration``, ``qlvm_entropy``, ``qlvm_bandwidth`` and ``qlvm_loudness`` (the duration-, spectral-entropy-, bandwidth- and loudness-conditional models; all five masked and time-stretched, ``os_utils.QLVM_PRODUCTION_MODEL_CELLS``). A map ``P`` places USVs at the summary columns ``P1`` / ``P2``. There is one category column, ``qlvm_category`` (R-1 … R-k, written by ``assign-qlvm-categories``): the categories are defined on the regular map and label the USV, so every map's figure colors or groups USVs by ``qlvm_category``.
 
-**Where the category geometry comes from.** Every QLVM figure that draws category boundaries, places category centres or shows a density landscape — this video, the USV sequence figure, the embedding thumbnails, the embedding explorer, the neuronal tuning watersheds, the manifold filter atlas and the category-embedding panel — reads it from ONE place, the QLVM category bundle ``os_utils.QLVM_CATEGORY_BUNDLE_DIRECTORY`` (``/mnt/falkner/Bartul/spectrograms/categories``, written by ``build-qlvm-categories``; a module constant, not a setting, because the settings' experimenter folders are re-keyed to the active experimenter), through ``os_utils.load_qlvm_category_bundle``: its periodic ``label_grid`` (the partition the summaries' ``qlvm_category`` is assigned from), its smoothed corpus ``density`` and its category label positions (``category_nomenclature.json``).
+**Where the category geometry comes from.** Every QLVM figure that draws category boundaries, places category centers or shows a density landscape — this video, the USV sequence figure, the embedding thumbnails, the embedding explorer, the neuronal tuning watersheds, the manifold filter atlas and the category-embedding panel — reads it from ONE place, the QLVM category bundle ``os_utils.QLVM_CATEGORY_BUNDLE_DIRECTORY`` (``/mnt/falkner/Bartul/spectrograms/categories``, written by ``build-qlvm-categories``; a module constant, not a setting, because the settings' experimenter folders are re-keyed to the active experimenter), through ``os_utils.load_qlvm_category_bundle``: its periodic ``label_grid`` (the partition the summaries' ``qlvm_category`` is assigned from), its smoothed corpus ``density`` and its category label positions (``category_nomenclature.json``).
 
-The bundle partitions the regular map's torus, so it is drawn on ``qlvm`` only: a figure of a conditional map draws no category boundaries (it colours the USVs by their ``qlvm_category`` instead) and says so, and no figure estimates boundaries from the data. The earlier ``<spectrograms_dir>/qlvm_v3/<map>/arrays_{coarse,fine}.npz`` reference arrays are no longer read.
+The bundle partitions the regular map's torus, so it is drawn on ``qlvm`` only: a figure of a conditional map draws no category boundaries (it colors the USVs by their ``qlvm_category`` instead) and says so, and no figure estimates boundaries from the data. The earlier ``<spectrograms_dir>/qlvm_v3/<map>/arrays_{coarse,fine}.npz`` reference arrays are no longer read.
 
 Inputs of the video:
 
 - the QLVM category bundle (above) — the ``density`` background, the ``label_grid`` contours and the category label positions (the peaks / path waypoints). It is defined on the regular map, so the video always renders ``qlvm`` whatever ``shared_resources.qlvm_map`` says.
-- ``<spectrograms_dir>/spectrograms_*.h5`` (newest match) — the consolidated per-session spectrogram/SAM2 store. It supplies BOTH the per-USV latent coords (per-session ``qlvm/<key>/qlvm``, the regular map's ``qlvm1`` / ``qlvm2``) for the nearest-neighbour lookup AND the spectrograms (``spectrogram/<key>/spectrograms``) shown on the right. No latents pickle is read at render time, and coverage spans all sessions in the store.
+- ``<spectrograms_dir>/spectrograms_*.h5`` (newest match) — the consolidated per-session spectrogram/SAM2 store. It supplies BOTH the per-USV latent coords (per-session ``qlvm/<key>/qlvm``, the regular map's ``qlvm1`` / ``qlvm2``) for the nearest-neighbor lookup AND the spectrograms (``spectrogram/<key>/spectrograms``) shown on the right. No latents pickle is read at render time, and coverage spans all sessions in the store.
 
 **Prerequisite** — the consolidated H5 must carry the per-session ``qlvm/<key>/qlvm`` (n, 2) coordinates of the production regular cell the bundle is defined on. The video checks the store's provenance first (``check_store_map_provenance``): the per-map group ``qlvm_models/<map>`` (``qlvm_models/qlvm`` here) records the cell the coordinates come from — as the ``model_id`` attr in a production store, as ``package_root`` / ``cell`` attrs in a v3 store, from which the id is computed — and it must equal the production cell's model id ``spectrograms/qlvm/qlvm`` (``os_utils.qlvm_cell_model_id``, mount-independent).
 
@@ -2073,7 +2073,7 @@ The render parameters live in the ``qlvm_torus_traversal_video`` block of */usv-
      - number of positions
    * - :ref:`boundary_neighbors <vis-qlvm-torus-traversal-video-boundary-neighbors>`
      - ``5``
-     - number of neighbours
+     - number of neighbors
    * - :ref:`seed <vis-qlvm-torus-traversal-video-seed>`
      - ``0``
      - integer RNG seed
@@ -2088,22 +2088,22 @@ The render parameters live in the ``qlvm_torus_traversal_video`` block of */usv-
      - ``true``, ``false``
    * - :ref:`accent_color <vis-qlvm-torus-traversal-video-accent-color>`
      - ``"#00FFFF"``
-     - hex colour
+     - hex color
    * - :ref:`palette.white <vis-qlvm-torus-traversal-video-palette>`
      - ``"#FFFFFF"``
-     - hex colour
+     - hex color
    * - :ref:`palette.black <vis-qlvm-torus-traversal-video-palette>`
      - ``"#000000"``
-     - hex colour
+     - hex color
    * - :ref:`palette.gray <vis-qlvm-torus-traversal-video-palette>`
      - ``"#808080"``
-     - hex colour
+     - hex color
    * - :ref:`palette.light_gray <vis-qlvm-torus-traversal-video-palette>`
      - ``"#D3D3D3"``
-     - hex colour
+     - hex color
    * - :ref:`palette.subtitle <vis-qlvm-torus-traversal-video-palette>`
      - ``"#444444"``
-     - hex colour
+     - hex color
    * - :ref:`heatmap_vmax_percentile <vis-qlvm-torus-traversal-video-heatmap-vmax-percentile>`
      - ``95``
      - percentile
@@ -2131,7 +2131,7 @@ The render parameters live in the ``qlvm_torus_traversal_video`` block of */usv-
 .. _vis-qlvm-torus-traversal-video-m:
 
 ``m``
-   Number of nearest-neighbour USVs shown in the concentric rings around each category peak (Part 1).
+   Number of nearest-neighbor USVs shown in the concentric rings around each category peak (Part 1).
 
    :Options: number of USVs
    :Default: ``36``
@@ -2171,7 +2171,7 @@ The render parameters live in the ``qlvm_torus_traversal_video`` block of */usv-
 .. _vis-qlvm-torus-traversal-video-samples-per-trace:
 
 ``samples_per_trace``
-   Number of positions revealed along each peak-to-peak walk (one nearest neighbour each).
+   Number of positions revealed along each peak-to-peak walk (one nearest neighbor each).
 
    :Options: number of positions
    :Default: ``75``
@@ -2203,9 +2203,9 @@ The render parameters live in the ``qlvm_torus_traversal_video`` block of */usv-
 .. _vis-qlvm-torus-traversal-video-boundary-neighbors:
 
 ``boundary_neighbors``
-   Nearest neighbours shown per boundary position (the Part-3 grid rows).
+   Nearest neighbors shown per boundary position (the Part-3 grid rows).
 
-   :Options: number of neighbours
+   :Options: number of neighbors
    :Default: ``5``
 
 .. _vis-qlvm-torus-traversal-video-seed:
@@ -2249,13 +2249,13 @@ The render parameters live in the ``qlvm_torus_traversal_video`` block of */usv-
 ``accent_color``
    Hex highlight color for the trail / head marker / cluster outline + dot / current-tile borders.
 
-   :Options: a hex colour string
+   :Options: a hex color string
    :Default: ``"#00FFFF"``
 
 .. _vis-qlvm-torus-traversal-video-palette:
 
 ``palette``
-   The video's neutral hex colours; neutral so the accent colour stays the only highlight.
+   The video's neutral hex colors; neutral so the accent color stays the only highlight.
 
    :Options:
       * ``white`` — title-card face and the category contours on the density
@@ -2268,7 +2268,7 @@ The render parameters live in the ``qlvm_torus_traversal_video`` block of */usv-
 .. _vis-qlvm-torus-traversal-video-heatmap-vmax-percentile:
 
 ``heatmap_vmax_percentile``
-   Percentile of the non-zero category-bundle density that tops the left panel's colour scale.
+   Percentile of the non-zero category-bundle density that tops the left panel's color scale.
 
    :Options: a percentile
    :Default: ``95``
@@ -2302,7 +2302,7 @@ To render it, list a session root, set the *Spectrograms directory*, choose the 
 
 The window's vocalizations never include noise: every segment the noise classifier flagged (``noise`` true; ``os_utils.drop_noise_usvs``, the shared noise rule) is dropped before the figure is drawn, and a summary without the ``noise`` column raises (run ``detect-usv-noise`` first). With the sequence setting ``exclude_squeaks`` on (the default) the squeak-bearing segments are left out too — the same rule as ``embedding_thumbnails.exclude_squeaks``: only the pure USVs (``usv`` true and ``squeak`` false) are placed on the map, numbered, stitched into the spectrogram and marked, while pure squeaks, segments holding both a squeak and a USV and unclassed rows are not; a summary without the ``usv`` / ``squeak`` booleans then raises (run ``detect-usv-squeaks`` first).
 
-The GUI section leads with a **Save created figure in format** selector (writes ``make_usv_spectrograms.fig_format``), includes a **Draw embedding boundaries** toggle, and ends with an **Exclude squeaks** toggle (writes ``make_usv_spectrograms.sequence.exclude_squeaks``); the map itself is the shared **QLVM map** selector. The category boundaries exist on the regular map only, so the **Draw embedding boundaries** toggle is greyed out (disabled) whenever a conditional map is selected in the **QLVM map** box and enabled again for the regular map (``QLVM``); the stored ``draw_boundaries`` value is kept, so switching back restores it.
+The GUI section leads with a **Save created figure in format** selector (writes ``make_usv_spectrograms.fig_format``), includes a **Draw embedding boundaries** toggle, and ends with an **Exclude squeaks** toggle (writes ``make_usv_spectrograms.sequence.exclude_squeaks``); the map itself is the shared **QLVM map** selector. The category boundaries exist on the regular map only, so the **Draw embedding boundaries** toggle is grayed out (disabled) whenever a conditional map is selected in the **QLVM map** box and enabled again for the regular map (``QLVM``); the stored ``draw_boundaries`` value is kept, so switching back restores it.
 
 The consolidated store is resolved by convention from the single ``shared_resources.spectrograms_dir`` base (the newest ``spectrograms_*.h5``); the landscape is the category bundle. Being per-session, the figure is written to ``save_dir`` — or, when that is empty, to the ``data_animation_examples`` subdirectory of the session (the same per-session output folder the behavioral videos use) — and, when ``auto_open_figure`` is on AND running in a GUI context, opened in the OS default viewer (headless / batch runs never spawn a viewer; the plotter closes each figure after saving so a per-session run does not accumulate open figures):
 
@@ -2393,7 +2393,7 @@ Settings live in the ``make_usv_spectrograms`` block of */usv-playpen/_parameter
      - ``true``, ``false``
    * - :ref:`usv_amplitude_color <vis-make-usv-spectrograms-usv-amplitude-color>`
      - ``"#808080"``
-     - hex colour
+     - hex color
    * - :ref:`time_window <vis-make-usv-spectrograms-time-window>`
      - ``[0.4, 2.4]``
      - ``[start, end]`` in seconds
@@ -2537,7 +2537,7 @@ Settings live in the ``make_usv_spectrograms`` block of */usv-playpen/_parameter
 ``usv_amplitude_color``
    Hex color of that raw-audio amplitude trace.
 
-   :Options: a hex colour string
+   :Options: a hex color string
    :Default: ``"#808080"``
 
 .. _vis-make-usv-spectrograms-time-window:
@@ -2681,12 +2681,12 @@ plus the ``sequence`` sub-dict:
 
    :Options: a matplotlib colormap name
    :Default: ``"gray_r"``
-   :Notes: ``gray_r`` runs white to black, so the emitter colours stay legible on it.
+   :Notes: ``gray_r`` runs white to black, so the emitter colors stay legible on it.
 
 .. _vis-make-usv-spectrograms-sequence-embedding-vmax-percentile:
 
 ``sequence.embedding_vmax_percentile``
-   Percentile of the non-zero density pixels used as the heatmap's upper colour limit.
+   Percentile of the non-zero density pixels used as the heatmap's upper color limit.
 
    :Options: a percentile
    :Default: ``95``
@@ -2696,7 +2696,7 @@ Render embedding thumbnails
 ---------------------------
 The ``usv_playpen.visualizations.make_usv_spectrograms`` module's remaining cohort-level helper, ``plot_embedding_with_category_thumbnails``, is GUI-exposed (its pooled summary helpers — ``plot_usv_property_histograms``, ``plot_session_type_usv_counts``, ``plot_session_usv_timeline`` — are notebook-driven; see :doc:`Notebooks`):
 
-- ``plot_embedding_with_category_thumbnails`` — a two-panel figure pairing a QLVM map scatter (the torus of ``shared_resources.qlvm_map``) — colored by the USVs' ``qlvm_category`` and, on the regular map, overlaid with the category bundle's boundaries — against a per-category grid of spectrogram thumbnails sampled from the consolidated SAM2 + spectrogram store. Unlike the helpers above it is **cohort-level** and exposed in the GUI: enabling *Render embedding thumbnails* in the *Visualize* window (third column, with **exclude squeaks** (``embedding_thumbnails.exclude_squeaks``), **thumbnails per category**, **thumbnail layout**, **draw cluster boundaries**, **apply SAM2 mask** and **per-cluster sampling** selectors) pools every cohort session list under ``shared_resources.input_files_directory`` (playback lists excluded, as in the embedding explorer) and resolves the store from ``shared_resources.spectrograms_dir``, then runs ONCE (the same run-once dispatch as the QLVM torus video, via ``render_embedding_thumbnails_for_cohort``). Its layout / sampling knobs all live in the ``embedding_thumbnails`` settings block (documented below); the figure DPI and the sampling seed are taken from the general ``figures`` block (``dpi`` / ``seed``); the category boundaries and centers (for cluster-ID labels / spiral centers) are the category bundle's ``label_grid`` and label positions (row ``i`` = category ``i + 1``; a pooled ``qlvm_category`` outside ``1..k`` raises, since the summaries and the bundle would be different partitions), on the regular map only; the categories themselves are the summaries' ``qlvm_category`` on every map, so a conditional ``qlvm_map`` colours and groups its USVs by ``qlvm_category`` with no boundaries, the spiral sampler walks without a boundary filter, and the centres are the per-category circular means of that map's USVs (a message says so); every QLVM map is a periodic unit torus, so centres, spiral radii and pick distances use wrapped displacements and a category straddling a seam is centred at the seam; and the cohort scatter is read from the precomputed pooled-embeddings cache ``<spectrograms_dir>/embeddings/pooled_embeddings_production.parquet`` (``os_utils.POOLED_EMBEDDINGS_CACHE_NAME``; one parquet holding every QLVM map's coordinates and the ``qlvm_category`` labels, fingerprinted against the summaries it was pooled from and rebuilt when they change) — built once on a fast mount via ``build_pooled_embeddings_df`` so the figure does not re-read every session's ``usv_summary.csv``.
+- ``plot_embedding_with_category_thumbnails`` — a two-panel figure pairing a QLVM map scatter (the torus of ``shared_resources.qlvm_map``) — colored by the USVs' ``qlvm_category`` and, on the regular map, overlaid with the category bundle's boundaries — against a per-category grid of spectrogram thumbnails sampled from the consolidated SAM2 + spectrogram store. Unlike the helpers above it is **cohort-level** and exposed in the GUI: enabling *Render embedding thumbnails* in the *Visualize* window (third column, with **exclude squeaks** (``embedding_thumbnails.exclude_squeaks``), **thumbnails per category**, **thumbnail layout**, **draw cluster boundaries**, **apply SAM2 mask** and **per-cluster sampling** selectors) pools every cohort session list under ``shared_resources.input_files_directory`` (playback lists excluded, as in the embedding explorer) and resolves the store from ``shared_resources.spectrograms_dir``, then runs ONCE (the same run-once dispatch as the QLVM torus video, via ``render_embedding_thumbnails_for_cohort``). Its layout / sampling knobs all live in the ``embedding_thumbnails`` settings block (documented below); the figure DPI and the sampling seed are taken from the general ``figures`` block (``dpi`` / ``seed``); the category boundaries and centers (for cluster-ID labels / spiral centers) are the category bundle's ``label_grid`` and label positions (row ``i`` = category ``i + 1``; a pooled ``qlvm_category`` outside ``1..k`` raises, since the summaries and the bundle would be different partitions), on the regular map only; the categories themselves are the summaries' ``qlvm_category`` on every map, so a conditional ``qlvm_map`` colors and groups its USVs by ``qlvm_category`` with no boundaries, the spiral sampler walks without a boundary filter, and the centers are the per-category circular means of that map's USVs (a message says so); every QLVM map is a periodic unit torus, so centers, spiral radii and pick distances use wrapped displacements and a category straddling a seam is centered at the seam; and the cohort scatter is read from the precomputed pooled-embeddings cache ``<spectrograms_dir>/embeddings/pooled_embeddings_production.parquet`` (``os_utils.POOLED_EMBEDDINGS_CACHE_NAME``; one parquet holding every QLVM map's coordinates and the ``qlvm_category`` labels, fingerprinted against the summaries it was pooled from and rebuilt when they change) — built once on a fast mount via ``build_pooled_embeddings_df`` so the figure does not re-read every session's ``usv_summary.csv``.
 
 To render it, set the *Spectrograms directory*, select *Render embedding thumbnails* in the *Visualize* window, choose the squeak filter / layout / sampling options (the map is the shared **QLVM map** selector), click *Next* and then *Visualize*:
 
@@ -2803,7 +2803,7 @@ The layout / sampling knobs live in the ``embedding_thumbnails`` block of */usv-
      - ``null`` (all), or one category
    * - :ref:`spiral_color <vis-embedding-thumbnails-spiral-color>`
      - ``"#000000"``
-     - hex colour
+     - hex color
    * - :ref:`spiral_linewidth <vis-embedding-thumbnails-spiral-linewidth>`
      - ``1.0``
      - line width
@@ -2904,9 +2904,9 @@ Core keys:
 
    :Options:
       * ``null`` — auto
-      * ``{"1": "#RRGGBB", ...}`` — explicit colours
+      * ``{"1": "#RRGGBB", ...}`` — explicit colors
    :Default: ``{"1": "#BBEBF1", "2": "#5CB8C4", "3": "#008591", "4": "#00515A"}``
-   :Notes: the same colours as ``qlvm_figures.category_colors``: one cyan, light to dark, in the order of rising complexity (R-1 simple, R-2 biphones, R-3 intermediate, R-4 complex; duration, spectral entropy and mask count all rise in that order).
+   :Notes: the same colors as ``qlvm_figures.category_colors``: one cyan, light to dark, in the order of rising complexity (R-1 simple, R-2 biphones, R-3 intermediate, R-4 complex; duration, spectral entropy and mask count all rise in that order).
 
 .. _vis-embedding-thumbnails-scatter-max-points:
 
@@ -2937,11 +2937,11 @@ Core keys:
 .. _vis-embedding-thumbnails-continuous-color-percentiles:
 
 ``continuous_color_percentiles``
-   Lower / upper percentiles of the finite values that set the colour limits of the duration and bandwidth auxiliary maps.
+   Lower / upper percentiles of the finite values that set the color limits of the duration and bandwidth auxiliary maps.
 
    :Options: two percentiles, ``[lower, upper]``
    :Default: ``[2, 98]``
-   :Notes: so a few extreme USVs do not compress the colour range of the rest.
+   :Notes: so a few extreme USVs do not compress the color range of the rest.
 
 Sampling / boundaries:
 
@@ -2997,7 +2997,7 @@ Spiral overlay:
 ``spiral_color``
    Hex color of the spiral.
 
-   :Options: a hex colour string
+   :Options: a hex color string
    :Default: ``"#000000"``
 
 .. _vis-embedding-thumbnails-spiral-linewidth:
@@ -3062,7 +3062,7 @@ Annotations / layout:
    Label each cluster with its id.
 
    :Options:
-      * ``true`` — clusters are labelled
+      * ``true`` — clusters are labeled
       * ``false`` — no cluster labels
    :Default: ``true``
 
@@ -3090,7 +3090,7 @@ Annotations / layout:
    How each thumbnail is fitted into its slot.
 
    :Options:
-      * ``true`` — zero-pad every thumbnail to the longest pick's duration (USV centred, equal borders) so all thumbnails share one time scale
+      * ``true`` — zero-pad every thumbnail to the longest pick's duration (USV centered, equal borders) so all thumbnails share one time scale
       * ``false`` — stretch each USV to fill its slot
    :Default: ``true``
 
@@ -3102,7 +3102,7 @@ Annotations / layout:
    :Options: two numbers, ``[width, height]`` in inches
    :Default: ``[16, 12]``
 
-The three notebook-driven pooled summary helpers (``plot_usv_property_histograms``, ``plot_session_type_usv_counts``, ``plot_session_usv_timeline``; see :doc:`Notebooks`) take the whole settings dict as ``visualizations_parameter_dict``: their DPI is ``figures.dpi``, their sex / unassigned colours are ``male_colors[0]`` / ``female_colors[0]`` / ``unassigned_colors[0]``, and the rest lives in the ``usv_property_figures`` block:
+The three notebook-driven pooled summary helpers (``plot_usv_property_histograms``, ``plot_session_type_usv_counts``, ``plot_session_usv_timeline``; see :doc:`Notebooks`) take the whole settings dict as ``visualizations_parameter_dict``: their DPI is ``figures.dpi``, their sex / unassigned colors are ``male_colors[0]`` / ``female_colors[0]`` / ``unassigned_colors[0]``, and the rest lives in the ``usv_property_figures`` block:
 
 .. code-block:: json
 
@@ -3142,10 +3142,10 @@ The three notebook-driven pooled summary helpers (``plot_usv_property_histograms
      - number of bins
    * - :ref:`histograms.face_color <vis-usv-property-figures-histograms-colors>`
      - ``"#808080"``
-     - hex colour
+     - hex color
    * - :ref:`histograms.edge_color <vis-usv-property-figures-histograms-colors>`
      - ``"#000000"``
-     - hex colour
+     - hex color
    * - :ref:`histograms.bandwidth_bimodal_split_khz <vis-usv-property-figures-histograms-bandwidth-bimodal-split-khz>`
      - ``30.0``
      - kHz
@@ -3157,7 +3157,7 @@ The three notebook-driven pooled summary helpers (``plot_usv_property_histograms
      - ``[width, height]`` in inches
    * - :ref:`session_type_counts.male_female_color <vis-usv-property-figures-session-type-counts-male-female-color>`
      - ``"#DFB8B3"``
-     - hex colour
+     - hex color
    * - :ref:`timeline.fig_size <vis-usv-property-figures-timeline-fig-size>`
      - ``[7.5, 1.6]``
      - ``[width, height]`` in inches
@@ -3190,9 +3190,9 @@ The three notebook-driven pooled summary helpers (``plot_usv_property_histograms
    Histogram fill and outline.
 
    :Options:
-      * ``histograms.face_color`` — the fill, a hex colour string
-      * ``histograms.edge_color`` — the outline, a hex colour string
-   :Default: ``#808080`` grey fill, ``#000000`` outline
+      * ``histograms.face_color`` — the fill, a hex color string
+      * ``histograms.edge_color`` — the outline, a hex color string
+   :Default: ``#808080`` gray fill, ``#000000`` outline
 
 .. _vis-usv-property-figures-histograms-bandwidth-bimodal-split-khz:
 
@@ -3223,10 +3223,10 @@ The three notebook-driven pooled summary helpers (``plot_usv_property_histograms
 .. _vis-usv-property-figures-session-type-counts-male-female-color:
 
 ``session_type_counts.male_female_color``
-   Colour of the male-female bar.
+   Color of the male-female bar.
 
-   :Options: a hex colour string
-   :Default: ``#DFB8B3`` (the 50/50 blend of the male and female colours lightened 35% toward white)
+   :Options: a hex color string
+   :Default: ``#DFB8B3`` (the 50/50 blend of the male and female colors lightened 35% toward white)
    :Notes: the lone-male and female-female bars take ``male_colors[0]`` / ``female_colors[0]``.
 
 .. _vis-usv-property-figures-timeline-fig-size:
@@ -3256,19 +3256,19 @@ The three notebook-driven pooled summary helpers (``plot_usv_property_histograms
 
 Render vocal-pose figures
 -------------------------
-The ``usv_playpen.visualizations.make_vocal_pose_figures`` module renders one session's **vocal-pose still** and the matching **video**: what the animals were doing while the male sang. It is **notebook-driven** (the ``usv_general_analyses.ipynb`` *Vocal-pose figures* cells, see :doc:`Notebooks`), not exposed in the GUI, so it has no ``visualize_booleans`` switch; it reads the session's 3D tracks (``*_points3d_translated_rotated_metric.h5``), ``*_usv_summary.csv`` and ``audio/cropped_to_video`` wavs, takes the animal colours from the ``male_colors`` / ``female_colors`` / ``unassigned_colors`` palette and the arena from ``make_behavioral_videos.arena_directory``.
+The ``usv_playpen.visualizations.make_vocal_pose_figures`` module renders one session's **vocal-pose still** and the matching **video**: what the animals were doing while the male sang. It is **notebook-driven** (the ``usv_general_analyses.ipynb`` *Vocal-pose figures* cells, see :doc:`Notebooks`), not exposed in the GUI, so it has no ``visualize_booleans`` switch; it reads the session's 3D tracks (``*_points3d_translated_rotated_metric.h5``), ``*_usv_summary.csv`` and ``audio/cropped_to_video`` wavs, takes the animal colors from the ``male_colors`` / ``female_colors`` / ``unassigned_colors`` palette and the arena from ``make_behavioral_videos.arena_directory``.
 
-**The still** (``VocalPoseStillMaker.make_vocal_pose_still``) stacks two panels. On top is the spectrogram of one microphone over the window ending at ``window.end_time`` (``"peak"`` picks the microphone most of the window's vocalizations peak on), every time column coloured by the emitter of the vocalization covering it — white to the male's colour, white to the female's, white to the unassigned colour outside any listed vocalization — with each emitter's USVs and squeaks scaled to their own loudest sound (a squeak is tens of dB louder than a USV) and a shared floor so silence stays white; the male ramp continues past his colour to a darker shade of the same hue (``male_deep``) so narrowband USVs stand out on white. Beneath it a time bar whose strength follows the fade of the pose trails.
+**The still** (``VocalPoseStillMaker.make_vocal_pose_still``) stacks two panels. On top is the spectrogram of one microphone over the window ending at ``window.end_time`` (``"peak"`` picks the microphone most of the window's vocalizations peak on), every time column colored by the emitter of the vocalization covering it — white to the male's color, white to the female's, white to the unassigned color outside any listed vocalization — with each emitter's USVs and squeaks scaled to their own loudest sound (a squeak is tens of dB louder than a USV) and a shared floor so silence stays white; the male ramp continues past his color to a darker shade of the same hue (``male_deep``) so narrowband USVs stand out on white. Beneath it a time bar whose strength follows the fade of the pose trails.
 
-Below are both animals at the frame, drawn with the shared mouse renderer (``plot_mouse_data``) in one colour each with see-through bodies, over one silhouette per camera frame of their preceding movement that fades with age and ends after ``window.trail_end_seconds``; the skeleton's line widths scale with the panel's zoom so the animals look the same in every figure. The camera stands on the male's side of the pair when ``camera.azimuth`` is ``"male_side"`` (it looks along the line from the female's body centre to the male's, so he is nearest the viewer); a number read off the view picker fixes it instead.
+Below are both animals at the frame, drawn with the shared mouse renderer (``plot_mouse_data``) in one color each with see-through bodies, over one silhouette per camera frame of their preceding movement that fades with age and ends after ``window.trail_end_seconds``; the skeleton's line widths scale with the panel's zoom so the animals look the same in every figure. The camera stands on the male's side of the pair when ``camera.azimuth`` is ``"male_side"`` (it looks along the line from the female's body center to the male's, so he is nearest the viewer); a number read off the view picker fixes it instead.
 
-Optional: a scale mark of three perpendicular arms of ``scale_mark.length_cm`` beside the male, the arena floor and nearest wall as grey surfaces with a black junction line (``surfaces``), a two-swatch colour key (``layout.color_key``) and, with ``layout.align_pose``, the whole tracking panel moved left so its right edge sits under the spectrogram's.
+Optional: a scale mark of three perpendicular arms of ``scale_mark.length_cm`` beside the male, the arena floor and nearest wall as gray surfaces with a black junction line (``surfaces``), a two-swatch color key (``layout.color_key``) and, with ``layout.align_pose``, the whole tracking panel moved left so its right edge sits under the spectrogram's.
 
-To the right, with ``traces.enabled``, a third panel shows what the pair's bodies were doing around the frame: one small strip per behavioural feature (``traces.egocentric`` for each animal, ``traces.dyadic`` per side, read from the session's ``*_behavioral_features.csv``) in two columns, male left and female right, each trace spanning ``traces.span_seconds`` on both sides of the frame, drawn in the animal's colour (``social_colors`` for the dyadic rows) and fading to white with ``(1 - |t| / span) ** fade_power`` while thinning from ``line_width_centre`` to ``line_width_end``; both strips of a row share one y-range whose extremes stand in the gap between the columns, and the row's name (``traces.labels``) sits at the left.
+To the right, with ``traces.enabled``, a third panel shows what the pair's bodies were doing around the frame: one small strip per behavioral feature (``traces.egocentric`` for each animal, ``traces.dyadic`` per side, read from the session's ``*_behavioral_features.csv``) in two columns, male left and female right, each trace spanning ``traces.span_seconds`` on both sides of the frame, drawn in the animal's color (``social_colors`` for the dyadic rows) and fading to white with ``(1 - |t| / span) ** fade_power`` while thinning from ``line_width_centre`` to ``line_width_end``; both strips of a row share one y-range whose extremes stand in the gap between the columns, and the row's name (``traces.labels``) sits at the left.
 
 The PNG is cropped to its content; ``output.save_svg`` also writes an SVG with live text (Helvetica Light), vector current poses and traces, and the trail, spectrogram and bar as embedded images.
 
-**The video** (``VocalPoseVideoMaker.make_vocal_pose_video``) plays the ``video.duration_seconds`` before the same frame at ``video.speed`` (0.5 = half speed, every camera frame kept) with a ``video.trail.trail_seconds`` fading trail behind each animal, the camera fixed at the still's view, following the pair (``video.follow_seconds`` ≥ 0 centres the smoothed middle of their outline in every frame) or turning at ``video.degrees_per_second`` into the still's view on the last frame, and a scrolling spectrogram with the present fixed at its centre, ``reach_seconds`` visible on each side and sharp only within ``sharp_seconds`` — as an inset in a corner no animal ever enters (``layout`` ``"inset"``; the lower right when free, slid left by ``inset_shift`` of the free room) or a strip below the animals (``"below"``). Frames render in ``workers`` processes (0 = all cores but one) and are encoded by ffmpeg.
+**The video** (``VocalPoseVideoMaker.make_vocal_pose_video``) plays the ``video.duration_seconds`` before the same frame at ``video.speed`` (0.5 = half speed, every camera frame kept) with a ``video.trail.trail_seconds`` fading trail behind each animal, the camera fixed at the still's view, following the pair (``video.follow_seconds`` ≥ 0 centers the smoothed middle of their outline in every frame) or turning at ``video.degrees_per_second`` into the still's view on the last frame, and a scrolling spectrogram with the present fixed at its center, ``reach_seconds`` visible on each side and sharp only within ``sharp_seconds`` — as an inset in a corner no animal ever enters (``layout`` ``"inset"``; the lower right when free, slid left by ``inset_shift`` of the free room) or a strip below the animals (``"below"``). Frames render in ``workers`` processes (0 = all cores but one) and are encoded by ffmpeg.
 
 **Choosing a window** — ``find_vocal_pose_windows`` ranks the session's windows of ``candidates.window_seconds`` in which every vocalization is a non-noise, non-squeak USV of the male, no vocalization is cut by an edge, no noise detection falls inside and the animals stay within ``candidates.max_gap_cm`` (the smallest distance between any body keypoints of the two, tails excluded) on every frame; the score sums the z-scores of the vocal fraction, the duration-weighted bandwidth and the mean vocalization duration. ``plot_vocal_pose_window_candidates`` stacks the spectrograms of the best ``n_shown`` non-overlapping windows. **Choosing a camera** — ``vocal_pose_view_picker_html`` writes a page on which the frame turns by dragging (or two sliders), with presets for the male-side, heads-down, tails-down and top views, reporting the azimuth and elevation in the figure's convention.
 
@@ -3577,7 +3577,7 @@ Every tunable lives in the ``vocal_pose_figures`` block of */usv-playpen/_parame
      - arena floor and wall; ``enabled`` ``true`` / ``false``
    * - :ref:`layout <vis-vocal-pose-figures-layout>`
      - see JSON above
-     - figure geometry, fonts, ink, crops, fitting, colour key
+     - figure geometry, fonts, ink, crops, fitting, color key
    * - :ref:`output <vis-vocal-pose-figures-output>`
      - see JSON above
      - ``dpi`` and ``save_svg``
@@ -3586,7 +3586,7 @@ Every tunable lives in the ``vocal_pose_figures`` block of */usv-playpen/_parame
      - clip length, speed, camera motion, render, ffmpeg, its own trail / skeleton / spectrogram
    * - :ref:`traces <vis-vocal-pose-figures-traces>`
      - see JSON above
-     - behavioural-feature trace panel
+     - behavioral-feature trace panel
    * - :ref:`candidates <vis-vocal-pose-figures-candidates>`
      - see JSON above
      - window search and the candidate sheet
@@ -3637,7 +3637,7 @@ Every tunable lives in the ``vocal_pose_figures`` block of */usv-playpen/_parame
    The fade of the still's pose trail (the silhouettes of the preceding movement); the time bar under the spectrogram follows the same fade.
 
    :Options:
-      * ``strongest`` — colour strength just behind the present
+      * ``strongest`` — color strength just behind the present
       * ``fade_seconds`` — time constant of the fade, in seconds
       * ``floor`` — strength old silhouettes settle to
       * ``taper_fraction`` — the last fraction of the trail over which it tapers to nothing
@@ -3650,9 +3650,9 @@ Every tunable lives in the ``vocal_pose_figures`` block of */usv-playpen/_parame
 
    :Options:
       * ``line_width`` / ``node_size`` — at the reference zoom (``reference_half_extent_m``)
-      * ``reference_half_extent_m`` — the reference zoom, in metres
+      * ``reference_half_extent_m`` — the reference zoom, in meters
       * ``body_opacity`` / ``trail_body_opacity`` — of the filled bodies (current poses / trail silhouettes)
-      * ``margin_m`` / ``z_margin_m`` — around the trail, in metres
+      * ``margin_m`` / ``z_margin_m`` — around the trail, in meters
       * ``history_point`` — the node passed to the shared mouse renderer as its history point
    :Default: ``line_width`` ``4.5``, ``node_size`` ``56.0``, ``body_opacity`` ``0.4``, ``trail_body_opacity`` ``0.0``, ``reference_half_extent_m`` ``0.175``, ``margin_m`` ``0.02``, ``z_margin_m`` ``0.01``, ``history_point`` ``"Head"``
 
@@ -3670,20 +3670,20 @@ Every tunable lives in the ``vocal_pose_figures`` block of */usv-playpen/_parame
       * ``line_width`` — arm line width
       * ``label_gap_fraction`` / ``label_separation_degrees`` / ``caption_gap_factor`` — label and caption placement
       * ``font_size`` — label font size
-      * ``color`` — hex colour of the mark
+      * ``color`` — hex color of the mark
    :Default: ``length_cm`` ``2.0``, ``labels`` ``["X", "Y", "Z"]``, ``signs`` ``[1, -1, 1]``, ``turn_degrees`` ``90.0``, ``gap_cm`` ``4.0``, ``line_width`` ``2.5``, ``label_gap_fraction`` ``0.028``, ``label_separation_degrees`` ``35.0``, ``caption_gap_factor`` ``1.7``, ``font_size`` ``6``, ``color`` ``"#000000"``
 
 .. _vis-vocal-pose-figures-surfaces:
 
 ``surfaces``
-   The arena floor and nearest wall drawn as grey surfaces with a black junction line.
+   The arena floor and nearest wall drawn as gray surfaces with a black junction line.
 
    :Options:
       * ``enabled`` — ``true`` draws them, ``false`` does not
-      * ``color`` — hex colour of the surfaces
+      * ``color`` — hex color of the surfaces
       * ``junction_color`` / ``junction_width`` — the floor–wall junction line
-      * ``wall_height_m`` — wall height, in metres
-      * ``content_tolerance`` — what counts as drawn against the surface colour when cropping
+      * ``wall_height_m`` — wall height, in meters
+      * ``content_tolerance`` — what counts as drawn against the surface color when cropping
       * ``pad_inches`` — padding around the pose panel's content when the surfaces are drawn (``layout.pose_pad_inches`` applies otherwise)
    :Default: ``enabled`` ``false``, ``color`` ``"#EEEEEE"``, ``junction_color`` ``"#000000"``, ``junction_width`` ``3.0``, ``wall_height_m`` ``0.6``, ``content_tolerance`` ``14.0``, ``pad_inches`` ``0.3``
 
@@ -3699,11 +3699,11 @@ Every tunable lives in the ``vocal_pose_figures`` block of */usv-playpen/_parame
       * ``bar_gap_inches`` / ``bar_height_inches`` / ``bar_samples`` / ``bar_label_offset`` — the time bar: its gap below the spectrogram, height, number of samples along it and the offset of its labels
       * ``frequency_label`` / ``time_label`` — the spectrogram's and the bar's axis labels
       * ``tick_font_size`` / ``label_font_size`` / ``tick_pad`` — fonts
-      * ``ink_color`` / ``background_color`` — ink and page colours
+      * ``ink_color`` / ``background_color`` — ink and page colors
       * ``content_threshold`` / ``crop_edge_pixels`` / ``svg_pad_inches`` — for the crops; ``pose_pad_inches`` pads the pose panel's content when the surfaces are off
       * ``box_zoom`` / ``fit_shrink`` / ``max_fit_passes`` — the pose box is shrunk until nothing is cut off
       * ``align_pose`` — ``true`` moves the whole tracking panel left so its right edge sits under the spectrogram's
-      * ``color_key`` — ``true`` draws the two-swatch colour key
+      * ``color_key`` — ``true`` draws the two-swatch color key
       * ``key_position`` — ``"pose"`` = wide swatches beside the animals, ``"spectrogram"`` = squares to its right
       * ``key_swatch_inches`` / ``key_wide_inches`` / ``key_spacing_inches`` / ``key_gap_inches`` / ``key_clear_inches`` — the swatch sizes and spacing
    :Default: ``figure_width_inches`` ``6.0``, ``top_block_inches`` ``1.85``, ``spectrogram_left`` ``0.13``, ``spectrogram_width`` ``0.6``, ``spectrogram_top_inches`` ``0.1``, ``spectrogram_height_inches`` ``1.25``, ``bar_gap_inches`` ``0.05``, ``bar_height_inches`` ``0.1``, ``bar_samples`` ``2048``, ``bar_label_offset`` ``0.6``, ``frequency_label`` ``"Frequency (kHz)"``, ``time_label`` ``"Time prior to frame (s)"``, ``tick_font_size`` ``8``, ``label_font_size`` ``9``, ``tick_pad`` ``3``, ``ink_color`` ``"#202020"``, ``background_color`` ``"#FFFFFF"``, ``content_threshold`` ``250``, ``pose_pad_inches`` ``0.05``, ``crop_edge_pixels`` ``8``, ``svg_pad_inches`` ``0.1``, ``box_zoom`` ``1.25``, ``fit_shrink`` ``0.93``, ``max_fit_passes`` ``8``, ``align_pose`` ``true``, ``color_key`` ``true``, ``key_position`` ``"pose"``, ``key_swatch_inches`` ``0.24``, ``key_wide_inches`` ``0.6``, ``key_spacing_inches`` ``0.12``, ``key_gap_inches`` ``0.4``, ``key_clear_inches`` ``0.07``
@@ -3726,7 +3726,7 @@ Every tunable lives in the ``vocal_pose_figures`` block of */usv-playpen/_parame
    :Options:
       * ``duration_seconds`` — the span played before the still's frame, in seconds
       * ``speed`` — playback speed (0.5 = half speed, every camera frame kept)
-      * ``follow_seconds`` — ``≥ 0`` follows the pair (centres the smoothed middle of their outline in every frame); −1 = fixed camera
+      * ``follow_seconds`` — ``≥ 0`` follows the pair (centers the smoothed middle of their outline in every frame); −1 = fixed camera
       * ``degrees_per_second`` — the camera turns at this rate into the still's view on the last frame
       * render ``inches`` / ``dpi`` / ``crop_edge_pixels`` / ``workers`` — frame size, resolution, crop margin and the number of render processes (0 = all cores but one)
       * the ffmpeg ``codec`` / ``pixel_format`` / ``crf`` / ``encode_timeout_seconds``
@@ -3789,10 +3789,10 @@ The category geometry is the QLVM category bundle (``os_utils.load_qlvm_category
 
 The spectrogram-based panels use a per-session sample (``build_qlvm_figure_sample``: up to ``usvs_per_session`` random USVs of every session, read from the session's own ``audio/spectrograms/<session>_spectrograms.h5`` and masked by the union of the USV's SAM2 masks, kept both as the regular cell's decoder input — time-stretched to 128 × 128 and normalized by the production cell's training contract, exactly what ``infer-qlvm-latents`` embeds — and at native length), written to ``sample_cache_file`` and served again while the drawn USVs are the same.
 
-- ``plot_qlvm_overview`` — the map at a glance: the USV density (``auxiliary_plot_functions.periodic_density``, a periodic Gaussian so the torus seams wrap), the bundle's content-change field with the R-1 … R-k boundaries and numbers, the USVs coloured by category with example spectrograms sampled along a spiral around each category's densest point, and the USVs coloured by duration, spectral entropy, bandwidth, mean frequency and loudness.
+- ``plot_qlvm_overview`` — the map at a glance: the USV density (``auxiliary_plot_functions.periodic_density``, a periodic Gaussian so the torus seams wrap), the bundle's content-change field with the R-1 … R-k boundaries and numbers, the USVs colored by category with example spectrograms sampled along a spiral around each category's densest point, and the USVs colored by duration, spectral entropy, bandwidth, mean frequency and loudness.
 - ``compute_qlvm_quality_metrics`` / ``plot_qlvm_quality`` — the regular map against PCA and UMAP of the same decoder inputs: the acoustic readout from 2-D position (kNN rank R², whole sessions held out, against shuffled positions), neighborhood preservation (neighbor overlap, false-neighbor severity = 1 − trustworthiness, torn-apart severity = 1 − continuity), distance fidelity (distance correlation of map distances with property distances; for the QLVM the decoder pullback geodesic, the density geodesic and the flat-torus distance of ``modeling.modeling_torus_geodesics``) and the readout per training seed, the sample re-embedded with the cells of ``seed_cell_directories`` (``embed_with_cells``).
 - ``compute_category_boundary_fields`` / ``compute_category_similarity`` / ``plot_category_boundaries`` — what the content-ridge boundaries follow (the density and the content change on the boundary pixels against the same pattern shifted rigidly around the torus; each property's share of the change; the change per property) and whether the categories group similar USVs (the aligned, per-USV-normalized spectrogram similarity between categories, each USV's attachment to its own category, where its closest matches fall, and the categories against the density-watershed clusters of ``watershed_levels_file``).
-- ``render_qlvm_property_sweep_video`` — six panels (SAM-mask count, duration, bandwidth, spectral entropy, mean frequency, loudness) sweeping an equal-count percentile window of each property over the regular map: the window's USV density in the colour of its median value on black, the bundle's boundaries dotted in white, and a colour bar marking the window; a preview quantile renders one still instead.
+- ``render_qlvm_property_sweep_video`` — six panels (SAM-mask count, duration, bandwidth, spectral entropy, mean frequency, loudness) sweeping an equal-count percentile window of each property over the regular map: the window's USV density in the color of its median value on black, the bundle's boundaries dotted in white, and a color bar marking the window; a preview quantile renders one still instead.
 
 Being cohort-level, the figures are written to ``figures.save_directory`` as ``qlvm_overview``, ``qlvm_quality`` and ``qlvm_categories`` (through ``figure_io.save_figure``, so in the ``figures`` block's format and DPI, with a ``_YYYYMMDD_HHMMSS`` stamp when ``figures.timestamp_in_name`` is set); the video's ``.mp4`` path is set in the notebook cell:
 
@@ -3920,7 +3920,7 @@ The ``qlvm_figures`` block (the seed is ``figures.seed`` and the colormap ``figu
      - path to an ``.npz`` file, or empty
    * - :ref:`category_colors <vis-qlvm-figures-category-colors>`
      - see JSON above
-     - one hex colour per category
+     - one hex color per category
    * - :ref:`overview <vis-qlvm-figures-overview>`
      - see JSON above
      - example spectrograms, spiral, density bandwidth
@@ -3932,7 +3932,7 @@ The ``qlvm_figures`` block (the seed is ``figures.seed`` and the colormap ``figu
      - along-boundary test, similarity, closest matches, partitions, aligned means
    * - :ref:`style <vis-qlvm-figures-style>`
      - see JSON above
-     - colours, font sizes, colour percentiles, figure sizes
+     - colors, font sizes, color percentiles, figure sizes
 
 .. _vis-qlvm-figures-n-usvs:
 
@@ -3966,7 +3966,7 @@ The ``qlvm_figures`` block (the seed is ``figures.seed`` and the colormap ``figu
 
    :Options: a list of at most three model-cell directories; empty skips the panel
    :Default: ``/mnt/falkner/Bartul/spectrograms/qlvm/seeds/seed7`` and ``/mnt/falkner/Bartul/spectrograms/qlvm/seeds/seed1234``
-   :Notes: the panel has one colour per training (four, the production cell included), so at most three cells can be listed; more raises ``ValueError`` instead of leaving trainings out. These validation cells are kept outside the production package, so the shipped paths name them explicitly.
+   :Notes: the panel has one color per training (four, the production cell included), so at most three cells can be listed; more raises ``ValueError`` instead of leaving trainings out. These validation cells are kept outside the production package, so the shipped paths name them explicitly.
 
 .. _vis-qlvm-figures-watershed-levels-file:
 
@@ -3979,11 +3979,11 @@ The ``qlvm_figures`` block (the seed is ``figures.seed`` and the colormap ``figu
 .. _vis-qlvm-figures-category-colors:
 
 ``category_colors``
-   One hex colour per category (R-1 … R-k in order).
+   One hex color per category (R-1 … R-k in order).
 
-   :Options: a list of hex colour strings, one per category
+   :Options: a list of hex color strings, one per category
    :Default: ``["#BBEBF1", "#5CB8C4", "#008591", "#00515A"]``
-   :Notes: one cyan hue whose lightness falls with the categories' complexity (R-1 simple, R-2 biphones, R-3 intermediate, R-4 complex; median duration, spectral entropy and mask count all rise in that order), in equal steps (CIEDE2000 ≈ 15-18 between neighbours, 16 for the lightest against white). Also read by the neural-modeling plots and the neuronal tuning figures' USV row.
+   :Notes: one cyan hue whose lightness falls with the categories' complexity (R-1 simple, R-2 biphones, R-3 intermediate, R-4 complex; median duration, spectral entropy and mask count all rise in that order), in equal steps (CIEDE2000 ≈ 15-18 between neighbors, 16 for the lightest against white). Also read by the neural-modeling plots and the neuronal tuning figures' USV row.
 
 .. _vis-qlvm-figures-overview:
 
@@ -4034,7 +4034,7 @@ The ``qlvm_figures`` block (the seed is ``figures.seed`` and the colormap ``figu
       * ``text_color`` — all text and reference lines (``#000000``)
       * ``figure_face`` — page (``#FFFFFF``)
       * ``boundary_color`` — category boundaries and numbers on the fields, and the strong cells' text of tables (i) and (iii) (``#FFFFFF``)
-      * ``property_boundary_color`` — boundaries over the property-coloured maps (``#000000``)
+      * ``property_boundary_color`` — boundaries over the property-colored maps (``#000000``)
       * ``map_colors`` — one per compared map, keyed ``QLVM`` / ``PCA`` / ``UMAP``
       * ``distance_colors`` — one per distance measure of panel (b'), keyed by the measure's label
       * ``seed_colors`` — one per training in panel (c), the production cell included, so their count caps the trainings: four
@@ -4044,7 +4044,7 @@ The ``qlvm_figures`` block (the seed is ``figures.seed`` and the colormap ``figu
       * ``watershed_color`` — watershed-partition bars (``#BDBDBD``)
       * ``group_dot_color`` — partition group dots (``#FFFFFF``)
       * font sizes in points -- ``title_size`` / ``label_size`` / ``tick_size`` (14 / 14 / 12) and ``colorbar_tick_size`` / ``colorbar_label_size`` (13 / 15) of the overview and category figures, ``quality_title_size`` / ``quality_label_size`` / ``quality_tick_size`` (16 / 16 / 14) of the quality figure's summary panels
-      * ``color_percentiles`` — the percentiles of every map's and field's colour range, so a few extreme USVs or pixels do not compress the scale (``[1, 99]``)
+      * ``color_percentiles`` — the percentiles of every map's and field's color range, so a few extreme USVs or pixels do not compress the scale (``[1, 99]``)
       * the figure sizes in inches, ``overview_figsize`` (30 × 12.5), ``quality_figsize`` (20 × 22.5) and ``categories_figsize`` (32.5 × 16.6), sized so the panels of each figure keep their aspect
    :Default: as given in brackets above; ``map_colors``, ``distance_colors`` and ``seed_colors`` as in the JSON above
 
@@ -4114,16 +4114,16 @@ The ``qlvm_property_sweep_video`` block (the seed of the tie order is ``figures.
      - width, height in inches
    * - :ref:`figure_face <vis-qlvm-property-sweep-video-figure-face>`
      - ``#FFFFFF``
-     - hex colour
+     - hex color
    * - :ref:`boundary_color <vis-qlvm-property-sweep-video-boundary-color>`
      - ``#FFFFFF``
-     - hex colour
+     - hex color
    * - :ref:`median_mark_color <vis-qlvm-property-sweep-video-mark-shade>`
      - ``#000000``
-     - hex colour
+     - hex color
    * - :ref:`window_shade_color <vis-qlvm-property-sweep-video-mark-shade>`
      - ``#FFFFFF``
-     - hex colour
+     - hex color
    * - :ref:`colorbar_label_size <vis-qlvm-property-sweep-video-colorbar-sizes>`
      - ``17``
      - points
@@ -4151,7 +4151,7 @@ The ``qlvm_property_sweep_video`` block (the seed of the tie order is ``figures.
 .. _vis-qlvm-property-sweep-video-step:
 
 ``step``
-   Window-centre step between frames, as a share of the USVs.
+   Window-center step between frames, as a share of the USVs.
 
    :Options: a positive share of the USVs
    :Default: ``0.01``, so the sweep moves one percentile per frame
@@ -4201,7 +4201,7 @@ The ``qlvm_property_sweep_video`` block (the seed of the tie order is ``figures.
 .. _vis-qlvm-property-sweep-video-color-percentiles:
 
 ``color_percentiles``
-   Percentiles of all USVs' values that span each property's colour scale.
+   Percentiles of all USVs' values that span each property's color scale.
 
    :Options: two percentiles, low and high
    :Default: ``[1, 99]``, so a few extreme USVs do not compress it
@@ -4225,31 +4225,31 @@ The ``qlvm_property_sweep_video`` block (the seed of the tie order is ``figures.
 .. _vis-qlvm-property-sweep-video-figure-face:
 
 ``figure_face``
-   Hex page colour.
+   Hex page color.
 
-   :Options: a hex colour string
+   :Options: a hex color string
    :Default: ``#FFFFFF``
 
 .. _vis-qlvm-property-sweep-video-boundary-color:
 
 ``boundary_color``
-   Hex colour of the dotted category boundaries.
+   Hex color of the dotted category boundaries.
 
-   :Options: a hex colour string
+   :Options: a hex color string
    :Default: ``#FFFFFF``, visible on the black density background
 
 .. _vis-qlvm-property-sweep-video-mark-shade:
 
 ``median_mark_color`` / ``window_shade_color``
-   Hex colours of the colour-bar mark at the window's median and of the shading over the window's range.
+   Hex colors of the color-bar mark at the window's median and of the shading over the window's range.
 
-   :Options: a hex colour string each
+   :Options: a hex color string each
    :Default: ``#000000`` (mark) and ``#FFFFFF`` (shading, drawn at 35 % opacity)
 
 .. _vis-qlvm-property-sweep-video-colorbar-sizes:
 
 ``colorbar_label_size`` / ``colorbar_tick_size``
-   Colour-bar label and tick font sizes, in points.
+   Color-bar label and tick font sizes, in points.
 
    :Options: a font size in points each
    :Default: 17 / 14
@@ -4268,7 +4268,7 @@ The ``qlvm_property_sweep_video`` block (the seed of the tie order is ``figures.
 
 Modeling figures
 --------------------------------
-``visualizations/modeling_plots.py`` draws the modeling figures (univariate rankings and filters, multinomial performance and filters, the manifold filter atlas, the collinearity / timescale audits, the CNN results visualizer and the behavioural-response figures). It is not driven from the GUI; its plotters are called from the modeling notebook (see :doc:`Notebooks`).
+``visualizations/modeling_plots.py`` draws the modeling figures (univariate rankings and filters, multinomial performance and filters, the manifold filter atlas, the collinearity / timescale audits, the CNN results visualizer and the behavioral-response figures). It is not driven from the GUI; its plotters are called from the modeling notebook (see :doc:`Notebooks`).
 
 Besides the shared ``figures`` block (dpi, seed, format, colormaps) and the sex / social palettes, it reads its own tunables from the ``modeling_plots`` block of */usv-playpen/_parameter_settings/visualizations_settings.json*. The plotters read these knobs from the settings when they are called, not as keyword arguments: the module functions read the shipped file (loaded once at import), and ``DeepResultsVisualizer`` reads the ``visualization_settings`` dict it is constructed with (the shipped file when ``None``). To draw with a different value, change it in the settings (or, for the CNN visualizer, in the dict passed to it):
 
@@ -4366,7 +4366,7 @@ Besides the shared ``figures`` block (dpi, seed, format, colormaps) and the sex 
      - Options
    * - :ref:`colors <vis-modeling-plots-colors>`
      - see JSON above
-     - six hex colours of the module palette
+     - six hex colors of the module palette
    * - :ref:`ci_percentiles <vis-modeling-plots-ci-percentiles>`
      - ``[0.5, 99.5]``
      - lower / upper percentile
@@ -4384,7 +4384,7 @@ Besides the shared ``figures`` block (dpi, seed, format, colormaps) and the sex 
      - filmstrip slices, display bins, smoothing, atlas grid, null percentile
    * - :ref:`collinearity_audit <vis-modeling-plots-collinearity-audit>`
      - see JSON above
-     - outline threshold and colour
+     - outline threshold and color
    * - :ref:`timescale_audit <vis-modeling-plots-timescale-audit>`
      - see JSON above
      - smoothing window and ACF run length, in lag bins
@@ -4396,7 +4396,7 @@ Besides the shared ``figures`` block (dpi, seed, format, colormaps) and the sex 
      - error rate, display window, panel layout, onset run
    * - :ref:`cnn_permutation_test <vis-modeling-plots-cnn-permutation-test>`
      - see JSON above
-     - colours, fonts, size, bootstraps, thresholds, histograms
+     - colors, fonts, size, bootstraps, thresholds, histograms
    * - :ref:`cnn_feature_importance <vis-modeling-plots-cnn-feature-importance>`
      - see JSON above
      - fonts and size
@@ -4408,7 +4408,7 @@ Besides the shared ``figures`` block (dpi, seed, format, colormaps) and the sex 
      - fonts and size
    * - :ref:`cnn_regional_saliency <vis-modeling-plots-cnn-regional-saliency>`
      - see JSON above
-     - null colour, size, inset histogram bins
+     - null color, size, inset histogram bins
 
 .. _vis-modeling-plots-colors:
 
@@ -4441,7 +4441,7 @@ Besides the shared ``figures`` block (dpi, seed, format, colormaps) and the sex 
       * ``value_sanity_cap`` — per-frame values above it become NaN before the mean / CI so extreme outliers do not bias the estimate; in the feature's own unit, which suits angular features in degrees -- set a feature-appropriate cap for non-angular features, or ``null`` to disable it
       * ``n_bootstraps`` — bootstrap resamples of the averaged profile's 99% band
       * ``heatmap_cmap`` — the colormap of the sorted per-event heatmaps
-      * ``heatmap_clip_percentiles`` — the percentiles of the pooled values that set the heatmap's colour limits, so a few extreme events do not wash out the rest
+      * ``heatmap_clip_percentiles`` — the percentiles of the pooled values that set the heatmap's color limits, so a few extreme events do not wash out the rest
    :Default: ``value_sanity_cap`` 90.0, ``n_bootstraps`` 100 (the value the modeling notebook draws with), ``heatmap_cmap`` ``binary``, ``heatmap_clip_percentiles`` ``[1, 99]``
 
 .. _vis-modeling-plots-univariate-multinomial-performance:
@@ -4480,7 +4480,7 @@ Besides the shared ``figures`` block (dpi, seed, format, colormaps) and the sex 
 
    :Options:
       * ``outline_threshold`` — minimum ``|rho|`` for an off-diagonal cell to be outlined
-      * ``outline_color`` — the outline's colour
+      * ``outline_color`` — the outline's color
    :Default: ``outline_threshold`` 0.7, ``outline_color`` ``#000000``
 
 .. _vis-modeling-plots-timescale-audit:
@@ -4496,7 +4496,7 @@ Besides the shared ``figures`` block (dpi, seed, format, colormaps) and the sex 
 .. _vis-modeling-plots-behavioral-response-forest:
 
 ``behavioral_response_forest``
-   The behavioural-response forest plot.
+   The behavioral-response forest plot.
 
    :Options:
       * ``alpha`` — two-sided error rate of the plotted intervals
@@ -4530,7 +4530,7 @@ Besides the shared ``figures`` block (dpi, seed, format, colormaps) and the sex 
       * ``n_bootstraps`` — resamples per distribution
       * ``threshold_percentiles`` — the 0.5th percentile of the null error and the 99.5th of the null skill, the one-sided 0.5% lines
       * ``histogram_bins`` / ``skill_null_bins`` — histogram bins
-      * ``skill_null_range`` — the null skill's histogram range, centred on zero skill
+      * ``skill_null_range`` — the null skill's histogram range, centered on zero skill
    :Default: ``null_color`` ``#D3D3D3``, ``threshold_color`` ``#000000``, ``title_fontsize`` / ``label_fontsize`` 10 / 8 pt, ``figsize`` ``[3, 4]`` in, ``n_bootstraps`` 1000, ``threshold_percentiles`` ``[0.5, 99.5]``, ``histogram_bins`` 30, ``skill_null_bins`` 50, ``skill_null_range`` ``[-0.02, 0.02]``
 
 .. _vis-modeling-plots-cnn-feature-importance:
@@ -4546,7 +4546,7 @@ Besides the shared ``figures`` block (dpi, seed, format, colormaps) and the sex 
 ``cnn_spatial_precision_grid``
    The CNN spatial-precision grid.
 
-   :Options: ``n_patches`` — the number of K-means neighbourhoods on a euclidean manifold
+   :Options: ``n_patches`` — the number of K-means neighborhoods on a euclidean manifold
    :Default: ``n_patches`` 20
    :Notes: a torus run passes ``grid_shape`` instead.
 
@@ -4564,7 +4564,7 @@ Besides the shared ``figures`` block (dpi, seed, format, colormaps) and the sex 
    The CNN regional-saliency figure.
 
    :Options:
-      * ``null_color`` — the null colour
+      * ``null_color`` — the null color
       * ``figsize`` — in inches
       * ``inset_histogram_bins`` — bins of the prediction-error inset
    :Default: ``null_color`` ``#D3D3D3``, ``figsize`` ``[18, 9]`` in, ``inset_histogram_bins`` 15
@@ -4577,7 +4577,7 @@ the per-session archives written by ``decode_usv_bout_occupancy`` (see :doc:`Ana
 driven from the GUI; it is built in the notebook (see :doc:`Notebooks`).
 
 ``make_bout_decoding_figure`` draws one focal area's accuracy against unit count for every session
-named, beside exactly three comparison panels. Opacity carries how much each animal vocalised, and
+named, beside exactly three comparison panels. Opacity carries how much each animal vocalized, and
 a filled marker means that rung cleared its **own** shift null — significance is per curve rather
 than read off a shared band, which could not exist here, since the null's 99.5th percentile spans
 0.05–0.10 across sessions.

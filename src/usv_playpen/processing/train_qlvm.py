@@ -1161,7 +1161,7 @@ class QLVMTrainer:
             )
             raise FileNotFoundError(error_message)
 
-        # A split left over from an earlier build is recognised by its row count, which no
+        # A split left over from an earlier build is recognized by its row count, which no
         # longer matches the count metadata.npz records for it (n_train / n_val / n_full).
         # File times cannot tell it: one build writes train_data.npz and val_data.npz
         # before full_data.npz, so the pair is always older than a full_data.npz of the

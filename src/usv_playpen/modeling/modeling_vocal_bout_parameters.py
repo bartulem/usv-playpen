@@ -1195,7 +1195,7 @@ class BoutParameterPipeline(VocalOnsetModelingPipeline):
 
         Statistical and mathematical framework:
         1. Gamma likelihood: bout duration / complexity are strictly positive and
-           right-skewed, so the target is modelled as ``y ~ Gamma`` with a log link
+           right-skewed, so the target is modeled as ``y ~ Gamma`` with a log link
            (``E[y] = exp(Phi beta)``) rather than log-transformed and treated as
            Gaussian. The strictly-positive target is floored at ``1e-6`` for the
            Gamma family.
@@ -1207,7 +1207,7 @@ class BoutParameterPipeline(VocalOnsetModelingPipeline):
            L2 penalty ``alpha||beta||_2``, where Phi is the basis-projected feature
            matrix. The optimal penalty ``alpha`` is selected by an inner-CV search
            (``GridSearchCV`` over the configured ``alphas`` grid, ``cv`` scheme from
-           settings, scored by Gamma deviance) so the regularisation is chosen under
+           settings, scored by Gamma deviance) so the regularization is chosen under
            the same metric the model is later reported on.
 
         Evaluation and permutation control:

@@ -17,7 +17,7 @@ parameters explained -- and the topical sections (:doc:`Analyze`, :doc:`Modeling
 Notebooks configure a run either from a single **Parameters** cell near the top or from
 **per-section parameters** (each cell defining its own knobs inline at its top) -- the layout
 is noted per notebook below. Paths are written ``/mnt/falkner/...`` and ``configure_path()``-
-normalised to the host OS. Each plotting cell is independent -- re-run any single one once the
+normalized to the host OS. Each plotting cell is independent -- re-run any single one once the
 imports / parameters / setup cells above it have run. A ``<...>`` inside a path is a placeholder for a
 run-specific part (a result file, a run directory, an output folder): fill it in with the run
 you want before executing that cell.
@@ -40,7 +40,7 @@ between steps 1 and 3, and **step 4** (the IBL ephys-alignment GUI) between step
 3 and 5.
 
 The cells are
-organised as *(1) imports*, *(2) settings*, then *(3) per-section execution*, and
+organized as *(1) imports*, *(2) settings*, then *(3) per-section execution*, and
 **each section cell defines its own parameters inline at the top** (edit those values
 plus ``EXPERIMENTER`` in the imports cell). ``analyses_settings.json`` is loaded once
 in the settings cell, and each section pulls its own stable-tunable block from it.
@@ -333,7 +333,7 @@ Modeling analyses
 
 **modeling_analyses.ipynb** is the end-to-end, interactive entry point for the
 **vocal-modeling pipelines** in ``usv_playpen.modeling``. Run its sections in
-order: extract per-session loader output into per-pipeline modelling-input
+order: extract per-session loader output into per-pipeline modeling-input
 pickles, audit the predictors, consolidate the univariate / model-selection
 outputs that the cluster produced, then render every diagnostic figure and,
 finally, fit the CNN — each stage consumes artifacts written by an earlier one.
@@ -344,12 +344,12 @@ outputs. It is not a GUI tab; run it cell by cell for one analysis condition.
 
 **Most sections
 define their own parameters** in a small ``# Parameters -- ...`` cell at its top
-(paths are written ``/mnt/falkner/...`` and ``configure_path()``-normalised to
+(paths are written ``/mnt/falkner/...`` and ``configure_path()``-normalized to
 the host OS), and nothing downstream redefines them. Every pipeline reads
 ``_parameter_settings/modeling_settings.json`` via ``modeling_settings_dict=None``
 (the project default); pass an explicit dict for a one-off override.
 
-**Imports.** Import the modelling pipelines, consolidators, and plotters, and apply the shared
+**Imports.** Import the modeling pipelines, consolidators, and plotters, and apply the shared
 matplotlib style. There is no experimenter knob here — configuration flows
 entirely through ``modeling_settings.json`` and the per-section Parameters cells.
 
@@ -403,10 +403,10 @@ entirely through ``modeling_settings.json`` and the per-section Parameters cells
 
     apply_plot_style()
 
-**1. Extract input data.** Convert session-level loader output into the modelling-input pickle that the
+**1. Extract input data.** Convert session-level loader output into the modeling-input pickle that the
 downstream univariate / model-selection runners consume. The calls differ
 only in **what gets predicted** (and therefore which event timestamps populate
-the timescale audit's ``Y(t)`` impulse trace). Each call writes the modelling-input
+the timescale audit's ``Y(t)`` impulse trace). Each call writes the modeling-input
 pickle to ``io.save_directory`` (filename embeds the cohort label, e.g.
 ``male_mute_partner``, plus a timestamp) and the paired predictor-diagnostics
 audits ``*_collinearity.pkl`` and ``*_timescales.pkl``; the cohort label is
@@ -452,7 +452,7 @@ it after saving).
 
 **2. Predictor diagnostics.** Run after the extract step has produced the paired ``_collinearity.pkl`` and
 ``_timescales.pkl`` audits. The three plots share feature ordering and per-group
-colour so one feature can be cross-referenced across all three figures — run the
+color so one feature can be cross-referenced across all three figures — run the
 per-feature plot first (the ground-truth view), then the cohort summary, then the
 collinearity heatmap.
 
@@ -491,7 +491,7 @@ collinearity heatmap.
         plot_format=diag_save_fig_format,
     )
 
-* **diag_timescale_pkl** — the ``_timescales.pkl`` audit written next to the modelling input pickle; feeds both timescale plots.
+* **diag_timescale_pkl** — the ``_timescales.pkl`` audit written next to the modeling input pickle; feeds both timescale plots.
 * **diag_collinearity_pkl** — derived by string-swapping the suffix, so it always pairs with the same run.
 * **diag_save_fig_bool** / **diag_save_fig_format** / **diag_save_fig_directory** — whether to write figures, the output format, and the destination directory (created if missing).
 
@@ -541,7 +541,7 @@ top of one consolidated artifact, and emit a self-describing filename.
 * **cons_selection_move_to_steps_subdir** — when ``True``, relocate consumed step pickles into ``<input_dir>/steps/``.
 * **cons_selection_ignore_provenance_keys** — extends the default provenance-key exclusions with ``settings_sha256`` so an unrelated mid-run edit to the settings file does not abort the ``_run_metadata`` equality check (drop it to restore the safety net).
 
-**4. Univariate visualisations.** Plots over the consolidated **univariate** pickle (one fit per behavioural
+**4. Univariate visualizations.** Plots over the consolidated **univariate** pickle (one fit per behavioral
 feature, no forward stepping). Use these to triage which features look promising
 before committing to model selection, or to compare cohorts. The section covers
 **two target families**, separated by the markdown sub-header below.
@@ -609,10 +609,10 @@ consolidated univariate pickle and set the metric accordingly.
         output_dir=figures_dir,
     )
 
-* **figures_dir** — shared figure output directory used by every visualisation section.
+* **figures_dir** — shared figure output directory used by every visualization section.
 * **uni_ranking_results** / **uni_ranking_p_val** — the consolidated univariate pickle to rank and the significance threshold applied to it.
 * **uni_filters_results** / **uni_filters_grid_results** — GAM-result pickles for the single-filter and gridded-filter plots.
-* **uni_raw_diff_pkl** / **uni_raw_diff_feature_key** / **uni_raw_diff_feature_color** / **uni_raw_diff_history_seconds** — the input pickle, the feature to contrast, its hex plot colour, and the span of each epoch before the event in seconds (the run's ``model_params.filter_history``; the pickle stores frames only).
+* **uni_raw_diff_pkl** / **uni_raw_diff_feature_key** / **uni_raw_diff_feature_color** / **uni_raw_diff_history_seconds** — the input pickle, the feature to contrast, its hex plot color, and the span of each epoch before the event in seconds (the run's ``model_params.filter_history``; the pickle stores frames only).
 
 **Multinomial target** — predicting a USV's vocal category across *all* categories
 jointly (a one-vs-rest multinomial classifier) is **not** a scalar target:
@@ -639,7 +639,7 @@ plotter reading the consolidated univariate-multinomial pickle.
 
 * **mn_univariate_results** — consolidated univariate-multinomial pickle; the ``diff_cmap`` panel shows each per-feature × per-class cell relative to the cohort mean.
 
-**5. Model-selection visualisations.** Plots of the forward-stepwise selection trajectory — how held-out performance
+**5. Model-selection visualizations.** Plots of the forward-stepwise selection trajectory — how held-out performance
 evolves as features are stacked (selection itself runs on the cluster). As in
 section 4, **two target families**, separated by the markdown sub-header below.
 
@@ -707,7 +707,7 @@ multinomial selection artifacts.
 * **mn_filters_results** — final selected filters (one panel per class × selected feature), shared diverging colormap.
 * **mn_diagnosis_results** — how far the multivariate selection departs from picking the top univariate feature per class (base + difference heatmaps).
 
-**6. Manifold visualisations.** These plotters consume the consolidated artifact written by
+**6. Manifold visualizations.** These plotters consume the consolidated artifact written by
 ``continuous_vocal_manifold_model_selection`` (forward-stepwise selection for the
 2-D acoustic-manifold regression) — same ``model_selection_final_*.pkl`` schema as the
 multinomial plotters but with continuous regression metrics (torus: ``vm_logscore``,
@@ -753,7 +753,7 @@ region-balanced ``*_macro`` twins; euclidean: ``r2_spatial``, ``mahalanobis_mae`
 
 **7. CNN pipeline.** A non-linear baseline (1-D ResNet) for the continuous manifold-position
 regression. Load the multivariate feature blocks into the ``(N, F, T)`` tensor the
-network expects, train, then render one of five diagnostic visualisation modes
+network expects, train, then render one of five diagnostic visualization modes
 over the saved predictions. The input pickle must carry per-USV ``category``
 labels (the QLVM category; the pre-flight check inside ``run_cnn_training`` fails fast if missing).
 
@@ -828,7 +828,7 @@ labels (the QLVM category; the pre-flight check inside ``run_cnn_training`` fail
         print(f"Option {cnn_choose_analysis} not recognized.")
 
 * **cnn_input_pkl** — the multivariate feature-block pickle from ``ContinuousModelingPipeline.extract_and_save_continuous_data()``, fed to training.
-* **cnn_results_pkl** — the predictions pickle written at the end of ``run_cnn_training``, read by every visualisation mode.
+* **cnn_results_pkl** — the predictions pickle written at the end of ``run_cnn_training``, read by every visualization mode.
 * **cnn_choose_analysis** — selects the diagnostic projection: ``permutation_test``, ``feature_importance``, ``spatial_precision_grid``, ``error_landscape``, or ``regional_saliency``.
 
 ``DeepResultsVisualizer`` requires the results pickle's ``metadata`` to carry ``manifold_metric``
@@ -836,10 +836,10 @@ and ``manifold_period`` (every CNN run writes them; a pickle without them raises
 rather than being drawn as a flat plane), and saves figures next to the results pickle unless
 ``output_dir`` is given.
 
-**8. Behavioural response: male bouts vs inter-bout silence.** Consumes the pickle written by
+**8. Behavioral response: male bouts vs inter-bout silence.** Consumes the pickle written by
 ``BehavioralResponsePipeline`` in section 1 and fits the event-anchored contrast — no cluster
 stages in between, since this analysis has no screen and no forward selection. One fit answers
-two questions: whether a bout, versus comparable silence, changes the female's behaviour
+two questions: whether a bout, versus comparable silence, changes the female's behavior
 (``vocal``), and whether bout **duration** matters (``vocal_x_log_duration``, a continuous slope
 in log duration rather than a set of bands, so the two questions cannot compete under
 correction). The same model is refit per bin, giving the effect as a time course as well as a
@@ -914,8 +914,8 @@ recorded across replicate sessions in a day is represented once with per-session
 evidence stacked beneath each modality. Its second half renders the
 **anatomy / dataset-overview and population-summary figures** — recording-yield
 bars, per-probe waveforms, a rotating-brain video and a static still, and the
-population Vocalization Modulation Index (VMI) / USV / behavioural figures that
-honour the ``UNIT_KSLABELS`` / ``UNIT_SOMATIC_FILTER`` knobs. It is a pure
+population Vocalization Modulation Index (VMI) / USV / behavioral figures that
+honor the ``UNIT_KSLABELS`` / ``UNIT_SOMATIC_FILTER`` knobs. It is a pure
 pkl-to-pickle / catalog-to-figure pass and never touches spike or USV data; run
 it cell by cell.
 
@@ -928,7 +928,7 @@ values shared across sections, live in the Setup cell: ``vis_settings`` /
 ``_parameter_settings/analyses_settings.json``), ``CATALOG_PATH`` (read by the
 aggregator and by the anatomy figures) and the figure-output routing
 (``SAVE_FIGURES`` / ``SCRATCH_FIG_DIR``, threaded into every figure call as
-``FIG_OUT_DIR``). ``figure_condition`` is set again in each behavioural cell.
+``FIG_OUT_DIR``). ``figure_condition`` is set again in each behavioral cell.
 The last two cells read the vocal-bout occupancy decoder's outputs (see
 *Vocal-bout occupancy decoding* below).
 
@@ -1122,12 +1122,12 @@ needs no rebuild); every surviving unit is then grouped into the periaqueductal 
 (MRN) / ventral tegmental area (VTA) / MB / CENT / SC / Other anatomy buckets. The remaining knobs are
 dispersed into the cells that use them: ``PETH_DIRECTION`` at the top of the peri-event time histogram (PETH)
 cell, ``PROPERTY_DIRECTION`` at the top of the property-tuning cell, and
-``figure_condition`` reassigned at the top of *each* behavioural cell. The VMI
+``figure_condition`` reassigned at the top of *each* behavioral cell. The VMI
 figures (FR-confound diagnostic, cross-condition stability,
 magnitude-vs-consistency, sign-flip summary, the PAG
 anatomical gradient, per-region distribution histograms) come first, then the USV
 PETH / property / category suites, then the two
-condition-scoped behavioural summaries. Each call returns the written path.
+condition-scoped behavioral summaries. Each call returns the written path.
 
 .. code-block:: python
 
@@ -1201,7 +1201,7 @@ condition-scoped behavioural summaries. Each call returns the written path.
 * **UNIT_SOMATIC_FILTER** — ``"somatic"`` | ``"non_somatic"`` | ``"both"``; with the default ``("good",)`` + ``"somatic"`` reproducing the historical good-and-somatic scope.
 * **PETH_DIRECTION** — ``"excit"`` or ``"suppress"``; switches the PETH timing overlay and is embedded in the filename (``peth_excit_*`` / ``peth_suppress_*``). Set at the top of the PETH cell.
 * **PROPERTY_DIRECTION** — ``"excit"`` or ``"suppress"``; selects excit- vs suppress-tuned units for the eight per-property distribution figures. Set at the top of the property cell.
-* **figure_condition** — one key of ``CONDITION_TO_SESSION_LIST``; selects which condition's per-session evidence feeds the behavioural heatmap and the overlap Venns. Reassigned at the top of each of the two behavioural cells.
+* **figure_condition** — one key of ``CONDITION_TO_SESSION_LIST``; selects which condition's per-session evidence feeds the behavioral heatmap and the overlap Venns. Reassigned at the top of each of the two behavioral cells.
 
 The figure-layer choices these calls no longer take as arguments are read from the
 ``neuronal_tuning_figures`` block of ``visualizations_settings.json`` (``vis_settings``, loaded in
@@ -1211,7 +1211,7 @@ histogram bins (``peth_consistency_tolerance_seconds`` 0.1 s, ``peth_timing_bin_
 the VMI minimum tested sessions (``vmi_n_tested_min`` 2), the stability bootstrap
 (``vmi_bootstrap_n`` 2000, ``vmi_bootstrap_quantiles`` 0.025 / 0.975), the VMI histogram bins
 (``vmi_histogram_bins`` 20), the PAG density grid (``pag_kde_grid_resolution`` 220) and every
-figure size and ink colour. Edit an entry of ``vis_settings`` before a cell to sweep one without
+figure size and ink color. Edit an entry of ``vis_settings`` before a cell to sweep one without
 touching the file.
 
 **Vocal-bout occupancy decoding.** The last two cells read the per-session outputs of the
@@ -1223,7 +1223,7 @@ panel, because a missing session looks exactly like a session that decoded at ch
 
 Read the figure's limitations before reusing it on a different session set: the sessions are
 chosen by the caller rather than discovered, only a **same-session** comparison is exact —
-accuracy falls steeply with how much the animal vocalised, so a cross-session comparison has to
+accuracy falls steeply with how much the animal vocalized, so a cross-session comparison has to
 be matched on USV density by hand — and the geometry holds exactly three comparison panels.
 
 .. code-block:: python
@@ -1258,7 +1258,7 @@ be matched on USV density by hand — and the geometry holds exactly three compa
 * **DECODED_SESSIONS** — the sessions gathered into the summary table; every one must already have been decoded.
 * **FOCAL_SESSIONS** / **COMPARISONS** — the focal area's sessions (with their clean focal USV counts) and the three comparison panels.
 
-The decoding figure's geometry, colours, opacity ramp and statistical levels (the 99% Student-t
+The decoding figure's geometry, colors, opacity ramp and statistical levels (the 99% Student-t
 error bars and the null's 99.5th percentile a filled marker must clear) are read from the
 ``neuronal_decoding_figures`` block of ``visualizations_settings.json`` (see :doc:`Visualize`).
 
@@ -1283,13 +1283,13 @@ in ``usv_playpen.analyses.neuronal_coactivity_engine`` (each section calls
 ``per_session_group_metrics``) and the plots plus printed tables in
 ``usv_playpen.visualizations.make_coactivity_figures`` (the ``plot_*`` and
 ``summarize_*`` helpers), so every section below is a short call into those two
-modules. The cells are organised as *(1) imports*, *(2) parameters — every
+modules. The cells are organized as *(1) imports*, *(2) parameters — every
 tweakable knob*, *(3) setup & data load* (which builds the ``sessions_data``
 consumed by every later section), then *(4) per-section compute + plot*. Run
 **Imports**, **Parameters**, and **Setup & load data** first; each later cell is
 an independent compute-plus-plot step you re-run on top of them.
 
-**Imports.** Import the plotting stack, the path normaliser, the coactivity engine (as a
+**Imports.** Import the plotting stack, the path normalizer, the coactivity engine (as a
 module, so every routine is called as ``engine.<fn>``), and the ``plot_*`` /
 ``summarize_*`` figure helpers, then apply the repository plot style.
 
@@ -1320,7 +1320,7 @@ module, so every routine is called as ``engine.<fn>``), and the ``plot_*`` /
 settings cell). Every user-tweakable knob for a run lives in this one cell: the segmentation
 column and the two category-id groups to contrast, the three-criteria unit
 filter, the animal→sessions map and chosen animal, the coactivity
-hyperparameters, and the per-group plot colours. Nothing downstream redefines
+hyperparameters, and the per-group plot colors. Nothing downstream redefines
 these. Paths are written ``/mnt/falkner/...`` and wrapped in ``configure_path()``
 so they resolve on macOS (``/Volumes/falkner``) too.
 
@@ -1445,7 +1445,7 @@ so they resolve on macOS (``/Volumes/falkner``) too.
 * **MIN_SHIFT_S** / **MAX_SHIFT_S** — the circular-shift range (seconds) for the shuffle nulls, forwarded to ``run_group_comparison`` / ``per_session_group_metrics``.
 * **N_AMPLITUDE_BINS** / **MIN_BIN_TRIALS** — the amplitude-stratification quantile-bin count and the per-group-per-bin trial floor for the amplitude-stratified section.
 * **ACOUSTICS_PARAMS** — the ``neuronal_coactivity.acoustics`` sub-block (STFT ``nperseg`` / ``hop_length`` / ``window``, the ``min_freq`` / ``max_freq`` band, and the ``low_energy_frac`` / ``high_energy_frac`` bandwidth-crossing fractions), forwarded to ``engine.compute_group_acoustics`` → ``extract_snippet_acoustics``.
-* **GROUP_A_COLOR** / **GROUP_B_COLOR** / **NULL_COLOR** / **THRESHOLD_COLOR** — hex colours for the two groups, the null histograms, and the 99th-percentile / threshold lines, read from the ``coactivity_colors`` block of ``visualizations_settings.json`` (``group_a`` ``#DC143C``, ``group_b`` ``#1E90FF``, ``null`` ``#808080``, ``threshold`` ``#000000``) — the same block the plotting module's defaults come from, so the notebook and a direct API call draw the same colours. The rest of the figures' knobs (null-panel bins / percentile / line widths, the acoustic-confound histogram, the significance level of the stars and slope colouring) live in the ``coactivity_figures`` block, documented on the *Visualize* page.
+* **GROUP_A_COLOR** / **GROUP_B_COLOR** / **NULL_COLOR** / **THRESHOLD_COLOR** — hex colors for the two groups, the null histograms, and the 99th-percentile / threshold lines, read from the ``coactivity_colors`` block of ``visualizations_settings.json`` (``group_a`` ``#DC143C``, ``group_b`` ``#1E90FF``, ``null`` ``#808080``, ``threshold`` ``#000000``) — the same block the plotting module's defaults come from, so the notebook and a direct API call draw the same colors. The rest of the figures' knobs (null-panel bins / percentile / line widths, the acoustic-confound histogram, the significance level of the stars and slope coloring) live in the ``coactivity_figures`` block, documented on the *Visualize* page.
 
 **Setup & load data.** Read the unit catalog once with ``engine.load_unit_catalog``, then load the
 chosen animal's data through ``engine.load_animal_sessions``: the three-criteria
@@ -1490,7 +1490,7 @@ changing.
         f"Loaded {len(sessions_data)} sessions for {CHOSEN_ANIMAL}; common filtered units = {n_common}"
     )
 
-**Acoustic confound.** The fixed 30 ms window equalises USV duration, but the two categories could
+**Acoustic confound.** The fixed 30 ms window equalizes USV duration, but the two categories could
 still differ acoustically (loudness, pitch) in ways that drive population
 activity independently of USV identity. For every USV
 ``engine.compute_group_acoustics`` reads the loudest-channel waveform snippet
@@ -1645,7 +1645,7 @@ day and pooling + comparing via ``engine.pool_group_count_matrices`` +
 ``engine.compare_groups`` (the matched-N bootstrap plus label-permutation test).
 It collects each animal's ``pop_corr`` means and two-tailed permutation *p*, then
 ``plot_cross_animal_slope`` draws the per-animal slope from ``pop_corr(group A)``
-to ``pop_corr(group B)``, coloured by the permutation significance.
+to ``pop_corr(group B)``, colored by the permutation significance.
 
 .. code-block:: python
 
@@ -1860,7 +1860,7 @@ plot cells read that archive back, so figures can be re-rendered without refitti
 kernel restarts.
 
 The analysis works on **pools** declared in ``interval_pools``: each names an emitter sex, a vocal class
-and an adjacency rule, and whether it is modelled. The shipped settings model the male's ultrasonic
+and an adjacency rule, and whether it is modeled. The shipped settings model the male's ultrasonic
 vocalizations and describe the female's squeaks, which are too sparse to model (a few hundred intervals across
 under half the sessions). Squeaks are kept out of the ultrasonic pool: a squeak between two vocalizations
 would replace one long interval with two short ones.
@@ -1874,7 +1874,7 @@ guessed. The archive's root attributes name both the list files (``source_lists`
 directories they resolved to (``session_roots``), so an archive still says which sessions it holds
 after a list is edited.
 
-Each modelled pool is fitted with a **tied-scale Student-t mixture**: ``n_peak`` narrow components
+Each modeled pool is fitted with a **tied-scale Student-t mixture**: ``n_peak`` narrow components
 share one fitted width and ``tied_n_background`` free components carry the broad background. An
 unconstrained mixture has no stable component count on this distribution -- every extra component
 tiles a little more of the misfit around the second peak -- whereas tying the peak widths separates
@@ -1975,7 +1975,7 @@ plot-only knobs straight from the settings block.
     vocal_class_label = {"usv": "USV", "squeak": "squeak"}
 
 * **usv_interval_cfg** -- the ``compute_inter_usv_interval_distributions`` block; every numeric compute / display knob lives here, so the notebook itself only assigns convenience aliases.
-* **male_color** / **female_color** -- per-sex palette entries pulled from the visualisations settings.
+* **male_color** / **female_color** -- per-sex palette entries pulled from the visualizations settings.
 * **output_directory** -- where the HDF5 archive is written and where the plot cells look for the newest run.
 * **interval_types** -- both interval definitions (``s2s`` start-to-start, ``e2s`` end-to-start) are computed.
 * **plot_interval_types** -- which of them are DRAWN; ``e2s`` only by default. The peaks-plus-background model is defined on end-to-start gaps: start-to-start intervals include each vocalization's own duration, which smears the gap structure, and the s2s peak test runs to the top of its grid with broad "peaks". Add ``"s2s"`` to draw it anyway.
@@ -1993,15 +1993,15 @@ the analysis reads (all of them are archived in the root ``/attrs`` except the p
 * **interval_pools** -- the pools, each ``{sex, vocal_class, adjacency, fit}``: ``vocal_class`` ``usv`` or ``squeak``; ``adjacency`` ``filtered`` (other vocal classes removed before pairing) or ``strict`` (two vocalizations pair only if nothing lies between them in the full record -- required for sparse vocalizers and whenever many vocalizations are unassigned); ``fit`` whether the models run on it. A squeak's interval runs from or to the squeak itself (``squeak_start`` / ``squeak_end``, ``os_utils.vocal_event_times``), not its segment, so squeak pools need those columns. The declaration is checked before any session is read: an unknown sex, vocal class (including ``null``) or adjacency, a pool declared twice, two fitted pools of one sex and vocal class (they would share ``selected_n_peak_<sex>_<vocal_class>``) and, with ``fit_mixture_model`` on, two fitted pools of one sex (the sweep archives by sex) all raise.
 * **min_intervals_for_fitting** -- a fitted pool smaller than this is archived for description only (5000).
 * **fit_tied_model**, **tied_peak_grid**, **tied_n_background**, **tied_n_init**, **tied_n_init_boot** -- the tied-scale peak model: whether it runs, the peak counts tested (``[1, 2, 3]``, each against one more), the fixed background count (2), and the EM restarts of the observed fits (4) and of the bootstrap refits (2). Each rung's observed null is laddered: rung ``n - 1``'s observed alternative (same subsample) seeds rung ``n``'s null, and the better of it and the scratch restarts is kept.
-* **design_bootstrap** -- session resamples for the design effect of every corrected test, tied and unconstrained (2000). The per-observation log-likelihood differences are centred on their mean before sessions are resampled, so unequal session sizes are not counted as clustering.
+* **design_bootstrap** -- session resamples for the design effect of every corrected test, tied and unconstrained (2000). The per-observation log-likelihood differences are centered on their mean before sessions are resampled, so unequal session sizes are not counted as clustering.
 * **design_bootstrap_iid_cap** -- upper bound on the interval-level (iid) resamples each design effect compares the session resamples against; the iid comparison uses ``min(design_bootstrap, design_bootstrap_iid_cap)`` resamples (400).
 * **tied_em_max_iter**, **tied_em_tol** -- EM iteration cap (500) and convergence tolerance (1e-6) of every tied-scale fit: the ladder, the observed test fits and every bootstrap refit.
 * **em_max_iter**, **em_tol** -- EM iteration cap (300) and convergence tolerance (1e-5) of every Student-t and inverse-Gaussian fit of the unconstrained sweep (in-sample, cross-validated and bootstrap refits); the Gaussian family uses scikit-learn's own stopping rule.
-* **split_delta** -- separation, in parent standard deviations (the shared peak scale for the tied model), of the two copies a split-initialised fit starts from (0.5); each split is also tried at zero offset, so an undisturbed duplicate cannot trap EM at a saddle.
+* **split_delta** -- separation, in parent standard deviations (the shared peak scale for the tied model), of the two copies a split-initialized fit starts from (0.5); each split is also tried at zero offset, so an undisturbed duplicate cannot trap EM at a saddle.
 * **mode_grid_size_t**, **mode_span_scales_t** -- the density-mode search of every Student-t fit (tied ladder and sweep): grid points (16384) and how many component scales the grid extends past the extreme locations (6.0; the polynomial tails need a wider, denser grid than the Gaussian case for a shallow shoulder peak to be detected). Grid peaks are then polished by Newton steps.
 * **mode_grid_size_gauss**, **mode_span_scales_gauss** -- the same for Gaussian sweep fits (4096 points, 4.0 standard deviations).
 * **cv_t_n_init_offset** -- restarts trimmed from ``cv_n_init`` for each Student-t cross-validation fold, whose EM is heavier: those folds use ``max(1, cv_n_init - cv_t_n_init_offset)`` restarts (2, so 3 at the shipped ``cv_n_init``); the floor of one keeps at least one restart.
-* **em_init_kmeans_n_init**, **em_init_start_nu**, **em_init_background_start_nu**, **em_init_min_start_weight**, **em_init_restart_quantile_range** -- starting points of every Student-t and inverse-Gaussian EM fit (sweep, ladder, cross-validated folds, observed tests and bootstrap refits alike; the Gaussian family uses scikit-learn's own initialisation): the ``n_init`` of the KMeans clustering that seeds restart 0 (10), the starting degrees of freedom of every Student-t component and of every tied-scale peak (10.0) and of every tied-scale background component (5.0, heavier-tailed so the background starts out carrying the tail), the floor on the starting cluster proportions before they are renormalised into weights (0.001), and the probability range the random restarts draw their component-centre quantiles from (``[0.02, 0.98]``).
+* **em_init_kmeans_n_init**, **em_init_start_nu**, **em_init_background_start_nu**, **em_init_min_start_weight**, **em_init_restart_quantile_range** -- starting points of every Student-t and inverse-Gaussian EM fit (sweep, ladder, cross-validated folds, observed tests and bootstrap refits alike; the Gaussian family uses scikit-learn's own initialization): the ``n_init`` of the KMeans clustering that seeds restart 0 (10), the starting degrees of freedom of every Student-t component and of every tied-scale peak (10.0) and of every tied-scale background component (5.0, heavier-tailed so the background starts out carrying the tail), the floor on the starting cluster proportions before they are renormalized into weights (0.001), and the probability range the random restarts draw their component-center quantiles from (``[0.02, 0.98]``).
 * **em_init_peak_variance_fraction**, **em_init_seeded_peak_quantile_range**, **em_init_seeded_background_quantile_range**, **em_init_random_peak_quantile_range**, **em_init_random_background_quantile_range** -- starting points of every tied-scale fit: each peak starts at this fraction of the total log-space variance (0.05, floored at the variance floor; background components start at the total variance); the deterministic restart 0 places the peaks at evenly spaced quantiles over ``[0.15, 0.9]`` wherever the smoothed histogram below has fewer local maxima than peaks, and the background at evenly spaced quantiles over ``[0.4, 0.97]``; the random restarts draw peak quantiles from ``[0.05, 0.95]`` and background quantiles from ``[0.35, 0.98]``, so the two roles are distinguishable from the outset.
 * **em_init_seed_histogram_bins**, **em_init_seed_smoothing_sigma**, **em_init_seed_smoothing_half_width** -- the histogram whose smoothed local maxima seed the tied-scale peaks in restart 0, highest-density first: bins of the log-space histogram (512), and the standard deviation (3.0 bins) and half-width (8 bins, so the kernel spans -8..+8) of the Gaussian kernel that smooths it.
 * **bootstrap_lrt_B**, **bootstrap_lrt_n_subsample**, **bootstrap_lrt_alpha**, **bootstrap_lrt_bonferroni**, **bootstrap_lrt_n_jobs** -- shared by both tests: bootstrap replicates per rung (1000), the subsample the observed and null statistics are computed on (10000), the step-up level (0.01), Bonferroni across the rungs (``true``), and parallel workers (24, also used by the serial-dependence resamples).
@@ -2093,7 +2093,7 @@ axis:
         plt.show()
         display({**hist_stats, "interval_type": it})
 
-**Peak-count test.** One panel per rung (1 vs 2 peaks, 2 vs 3, 3 vs 4) on each modelled pool: the
+**Peak-count test.** One panel per rung (1 vs 2 peaks, 2 vs 3, 3 vs 4) on each modeled pool: the
 bootstrap null, the observed statistic divided by its design effect (red), and the null quantile at
 the corrected level (dotted). The step-up rule stops at the first rung that keeps.
 
@@ -2243,12 +2243,12 @@ or off.
 
 The figure size comes from ``visualizations_settings.json`` → ``usv_interval_figures.best_fit.figsize``
 (``[5, 5]``, square so the Q-Q inset keeps its aspect); the remaining styling of this module's figures
-(histogram opacity and edge ink, Q-Q quantile count, the LRT panel's bins / colours / broken-axis rule,
+(histogram opacity and edge ink, Q-Q quantile count, the LRT panel's bins / colors / broken-axis rule,
 the serial-dependence grid / limits / inks) lives in the same ``usv_interval_figures`` block, documented
 on the *Visualize* page.
 
 **Fitted parameters.** The selected model's components, ascending, in the ``mixture_model_params``
-layout the modelling pipeline reads; component 0 is the first peak, from which the inter-bout threshold
+layout the modeling pipeline reads; component 0 is the first peak, from which the inter-bout threshold
 ``exp(mu_0 + z * sd_0)`` is derived, with ``z`` the settings ``inter_bout_z_score`` (2.58).
 
 .. code-block:: python
@@ -2355,9 +2355,9 @@ Source: `inter_usv_interval_analyses.ipynb <https://github.com/bartulem/usv-play
 USV general analyses
 --------------------
 
-**usv_general_analyses.ipynb** is the single home for the descriptive / cross-session USV analyses — the non-neural, non-modelling views of a set of recording sessions' ultrasonic vocalizations (USVs). It runs *after* the processing pipeline has produced, per session, a concatenated multi-channel ``*_int16.mmap`` audio file, a ``*_usv_summary.csv`` (per-USV start / stop / duration / category / emitter), and the 3D translated / rotated / metric tracks; the spectrogram views also read the consolidated SAM2 + spectrogram HDF5 store.
+**usv_general_analyses.ipynb** is the single home for the descriptive / cross-session USV analyses — the non-neural, non-modeling views of a set of recording sessions' ultrasonic vocalizations (USVs). It runs *after* the processing pipeline has produced, per session, a concatenated multi-channel ``*_int16.mmap`` audio file, a ``*_usv_summary.csv`` (per-USV start / stop / duration / category / emitter), and the 3D translated / rotated / metric tracks; the spectrogram views also read the consolidated SAM2 + spectrogram HDF5 store.
 
-It has two parts: **Individual USV views** — render the spectrogram(s) of one session (single-channel / all-channel / stitched), driven from ``make_usv_spectrograms``, and the vocal-pose still and video of one window of a session, from ``make_vocal_pose_figures``; and **Cross-session summaries** — pooled acoustic-property histograms, per-session-type USV counts, and per-session timelines (also from ``make_usv_spectrograms``), followed by the full behavioural summary-statistics suite from ``usv_summary_statistics`` (assignment, participation, rate / fatigue, proximity, estrous-stage, and spatial-distribution figures).
+It has two parts: **Individual USV views** — render the spectrogram(s) of one session (single-channel / all-channel / stitched), driven from ``make_usv_spectrograms``, and the vocal-pose still and video of one window of a session, from ``make_vocal_pose_figures``; and **Cross-session summaries** — pooled acoustic-property histograms, per-session-type USV counts, and per-session timelines (also from ``make_usv_spectrograms``), followed by the full behavioral summary-statistics suite from ``usv_summary_statistics`` (assignment, participation, rate / fatigue, proximity, estrous-stage, and spatial-distribution figures).
 
 Parameters follow a **hybrid layout**: each spectrogram figure defines its own knobs at the top of its cell (the cells are independent of one another), while the statistics suite is driven by one shared **Statistics parameters** cell plus a **Statistics setup** cell that builds the master per-USV dataframe every statistics section consumes. Paths are written ``/mnt/...`` and wrapped in ``configure_path()`` so they resolve on macOS too.
 
@@ -2391,7 +2391,7 @@ Parameters follow a **hybrid layout**: each spectrogram figure defines its own k
     apply_plot_style()
 
 **Settings.** ``visualizations_settings.json`` is loaded once, into ``vis_settings``, together with
-the per-sex colours and one sequential per-sex (base-colour → white) colormap. Sections override
+the per-sex colors and one sequential per-sex (base-color → white) colormap. Sections override
 individual keys on ``vis_settings`` in their own cells (e.g. the vocal-pose window and camera);
 no later cell reloads the file.
 
@@ -2428,7 +2428,7 @@ no later cell reloads the file.
 
 **Individual USV views.** The first part renders the spectrogram(s) of a single session and its vocal-pose figures. Each figure cell carries its own parameters at the top (the per-figure half of the hybrid layout); the per-sex colormaps come from the Settings cell.
 
-**1. Spectrogram plotter.** ``USVSpectrogramPlotter`` renders one session's USV spectrograms in the mode set by ``vis_settings['make_usv_spectrograms']['mode']``: ``"single"`` (one channel, optional stacked raw waveform, dB scale), ``"all"`` (every channel vertically stacked, dB scale), or ``"stitched"`` (a session-timeline spectrogram assembled from the pre-computed ``[0, 1]``-normalised per-USV spectrograms in the consolidated HDF5 store, placed at their on-session start times with linear normalised amplitude and a fixed ``[0, 1]`` colorbar). The cell defines its own two knobs, resolves the ``cmap_override`` from the string choice (using the Settings cell's per-sex colormaps), and runs the plotter.
+**1. Spectrogram plotter.** ``USVSpectrogramPlotter`` renders one session's USV spectrograms in the mode set by ``vis_settings['make_usv_spectrograms']['mode']``: ``"single"`` (one channel, optional stacked raw waveform, dB scale), ``"all"`` (every channel vertically stacked, dB scale), or ``"stitched"`` (a session-timeline spectrogram assembled from the pre-computed ``[0, 1]``-normalized per-USV spectrograms in the consolidated HDF5 store, placed at their on-session start times with linear normalized amplitude and a fixed ``[0, 1]`` colorbar). The cell defines its own two knobs, resolves the ``cmap_override`` from the string choice (using the Settings cell's per-sex colormaps), and runs the plotter.
 
 .. code-block:: python
 
@@ -2452,7 +2452,7 @@ no later cell reloads the file.
 * **spectrogram_session_root** — a session directory holding a ``*_int16.mmap*`` audio file (and, for stitched mode, a ``*_usv_summary.csv`` 1:1 with the consolidated h5 entries). All other spectrogram knobs (mode, channel, ``time_window``, ``freq_limits``, ``nfft``, colorbar, save) live in the ``make_usv_spectrograms`` block of ``visualizations_settings.json``; override them on ``vis_settings``.
 * **spectrogram_cmap_choice** — ``'female'`` / ``'male'`` selects the matching per-sex colormap; ``None`` falls back to the project-wide ``vis_settings['figures']['sequential_cmap']``.
 
-**1b. Vocal-pose figures.** Four cells, run in order, render one session's vocal-pose still (the spectrogram, the pair at the frame with their trails and, with ``traces.enabled``, the behavioural-feature traces around the frame) and video from ``make_vocal_pose_figures`` (described under :doc:`Visualize`): what the animals were doing while the male sang. Every knob lives in the ``vocal_pose_figures`` block of ``visualizations_settings.json``; the cells only set the session, the window and the camera on ``vis_settings``. First, ``find_vocal_pose_windows`` ranks the session's windows that hold only the male's USVs with the animals close together and ``plot_vocal_pose_window_candidates`` stacks their spectrograms for choosing by eye:
+**1b. Vocal-pose figures.** Four cells, run in order, render one session's vocal-pose still (the spectrogram, the pair at the frame with their trails and, with ``traces.enabled``, the behavioral-feature traces around the frame) and video from ``make_vocal_pose_figures`` (described under :doc:`Visualize`): what the animals were doing while the male sang. Every knob lives in the ``vocal_pose_figures`` block of ``visualizations_settings.json``; the cells only set the session, the window and the camera on ``vis_settings``. First, ``find_vocal_pose_windows`` ranks the session's windows that hold only the male's USVs with the animals close together and ``plot_vocal_pose_window_candidates`` stacks their spectrograms for choosing by eye:
 
 .. code-block:: python
 
@@ -2474,7 +2474,7 @@ Second, the view picker: ``vocal_pose_view_picker_html`` draws the frame at the 
 
     display(HTML(vocal_pose_view_picker_html(vocal_pose_session_root, vis_settings)))
 
-Third, the still — the emitter-coloured spectrogram of the window above both animals' pose at its last frame with their fading trails, written as PNG (and SVG) to ``figures.save_directory`` and shown inline; ``camera.azimuth`` takes the number read off the picker or ``"male_side"`` for the automatic camera on the male's side of the pair:
+Third, the still — the emitter-colored spectrogram of the window above both animals' pose at its last frame with their fading trails, written as PNG (and SVG) to ``figures.save_directory`` and shown inline; ``camera.azimuth`` takes the number read off the picker or ``"male_side"`` for the automatic camera on the male's side of the pair:
 
 .. code-block:: python
 
@@ -2499,9 +2499,9 @@ Fourth, the video, which ends on the still's frame and camera — the window pla
     display(Video(str(vocal_pose_video_path), embed=True))
 
 * **vocal_pose_session_root** — a session directory holding the 3D tracks, the ``*_usv_summary.csv`` and the ``audio/cropped_to_video`` wavs.
-* **window.end_time / history_seconds** — the frame shown and the span before it; **camera.azimuth / elevation** — the view; everything else (trail fade, skeleton widths, scale mark, surfaces, colour key, spectrogram band and scaling, video speed and camera) stays in the settings block.
+* **window.end_time / history_seconds** — the frame shown and the span before it; **camera.azimuth / elevation** — the view; everything else (trail fade, skeleton widths, scale mark, surfaces, color key, spectrogram band and scaling, video speed and camera) stays in the settings block.
 
-**Cross-session summaries.** The second part pools many sessions. Its three ``make_usv_spectrograms`` helper figures each carry their own parameters (still the per-figure half of the hybrid layout); all three share the same noise filter, ``exclude_noise_usvs = True``, and all three take ``visualizations_parameter_dict=vis_settings`` (the Settings cell): the DPI is ``figures.dpi``, the sex / unassigned colours are ``male_colors[0]`` / ``female_colors[0]`` / ``unassigned_colors[0]``, and each figure's size, bins and styling come from the ``usv_property_figures`` block of *visualizations_settings.json* (documented on the :doc:`Visualize` page) — override entries on ``vis_settings`` to try other values.
+**Cross-session summaries.** The second part pools many sessions. Its three ``make_usv_spectrograms`` helper figures each carry their own parameters (still the per-figure half of the hybrid layout); all three share the same noise filter, ``exclude_noise_usvs = True``, and all three take ``visualizations_parameter_dict=vis_settings`` (the Settings cell): the DPI is ``figures.dpi``, the sex / unassigned colors are ``male_colors[0]`` / ``female_colors[0]`` / ``unassigned_colors[0]``, and each figure's size, bins and styling come from the ``usv_property_figures`` block of *visualizations_settings.json* (documented on the :doc:`Visualize` page) — override entries on ``vis_settings`` to try other values.
 
 **2. Property histograms.** ``plot_usv_property_histograms`` is a module-level helper (not a method on ``USVSpectrogramPlotter``) that pools per-USV properties across many sessions into a single five-panel figure: ``duration`` (ms), ``mean_amplitude`` (a.u.), ``mean_freq_hz`` (kHz), ``freq_bandwidth_hz`` (kHz), ``spectral_entropy`` (nats). Each panel uses ``usv_property_figures.histograms.n_bins`` (36) linearly-spaced bins over the FeatureZoo theoretical range; the title reports the number of sessions loaded and the total pooled vocalizations.
 
@@ -2560,7 +2560,7 @@ Fourth, the video, which ends on the still's frame and camera — the window pla
 * **male_female_txt_path** / **female_female_txt_path** / **lone_male_txt_path** — the three per-session-type session lists (each a bar in the chart).
 * **session_counts_output_path** / **session_counts_fig_format** — save location and format for the figure.
 
-**4. Session timeline.** ``plot_session_usv_timeline`` draws every non-noise USV in one session as a coloured rectangle spanning its ``[start, stop]`` interval on a single horizontal strip. The session's track names are read from ``<session>/video/*_points3d_translated_rotated_metric.h5`` and each animal's sex from the ``Subjects`` block of the session's ``*_metadata.yaml`` (the ``subject_id`` matching the track name; never the track slot, so a female-female session draws both animals female, and a track the metadata cannot resolve raises); each USV's CSV ``emitter`` field is matched against the track names — a male → ``#9AC0CD``, a female → ``#FF6347``, anything else → ``#C0C0C0`` (unassigned). The title reports the total non-noise count.
+**4. Session timeline.** ``plot_session_usv_timeline`` draws every non-noise USV in one session as a colored rectangle spanning its ``[start, stop]`` interval on a single horizontal strip. The session's track names are read from ``<session>/video/*_points3d_translated_rotated_metric.h5`` and each animal's sex from the ``Subjects`` block of the session's ``*_metadata.yaml`` (the ``subject_id`` matching the track name; never the track slot, so a female-female session draws both animals female, and a track the metadata cannot resolve raises); each USV's CSV ``emitter`` field is matched against the track names — a male → ``#9AC0CD``, a female → ``#FF6347``, anything else → ``#C0C0C0`` (unassigned). The title reports the total non-noise count.
 
 .. code-block:: python
 
@@ -2648,11 +2648,11 @@ Fourth, the video, which ends on the still's frame and camera — the window pla
 * **sessions_list_path** — the ``.txt`` file listing one session root per line; its name also derives ``session_type``, the prefix on every saved figure.
 * **usv_category_col** — the per-USV category basis: ``"qlvm_category"``, the content-ridge categories R-1 … R-k of the regular map (``assign-qlvm-categories``; the summary's only category column). The section-6 embedding panel plots the torus position of ``embedding_qlvm_map`` (``usv_continuous_cols``, set in the Setup cell; ``qlvm1`` / ``qlvm2`` for the regular map).
 * **exclude_noise_usvs** — whether the USV segments ``detect-usv-noise`` flagged as holding no vocalization are dropped during extraction. A session whose summary lacks the ``noise`` column raises rather than contributing unfiltered detections.
-* **distance_suffix** / **mf_angle_suffix** / **fm_angle_suffix** — which behavioural-feature columns become ``distance`` / ``mf_angle`` / ``fm_angle``.
+* **distance_suffix** / **mf_angle_suffix** / **fm_angle_suffix** — which behavioral-feature columns become ``distance`` / ``mf_angle`` / ``fm_angle``.
 * **save_fig_bool** — when ``True``, every cell writes its figures to disk via ``save_figure``; when ``False`` figures are only shown inline.
 * The remaining knobs are per-figure styling / binning / thresholds consumed by the individual statistics sections below.
 
-**Statistics setup.** The **Statistics setup** cell builds objects that follow from the parameters — the ``session_type`` label, the fatigue bin count ``n_bins`` and the embedding coordinates ``usv_continuous_cols`` (the torus position ``<embedding_qlvm_map>1`` / ``<embedding_qlvm_map>2`` of the map chosen in the Parameters cell). The per-sex colours and colormaps come from the Settings cell. You should not need to edit it.
+**Statistics setup.** The **Statistics setup** cell builds objects that follow from the parameters — the ``session_type`` label, the fatigue bin count ``n_bins`` and the embedding coordinates ``usv_continuous_cols`` (the torus position ``<embedding_qlvm_map>1`` / ``<embedding_qlvm_map>2`` of the map chosen in the Parameters cell). The per-sex colors and colormaps come from the Settings cell. You should not need to edit it.
 
 .. code-block:: python
 
@@ -2692,7 +2692,7 @@ Fourth, the video, which ends on the still's frame and camera — the window pla
     usv_df = usv_pls.to_pandas()
     usv_df["duration_ms"] = usv_df["duration"] * 1000
 
-**Assignment & participation (§5–7).** Three cells summarise *who* vocalised. **§5 Per-session assignment summary** draws per-session stacked bars (raw counts and proportions) plus a global assignment summary panel of USVs attributed to male / female / unassigned. **§6 Assignment status by USV category** overlays category prevalence on the embedding, split by assignment. **§7 Per-mouse participation** reports per-animal participation (sessions and total USVs) for males and females separately. All three share the per-sex colours resolved in the Setup cell.
+**Assignment & participation (§5–7).** Three cells summarize *who* vocalized. **§5 Per-session assignment summary** draws per-session stacked bars (raw counts and proportions) plus a global assignment summary panel of USVs attributed to male / female / unassigned. **§6 Assignment status by USV category** overlays category prevalence on the embedding, split by assignment. **§7 Per-mouse participation** reports per-animal participation (sessions and total USVs) for males and females separately. All three share the per-sex colors resolved in the Setup cell.
 
 .. code-block:: python
 
@@ -2722,11 +2722,11 @@ Fourth, the video, which ends on the still's frame and camera — the window pla
 The §6 category-embedding panel reads its own knobs from the **Statistics parameters** cell (``embedding_qlvm_map``, ``embedding_boundary_color``, ``embedding_log_scale_bars``, ``embedding_plot_type``, ``embedding_grid_res``) and first extracts the embedding via ``uss.extract_category_embedding_data`` (``usv_only=True``: pure USVs only) before calling ``uss.plot_category_prevalence_and_embedding``. §7 builds per-animal ``session_count`` / ``total_usvs`` dicts for each sex and passes them to ``uss.plot_animal_participation_stats``.
 
 * **embedding_qlvm_map** — the QLVM map the panel draws (``'qlvm'``, ``'qlvm_duration'``, ``'qlvm_entropy'``, ``'qlvm_bandwidth'`` or ``'qlvm_loudness'``; its ``P1`` / ``P2`` become ``usv_continuous_cols``). The prevalence bars count the USVs' ``qlvm_category`` on every map; the category boundaries are the QLVM category bundle's label grid (``os_utils.load_qlvm_category_bundle``), drawn only on ``'qlvm'``, the map the bundle is defined on (a conditional map shows no boundaries and says so in the panel titles; boundaries are never estimated from the data). Each category is outlined as the 0.5 contour of its own mask (``auxiliary_plot_functions.draw_category_outlines``, the method the embedding explorer uses), so a border between two non-consecutive categories is one line of the same width as every other, not the doubled line half-integer contours of the label grid would draw.
-* **embedding_boundary_color** / **embedding_log_scale_bars** — category-boundary colour and log/linear scaling of the prevalence bars.
+* **embedding_boundary_color** / **embedding_log_scale_bars** — category-boundary color and log/linear scaling of the prevalence bars.
 * **embedding_plot_type** — ``"density"`` vs. scatter rendering of the embedding.
 * **embedding_grid_res** — resolution of the density grid.
 
-**Rate & fatigue (§8–11).** Four cells characterise how vocalization rate and duration evolve over a session. **§8 Global vocalization rate over time** draws duration histograms by sex and hourly regressions of USV duration and count; **§9 Global rate by category** is a category-resolved global-fatigue heatmap; **§10 Local fatigue around emission events** bins USV counts into a fixed window around session onset and plots the mean trend; **§11 Local fatigue by category** breaks the same signal down by USV category. All four read their binning / smoothing / colormap knobs from the **Statistics parameters** cell.
+**Rate & fatigue (§8–11).** Four cells characterize how vocalization rate and duration evolve over a session. **§8 Global vocalization rate over time** draws duration histograms by sex and hourly regressions of USV duration and count; **§9 Global rate by category** is a category-resolved global-fatigue heatmap; **§10 Local fatigue around emission events** bins USV counts into a fixed window around session onset and plots the mean trend; **§11 Local fatigue by category** breaks the same signal down by USV category. All four read their binning / smoothing / colormap knobs from the **Statistics parameters** cell.
 
 .. code-block:: python
 
@@ -2749,7 +2749,7 @@ The §6 category-embedding panel reads its own knobs from the **Statistics param
 * **fatigue_facet_figsize** — figure size for the category-faceted local-fatigue heatmap.
 * **colormap** / **smoothing_sigma** — colormap and Gaussian smoothing applied to both category fatigue heatmaps.
 
-**Proximity & duration (§12–14).** Three cells relate USV assignment and duration to spatial behaviour. **§12 Unassigned-rate vs. proximity (session-level)** aggregates per session (median distance vs. unassigned proportion, as a jointplot); **§13 Unassigned-rate vs. proximity (per-USV level)** asks the same per USV (distance-by-assignment KDEs with an analysis of variance, ANOVA); **§14 USV duration vs. spatial behavior** is a regression grid of USV duration on each spatial / postural feature, computed separately for males and females.
+**Proximity & duration (§12–14).** Three cells relate USV assignment and duration to spatial behavior. **§12 Unassigned-rate vs. proximity (session-level)** aggregates per session (median distance vs. unassigned proportion, as a jointplot); **§13 Unassigned-rate vs. proximity (per-USV level)** asks the same per USV (distance-by-assignment KDEs with an analysis of variance, ANOVA); **§14 USV duration vs. spatial behavior** is a regression grid of USV duration on each spatial / postural feature, computed separately for males and females.
 
 .. code-block:: python
 
@@ -2776,7 +2776,7 @@ The §6 category-embedding panel reads its own knobs from the **Statistics param
     # and the duration regression grid (uss.plot_behavior_duration_regressions)
 
 * **min_samples_anova** — minimum per-group sample size before a group enters the distance ANOVA.
-* **jointplot_scatter_color** / **jointplot_line_color** / **jointplot_hist_color** — scatter, fit-line, and marginal-histogram colours of the session-level proximity jointplot.
+* **jointplot_scatter_color** / **jointplot_line_color** / **jointplot_hist_color** — scatter, fit-line, and marginal-histogram colors of the session-level proximity jointplot.
 
 **Estrous stage (§15–16).** Two cells aggregate USV metrics by the female's estrous stage (decoded from ``experiment_code``). **§15 Estrous-stage USV metrics** attaches the stage, then draws a stage-distribution pie, a per-stage USV-rates bar, and a male-to-female ratio scatter; **§16 Estrous metrics by category** is the category-resolved version — facet grids of per-category rates and of M:F ratios broken down both by category and by stage. Both read the estrous knobs from the **Statistics parameters** cell.
 
@@ -2806,11 +2806,11 @@ The §6 category-embedding panel reads its own knobs from the **Statistics param
     # (uss.plot_category_estrous_rates_grid, uss.plot_category_estrous_ratio_grid)
 
 * **estrous_code_index** — slice offset into ``experiment_code`` that yields the one-letter stage.
-* **valid_stages** / **label_map** / **category_order** — the recognised stage codes, their display names, and their plotting order.
-* **estrous_colors** — the four per-stage slice / scatter colours.
+* **valid_stages** / **label_map** / **category_order** — the recognized stage codes, their display names, and their plotting order.
+* **estrous_colors** — the four per-stage slice / scatter colors.
 * **estrous_confidence_level** / **estrous_use_log_scale** — confidence interval and log scaling for the M:F ratio scatter.
 
-**Spatial distributions (§17–19).** Three cells map *where* USVs occur relative to each animal's body axis, normalised by background occupancy. **§17 Spatial vocalization distributions** draws one polar KDE of distance vs. angle per sex; **§18 Spatial likelihood grid by category** is a per-category likelihood grid for males and females; **§19 Spatial likelihood, category × estrous-stage** crosses USV category with estrous stage. All three read the spatial knobs from the **Statistics parameters** cell and use the per-sex colormaps built in Setup.
+**Spatial distributions (§17–19).** Three cells map *where* USVs occur relative to each animal's body axis, normalized by background occupancy. **§17 Spatial vocalization distributions** draws one polar KDE of distance vs. angle per sex; **§18 Spatial likelihood grid by category** is a per-category likelihood grid for males and females; **§19 Spatial likelihood, category × estrous-stage** crosses USV category with estrous stage. All three read the spatial knobs from the **Statistics parameters** cell and use the per-sex colormaps built in Setup.
 
 .. code-block:: python
 
@@ -2853,13 +2853,13 @@ The §6 category-embedding panel reads its own knobs from the **Statistics param
 * **polar_grid_threshold_male** / **polar_grid_threshold_female** — minimum per-category USV count to render a panel in the sex likelihood grids.
 * **estrous_kde_min_points** — minimum count to render a category × estrous-stage panel.
 
-**§20 Per-session squeak timing.** ``uss.plot_session_squeak_time_heatmap`` draws one row per session showing where in the recording its squeaks (broadband vocalizations, from the ``usv`` / ``squeak`` booleans written by ``detect-usv-squeaks``) sit. **squeak_class** picks which classes count as squeaks: ``'squeak'`` (pure squeaks), ``'overlap'`` (segments holding a squeak and a USV) or ``'squeak+overlap'`` (either; the default); the colour-bar label and the title name the selection.
+**§20 Per-session squeak timing.** ``uss.plot_session_squeak_time_heatmap`` draws one row per session showing where in the recording its squeaks (broadband vocalizations, from the ``usv`` / ``squeak`` booleans written by ``detect-usv-squeaks``) sit. **squeak_class** picks which classes count as squeaks: ``'squeak'`` (pure squeaks), ``'overlap'`` (segments holding a squeak and a USV) or ``'squeak+overlap'`` (either; the default); the color-bar label and the title name the selection.
 
-The share is estimated continuously along each row, like a kernel-smoothed firing rate: every segment contributes a Gaussian in time (a squeak at its own onset, ``squeak_start``, which on an overlap segment comes after the segment's USV onset; a summary without the column raises), and the colour is the kernel-weighted percentage of nearby vocalizations that are squeaks, so a lone squeak is weighed against the vocalizations around it rather than being 1 of 1 in a bin. Rows are never smoothed into one another. Where no vocalization is nearby the share is undefined and left blank (white) — not the same as vocalizing with no squeak (the faint tint of the block's colour).
+The share is estimated continuously along each row, like a kernel-smoothed firing rate: every segment contributes a Gaussian in time (a squeak at its own onset, ``squeak_start``, which on an overlap segment comes after the segment's USV onset; a summary without the column raises), and the color is the kernel-weighted percentage of nearby vocalizations that are squeaks, so a lone squeak is weighed against the vocalizations around it rather than being 1 of 1 in a bin. Rows are never smoothed into one another. Where no vocalization is nearby the share is undefined and left blank (white) — not the same as vocalizing with no squeak (the faint tint of the block's color).
 
-Rows are grouped by condition and sorted by the session's overall squeak rate, shown as bars on the right; a strip between the heatmap and the bars colours each row by condition, the condition legend sits in the rate panel, and a short colour bar sits at the top left. Every session with at least the minimum number of vocal segments is drawn, including sessions with no squeak (pale rows); the legend counts the rows drawn per condition.
+Rows are grouped by condition and sorted by the session's overall squeak rate, shown as bars on the right; a strip between the heatmap and the bars colors each row by condition, the condition legend sits in the rate panel, and a short color bar sits at the top left. Every session with at least the minimum number of vocal segments is drawn, including sessions with no squeak (pale rows); the legend counts the rows drawn per condition.
 
-Noise segments are removed first when ``exclude_noise_usvs`` is set, so the rate is squeaks among vocal segments. Each condition block has its own colour ramp (``create_colormap``), from a faint tint of the condition's colour at 0 % to the colour itself at 100 %, and the key on the left is the same ramp in grey, from the same tint to a grey as light as the condition colours on average. The cell carries its own parameters; condition colours and labels come from ``session_condition_styles`` in ``visualizations_settings.json``. Adapted from the reference BBV corpus figure; playback sessions are left out because they were never processed.
+Noise segments are removed first when ``exclude_noise_usvs`` is set, so the rate is squeaks among vocal segments. Each condition block has its own color ramp (``create_colormap``), from a faint tint of the condition's color at 0 % to the color itself at 100 %, and the key on the left is the same ramp in gray, from the same tint to a gray as light as the condition colors on average. The cell carries its own parameters; condition colors and labels come from ``session_condition_styles`` in ``visualizations_settings.json``. Adapted from the reference BBV corpus figure; playback sessions are left out because they were never processed.
 
 .. code-block:: python
 
@@ -2892,18 +2892,18 @@ Noise segments are removed first when ``exclude_noise_usvs`` is set, so the rate
 * **squeak_min_vocal_density** — kernel-summed vocal density (1 at a segment's own start) below which the share is left blank; 0.5 is roughly one vocalization within ±1 σ.
 * **squeak_session_length_s** — length of the time axis (s).
 * **squeak_min_session_segments** — sessions with fewer (non-noise) segments are dropped.
-* **squeak_vmax_percent** — top of the colour scale (%); below 100 the colour bar carries an arrow, so values above it show as saturated.
-* **squeak_zero_tint** — share of each condition's colour at the 0 % end of its ramp (0 = white, 1 = full colour); kept above 0 so 0 % differs from a silent stretch.
-* **squeak_nodata_color** — the colour where no vocalization is nearby (white draws it as empty).
+* **squeak_vmax_percent** — top of the color scale (%); below 100 the color bar carries an arrow, so values above it show as saturated.
+* **squeak_zero_tint** — share of each condition's color at the 0 % end of its ramp (0 = white, 1 = full color); kept above 0 so 0 % differs from a silent stretch.
+* **squeak_nodata_color** — the color where no vocalization is nearby (white draws it as empty).
 * **squeak_class** — which vocal classes count as squeaks: ``'squeak'``, ``'overlap'`` or ``'squeak+overlap'`` (default).
 
 **§21 QLVM property-sweep video.** ``render_qlvm_property_sweep_video`` (module ``qlvm_property_sweep_video``) sweeps the regular QLVM map through every measured USV property at once. Six panels — SAM-mask count, duration, frequency bandwidth, spectral entropy, mean frequency and loudness — move together: at every frame each panel shows the USVs between the same two percentiles of its own property, an equal-count window holding **window** of the USVs that moves in steps of **step** from the lowest to the highest values and is held **hold** frames at both ends.
 
-A panel draws the window's USV density on the category grid (counts per pixel convolved with a periodic Gaussian, so the torus seams wrap, divided by the field's own **brightness_percentile**, 99th, percentile) in the colour of the window's median value on the property's colour scale (the **color_percentiles**, 1st–99th, percentile of all USVs), brightness = density, on black; the QLVM category boundaries (``load_qlvm_category_bundle``) are dotted in white, and the colour bar, in the property's unit, shades the current window and marks its median.
+A panel draws the window's USV density on the category grid (counts per pixel convolved with a periodic Gaussian, so the torus seams wrap, divided by the field's own **brightness_percentile**, 99th, percentile) in the color of the window's median value on the property's color scale (the **color_percentiles**, 1st–99th, percentile of all USVs), brightness = density, on black; the QLVM category boundaries (``load_qlvm_category_bundle``) are dotted in white, and the color bar, in the property's unit, shades the current window and marks its median.
 
 ``load_property_sweep_usvs`` pools the USVs from the cohort's ``*_usv_summary.csv`` files — every ``*sessions_list.txt`` in **sweep_input_dir**, playback lists dropped, read with ``build_pooled_embeddings_df`` and its parquet cache (``<spectrograms_dir>/embeddings``, rebuilt automatically when the summaries change) — and keeps the non-noise pure USVs (``usv & ~squeak``) with a regular-map position and all six properties. USVs with equal values are put in a random (seeded) order within each tie, so a window inside a tie — about half the USVs have exactly one mask — is a random subset rather than a block of sessions in file order.
 
-The colours come from the project's ``sequential_cmap``, used from **colormap_floor** upward, since a colormap whose low end is black would hide the lowest windows on the black background. The video is written with matplotlib's ``FFMpegWriter``. The window, motion and look are the ``qlvm_property_sweep_video`` block of ``visualizations_settings.json`` (read into ``sweep_cfg`` in the cell, where keys can be overridden for one run); the seed of the tie order is ``figures.seed``.
+The colors come from the project's ``sequential_cmap``, used from **colormap_floor** upward, since a colormap whose low end is black would hide the lowest windows on the black background. The video is written with matplotlib's ``FFMpegWriter``. The window, motion and look are the ``qlvm_property_sweep_video`` block of ``visualizations_settings.json`` (read into ``sweep_cfg`` in the cell, where keys can be overridden for one run); the seed of the tie order is ``figures.seed``.
 
 .. code-block:: python
 
@@ -2930,13 +2930,13 @@ The colours come from the project's ``sequential_cmap``, used from **colormap_fl
 * **sweep_spectrograms_dir** / **sweep_use_cache** — where the pooled-embeddings parquet cache lives, and whether to use it (``False`` pools from the summaries without reading or writing a cache).
 * **sweep_exclude_noise_usvs** — drop the segments ``detect-usv-noise`` flagged as holding no vocalization.
 * **sweep_output_path** — the ``.mp4``; a preview writes a ``.png`` of the same name.
-* **sweep_preview_quantile** — ``None`` renders the video; a quantile (e.g. ``0.5``) renders only the window centred there, as a still.
-* **sweep_cfg** — the ``qlvm_property_sweep_video`` settings block (every key is listed on the :doc:`Visualize` page): ``window`` (share of the USVs in each window, 0.1 = 10 %), ``step`` (window-centre step between frames, as a share of the USVs, 0.01), ``hold`` (frames held at the first and the last window, 8), ``fps`` / ``dpi`` (15 frames/s and 100 dpi; the frame is ``figure_size``, 19 × 11.4 inches), ``density_bandwidth`` (Gaussian standard deviation of the density, 0.01 torus units = 2 pixels of the 200 × 200 grid), ``colormap_floor`` (lowest point of the colormap used, in [0, 1), 0.2), the colour-scale and brightness percentiles, the panel colours and font sizes, and the encoder (``codec`` / ``pixel_format`` / ``crf``).
+* **sweep_preview_quantile** — ``None`` renders the video; a quantile (e.g. ``0.5``) renders only the window centered there, as a still.
+* **sweep_cfg** — the ``qlvm_property_sweep_video`` settings block (every key is listed on the :doc:`Visualize` page): ``window`` (share of the USVs in each window, 0.1 = 10 %), ``step`` (window-center step between frames, as a share of the USVs, 0.01), ``hold`` (frames held at the first and the last window, 8), ``fps`` / ``dpi`` (15 frames/s and 100 dpi; the frame is ``figure_size``, 19 × 11.4 inches), ``density_bandwidth`` (Gaussian standard deviation of the density, 0.01 torus units = 2 pixels of the 200 × 200 grid), ``colormap_floor`` (lowest point of the colormap used, in [0, 1), 0.2), the color-scale and brightness percentiles, the panel colors and font sizes, and the encoder (``codec`` / ``pixel_format`` / ``crf``).
 * **sweep_seed** — seed of the random order within tied values (``figures.seed``).
 
 **§22 QLVM figures: data.** One cell loads the inputs of the three QLVM figures (§23–§25), module ``qlvm_figures``. The USVs are the cohort's: every ``*sessions_list.txt`` in ``shared_resources.input_files_directory`` (playback lists dropped), read with ``make_usv_spectrograms.load_regular_map_cohort_usvs`` — the pooled-embeddings parquet cache under ``<spectrograms_dir>/embeddings`` when **qlvm_use_pooled_cache** is set, rebuilt automatically when the summaries change — and kept when they are pure USVs (no noise, no squeak, the USV maps being trained on USVs only) with a regular-map position (``qlvm1`` / ``qlvm2``) and all six properties (duration, spectral entropy, frequency bandwidth, mean frequency, loudness, SAM-mask count).
 
-The spectrogram-based panels use a per-session sample, ``build_qlvm_figure_sample``: up to ``usvs_per_session`` random USVs of every session, whose spectrograms are read from each session's ``audio/spectrograms/<session>_spectrograms.h5`` (row = summary row) and kept twice — as the regular QLVM's decoder input (spectrogram and SAM-mask union time-stretched to 128 × 128, the mask binarized, the masked spectrogram normalised by the production cell's training contract and masked again, exactly what ``infer-qlvm-latents`` embeds) and as the masked spectrogram at its native length (zeros after the USV).
+The spectrogram-based panels use a per-session sample, ``build_qlvm_figure_sample``: up to ``usvs_per_session`` random USVs of every session, whose spectrograms are read from each session's ``audio/spectrograms/<session>_spectrograms.h5`` (row = summary row) and kept twice — as the regular QLVM's decoder input (spectrogram and SAM-mask union time-stretched to 128 × 128, the mask binarized, the masked spectrogram normalized by the production cell's training contract and masked again, exactly what ``infer-qlvm-latents`` embeds) and as the masked spectrogram at its native length (zeros after the USV).
 
 With ``sample_cache_file`` set the sample is written there and served again while the USVs drawn (session, row and position) are the same; a sample of other or older summaries is rebuilt. Every knob lives in the ``qlvm_figures`` block of ``visualizations_settings.json``:
 
@@ -2945,19 +2945,19 @@ With ``sample_cache_file`` set the sample is written there and served again whil
 * **sample_cache_file** — ``.npz`` cache of the sample (empty: no cache).
 * **seed_cell_directories** — other trainings of the regular map's recipe (e.g. other seeds) for the quality figure's panel (c); empty skips it.
 * **watershed_levels_file** — the density-watershed clusters of the regular map (``final_coarse``, ``k4``, ``final_fine`` grids) the categories are compared with in §25 (iv); empty compares the categories alone.
-* **category_colors** — one hex colour per category.
+* **category_colors** — one hex color per category.
 * **overview** — ``n_examples`` spectrograms per category, ``spiral_radius`` / ``spiral_turns`` of the example spiral, ``density_bandwidth`` (torus units) of every density field.
 * **quality** — ``n_pcs`` PCA components (the UMAP input), ``umap_n_neighbors`` / ``umap_min_dist``, ``readout_neighbors`` / ``readout_folds`` of the readout, ``neighborhood_k`` / ``n_neighborhood_subsets`` / ``neighborhood_subset_size`` of (b1–b3), ``distance_sample_size`` / ``n_distance_samples`` of (b′), ``pullback_grid`` nodes per axis of the geodesic grids, and the ``embed_lattice_batch_size`` / ``embed_data_batch_size`` of the seed embedding.
-* **style** — the figures' look: text, page, boundary and per-map / per-distance / per-training colours (``seed_colors`` has four, so panel (c) takes at most three cells besides production), the panel colours of the category figure, the font sizes, ``color_percentiles`` (``[1, 99]``, the colour range of every map and field) and the three figure sizes in inches (every key on the :doc:`Visualize` page).
+* **style** — the figures' look: text, page, boundary and per-map / per-distance / per-training colors (``seed_colors`` has four, so panel (c) takes at most three cells besides production), the panel colors of the category figure, the font sizes, ``color_percentiles`` (``[1, 99]``, the color range of every map and field) and the three figure sizes in inches (every key on the :doc:`Visualize` page).
 * **categories** — ``n_shifts`` of the along-boundary test, ``histogram_bins``, ``similarity_downsample`` / ``similarity_max_shift`` of the aligned correlation, ``balanced_per_category`` / ``balanced_reference_per_category`` of (i)–(iii), ``closest_matches`` and ``closest_log2_limit`` of (iii), ``partition_sample_size`` / ``partition_reference_size`` of (iv), ``average_size`` / ``align_max_shift`` / ``align_iterations`` / ``average_time_ms`` of the aligned category means.
 
 The seed is ``figures.seed`` and the colormap ``figures.sequential_cmap``; **qlvm_save_figures** writes each figure with ``save_figure`` to ``figures.save_directory``.
 
-**§23 QLVM overview.** ``plot_qlvm_overview`` draws the regular map at a glance on at most ``n_usvs`` random cohort USVs. Row 1: the USV density; the category bundle's content-change field with the category boundaries and numbers; the USVs coloured by category, with each category's densest point (the maximum of the density of its own USVs inside its region) and the spiral its examples are sampled along, the legend giving each category's share of the USVs; and ``n_examples`` spectrograms per category along that spiral, masked and at their true duration. Row 2: the USVs coloured by duration, spectral entropy, frequency bandwidth, mean frequency and loudness (1st–99th percentile) with the category boundaries. It also returns the example USVs as a table (session, row, category, spiral order, spiral centre).
+**§23 QLVM overview.** ``plot_qlvm_overview`` draws the regular map at a glance on at most ``n_usvs`` random cohort USVs. Row 1: the USV density; the category bundle's content-change field with the category boundaries and numbers; the USVs colored by category, with each category's densest point (the maximum of the density of its own USVs inside its region) and the spiral its examples are sampled along, the legend giving each category's share of the USVs; and ``n_examples`` spectrograms per category along that spiral, masked and at their true duration. Row 2: the USVs colored by duration, spectral entropy, frequency bandwidth, mean frequency and loudness (1st–99th percentile) with the category boundaries. It also returns the example USVs as a table (session, row, category, spiral order, spiral center).
 
 **§24 QLVM map quality.** ``compute_qlvm_quality_metrics`` and ``plot_qlvm_quality`` compare the regular QLVM with two standard two-dimensional maps of the same decoder inputs: PCA (the first two of ``n_pcs`` components) and UMAP of those components. Every comparison compares neighbor identity or uses each map's own distance, never distance values across maps; on the QLVM map nearest neighbors respect the torus (flat-torus distance, ``modeling.modeling_torus_geodesics``).
 
-Top: the three maps coloured by the six properties.
+Top: the three maps colored by the six properties.
 
 **(a) Acoustic readout** — each property's rank predicted for the USVs of a held-out fold of sessions as the mean rank of their ``readout_neighbors`` nearest USVs of the other folds; the score is the coefficient of determination R² of the ranks (1 = the neighbors always share the USV's rank, 0 = no better than the mean rank); dots are the folds, red the same with positions shuffled.
 
@@ -2971,11 +2971,11 @@ Top: the three maps coloured by the six properties.
 
 Row 1: each category's aligned mean spectrogram (``average_size`` random USVs, each shifted up to ``align_max_shift`` bins to match the category template, ``align_iterations`` rounds — the typical shape, which understates the spread); the USV density and the content change with the boundaries; the along-boundary test — each field's mean on the boundary pixels divided by its map mean, against the same boundary pattern shifted rigidly around the torus ``n_shifts`` times; each property's share of the content change on the boundaries. Row 2: the content change per property.
 
-Row 3, on the spectrograms themselves, which the category construction never compares pairwise. The raw similarity of two USVs is the Pearson correlation of their masked, native-length spectrograms (averaged to 64 × 64) after alignment (the best of shifts up to ``similarity_max_shift`` bins, zero padded). It is normalised per USV: for USV *i*, the correlation with *j* becomes its percentile among *i*'s correlations with a reference set (*i* itself left out), and the two percentiles of a pair are averaged — so a multi-part USV, which correlates weakly with everything, is judged against its own typical level; 0.5 is a typical random pair.
+Row 3, on the spectrograms themselves, which the category construction never compares pairwise. The raw similarity of two USVs is the Pearson correlation of their masked, native-length spectrograms (averaged to 64 × 64) after alignment (the best of shifts up to ``similarity_max_shift`` bins, zero padded). It is normalized per USV: for USV *i*, the correlation with *j* becomes its percentile among *i*'s correlations with a reference set (*i* itself left out), and the two percentiles of a pair are averaged — so a multi-part USV, which correlates weakly with everything, is judged against its own typical level; 0.5 is a typical random pair.
 
-On ``balanced_per_category`` random USVs per category (reference: ``balanced_reference_per_category`` per category): **(i)** the mean normalised similarity over all pairs between two categories, on a diverging scale centred on 0.5; **(ii)** per USV, its mean similarity to the other USVs of its own category minus its mean similarity to the USVs of all other categories (violins; the share above 0 is written to one decimal); **(iii)** per USV, the share of its ``closest_matches`` most similar USVs in each category, averaged per category (rows sum to 1, chance 1 / number of categories), coloured by log₂(share / chance) symmetric to ±``closest_log2_limit`` (shares below the scale take the deepest blue, the arrow on the colour bar).
+On ``balanced_per_category`` random USVs per category (reference: ``balanced_reference_per_category`` per category): **(i)** the mean normalized similarity over all pairs between two categories, on a diverging scale centered on 0.5; **(ii)** per USV, its mean similarity to the other USVs of its own category minus its mean similarity to the USVs of all other categories (violins; the share above 0 is written to one decimal); **(iii)** per USV, the share of its ``closest_matches`` most similar USVs in each category, averaged per category (rows sum to 1, chance 1 / number of categories), colored by log₂(share / chance) symmetric to ±``closest_log2_limit`` (shares below the scale take the deepest blue, the arrow on the color bar).
 
-On ``partition_sample_size`` random USVs (not balanced, so no partition is favoured): **(iv)** each partition's score — per USV its similarity to its own group minus to the other groups, averaged per group (dots) and then over the groups (bar) — for the content-ridge categories and the density-watershed clusters of ``watershed_levels_file`` (coarse 3, intermediate 4 and fine 6 clusters).
+On ``partition_sample_size`` random USVs (not balanced, so no partition is favored): **(iv)** each partition's score — per USV its similarity to its own group minus to the other groups, averaged per group (dots) and then over the groups (bar) — for the content-ridge categories and the density-watershed clusters of ``watershed_levels_file`` (coarse 3, intermediate 4 and fine 6 clusters).
 
 Source: `usv_general_analyses.ipynb <https://github.com/bartulem/usv-playpen/blob/main/src/usv_playpen/notebooks/usv_general_analyses.ipynb>`_.
 
@@ -2999,7 +2999,7 @@ from the summaries. The **Map** dropdown names each USV map as the GUI does (``o
 * **duration**, **entropy**, **bandwidth**, **loudness** (``qlvm_duration``,
   ``qlvm_entropy``, ``qlvm_bandwidth``, ``qlvm_loudness``) — the conditional
   models, whose maps are what is left once that acoustic variable is removed. They carry no
-  categories of their own: a **Color by** category colours their USVs by the regular map's
+  categories of their own: a **Color by** category colors their USVs by the regular map's
   ``qlvm_category`` (the categories label the USV), and **Boundaries** are skipped, since the
   category bundle partitions the regular map's torus only (the chart title says so).
 * **squeaks** (``qlvm_squeak``) — the squeak (broadband vocalization) map: the production
@@ -3040,7 +3040,7 @@ The USV maps show only the segments ``detect-usv-squeaks`` classed as pure USVs 
   ``qlvm`` only. On a conditional or the squeak map (or with the bundle unreadable) no
   boundaries are drawn and the chart title says why; boundaries are never estimated from the
   data.
-* **Examples (spectrograms) plotted** — 5–50, sampled along an Archimedean spiral (centre →
+* **Examples (spectrograms) plotted** — 5–50, sampled along an Archimedean spiral (center →
   edge) and laid out as a square grid, each USV's width preserving its true duration.
 * **Max points** — caps how many points the scatter draws, keeping the chart under marimo's
   ``output_max_bytes``.

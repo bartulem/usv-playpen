@@ -19,7 +19,7 @@ that unit's whole analysis into the shared output directory:
 A run resumes: a fold file or a section already written under the same settings hash is kept, so a task
 that timed out restarts where it stopped. The task log is a timestamped timeline (header, folds with a
 heartbeat, one line per vocal step with its result, a closing summary with peak memory), and each unit's
-stages are mirrored into ``<output_directory>/status/<unit_uid>.json``; ``status`` summarises those files
+stages are mirrored into ``<output_directory>/status/<unit_uid>.json``; ``status`` summarizes those files
 across the cohort. Once a vocal step is recomputed, every later step is too, since
 gating reads the occurrence and identity results. A failure in the encoding does not stop the vocal steps
 (they do not depend on it); the task exits non-zero if anything failed, and every stage's duration is
@@ -102,7 +102,7 @@ def check_inputs(settings: dict) -> list:
     -----------
     The inputs every unit needs that a cohort run cannot recover from if missing, checked once before the
     array is launched: the unit catalog, the data root, and every control target's (manifold,
-    multinomial, onset) behaviour-control and selection files.
+    multinomial, onset) behavior-control and selection files.
 
     Parameters
     ----------
@@ -118,9 +118,9 @@ def check_inputs(settings: dict) -> list:
     required = {"unit catalog (paths.catalog_path)": settings["paths"]["catalog_path"],
                 "data root (paths.data_root)": settings["paths"]["data_root"]}
     for target in CONTROL_TARGETS:
-        required[f"{target} behaviour control (paths.behaviour_control_model_path)"] = (
+        required[f"{target} behavior control (paths.behaviour_control_model_path)"] = (
             settings["paths"]["behaviour_control_model_path"][target])
-        required[f"{target} behaviour selection (paths.behaviour_selection_result_path)"] = (
+        required[f"{target} behavior selection (paths.behaviour_selection_result_path)"] = (
             settings["paths"]["behaviour_selection_result_path"][target])
     return [f"{name}: {path}" for name, path in required.items()
             if not pathlib.Path(configure_path(path)).exists()]
@@ -355,7 +355,7 @@ class UnitStatus:
     Description
     -----------
     The unit's status file, ``<output_directory>/status/<unit_uid>.json``, rewritten at every stage
-    change so the ``status`` command can summarise thousands of tasks without parsing their logs.
+    change so the ``status`` command can summarize thousands of tasks without parsing their logs.
 
     Parameters
     ----------
@@ -600,7 +600,7 @@ def run_unit(record: dict, settings: dict, settings_path: str | None, data_root:
 
     The unit record is rebuilt from the recorded sessions exactly as the per-analysis dispatchers build
     it, and must agree with the manifest's sessions; a disagreement means the data changed after
-    planning, and the unit is refused rather than analysed on other sessions than the cohort lists.
+    planning, and the unit is refused rather than analyzed on other sessions than the cohort lists.
 
     The log opens with a header (unit, area, sessions, settings hash, commit, host, job), carries a
     timestamp on every line (the dispatchers' own lines included), reports each fold, each vocal step with
@@ -795,7 +795,7 @@ def cohort_status(manifest_path: str, output_directory: str, message_output=prin
     """
     Description
     -----------
-    Summarise a cohort run from the units' status files: how many units are done, running, failed or not
+    Summarize a cohort run from the units' status files: how many units are done, running, failed or not
     started, which failed and at which stage, and the median duration of each stage over finished units.
 
     A ``running`` record whose task was killed (time limit, node failure) stays ``running`` until the
@@ -873,7 +873,7 @@ def main() -> int:
     run_parser.add_argument("--parallel-folds", dest="parallel_folds", type=int, default=1)
     run_parser.add_argument("--settings-path", dest="settings_path", default=None,
                             help="settings file; default is the one the manifest was planned under")
-    status_parser = commands.add_parser("status", help="summarise a cohort run from its status files")
+    status_parser = commands.add_parser("status", help="summarize a cohort run from its status files")
     status_parser.add_argument("--manifest", required=True)
     status_parser.add_argument("--output-directory", dest="output_directory", required=True)
     args = parser.parse_args()

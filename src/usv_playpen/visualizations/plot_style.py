@@ -17,13 +17,13 @@ therefore correctness-safe but not free.
 
 Two intended callsites:
 
-  1. Top of every visualisation / plotting Python module in the
+  1. Top of every visualization / plotting Python module in the
      package. This guarantees CLI invocations and external scripts
      that import the module without first touching anything else
      still render with Helvetica.
 
   2. The first cell of every Jupyter notebook that draws plots via
-     matplotlib without going through one of the visualisation
+     matplotlib without going through one of the visualization
      modules. Notebooks that don't draw anything (pure data /
      aggregator notebooks) do not need to call it.
 

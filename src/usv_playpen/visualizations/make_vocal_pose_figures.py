@@ -3,15 +3,15 @@
 Vocal-pose figures: a spectrogram of the vocalizations in a short window above the two animals' 3D pose at its last frame.
 
 The still (:class:`VocalPoseStillMaker`) stacks two panels. On top is the spectrogram of one
-microphone over the window, every time column coloured by the emitter of the vocalization covering it
-(white to the male's colour, white to the female's, white to the unassigned colour outside any
+microphone over the window, every time column colored by the emitter of the vocalization covering it
+(white to the male's color, white to the female's, white to the unassigned color outside any
 listed vocalization), each emitter's USVs and squeaks scaled to their own loudest sound, with a time bar
 beneath whose strength follows the fade of the pose trails. Below are both animals at the last
-frame, drawn with the shared mouse renderer (:func:`plot_mouse_data`) in one colour each, see-through
+frame, drawn with the shared mouse renderer (:func:`plot_mouse_data`) in one color each, see-through
 bodies, over one silhouette per camera frame of their preceding movement that fades with age and ends
 after ``trail_end_seconds``. The camera can stand on the male's side of the pair automatically; the
 skeleton's line widths scale with the panel's zoom so the animals look the same in every figure; a
-scale mark of three perpendicular arms, the arena floor and nearest wall, and a two-swatch colour key
+scale mark of three perpendicular arms, the arena floor and nearest wall, and a two-swatch color key
 are optional. The PNG is cropped to its content; an SVG with live text and vector poses can be written
 beside it.
 
@@ -25,7 +25,7 @@ choosing by eye. :func:`vocal_pose_view_picker_html` writes a page on which the 
 hand to read off a camera azimuth and elevation.
 
 Every tunable lives in the ``vocal_pose_figures`` block of ``visualizations_settings.json``; the
-animal colours come from the ``male_colors`` / ``female_colors`` / ``unassigned_colors`` palette and
+animal colors come from the ``male_colors`` / ``female_colors`` / ``unassigned_colors`` palette and
 the arena from ``make_behavioral_videos.arena_directory``.
 """
 
@@ -80,12 +80,12 @@ def hex_to_rgb(color: str) -> np.ndarray:
     """
     Description
     -----------
-    A hex colour as an RGB triple in 0-1.
+    A hex color as an RGB triple in 0-1.
 
     Parameters
     ----------
     color (str)
-        Hex colour such as ``"#9AC0CD"``.
+        Hex color such as ``"#9AC0CD"``.
 
     Returns
     -------
@@ -99,7 +99,7 @@ def rgb_to_hex(rgb: np.ndarray) -> str:
     """
     Description
     -----------
-    An RGB triple in 0-1 as a hex colour.
+    An RGB triple in 0-1 as a hex color.
 
     Parameters
     ----------
@@ -109,7 +109,7 @@ def rgb_to_hex(rgb: np.ndarray) -> str:
     Returns
     -------
     color (str)
-        Hex colour.
+        Hex color.
     """
     return '#{:02X}{:02X}{:02X}'.format(*np.round(np.clip(rgb, 0.0, 1.0) * 255).astype(int))
 
@@ -118,21 +118,21 @@ def blend_colors(color: str, target: str, strength: float) -> str:
     """
     Description
     -----------
-    A colour mixed toward a target colour: ``strength`` 1 keeps the colour, 0 gives the target.
+    A color mixed toward a target color: ``strength`` 1 keeps the color, 0 gives the target.
 
     Parameters
     ----------
     color (str)
-        Hex colour.
+        Hex color.
     target (str)
-        Hex colour mixed in (the page or surface the colour fades into).
+        Hex color mixed in (the page or surface the color fades into).
     strength (float)
         0-1.
 
     Returns
     -------
     blended (str)
-        Hex colour.
+        Hex color.
     """
     return rgb_to_hex(hex_to_rgb(target) + (hex_to_rgb(color) - hex_to_rgb(target)) * strength)
 
@@ -141,7 +141,7 @@ def trail_strength(age: np.ndarray | float, trail: dict[str, Any], trail_end_sec
     """
     Description
     -----------
-    Colour strength of a trail silhouette of a given age: an exponential decay from
+    Color strength of a trail silhouette of a given age: an exponential decay from
     ``trail['strongest']`` to ``trail['floor']`` with time constant ``trail['fade_seconds']``,
     which, when the trail has an end, tapers linearly to nothing over the last
     ``trail['taper_fraction']`` of the time before that end.
@@ -158,7 +158,7 @@ def trail_strength(age: np.ndarray | float, trail: dict[str, Any], trail_end_sec
     Returns
     -------
     strength (np.ndarray)
-        0 (invisible) to 1 (the animal's full colour), same shape as ``age``.
+        0 (invisible) to 1 (the animal's full color), same shape as ``age``.
     """
     ages = np.asarray(age, dtype=float)
     strength = trail['floor'] + (trail['strongest'] - trail['floor']) * np.exp(-ages / trail['fade_seconds'])
@@ -219,7 +219,7 @@ def read_session_vocalizations(root_directory: pathlib.Path, message_output: Cal
     The session's USV summary without its noise rows, each row timed by the full extent of the
     sound it holds (:func:`os_utils.vocal_occupancy_times`): a squeak-bearing segment spans the union
     of the segment and its squeak extent ``squeak_start`` / ``squeak_end`` (the squeak may reach
-    past the segment), so a spectrogram colours, and a window counts, the whole squeak. A summary
+    past the segment), so a spectrogram colors, and a window counts, the whole squeak. A summary
     without the squeak columns raises.
 
     Parameters
@@ -286,8 +286,8 @@ def emitter_spectrogram(root_directory: pathlib.Path, vocalizations: pls.DataFra
     """
     Description
     -----------
-    The spectrogram of a window as an RGB image in which every time column is coloured by the emitter
-    of the vocalization covering it: white to the animal's colour, continuing to a darker shade of the same
+    The spectrogram of a window as an RGB image in which every time column is colored by the emitter
+    of the vocalization covering it: white to the animal's color, continuing to a darker shade of the same
     hue when that sex's ``*_deep`` factor is below 1 (the loud core of a narrowband USV then stands
     out on white), and white to ``none_color`` outside any listed vocalization. Each emitter's USVs and squeaks
     are scaled separately to their own loudest sound (a squeak is tens of dB louder than a USV), the
@@ -304,9 +304,9 @@ def emitter_spectrogram(root_directory: pathlib.Path, vocalizations: pls.DataFra
     sex_of (dict)
         Track name -> sex.
     sex_color (dict)
-        Sex -> hex colour.
+        Sex -> hex color.
     none_color (str)
-        Hex colour of sound outside any listed vocalization.
+        Hex color of sound outside any listed vocalization.
     end_seconds (float)
         End of the window from video start (s).
     history_seconds (float)
@@ -379,7 +379,7 @@ def male_side_azimuth(pose: np.ndarray, names: list[str], nodes: list[str], sex_
     Description
     -----------
     The camera azimuth that puts the camera on the male's side of the pair: it looks along the line
-    from the female's body centre to the male's (tails excluded), so the male is nearest the viewer
+    from the female's body center to the male's (tails excluded), so the male is nearest the viewer
     and lowest in the picture.
 
     Parameters
@@ -465,7 +465,7 @@ class PosePanel:
     -----------
     The 3D panel shared by the still's PNG and SVG renders: both animals' trails and current poses,
     the optional scale mark and arena surfaces, drawn into any figure with the same camera and zoom.
-    Holds the centred poses of the frames still visible, their ages, the camera, the skeleton
+    Holds the centered poses of the frames still visible, their ages, the camera, the skeleton
     widths scaled to the panel's zoom, and the draw order of the animals.
 
     Parameters
@@ -493,17 +493,17 @@ class PosePanel:
         Select the frames of the window ending at ``end_seconds`` (``window.history_seconds`` long,
         cut to the last ``window.trail_end_seconds`` when that is positive), compute their ages and
         trail strengths (:func:`trail_strength`), resolve the camera azimuth
-        (:func:`resolve_azimuth`) and elevation, centre the poses on the horizontal midpoint of
+        (:func:`resolve_azimuth`) and elevation, center the poses on the horizontal midpoint of
         their extent, derive the half extent and top of the 3D box, scale the skeleton widths to
         the zoom (:meth:`set_box_zoom`), fix the animals' draw order (the ``camera.top_sex`` animal
-        last, on top), choose the trail ground colour, and report the camera and extent through
+        last, on top), choose the trail ground color, and report the camera and extent through
         ``message_output``.
 
         Parameters
         ----------
         session (dict)
             From :func:`load_session_poses` (``names``, ``nodes``, ``sex_of``, ``colors``, ``fps``,
-            ``tracks`` of shape (frames, animals, nodes, 3) in metres).
+            ``tracks`` of shape (frames, animals, nodes, 3) in meters).
         settings (dict)
             The ``vocal_pose_figures`` settings block.
         end_seconds (float)
@@ -605,7 +605,7 @@ class PosePanel:
         rect (tuple[float, float, float, float])
             Axes rectangle in figure fractions.
         rasterize_trail (bool)
-            Rasterise the trail into one image and keep the current poses as vector shapes (for SVG output).
+            Rasterize the trail into one image and keep the current poses as vector shapes (for SVG output).
 
         Returns
         -------
@@ -652,7 +652,7 @@ class PosePanel:
         -----------
         Three perpendicular arms of equal length from one point on the floor, along the arena's axes
         (each optionally reversed, and the two floor arms optionally turned about the vertical), in
-        the panel's own projection, set beside the male on the picture's right; labelled at the tips
+        the panel's own projection, set beside the male on the picture's right; labeled at the tips
         and captioned with the length underneath.
 
         Parameters
@@ -705,7 +705,7 @@ class PosePanel:
         -----------
         The arena floor and the wall nearest the animals as flat surfaces behind everything, and the
         line where they meet; the line is drawn above the trail and below the current poses so faded
-        silhouettes (opaque shapes in near-surface colours) cannot erase it.
+        silhouettes (opaque shapes in near-surface colors) cannot erase it.
 
         Parameters
         ----------
@@ -784,7 +784,7 @@ def load_behavioral_feature_traces(root_directory: pathlib.Path, session: dict[s
     """
     Description
     -----------
-    The behavioural-feature traces around a frame, from the session's ``*_behavioral_features.csv``
+    The behavioral-feature traces around a frame, from the session's ``*_behavioral_features.csv``
     (one row per tracking frame), as a grid of rows by animal column. The egocentric rows are
     ``traces['egocentric']`` read from each animal's ``<id>.<feature>`` column; the dyadic rows are
     ``traces['dyadic'][sex]`` per column (the feature name itself carries the side, e.g.
@@ -806,7 +806,7 @@ def load_behavioral_feature_traces(root_directory: pathlib.Path, session: dict[s
     -------
     rows (list[dict[str, Any]])
         One entry per grid row, top to bottom: ``label`` (display name), ``social`` (a dyadic
-        row, drawn in the social colour) and ``traces`` (sex -> dict with ``times`` (s relative to
+        row, drawn in the social color) and ``traces`` (sex -> dict with ``times`` (s relative to
         the frame) and ``values``), for the sexes in ``traces['columns']``.
     """
     features_path = first_match_or_raise(root=root_directory / 'video', pattern='*_behavioral_features.csv', recursive=True,
@@ -876,10 +876,10 @@ def add_feature_trace_panel(fig: Any, rect: tuple[float, float, float, float], r
     """
     Description
     -----------
-    Draw the behavioural-feature traces as a grid of small strips: one row per feature, one column
+    Draw the behavioral-feature traces as a grid of small strips: one row per feature, one column
     per animal (male left, female right). Each trace runs from ``-span`` to ``+span`` seconds
-    around the frame; its colour fades from white at the ends to its full colour at 0 (the animal's
-    colour, or the social colour for the dyadic rows) following
+    around the frame; its color fades from white at the ends to its full color at 0 (the animal's
+    color, or the social color for the dyadic rows) following
     ``strength = (1 - |t| / span) ** fade_power``, and its width grows from ``line_width_end`` to
     ``line_width_centre`` the same way. Both strips of a row share one y-range, the union of the two
     traces' ranges in the window padded by ``y_pad_fraction``; its extremes are written once, in the
@@ -900,9 +900,9 @@ def add_feature_trace_panel(fig: Any, rect: tuple[float, float, float, float], r
     layout (dict[str, Any])
         The ``layout`` settings sub-block (fonts and ink).
     sex_color (dict[str, str])
-        Sex -> hex colour.
+        Sex -> hex color.
     social_color (str)
-        Hex colour of the dyadic rows.
+        Hex color of the dyadic rows.
 
     Returns
     -------
@@ -971,7 +971,7 @@ def add_feature_trace_panel(fig: Any, rect: tuple[float, float, float, float], r
             if column == 0:
                 ax.text(-float(traces['label_gap_fraction']) * width / column_width, 0.5, row['label'], transform=ax.transAxes,
                         ha='right', va='center', fontsize=font, color=ink)
-                # The row's range in the gap between the columns, centred, at the strips' top and bottom edges.
+                # The row's range in the gap between the columns, centered, at the strips' top and bottom edges.
                 for value, place in ((high, 'top'), (low, 'bottom')):
                     ax.text(1.0 + 0.5 * column_gap / column_width, 1.0 if place == 'top' else 0.0, value_text(value), transform=ax.transAxes,
                             ha='center', va=place, fontsize=font * float(traces['value_font_scale']), color=ink)
@@ -984,7 +984,7 @@ class VocalPoseStillMaker:
     """
     Description
     -----------
-    Renders the vocal-pose still of one session: the emitter-coloured spectrogram of the window
+    Renders the vocal-pose still of one session: the emitter-colored spectrogram of the window
     ending at ``window.end_time`` above both animals' pose at that frame with their fading trails.
 
     Parameters
@@ -1081,7 +1081,7 @@ class VocalPoseStillMaker:
             panel.set_box_zoom(panel.box_zoom * float(layout['fit_shrink']))
         self.message_output(f'  box zoom {panel.box_zoom:.2f}; line width {panel.line_width:.1f} pt; node size {panel.node_size:.0f}')
         pose_image = np.asarray(pose_canvas.buffer_rgba())[..., :3].copy()
-        # Content is whatever differs visibly from the page and, with surfaces, from the colour the trail fades into.
+        # Content is whatever differs visibly from the page and, with surfaces, from the color the trail fades into.
         ground = np.round(hex_to_rgb(panel.trail_ground) * 255)
         tolerance = float(settings['surfaces']['content_tolerance']) if settings['surfaces']['enabled'] else 0.0
         visible = (pose_image < layout['content_threshold']).any(axis=2) & (np.abs(pose_image.astype(float) - ground) > tolerance).any(axis=2)
@@ -1118,12 +1118,12 @@ class VocalPoseStillMaker:
             """
             Description
             -----------
-            Assemble the composite: spectrogram, time bar, colour key and pose panel.
+            Assemble the composite: spectrogram, time bar, color key and pose panel.
 
             Parameters
             ----------
             vector_pose (bool)
-                Draw the pose panel as live 3D axes (vector current poses, rasterised trail) instead
+                Draw the pose panel as live 3D axes (vector current poses, rasterized trail) instead
                 of pasting its pre-rendered image.
 
             Returns
@@ -1225,7 +1225,7 @@ class VocalPoseStillMaker:
         """
         Description
         -----------
-        The top row (in the cropped pose image) of the colour key when it sits beside the animals: the
+        The top row (in the cropped pose image) of the color key when it sits beside the animals: the
         key goes at the spectrogram's left edge, in the middle of the tallest band of rows that nothing
         drawn enters there.
 
@@ -1256,7 +1256,7 @@ class VocalPoseStillMaker:
                 best, start = max(best, (row - start, start)), None
         block = round((2 * float(layout['key_swatch_inches']) + float(layout['key_spacing_inches'])) * dpi)
         if best[0] < block:
-            message = 'No free space for the colour key to the left of the animals; set layout.key_position to "spectrogram".'
+            message = 'No free space for the color key to the left of the animals; set layout.key_position to "spectrogram".'
             raise RuntimeError(message)
         return best[1] + (best[0] - block) // 2
 
@@ -1272,11 +1272,11 @@ def render_video_frames(job: dict[str, Any]) -> tuple[tuple[int, int, int, int],
     Parameters
     ----------
     job (dict)
-        ``frames`` (clip frame indices to render), ``poses`` (n, animals, nodes, 3; centred; the first
+        ``frames`` (clip frame indices to render), ``poses`` (n, animals, nodes, 3; centered; the first
         ``n_trail`` rows precede the clip), ``targets`` (per clip frame, the floor point the camera is
-        centred on), ``n_trail``, ``fps``, ``azimuths`` (per clip frame), ``elevation``, ``colors``,
+        centered on), ``n_trail``, ``fps``, ``azimuths`` (per clip frame), ``elevation``, ``colors``,
         ``nodes``, ``draw_order``, ``half_extent``, ``z_top``, ``shades`` (per animal, per trail step,
-        the silhouette colour), ``skeleton`` (the video's skeleton keys), ``inches``, ``dpi``,
+        the silhouette color), ``skeleton`` (the video's skeleton keys), ``inches``, ``dpi``,
         ``box_zoom``, ``background_color``, ``content_threshold``, ``frame_dir``.
 
     Returns
@@ -1423,7 +1423,7 @@ class VocalPoseVideoMaker:
         follow_seconds = float(video['follow_seconds'])
         targets = np.zeros((n_frames, 2))
         if follow_seconds >= 0:
-            # Camera target: the centre of the box around every keypoint of both animals, smoothed in time so the view glides.
+            # Camera target: the center of the box around every keypoint of both animals, smoothed in time so the view glides.
             outline = centred[n_trail:, :, :, :2].reshape(n_frames, -1, 2)
             targets = 0.5 * (np.nanmin(outline, axis=1) + np.nanmax(outline, axis=1))
             if follow_seconds > 0:
@@ -1457,7 +1457,7 @@ class VocalPoseVideoMaker:
         col0 = max(min(result[0][2] for result in results) - edge, 0)
         col1 = min(max(result[0][3] for result in results) + edge, side - 1)
         if follow_seconds >= 0:
-            # The camera target projects to the middle of the square; crop symmetrically about it so the pair stays centred.
+            # The camera target projects to the middle of the square; crop symmetrically about it so the pair stays centered.
             half_width = max(side // 2 - col0, col1 - side // 2)
             half_height = max(side // 2 - row0, row1 - side // 2)
             col0, col1 = max(side // 2 - half_width, 0), min(side // 2 + half_width, side - 1)
@@ -1484,7 +1484,7 @@ class VocalPoseVideoMaker:
         Description
         -----------
         Compose each rendered frame with a slice of the window's spectrogram, the present fixed at the
-        slice's centre and only ``reach_seconds`` visible on each side, sharp within ``sharp_seconds``
+        slice's center and only ``reach_seconds`` visible on each side, sharp within ``sharp_seconds``
         and fading toward white beyond, as an inset in a corner no animal ever enters (the lower right
         when free, then the roomiest corner, slid left by ``inset_shift`` of the free room) or as a
         strip below the animals; then pipe the frames to ffmpeg.
@@ -1701,7 +1701,7 @@ def plot_vocal_pose_window_candidates(root_directory: str, windows: pls.DataFram
     """
     Description
     -----------
-    Stack the emitter-coloured spectrograms of the best non-overlapping candidate windows (up to
+    Stack the emitter-colored spectrograms of the best non-overlapping candidate windows (up to
     ``candidates.n_shown``), each from the microphone most of its vocalizations peak on and captioned with its
     rank letter, times and summary numbers, for choosing a window by eye.
 
@@ -1864,7 +1864,7 @@ def vocal_pose_view_picker_html(root_directory: str, visualizations_parameter_di
     <label>Height (elevation)</label><input data-role="elevation" type="range" min="0" max="90" step="1"><output data-role="elevation-out"></output>
   </div>
   <div class="presets" data-role="presets"></div>
-  <p class="hint">Drag the picture to turn it: sideways changes the azimuth, up and down changes the elevation. Elevation 90 is straight down, 0 is level with the floor. Copy the two numbers into camera.azimuth and camera.elevation. The two animals are in their palette colours; the faint shapes are their trails.</p>
+  <p class="hint">Drag the picture to turn it: sideways changes the azimuth, up and down changes the elevation. Elevation 90 is straight down, 0 is level with the floor. Copy the two numbers into camera.azimuth and camera.elevation. The two animals are in their palette colors; the faint shapes are their trails.</p>
 </main>
 </div>
 <script>

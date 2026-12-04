@@ -195,7 +195,7 @@ def write_qlvm_category_bundle(directory: Path, resolution: int = 20) -> Path:
     ``build_config.json``): four quadrant categories R-1..R-4 on a periodic
     ``resolution`` x ``resolution`` grid indexed ``[y, x]`` (R-1 bottom-left,
     R-2 bottom-right, R-3 top-left, R-4 top-right), full agreement, a density that
-    grows along x, and label positions at the quadrant centres.
+    grows along x, and label positions at the quadrant centers.
 
     Parameters
     ----------

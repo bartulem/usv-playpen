@@ -582,7 +582,7 @@ def test_aggregate_modality_stats_ibi_bout_keys_get_their_own_aggregate():
     -----------
     The IBI bout-onset records (`ibi_bout_onset_<role>_<dir>` and
     `ibi_bout_first_usv_<role>_<dir>`) carry no `peak_z`, so the run-based
-    default returned an all-None aggregate for them. Each is summarised by
+    default returned an all-None aggregate for them. Each is summarized by
     its own statistic instead: the median observed value across sessions and
     the smallest two-sided p, from the per-session entries built by
     `flag_one_cluster`.
@@ -1223,7 +1223,7 @@ def _ibi_bout_payload(
     first_over_later (float | None)
         Observed first-over-later USV response ratio; above 1 reads as `first`, below as `later`.
     p (float)
-        Two-sided p shared by the two labelled descriptors.
+        Two-sided p shared by the two labeled descriptors.
     n_bouts (int)
         Number of IBI bouts, gated by `ibi_bout_min_bouts`.
     role (str | None)

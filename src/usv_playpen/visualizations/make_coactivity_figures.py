@@ -36,7 +36,7 @@ from usv_playpen.analyses.neuronal_coactivity_engine import (
     cohens_d,
 )
 
-# Default group / null / threshold colours (hex), read from the shared
+# Default group / null / threshold colors (hex), read from the shared
 # `coactivity_colors` block of `visualizations_settings.json` (matching the
 # notebook) rather than hard-coded here, and the figure knobs (null-panel
 # histogram bins / percentile / line widths, the acoustic-confound histogram,
@@ -99,11 +99,11 @@ def _null_panel(
     observed (list[tuple[float, str, str]])
         ``(value, hex_color, legend_label)`` triples, one solid line each.
     null_color (str)
-        Hex colour for the histogram (hex colours for the histogram and the
+        Hex color for the histogram (hex colors for the histogram and the
         percentile line are set by ``null_color`` and ``threshold_color``);
         defaults to ``COACTIVITY_NULL_COLOR``.
     threshold_color (str)
-        Hex colour for the percentile line; defaults to
+        Hex color for the percentile line; defaults to
         ``COACTIVITY_THRESHOLD_COLOR``.
     null_label (str | None)
         Legend label for the histogram; ``None`` omits it. Defaults to
@@ -192,10 +192,10 @@ def plot_acoustic_confound(
     label_b (str)
         Group label for group B (group labels); defaults to ``"simple"``.
     group_a_color (str)
-        Hex colour for group A (hex colours per group); defaults to
+        Hex color for group A (hex colors per group); defaults to
         ``COACTIVITY_GROUP_A_COLOR``.
     group_b_color (str)
-        Hex colour for group B (hex colours per group); defaults to
+        Hex color for group B (hex colors per group); defaults to
         ``COACTIVITY_GROUP_B_COLOR``.
 
     Returns
@@ -262,16 +262,16 @@ def plot_null_distributions(
     label_b (str)
         Group label for group B (group labels); defaults to ``"simple"``.
     group_a_color (str)
-        Hex colour for group A (hex colours); defaults to
+        Hex color for group A (hex colors); defaults to
         ``COACTIVITY_GROUP_A_COLOR``.
     group_b_color (str)
-        Hex colour for group B (hex colours); defaults to
+        Hex color for group B (hex colors); defaults to
         ``COACTIVITY_GROUP_B_COLOR``.
     null_color (str)
-        Hex colour for the null histogram / non-significant elements (hex
-        colours); defaults to ``COACTIVITY_NULL_COLOR``.
+        Hex color for the null histogram / non-significant elements (hex
+        colors); defaults to ``COACTIVITY_NULL_COLOR``.
     threshold_color (str)
-        Hex colour for the threshold / reference line (hex colours); defaults
+        Hex color for the threshold / reference line (hex colors); defaults
         to ``COACTIVITY_THRESHOLD_COLOR``.
 
     Returns
@@ -337,7 +337,7 @@ def plot_per_session_pop_corr(
     -----------
     One panel per session showing the within-session circular-shuffle null of
     ``pop_corr`` (both groups' onsets pooled) with the observed group-A and group-B
-    ``pop_corr`` overlaid as coloured lines and the null's 99th percentile dashed.
+    ``pop_corr`` overlaid as colored lines and the null's 99th percentile dashed.
     Rows must carry a ``null`` block (i.e. produced with ``n_shuffles`` set).
     The panel styling (percentile, bins, opacities, line widths, legend size)
     comes from ``coactivity_figures.per_session_pop_corr``.
@@ -356,16 +356,16 @@ def plot_per_session_pop_corr(
     label_b (str)
         Group label for group B (group labels); defaults to ``"simple"``.
     group_a_color (str)
-        Hex colour for group A (hex colours); defaults to
+        Hex color for group A (hex colors); defaults to
         ``COACTIVITY_GROUP_A_COLOR``.
     group_b_color (str)
-        Hex colour for group B (hex colours); defaults to
+        Hex color for group B (hex colors); defaults to
         ``COACTIVITY_GROUP_B_COLOR``.
     null_color (str)
-        Hex colour for the null histogram / non-significant elements (hex
-        colours); defaults to ``COACTIVITY_NULL_COLOR``.
+        Hex color for the null histogram / non-significant elements (hex
+        colors); defaults to ``COACTIVITY_NULL_COLOR``.
     threshold_color (str)
-        Hex colour for the threshold / reference line (hex colours); defaults
+        Hex color for the threshold / reference line (hex colors); defaults
         to ``COACTIVITY_THRESHOLD_COLOR``.
 
     Returns
@@ -434,7 +434,7 @@ def plot_cross_animal_slope(
     -----------
     Per-animal slope plot: one line per animal connecting its bootstrap-mean
     ``pop_corr(group A)`` (left) to ``pop_corr(group B)`` (right). Significant
-    animals (``p_two < sig_alpha``) are coloured by direction (A>B vs B>A), n.s.
+    animals (``p_two < sig_alpha``) are colored by direction (A>B vs B>A), n.s.
     animals gray, and the aggregate mean is overlaid as a dashed line.
 
     Parameters
@@ -452,16 +452,16 @@ def plot_cross_animal_slope(
     label_b (str)
         Group label for group B (group labels); defaults to ``"simple"``.
     group_a_color (str)
-        Hex colour for group A (hex colours); defaults to
+        Hex color for group A (hex colors); defaults to
         ``COACTIVITY_GROUP_A_COLOR``.
     group_b_color (str)
-        Hex colour for group B (hex colours); defaults to
+        Hex color for group B (hex colors); defaults to
         ``COACTIVITY_GROUP_B_COLOR``.
     null_color (str)
-        Hex colour for the null histogram / non-significant elements (hex
-        colours); defaults to ``COACTIVITY_NULL_COLOR``.
+        Hex color for the null histogram / non-significant elements (hex
+        colors); defaults to ``COACTIVITY_NULL_COLOR``.
     threshold_color (str)
-        Hex colour for the threshold / reference line (hex colours); defaults
+        Hex color for the threshold / reference line (hex colors); defaults
         to ``COACTIVITY_THRESHOLD_COLOR``.
     sig_alpha (float)
         Two-tailed significance threshold; defaults to
@@ -520,7 +520,7 @@ def plot_amplitude_stratified(
     Description
     -----------
     ``pop_corr`` per RMS-amplitude bin for both groups (log x, bin geometric
-    centres), with the unstratified means drawn as dashed reference lines and a
+    centers), with the unstratified means drawn as dashed reference lines and a
     ``*`` over bins where the within-bin A-vs-B two-tailed p is below
     ``coactivity_figures.significance_alpha`` (0.05).
 
@@ -540,13 +540,13 @@ def plot_amplitude_stratified(
     label_b (str)
         Group label for group B (group labels); defaults to ``"simple"``.
     group_a_color (str)
-        Hex colour for group A (hex colours); defaults to
+        Hex color for group A (hex colors); defaults to
         ``COACTIVITY_GROUP_A_COLOR``.
     group_b_color (str)
-        Hex colour for group B (hex colours); defaults to
+        Hex color for group B (hex colors); defaults to
         ``COACTIVITY_GROUP_B_COLOR``.
     threshold_color (str)
-        Hex colour for the significance asterisks (hex colours); defaults to
+        Hex color for the significance asterisks (hex colors); defaults to
         ``COACTIVITY_THRESHOLD_COLOR``.
 
     Returns
@@ -567,10 +567,10 @@ def plot_amplitude_stratified(
         ax.set_xscale("log")
         ax.axhline(pop_a_overall, color=group_a_color, linestyle="--", linewidth=1, alpha=0.6)
         ax.axhline(pop_b_overall, color=group_b_color, linestyle="--", linewidth=1, alpha=0.6)
-        ax.legend(frameon=False, fontsize=9)   # only labelled artists exist in the valid-bin branch
+        ax.legend(frameon=False, fontsize=9)   # only labeled artists exist in the valid-bin branch
     else:
         ax.text(0.5, 0.5, "No amplitude bin held enough trials in both groups", ha="center", transform=ax.transAxes)
-    ax.set_xlabel("30 ms RMS amplitude (bin geometric centre, log)", fontsize=10)
+    ax.set_xlabel("30 ms RMS amplitude (bin geometric center, log)", fontsize=10)
     ax.set_ylabel("pop_corr (bootstrap mean, matched N per bin)", fontsize=10)
     ax.set_title(
         f"Amplitude-stratified pop_corr — {chosen_animal}\n"

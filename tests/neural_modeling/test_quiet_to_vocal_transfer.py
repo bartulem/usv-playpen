@@ -145,7 +145,7 @@ class TestTransferFrames:
         assert np.isin(run_up, out).all() != run_up_lost
 
     def test_an_unknown_universe_is_refused(self):
-        """An unrecognised universe must raise ``ValueError`` naming ``transfer.universe`` rather than fall back
+        """An unrecognized universe must raise ``ValueError`` naming ``transfer.universe`` rather than fall back
         to a default frame set."""
         frames, pointer = spans([(1.0, 1.1)])
         with pytest.raises(ValueError, match=r"transfer\.universe"):

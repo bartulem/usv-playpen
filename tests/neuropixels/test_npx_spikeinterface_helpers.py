@@ -6,7 +6,7 @@ Two owned reimplementations of SpikeInterface fork patches are checked:
 the closest-channel sparsity built around the phy peak channel, and the
 somatic / non-somatic single-channel waveform classifier.
 
-Coverage: the closest-channel mask (peak inclusion, nearest neighbours, the
+Coverage: the closest-channel mask (peak inclusion, nearest neighbors, the
 total-channel cap) and its ``ChannelSparsity`` wrapper, ``classify_somatic``
 (canonical somatic, both non-somatic conditions, parameter overrides), and
 the template / amplitude metric helpers (exponential decay incl. the
@@ -104,7 +104,7 @@ def test_closest_channel_mask_selects_peak_and_nearest_neighbours():
     Description
     -----------
     On a linear probe the ``num_channels`` closest channels to a peak
-    channel are the peak channel itself plus its nearest neighbours on
+    channel are the peak channel itself plus its nearest neighbors on
     either side. With ``num_channels = 3`` an interior peak channel
     yields {peak-1, peak, peak+1}, and a peak channel at the probe edge
     yields {peak, peak+1, peak+2}.
@@ -181,7 +181,7 @@ def test_classify_somatic_canonical_somatic():
     Description
     -----------
     The canonical somatic waveform — a dominant negative trough leading a small
-    positive repolarisation peak, with no peak before the trough — is classified
+    positive repolarization peak, with no peak before the trough — is classified
     somatic, the full waveform-shape feature set is returned, and the absent
     before-peak yields size / width 0 without error.
     """
@@ -209,7 +209,7 @@ def test_classify_somatic_condition_a_nonsomatic():
     Description
     -----------
     A large, narrow positive peak BEFORE the trough (peak-before > 3x peak-after,
-    trough not > 5x the before-peak, both narrow) is the axonal / passing-fibre
+    trough not > 5x the before-peak, both narrow) is the axonal / passing-fiber
     signature — condition A flags it non-somatic.
     """
     template = np.zeros(61)
@@ -288,9 +288,9 @@ def test_get_spread_is_depth_extent_above_threshold():
     """
     Description
     -----------
-    Spread is the depth extent of channels whose (normalised) ptp
+    Spread is the depth extent of channels whose (normalized) ptp
     amplitude exceeds ``spread_threshold``. With smoothing disabled and
-    normalised amplitudes ``[0.1, 0.2, 0.8, 1.0, 0.3, 0.1]`` at depths
+    normalized amplitudes ``[0.1, 0.2, 0.8, 1.0, 0.3, 0.1]`` at depths
     ``0..100`` µm, only depths 40/60/80 clear a threshold of ``0.2``, so
     the spread is ``80 - 40 = 40`` µm.
     """

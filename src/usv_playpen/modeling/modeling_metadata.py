@@ -115,7 +115,7 @@ SCHEMA_VERSIONS = {
     # run/selection bumped when the torus manifold selection score changed from
     # distance correlation to the macro von Mises log-likelihood (the numeric key
     # `dcor_xy` is reused but its torus semantics differ), with equal-region fit
-    # reweighting and re-enabled regularisation tuning. Pickles at the new version
+    # reweighting and re-enabled regularization tuning. Pickles at the new version
     # are NOT score-comparable to older ones on the torus.
     'run': 3,
     # selection bumped when the paired one-standard-error step gate was replaced by
@@ -246,7 +246,7 @@ def compute_settings_sha256(settings_source) -> str:
                     h.update(chunk)
         return h.hexdigest()
     except (OSError, TypeError, ValueError):
-        # An unreadable settings file or an unserialisable source yields
+        # An unreadable settings file or an unserializable source yields
         # 'unknown'; any other error propagates.
         return 'unknown'
 
@@ -375,7 +375,7 @@ def derive_experimental_condition(modeling_settings: dict) -> str:
 
     If the filename matches none of the above patterns, the function
     returns `'unspecified'` rather than raising — the label is purely
-    descriptive provenance and an unrecognised cohort should not abort
+    descriptive provenance and an unrecognized cohort should not abort
     a pipeline run.
 
     Parameters

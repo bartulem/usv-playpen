@@ -3,7 +3,7 @@
 Distance / centroid helpers for USV manifold targets.
 
 The continuous regression and CNN pipelines in this project predict 2-D
-acoustic-manifold positions from behavioural-kinematic histories. Two
+acoustic-manifold positions from behavioral-kinematic histories. Two
 manifolds are currently supported:
 
 - **`'euclidean'`** — a flat 2-D manifold (no production embedding
@@ -28,7 +28,7 @@ JAX vs NumPy
 ------------
 The `*_jax` variants use `jax.numpy` so they can live inside the JIT-ed
 training loops. The plain variants accept NumPy arrays and are used by
-the per-fold metric blocks, the splitter, and the visualisation code.
+the per-fold metric blocks, the splitter, and the visualization code.
 Both rely on the same wrap rule, so they agree numerically up to
 floating-point noise.
 """
@@ -126,7 +126,7 @@ def signed_diff_jax(a: jnp.ndarray, b: jnp.ndarray, *,
     JAX-friendly mirror of `signed_diff`.
 
     Used inside JIT-ed loss / gradient routines where `np` would break
-    the trace. The wrap behaviour is identical to `signed_diff` and the
+    the trace. The wrap behavior is identical to `signed_diff` and the
     two agree numerically up to floating-point noise.
 
     No internal validation: `metric` is captured at trace time as a
@@ -230,7 +230,7 @@ def distance_correlation(A: np.ndarray, B: np.ndarray) -> float:
     pairwise-distance matrices. Each matrix is double-centered (subtract its
     row means and column means, add back the grand mean); the distance
     covariance is the mean of the element-wise product of the two centered
-    matrices, and the distance correlation normalises it by the geometric mean
+    matrices, and the distance correlation normalizes it by the geometric mean
     of the two distance variances. The statistic is ``0`` iff the two
     underlying variables are statistically independent and lies in ``[0, 1]``;
     it captures any (linear or non-linear) dependence and is invariant to
@@ -252,7 +252,7 @@ def distance_correlation(A: np.ndarray, B: np.ndarray) -> float:
 
     def _double_center(M: np.ndarray) -> np.ndarray:
         """
-        Double-centres a square distance matrix: subtracts its column means
+        Double-centers a square distance matrix: subtracts its column means
         and row means and adds back its grand mean.
 
         Parameters
@@ -263,7 +263,7 @@ def distance_correlation(A: np.ndarray, B: np.ndarray) -> float:
         Returns
         -------
         M_centered : np.ndarray
-            ``(n, n)`` double-centred matrix (every row and column sums to
+            ``(n, n)`` double-centered matrix (every row and column sums to
             zero up to floating-point error).
         """
         # The grand mean equals the mean of the per-column means (each column
@@ -316,7 +316,7 @@ def dcor_prediction_truth(Y_pred: np.ndarray, Y_true: np.ndarray, *,
     real predictor, it is *only* meaningful relative to a baseline: the
     selection pipeline screens it against the ``null`` strategy (refit on the
     target permuted across the training fold), which destroys every
-    behaviour-to-position dependence, so only a genuine one is left to test. (The ``null_model_free`` empirical-density draw is
+    behavior-to-position dependence, so only a genuine one is left to test. (The ``null_model_free`` empirical-density draw is
     independent of the per-trial truth, so its ``dcor`` sits at the
     finite-sample noise floor; it is the reported chance reference, not
     the screening baseline.) See the ``dcor_xy`` entry in
@@ -377,14 +377,14 @@ def dcor_prediction_truth(Y_pred: np.ndarray, Y_true: np.ndarray, *,
 
 def _fit_von_mises_kappa(r: np.ndarray, weights: np.ndarray = None) -> float:
     """
-    Maximum-likelihood von Mises concentration ``kappa`` from centred residuals.
+    Maximum-likelihood von Mises concentration ``kappa`` from centered residuals.
 
-    Given angular residuals ``r`` (radians), already centred at zero by
+    Given angular residuals ``r`` (radians), already centered at zero by
     construction (they are wrap-aware prediction-minus-truth differences, so a
     perfect predictor gives ``r == 0`` and the mean resultant direction is 0),
     the von Mises MLE for the concentration solves ``A(kappa) = I1(kappa) /
     I0(kappa) = Rbar``, where ``Rbar = mean(cos r)`` is the mean resultant length
-    (because the residuals are centred, ``Rbar`` is just the average cosine). A
+    (because the residuals are centered, ``Rbar`` is just the average cosine). A
     single scalar is fit by pooling ALL residuals passed in (both torus
     coordinates, all regions), so a hard-to-predict region cannot lower its own
     concentration to flatter itself — the concentration is a shared, global
@@ -494,7 +494,7 @@ def _von_mises_logpdf_from_residual(r: np.ndarray, kappa: float) -> np.ndarray:
         ``(n,)`` per-sample log-density; higher is better.
     """
 
-    log_z = np.log(2.0 * np.pi) + _log_i0(kappa)              # per-coordinate normaliser
+    log_z = np.log(2.0 * np.pi) + _log_i0(kappa)              # per-coordinate normalizer
     return kappa * np.cos(np.asarray(r, dtype=np.float64)).sum(axis=1) - 2.0 * log_z
 
 
@@ -581,12 +581,12 @@ def macro_von_mises_logscore(Y_pred: np.ndarray, Y_true: np.ndarray,
     When ``region_labels`` is given, the per-point log-likelihood is averaged
     within each acoustic region (a QLVM category label) and those per-region
     means are then **macro-averaged with equal weight** across regions that carry
-    at least ``min_region_events`` labelled events. This rewards a feature that
+    at least ``min_region_events`` labeled events. This rewards a feature that
     rescues badly-predicted (often rare) regions rather than only sharpening the
     already-dominant one. Rows with a NaN region label are excluded from the
     per-region averaging. When ``region_labels`` is ``None`` the plain pooled
     mean over all points is returned (one implicit region) — the cheap,
-    label-free objective used by the inner-CV regularisation tuner.
+    label-free objective used by the inner-CV regularization tuner.
 
     Parameters
     ----------
@@ -596,14 +596,14 @@ def macro_von_mises_logscore(Y_pred: np.ndarray, Y_true: np.ndarray,
         ``(n, 2)`` true torus coordinates.
     region_labels : np.ndarray, optional
         Length-``n`` per-event acoustic-region labels (e.g. qlvm_category);
-        NaN marks an unlabelled event. ``None`` -> pooled (single-region) score.
+        NaN marks an unlabeled event. ``None`` -> pooled (single-region) score.
     metric : str
         Manifold geometry; this score is meaningful only for ``'torus'`` (the
         angular residual is scaled by ``2*pi / period``). Callers gate on torus.
     period : float
         Per-axis wrap period.
     min_region_events : int
-        Minimum labelled events a region must contribute to enter the macro
+        Minimum labeled events a region must contribute to enter the macro
         average. Ignored when ``region_labels`` is ``None``. Keyword-only, no default: production passes ``vocal_features.usv_manifold_min_region_events``.
     kappa : float, optional
         Pre-fit global concentration to reuse (e.g. a stable kappa fit once on
@@ -676,7 +676,7 @@ def warn_if_no_region_labels(region_labels: np.ndarray, *, metric: str, context:
     Parameters
     ----------
     region_labels (np.ndarray)
-        The per-event region labels of the run (NaN = unlabelled).
+        The per-event region labels of the run (NaN = unlabeled).
     metric (str)
         The resolved manifold geometry (``'torus'`` or ``'euclidean'``).
     context (str)
@@ -708,22 +708,22 @@ def inverse_region_frequency_weights(region_labels: np.ndarray) -> np.ndarray:
     Returns a length-``n`` factor array to multiply into a training sample-weight
     vector so that every acoustic region (QLVM category) contributes roughly
     equal total weight to the fit, preventing a few dominant regions from drowning
-    the rare ones. Each labelled row's factor is ``1 / count[its region]``;
-    unlabelled (NaN-region) rows receive the median labelled factor so they are
-    neither dropped nor over-weighted. The downstream estimator normalises the
+    the rare ones. Each labeled row's factor is ``1 / count[its region]``;
+    unlabeled (NaN-region) rows receive the median labeled factor so they are
+    neither dropped nor over-weighted. The downstream estimator normalizes the
     final sample-weight vector to unit mean, so only the relative factors matter
     here (no absolute scaling is applied).
 
     Parameters
     ----------
     region_labels : np.ndarray
-        Length-``n`` per-event acoustic-region labels; NaN marks an unlabelled
+        Length-``n`` per-event acoustic-region labels; NaN marks an unlabeled
         event.
 
     Returns
     -------
     np.ndarray
-        Length-``n`` float multipliers (all ``1.0`` when no row is labelled).
+        Length-``n`` float multipliers (all ``1.0`` when no row is labeled).
     """
 
     region_labels = np.asarray(region_labels, dtype=np.float64)
@@ -753,7 +753,7 @@ def macro_region_mean(values: np.ndarray, region_labels: np.ndarray = None, *,
     (:func:`inverse_region_frequency_weights`) and the macro selection score:
     the pooled per-event mean charges a region-balanced model for resting away
     from the dominant regions (on an unbalanced map that charge alone can exceed
-    what the behavioural features recover), the macro mean does not.
+    what the behavioral features recover), the macro mean does not.
 
     Parameters
     ----------
@@ -761,7 +761,7 @@ def macro_region_mean(values: np.ndarray, region_labels: np.ndarray = None, *,
         Length-``n`` per-event quantity; non-finite entries (e.g. a geodesic
         distance with no finite path) are skipped.
     region_labels : np.ndarray
-        Length-``n`` per-event acoustic-region labels, NaN marking an unlabelled
+        Length-``n`` per-event acoustic-region labels, NaN marking an unlabeled
         event (excluded from every region). ``None`` or all-NaN yields the
         pooled mean over the finite values, the same fallback as the macro von
         Mises score.
@@ -851,12 +851,12 @@ def manifold_prediction_metrics(Y_true: np.ndarray, Y_pred: np.ndarray,
         von Mises score; ``None`` (default) yields the pooled single-region
         score. Ignored on euclidean.
     min_region_events (int)
-        Minimum labelled events a region must contribute to enter the torus
+        Minimum labeled events a region must contribute to enter the torus
         macro average. Ignored on euclidean and when ``region_labels`` is
         ``None``. Keyword-only, no default: production passes ``vocal_features.usv_manifold_min_region_events``.
     kappa (float)
         Pre-fit global von Mises concentration to reuse for BOTH ``vm_logscore``
-        keys (torus only). ``None`` (default) preserves the historical behaviour
+        keys (torus only). ``None`` (default) preserves the historical behavior
         of self-refitting kappa per call. A frozen kappa makes this non-fitted
         baseline scored on the SAME dispersion scale as the fitted strategies and
         the gate, so their margins are a proper scoring rule. Ignored on
@@ -911,7 +911,7 @@ def manifold_prediction_metrics(Y_true: np.ndarray, Y_pred: np.ndarray,
 
     def _pearson(a, b):
         """
-        Pearson correlation as a centred dot product over the norm product.
+        Pearson correlation as a centered dot product over the norm product.
 
         Parameters
         ----------
@@ -1003,7 +1003,7 @@ def manifold_prediction_metrics(Y_true: np.ndarray, Y_pred: np.ndarray,
     denom = total_dispersion(Y_true, metric=metric, period=period)
     # Zero spread is judged against float precision, not exact zero: the dispersion of a
     # constant target is a rounding residue (~1e-31), and dividing by it gave r2 ~ -1e29.
-    # The floor is the largest residue a CENTRED sum of squares can carry: each centred
+    # The floor is the largest residue a CENTERED sum of squares can carry: each centered
     # difference is off by at most ~n ulps of |Y|, so the residue stays below
     # `(n * eps)**2 * sum(Y_true**2)` (measured margin ~100x on constant targets from
     # 0.1 to 1e8 at n = 10..1e5). The previous `eps * sum(Y_true**2)` grew with the
@@ -1066,7 +1066,7 @@ def circular_mean(Y: np.ndarray, *,
         Per-axis wrap period.
     weights : np.ndarray, optional
         Length-`N` non-negative weights. Falls back to uniform weights
-        when not supplied. Renormalised to unit sum internally.
+        when not supplied. Renormalized to unit sum internally.
 
     Returns
     -------
@@ -1137,7 +1137,7 @@ def total_dispersion(Y: np.ndarray, *,
     -------
     float
         `sum_i w_i * ||Y_i - centroid||_2 ^ 2` (under the metric),
-        rescaled by `len(Y)`. Note the `w_i` are renormalised to unit
+        rescaled by `len(Y)`. Note the `w_i` are renormalized to unit
         sum inside; the trailing `* len(Y)` factor exactly cancels that
         `1/N`, so when called with uniform weights this reduces to the
         plain unweighted sum of squared distances (no residual `1/N`).
@@ -1175,7 +1175,7 @@ def sin_cos_encode_jax(y: jnp.ndarray, period: float) -> jnp.ndarray:
     that case). After the sin/cos encoding the loss is the standard
     chord-distance MSE on the unit circle, whose unique minimum is
     the per-axis circular mean of the data — so a network whose
-    output collapses to a constant is now penalised, not free.
+    output collapses to a constant is now penalized, not free.
 
     The output stacks the per-axis components in the order
     `(sin_1, cos_1, sin_2, cos_2, ...)` along the last axis: this is
@@ -1358,7 +1358,7 @@ def resolve_manifold_selection_score_key(modeling_settings: dict, metric: str) -
     logged for free alongside the macro objective), so switching the objective is
     purely a change of which column drives selection — the candidate pool, the
     region-reweighted fit, and every other reported metric are unchanged. The knob
-    is optional: an absent key resolves to ``'macro'`` (the historical behaviour),
+    is optional: an absent key resolves to ``'macro'`` (the historical behavior),
     matching the additive convention used for ``usv_manifold_geodesic_metrics``
     rather than the strict access of :func:`resolve_manifold_metric` (a core key).
 

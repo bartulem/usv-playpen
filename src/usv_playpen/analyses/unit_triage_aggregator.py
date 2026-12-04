@@ -3,7 +3,7 @@
 Cross-session / cross-condition unit-triage aggregator.
 
 `aggregate_units_across_conditions` applies per-cluster significance
-rules (delegated to `flag_one_cluster`) across a labelled set of
+rules (delegated to `flag_one_cluster`) across a labeled set of
 sessions — one `.txt` list per experimental condition — joins each
 cluster with `unit_catalog.csv`, and pickles a unit-keyed roll-up so
 the same physical unit recorded across replicate sessions in a day
@@ -1577,7 +1577,7 @@ def aggregate_units_across_conditions(
             )
 
     # _aggregate_modality_stats is keyed by mod_key, so do this after the
-    # per_session list is finalised (sorted, complete) for determinism.
+    # per_session list is finalized (sorted, complete) for determinism.
     for unit in units.values():
         for cond_block in unit["conditions"].values():
             for mod_key, mod_block in cond_block["modalities"].items():

@@ -23,7 +23,7 @@ The decision is fixed by the model bundle, not by a setting. The ensemble's prob
 segments three ways -- confident vocalization, uncertain, confident noise -- and ``noise`` is True for
 the last two: uncertain segments are excluded with the noise rather than guessed. The two cut-offs were
 chosen as the narrowest uncertain band whose confident decisions reach precision and recall of 0.95 on
-consensus-labelled segments drawn at random from the whole cohort, and the same rule applied held out
+consensus-labeled segments drawn at random from the whole cohort, and the same rule applied held out
 (by session) gave precision 0.944 and recall 0.955 with 0.9% of segments uncertain. The bundle's
 ``decision`` block records the cut-offs, those held-out numbers and the cost of the exclusion (about 71
 real vocalizations per 10,000 segments, most of them in the uncertain band); this step prints them on every run.
@@ -32,7 +32,7 @@ Input contract (fixed by the trained models, therefore constants rather than set
 the two-band absolute-dB spectrogram (30-120 kHz and 3-30 kHz, 128 linear bins each) is rebuilt from the
 session's broadband memmap (``audio/broadband_filtered``: the per-channel HPSS audio high-passed at
 2 kHz with the line-noise tones removed, written by ``broadband-filter-audio``), one column per channel
-read as float64 (int16 / 32768, as soundfile reads the source wavs), with a Blackman-Harris STFT (nperseg 2048, hop 512, centred), a variance-weighted
+read as float64 (int16 / 32768, as soundfile reads the source wavs), with a Blackman-Harris STFT (nperseg 2048, hop 512, centered), a variance-weighted
 average across channels and no ``top_db`` clamp (``ref=1.0``). The audio window extends
 ``context_frames`` hops either side of the segment so the channel weights and the STFT edges match how
 the training inputs were built, and the spectrogram is then cropped back to the segment's own frames: the
@@ -45,7 +45,7 @@ needs the ``noise`` column); the summary then reads the DAS event (``usv_id``, `
 (the canonical layout, ``os_utils.USV_SUMMARY_COLUMN_ORDER``).
 
 The module also trains the ensemble (``train-noise-model``, :class:`USVNoiseModelTrainer`): from a labels
-CSV it builds every labelled segment's input with the same function scoring uses
+CSV it builds every labeled segment's input with the same function scoring uses
 (:func:`window_segment_input`), trains one :class:`NoiseTimeMIL` per seed with the production recipe
 (40 epochs, batch 32, Adam 1e-3 / weight decay 1e-4 under a cosine schedule, label smoothing 0.05,
 gain / frequency-roll / SpecAugment augmentation) and writes a bundle this step loads unchanged, carrying
@@ -105,7 +105,7 @@ NOISE_COLUMNS = ("noise", "noise_probability")
 # and the high band IS the broadband audio, so every reader carries its column's stored low-band
 # variance and the spectrogram average adds it to the window's own variance
 # (compute_usv_spectrogram's channel_variance_offsets), which reproduces the production weights
-# (Spearman 0.997). Through this code path on 1,118 labelled segments the noise model keeps its
+# (Spearman 0.997). Through this code path on 1,118 labeled segments the noise model keeps its
 # precision and recall (0.988 / 0.993, scores r 0.984 with the wav input); it loses about 11 more real
 # vocalizations per 10,000 segments, 9 of them from the tone removal alone and 2 from the weight reconstruction,
 # and the vocal-class / squeak QLVM outputs agree with the wav input at >= 99.98 % / a median position
@@ -158,7 +158,7 @@ NOISE_AUG_FREQ_ROLL = 2
 NOISE_AUG_TIME_MASK_FRACTION = 0.15
 NOISE_AUG_FREQ_MASK_ROWS = 10
 
-# Columns a training labels CSV must hold (one row per labelled segment; ``noise`` 1 = no vocalization).
+# Columns a training labels CSV must hold (one row per labeled segment; ``noise`` 1 = no vocalization).
 NOISE_LABEL_COLUMNS = ("sample_id", "session_dir", "start", "stop", "chs_count", "noise")
 # Keys the detector reads from a bundle's ``decision`` block, so a trained bundle must carry them.
 NOISE_DECISION_KEYS = ("exclude_at_or_above", "noise_at_or_above", "held_out_precision", "held_out_recall", "real_vocalizations_excluded_per_10000")
@@ -684,7 +684,7 @@ def window_segment_input(
     the channels weighted by their stored low-band variance plus the window's own variance. The
     window starts exactly ``context_frames`` hops before the segment's first sample (fewer at the start of
     a recording) and ends ``context_frames`` hops after its last sample (or at the end of the file), so
-    with the centred STFT the segment occupies frames ``first_frame .. first_frame + n_frames - 1`` of the
+    with the centered STFT the segment occupies frames ``first_frame .. first_frame + n_frames - 1`` of the
     window's spectrogram, ``n_frames`` being ``1 + (ceil(stop * fs) - floor(start * fs)) // hop`` (the
     stored-duration convention). Scoring (``detect-usv-noise``) and training (``train-noise-model``) both
     build their inputs here, so a trained bundle sees exactly the input it is later scored on.
@@ -954,7 +954,7 @@ def read_noise_labels(labels_csv_path: str, message_output: Callable) -> pls.Dat
     vocalization at all, neither a USV nor a squeak; 0 = it holds one). The segment is defined by these
     columns rather than by a summary row, so a later re-summarization cannot silently change what a label
     refers to. Unsure answers must be dropped (or resolved) before training; any ``noise`` other than 0
-    or 1 stops the run. A ``sample_id`` may repeat (a segment labelled in two rounds is then trained on
+    or 1 stops the run. A ``sample_id`` may repeat (a segment labeled in two rounds is then trained on
     twice, as the production ensemble was: 43 of its 4,680 rows repeat a segment, two of them with the
     opposite label); repeats and conflicting repeats are counted and reported, not removed.
 
@@ -986,7 +986,7 @@ def read_noise_labels(labels_csv_path: str, message_output: Callable) -> pls.Dat
         pls.col("chs_count").cast(pls.Float64), pls.col("noise").cast(pls.Int64),
     )
     if labels.height == 0:
-        error_message = f"{path} holds no labelled segments."
+        error_message = f"{path} holds no labeled segments."
         raise ValueError(error_message)
     if labels.null_count().sum_horizontal()[0] > 0:
         error_message = f"{path} has empty cells in {list(NOISE_LABEL_COLUMNS)}; drop unsure or incomplete rows first."
@@ -1049,7 +1049,7 @@ def read_noise_calibration(calibration_path: str) -> dict:
     held-out ``held_out_precision``, ``held_out_recall`` and ``real_vocalizations_excluded_per_10000``, and any
     further provenance keys). ``calibration_source`` and ``calibration_population`` are copied into the
     bundle when present. Training does not measure these: they come from the session-grouped cross-fit
-    and the cut-off selection on consensus-labelled segments, so they describe the bundle only when it
+    and the cut-off selection on consensus-labeled segments, so they describe the bundle only when it
     is trained with the same labels and recipe they were measured for.
 
     Parameters
@@ -1102,7 +1102,7 @@ def session_noise_training_inputs(
     """
     Description
     -----------
-    Builds the model inputs and raw scalars of one session's labelled segments, opening the session's
+    Builds the model inputs and raw scalars of one session's labeled segments, opening the session's
     broadband memmap once (:func:`squeak_audio_channels`). Run in a worker thread by
     :func:`build_noise_training_inputs`.
 
@@ -1111,7 +1111,7 @@ def session_noise_training_inputs(
     session_dir (str)
         Session root directory.
     segments (list[tuple[int, float, float, float]])
-        ``(label row, start, stop, chs_count)`` of every labelled segment of the session.
+        ``(label row, start, stop, chs_count)`` of every labeled segment of the session.
     exclude_metadata_audio_channels (bool)
         Drop channels the session metadata marks as excluded from the average.
 
@@ -1143,7 +1143,7 @@ def build_noise_training_inputs(
     """
     Description
     -----------
-    Builds the model input of every labelled segment exactly as ``detect-usv-noise`` builds it at
+    Builds the model input of every labeled segment exactly as ``detect-usv-noise`` builds it at
     inference (:func:`window_segment_input` with ``NOISE_INPUT_CONTRACT``, over the same broadband
     memmap channels and channel exclusion, :func:`squeak_audio_channels`), plus its raw scalars. Sessions
     are processed in ``n_workers`` threads, each session's memmap opened once: the work is dominated by the
@@ -1188,7 +1188,7 @@ def build_noise_training_inputs(
     kept_rows = np.array(sorted(inputs_by_row), dtype=np.int64)
     if kept_rows.size < labels.height:
         dropped = sorted(set(range(labels.height)) - set(kept_rows.tolist()))
-        message_output(f"{len(dropped)} labelled segment(s) are too short for one STFT window and are left out: {[labels['sample_id'][row] for row in dropped]}.")
+        message_output(f"{len(dropped)} labeled segment(s) are too short for one STFT window and are left out: {[labels['sample_id'][row] for row in dropped]}.")
     return [inputs_by_row[row] for row in kept_rows], np.stack([scalars_by_row[row] for row in kept_rows]), kept_rows
 
 
@@ -1493,7 +1493,7 @@ class USVNoiseModelTrainer:
         Description
         -----------
         Reads and checks the labels and the calibration JSON (before any work, so a bad file fails
-        fast), builds every labelled segment's input with the detector's own extraction, standardizes
+        fast), builds every labeled segment's input with the detector's own extraction, standardizes
         the scalars over the training set, trains one model per seed with the production recipe (cuDNN
         in deterministic mode for the run; a GPU is still not bit-reproducible, so a retrained ensemble
         matches an earlier one in its decisions, not in its weights), writes the bundle with the input
@@ -1522,7 +1522,7 @@ class USVNoiseModelTrainer:
         labels = read_noise_labels(self.labels_csv_path, self.message_output)
         calibration = read_noise_calibration(cfg['calibration_path'])
         self.message_output(
-            f"{labels.height} labelled segment(s) ({int(labels['noise'].sum())} noise) from {labels['session_dir'].n_unique()} session(s)."
+            f"{labels.height} labeled segment(s) ({int(labels['noise'].sum())} noise) from {labels['session_dir'].n_unique()} session(s)."
         )
 
         inputs, raw_scalars, kept_rows = build_noise_training_inputs(labels, cfg['exclude_metadata_audio_channels'], cfg['n_workers'], self.message_output)

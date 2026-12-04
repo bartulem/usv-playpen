@@ -511,10 +511,10 @@ class TestCorrelationMatrix:
 
 
 class TestBehaviourModifier:
-    """Units whose day the behaviour control does not help are kept, flagged and counted."""
+    """Units whose day the behavior control does not help are kept, flagged and counted."""
 
     def test_an_uninformative_control_is_flagged_not_dropped(self):
-        """A transformation unit with a non-positive behaviour gain stays a Transformer OR, is flagged, and is
+        """A transformation unit with a non-positive behavior gain stays a Transformer OR, is flagged, and is
         counted in the report."""
         informative, uninformative = _artifact(), _artifact()
         uninformative["nested_vocal_decoding_manifold"]["behaviour_over_no_behaviour"] = -0.002

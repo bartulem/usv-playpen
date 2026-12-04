@@ -6,7 +6,7 @@ Coverage: the window counting and quiet tiling, the per-session and cross-fitted
 rates and the equal-prior posterior, the class-balanced leave-one-session-out decoding gain, and its
 block-jitter null. The properties asserted are the ones the design turns on -- tiles never overlap a
 guarded USV, a held-out window never sets its own quiet level, the gain does not depend on how many quiet
-tiles were drawn and is bounded by log 2, it is sign-free so suppressed units are not penalised, the null
+tiles were drawn and is bounded by log 2, it is sign-free so suppressed units are not penalized, the null
 recounts both classes and refits, and a slow rate trend shared with the USVs' timing does not pass. The
 blocks of a unit recorded in one session share one recording: a held-out block is scored at the level of
 its recording's training blocks, and a null draw recounts every block from one surrogate of the shared
@@ -187,7 +187,7 @@ class TestQuietLevels:
         np.testing.assert_allclose(levels, [3.0] * 4 + [22.0] * 4)
 
     def test_a_session_silent_in_quiet_tiles_stays_finite(self):
-        """The failure the old standardisation needed a floor for: a unit silent in every quiet tile. The level
+        """The failure the old standardization needed a floor for: a unit silent in every quiet tile. The level
         floor keeps its rates finite."""
         counts = np.array([5.0, 7.0, 0.0, 0.0])
         labels = np.array([1.0, 1.0, 0.0, 0.0])
@@ -621,7 +621,7 @@ class TestVocalOccurrenceJitterNull:
 
 
 class TestOnsetPrior:
-    """The nested onset test's behaviour prior: the equal prior tilted by the control's log-odds."""
+    """The nested onset test's behavior prior: the equal prior tilted by the control's log-odds."""
 
     def test_kappa_zero_is_the_equal_prior_and_the_tilt_is_a_distribution(self):
         """At ``kappa = 0`` every window's prior is the equal prior; at any ``kappa`` the two columns
@@ -650,8 +650,8 @@ class TestOnsetPrior:
             onset_behaviour_tilts(folds, labels, informative, [-1.0, 0.0])
 
     def test_zero_odds_reduce_the_nested_statistic_to_the_occurrence_statistic(self):
-        """With no behaviour evidence the tuned prior is the equal prior, so ``added`` is the occurrence
-        gain, behaviour buys nothing and ``full_over_no_behaviour`` equals ``added``."""
+        """With no behavior evidence the tuned prior is the equal prior, so ``added`` is the occurrence
+        gain, behavior buys nothing and ``full_over_no_behaviour`` equals ``added``."""
         counts, labels, sessions, times = _unit(2.0)
         folds = occurrence_context(labels, sessions, times, 5)
         kappas, priors = onset_behaviour_tilts(folds, labels, np.zeros(labels.size), [0.0, 0.5, 1.0])

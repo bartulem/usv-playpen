@@ -215,7 +215,7 @@ def seeded_session_holdout(session_ids: list,
 
     Selects a fixed subset of whole sessions to be reserved as the held-out
     test set for honest final-model evaluation. The reserved sessions are never
-    used for feature nomination, cross-validation, selection, or regularisation
+    used for feature nomination, cross-validation, selection, or regularization
     tuning at any modeling stage; they are scored exactly once by the final
     (development-refit) model. Selection is deterministic: the same
     ``session_ids``, ``held_out_test_proportion``, and ``random_seed`` always
@@ -321,7 +321,7 @@ def development_heldout_masks(groups, held_out_session_ids) -> tuple:
     the pooled ``X`` / ``Y``) and the reserved ``held_out_session_ids``, returns
     two boolean masks over the rows: the development mask (rows whose session is
     NOT reserved — used for all cross-validation, screening, selection, and
-    regularisation tuning) and the held-out mask (rows whose session IS reserved —
+    regularization tuning) and the held-out mask (rows whose session IS reserved —
     scored exactly once by the final development-refit model). When
     ``held_out_session_ids`` is empty the development mask is all-True and the
     held-out mask is all-False, so the caller behaves exactly as it did before the
@@ -847,7 +847,7 @@ def zscore_features_across_sessions(processed_beh_dict: dict,
         directly to `zscore_different_sessions_together`. Use for
         features whose signed distribution is spread out across the
         range; the kink at zero introduced by `|x|` is then carrying
-        little data mass and pygam's penalised B-spline can fit
+        little data mass and pygam's penalized B-spline can fit
         cleanly. See `zscore_different_sessions_together` for the
         full rationale.
     smooth_abs_features : dict of {str: float}, optional
@@ -2368,7 +2368,7 @@ def format_run_header(*, task: str, engine: str, feature: str,
 
     Emitted once at the start of every univariate feature run and every
     model-selection run so the log opens with an unambiguous statement of WHAT
-    is being modelled and WHICH files feed it. Replaces the ad-hoc, per-pipeline
+    is being modeled and WHICH files feed it. Replaces the ad-hoc, per-pipeline
     ``Loading ... from: ...`` / ``Results will be saved to: ...`` lines that
     differ across task types today, giving one scannable block in a fixed order.
 
@@ -2379,7 +2379,7 @@ def format_run_header(*, task: str, engine: str, feature: str,
     engine : str
         Fitting engine / framework (e.g. ``'pygam'``, ``'sklearn'``, ``'jax'``).
     feature : str
-        The feature (univariate) or target (model selection) being modelled.
+        The feature (univariate) or target (model selection) being modeled.
     input_files : dict
         Ordered mapping of human-readable label -> file path for every input
         the run consumes (raw input pickle, univariate-results pickle, settings
@@ -3022,7 +3022,7 @@ def run_predictor_audits(processed_beh_dict: dict,
             # writes them to `[...]['bout_onsets']`; the binomial
             # Category pipeline writes them to
             # `[...]['target_events']`. The per-pipeline key is
-            # parameterised via `onset_event_key`. Pipelines
+            # parameterized via `onset_event_key`. Pipelines
             # whose events are stored in a non-flat shape (e.g. the
             # multinomial `events_by_category` nested dict, or the
             # continuous manifold's per-session `continuous_targets`

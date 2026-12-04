@@ -1,14 +1,14 @@
 """
 @author: bartulem
-Module for continuous manifold-position USV modelling (JAX, assumes GPU usage).
+Module for continuous manifold-position USV modeling (JAX, assumes GPU usage).
 
-This module provides a pipeline for mapping behavioural kinematics onto the
+This module provides a pipeline for mapping behavioral kinematics onto the
 continuous 2-D acoustic manifold of the vocal repertoire. It predicts the
-deterministic `(x, y)` location of an upcoming vocalisation from a short
-history window of behavioural features. Earlier revisions fitted a full
+deterministic `(x, y)` location of an upcoming vocalization from a short
+history window of behavioral features. Earlier revisions fitted a full
 bivariate-Gaussian density with globally shared variance parameters; we
 replaced that formulation with plain 2-D regression because (a) the
-variance parameters were not conditional on the behavioural history, so
+variance parameters were not conditional on the behavioral history, so
 the "calibration" metrics (coverage at 68 %/95 %, Mahalanobis distance)
 only tested whether the empirical residual distribution happened to match
 a single global ellipse, and (b) the manifold coordinates of that era (a UMAP
@@ -21,11 +21,11 @@ density sample weighting — and drops only the density head.
 Key scientific capabilities:
 1.  Continuous target extraction: extracts `(x, y)` manifold coordinate pairs
     for every valid bout, enabling the model to learn a continuous mapping
-    from behavioural history to acoustic outcomes.
+    from behavioral history to acoustic outcomes.
 2.  Geographic fairness (inverse density weighting): computes a Gaussian
     Kernel Density Estimate (KDE) over the acoustic space to apply inverse
     density sample weights. This prevents the model from ignoring rare
-    acoustic "satellite islands" in favour of the dense manifold core.
+    acoustic "satellite islands" in favor of the dense manifold core.
 3.  Spatial cross-validation: implements a deterministic K-Means spatial-
     proxy strategy for Stratified Group K-Fold splitting, strictly
     preventing session leakage while guaranteeing that rare and common
@@ -40,8 +40,8 @@ Key scientific capabilities:
     trial's drawn from the whole training fold, pooled over its sessions.
     This breaks every kinematics-to-position pairing, including any
     difference between sessions (e.g. sessions with a faster partner also
-    vocalising nearer region R), so a feature beats the null by carrying any
-    relationship to vocal output that generalises to held-out sessions.
+    vocalizing nearer region R), so a feature beats the null by carrying any
+    relationship to vocal output that generalizes to held-out sessions.
     Sessions stay whole on either side of every split; only the null's
     target is pooled. (This matches the target-permutation null used by the
     onset / category / bout selectors.)
@@ -140,7 +140,7 @@ def compute_inverse_density_weights(Y: np.ndarray,
     -------------
     On `metric='torus'`, scipy's flat-space `gaussian_kde` would
     under-estimate density near the wrap boundary (a point at
-    `(0.99, 0.5)` should pick up neighbours from `(0.01, 0.5)`, but
+    `(0.99, 0.5)` should pick up neighbors from `(0.01, 0.5)`, but
     flat KDE treats them as period units apart). The fix fits the KDE
     on the ORIGINAL points (so its Scott's-rule bandwidth reflects the
     intra-cluster spread) and applies wrap-awareness at EVALUATION as a
@@ -163,7 +163,7 @@ def compute_inverse_density_weights(Y: np.ndarray,
     epsilon : float, default 1e-5
         Small constant added to the denominator to prevent division by zero.
     metric : str, default 'euclidean'
-        `'euclidean'` (flat KDE, legacy behaviour) or `'torus'` (KDE fit
+        `'euclidean'` (flat KDE, legacy behavior) or `'torus'` (KDE fit
         on the original points, evaluated as a periodic sum over the 3x3
         lattice shifts).
     period : float, default 1.0
@@ -282,10 +282,10 @@ def get_stratified_spatial_splits_stable(groups: np.ndarray,
     metric : str, default 'euclidean'
         Manifold geometry used to define the K-Means proxy clusters.
         `'euclidean'` runs flat-space K-Means directly on `Y` (legacy
-        behaviour). `'torus'` first maps `Y` onto the canonical 4-D
+        behavior). `'torus'` first maps `Y` onto the canonical 4-D
         sin/cos torus embedding `(cos(2pi x/P), sin(2pi x/P),
         cos(2pi y/P), sin(2pi y/P))` so centroids near the wrap boundary
-        pick up neighbours from both sides of the period; the returned
+        pick up neighbors from both sides of the period; the returned
         labels still index back into the original (un-embedded) `Y`.
     period : float, default 1.0
         Per-axis wrap period `P` used to build the torus embedding;
@@ -303,11 +303,11 @@ def get_stratified_spatial_splits_stable(groups: np.ndarray,
     # On `metric='torus'` KMeans runs on the canonical 4-D torus
     # embedding `(cos(2pi x/P), sin(2pi x/P), cos(2pi y/P), sin(2pi y/P))`,
     # so a cluster centroid sitting near the wrap boundary picks up
-    # neighbours from both sides of the period. The returned
+    # neighbors from both sides of the period. The returned
     # `proxy_labels` index back into the original (un-embedded) `Y`
     # because KMeans assigns each input row a label, regardless of the
     # input's dimensionality. On `metric='euclidean'` the embedding is
-    # skipped and behaviour matches the original flat-space splitter.
+    # skipped and behavior matches the original flat-space splitter.
     kmeans = KMeans(n_clusters=n_clusters, random_state=random_seed, n_init='auto')
     if metric == 'torus':
         proxy_labels = kmeans.fit_predict(torus_embed(Y, period))
@@ -318,7 +318,7 @@ def get_stratified_spatial_splits_stable(groups: np.ndarray,
     # every requested cluster should receive at least one point; this
     # check surfaces degenerate inputs (e.g. fewer distinct points
     # than `n_clusters`, or a near-constant `Y` that collapses
-    # several centres) as a hard error rather than silently shipping
+    # several centers) as a hard error rather than silently shipping
     # folds with a missing cluster slot. Enforced uniformly for both
     # `'session'` and `'mixed'` so switching strategies cannot
     # quietly weaken the contract.
@@ -438,7 +438,7 @@ def get_stratified_spatial_splits_stable(groups: np.ndarray,
 
 def _log_spaced_grid(center: float, decades_each_side: int) -> np.ndarray:
     """
-    Returns a log-spaced grid of candidate regularisation strengths centred
+    Returns a log-spaced grid of candidate regularization strengths centered
     on `center`, spanning `decades_each_side` orders of magnitude on each
     side.
 
@@ -451,7 +451,7 @@ def _log_spaced_grid(center: float, decades_each_side: int) -> np.ndarray:
     Parameters
     ----------
     center : float
-        Centre of the grid. This is the "best guess" fixed value from the
+        Center of the grid. This is the "best guess" fixed value from the
         settings block; the grid searches a symmetric window of orders of
         magnitude around it.
     decades_each_side : int
@@ -513,7 +513,7 @@ def _tune_manifold_regularization(X_train: np.ndarray,
     """
     Selects `(lambda_smooth, l2_reg)` jointly by inner cross-validation on
     the supplied training fold, with an optional 1-SE rule biased toward
-    the smoothest regulariser that is statistically indistinguishable from
+    the smoothest regularizer that is statistically indistinguishable from
     the performance-argmax.
 
     Strategy
@@ -528,7 +528,7 @@ def _tune_manifold_regularization(X_train: np.ndarray,
        `inner_cv_scoring_metric`. Aggregate per-pair across the inner folds
        to a mean score and a standard error of the mean (SE = std / sqrt(n)
        over finite fold scores).
-    3. Identify the argmax pair — the pure performance-maximising winner.
+    3. Identify the argmax pair — the pure performance-maximizing winner.
     4. If `inner_cv_use_one_se_rule=False`, return the argmax winner.
        Otherwise apply the canonical 1-SE rule biased toward filter
        interpretability: find every pair whose mean score is within
@@ -578,17 +578,17 @@ def _tune_manifold_regularization(X_train: np.ndarray,
     inner_max_iter : int
         Iteration cap used for every inner-CV fit. Typically smaller
         than the outer fit's iteration cap (e.g., 2500 vs. 10000) — the
-        inner CV only needs a usable score to rank regularisation pairs,
+        inner CV only needs a usable score to rank regularization pairs,
         not the final fully-converged weights. Reduces tuning wall time
         relative to running every inner fit to the outer iteration cap.
     regressor_cls : callable
         The estimator class (injected so the function is unit-testable
         without importing the JAX estimator at module scope).
     smoothness_derivative_order : int
-        Order of the discrete time derivative penalised by the smoothness
+        Order of the discrete time derivative penalized by the smoothness
         term; forwarded unchanged to `regressor_cls` on every inner fit.
     smoothness_reflective_edges : bool
-        Whether an order-2 penalty also penalises the filter's edge slopes
+        Whether an order-2 penalty also penalizes the filter's edge slopes
         (False for a B-spline temporal basis: the plain P-spline penalty);
         forwarded unchanged to `regressor_cls` on every inner fit.
     use_lax_loop : bool
@@ -651,7 +651,7 @@ def _tune_manifold_regularization(X_train: np.ndarray,
           for every pair on the grid. Useful for persistence / plotting.
         - `'grid_ses'`    : `{(lambda_smooth, l2_reg): se_inner_score}`.
         - `'argmax_pair'` : tuple `(lambda_smooth, l2_reg)` the pair that
-          maximises (or minimises) the mean inner score without the 1-SE
+          maximizes (or minimizes) the mean inner score without the 1-SE
           adjustment.
         - `'one_se_applied'` : bool. True when the returned pair was
           selected by the 1-SE rule rather than the raw argmax.
@@ -700,7 +700,7 @@ def _tune_manifold_regularization(X_train: np.ndarray,
         }
 
     # Degenerate training folds (single session, single class) cannot be
-    # inner-split; fall back to the grid centre (= the user's fixed value)
+    # inner-split; fall back to the grid center (= the user's fixed value)
     # and a single-pair "grid" so the caller still receives a well-formed
     # diagnostic payload.
     if len(np.unique(groups_train)) < 2 or len(Y_train) < inner_cv_folds * 2:
@@ -725,7 +725,7 @@ def _tune_manifold_regularization(X_train: np.ndarray,
         n_splits=n_inner_folds,
         # Inner validation folds hold out whole training sessions, as the outer
         # folds do: an event-level ('mixed') split would score each penalty on
-        # events from sessions it was also fit on, favouring weaker regularization
+        # events from sessions it was also fit on, favoring weaker regularization
         # than generalization to new sessions supports.
         split_strategy='session',
         random_seed=random_state + 7919,
@@ -771,7 +771,7 @@ def _tune_manifold_regularization(X_train: np.ndarray,
                     if region_train is not None and metric == 'torus':
                         _w_in_tr = _w_in_tr * inverse_region_frequency_weights(region_train[in_tr])
                     model.fit(X_train[in_tr], Y_train[in_tr], sample_weight=_w_in_tr)
-                    # A non-finite coefficient matrix means the optimiser
+                    # A non-finite coefficient matrix means the optimizer
                     # diverged on this inner sub-fold. Such a (lambda_smooth,
                     # l2_reg) is numerically unusable, so flag the whole pair as
                     # diverged and exclude it from selection below — otherwise
@@ -823,7 +823,7 @@ def _tune_manifold_regularization(X_train: np.ndarray,
     # Argmax winner (pure performance).
     valid_pairs = [(pair, score) for pair, score in grid_scores.items() if np.isfinite(score)]
     if not valid_pairs:
-        # Every pair failed — fall back to the grid centres so the outer
+        # Every pair failed — fall back to the grid centers so the outer
         # fit still runs with a reasonable default instead of crashing.
         audit = _empty_audit()
         audit['grid_scores'] = grid_scores
@@ -887,7 +887,7 @@ def _tune_manifold_regularization(X_train: np.ndarray,
 
     # 1-SE rule: "smoothest pair whose mean score is within one SE of the
     # argmax". Biases the tuner toward interpretable filters when two
-    # regularisation levels are statistically indistinguishable.
+    # regularization levels are statistically indistinguishable.
     #
     # `threshold` is the worst score a pair can have and still be
     # considered "within noise" of the argmax. For higher-is-better
@@ -944,7 +944,7 @@ def _tune_manifold_regularization(X_train: np.ndarray,
         return float(argmax_pair[0]), float(argmax_pair[1]), audit
 
     # Tiebreak: largest lambda_smooth (smoothness preference), then
-    # smallest l2_reg (minimise variance-shrinkage when smoothness ties).
+    # smallest l2_reg (minimize variance-shrinkage when smoothness ties).
     winner = max(in_band, key=lambda p: (p[0], -p[1]))
     audit['one_se_applied'] = True
     audit['one_se_threshold'] = float(threshold)
@@ -954,15 +954,15 @@ def _tune_manifold_regularization(X_train: np.ndarray,
 
 class ContinuousModelingPipeline(FeatureZoo):
     """
-    Data-extraction pipeline for continuous manifold-position USV modelling.
+    Data-extraction pipeline for continuous manifold-position USV modeling.
 
-    Loads the modelling settings, derives the fixed-length behavioural
+    Loads the modeling settings, derives the fixed-length behavioral
     history window (in frames) from the camera sampling rate, and, through
     `extract_and_save_continuous_data`, assembles for every valid USV the
-    `(X, Y, w)` triplet -- z-scored behavioural history window, `(x, y)`
+    `(X, Y, w)` triplet -- z-scored behavioral history window, `(x, y)`
     manifold coordinates and inverse-density sample weight -- serialized as
     `{feature: {session: {'X', 'Y', 'w'}}}` for `ContinuousModelRunner`.
-    Inherits the standardized behavioural feature computations of `FeatureZoo`.
+    Inherits the standardized behavioral feature computations of `FeatureZoo`.
     """
 
     def __init__(self, modeling_settings_dict: dict | None = None, **kwargs):
@@ -1263,7 +1263,7 @@ class ContinuousModelingPipeline(FeatureZoo):
         global_Y_matrix = np.vstack(all_valid_Y_list)
         # Manifold-metric configuration. On torus the KDE uses the 3x3
         # lattice-replication trick so points near the wrap boundary
-        # pick up across-the-edge neighbours.
+        # pick up across-the-edge neighbors.
         _kde_metric = str(voc_settings['usv_manifold_metric'])
         _kde_period = float(voc_settings['usv_manifold_period'])
         _held_out_set = set(held_out_session_ids)
@@ -1524,7 +1524,7 @@ class ContinuousModelRunner:
     Orchestrates the training and statistical evaluation of continuous manifold-
     position USV regression models.
 
-    This class serves as the execution engine for the continuous modelling
+    This class serves as the execution engine for the continuous modeling
     phase. It consumes the extracted `(X, Y, w)` data produced by the
     `ContinuousModelingPipeline`, transforms it into binned univariate
     design matrices, and performs cross-validation using the
@@ -1571,7 +1571,7 @@ class ContinuousModelRunner:
     - `euclidean_rmse` — root-mean-squared Euclidean distance; a large
       `RMSE / MAE` ratio flags heavy-tailed outlier folds.
     - `euclidean_mae_weighted` — MAE on the Euclidean residual weighted by
-      the inverse-density KDE weights so satellite vocalisations count as
+      the inverse-density KDE weights so satellite vocalizations count as
       much as dense-core bouts.
     - `euclidean_mae_macro` — region-balanced (macro) twin of
       `euclidean_mae`: the per-region mean distance averaged with equal
@@ -1592,9 +1592,9 @@ class ContinuousModelRunner:
     - `n_iter`, `converged`, `fit_time` — per-fold JAX optimizer
       diagnostics. `converged=False` flags folds that terminated at
       `max_iter` without meeting the tolerance.
-    - `selected_lambda_smooth`, `selected_l2_reg` — the regularisation
+    - `selected_lambda_smooth`, `selected_l2_reg` — the regularization
       strengths actually used for each outer fold's fit. Equal to the
-      fixed settings centres when `tune_regularization_bool=False`, or
+      fixed settings centers when `tune_regularization_bool=False`, or
       the winners of per-fold joint inner CV when `True`. Always
       persisted so the storage schema is fixed and the published filter
       shapes can be paired with the hyperparameters that produced them.
@@ -1667,7 +1667,7 @@ class ContinuousModelRunner:
             dispatcher runs one feature per process, so paying the binning
             cost for every feature in the pickle on every call is wasteful;
             pass the feature(s) actually needed to skip the rest. The
-            default (`None`) retains the behaviour of binning every
+            default (`None`) retains the behavior of binning every
             feature in the pickle.
         basis : np.ndarray or None, optional
             ``(history_frames, n_basis)`` temporal basis
@@ -1810,7 +1810,7 @@ class ContinuousModelRunner:
         `pullback_condition_quantile` of its training conditioning
         distribution). It is fold-independent AND feature-
         independent -- it depends only on the acoustic positions `Y` (identical
-        across every behavioural feature of one input pickle) and the decoder --
+        across every behavioral feature of one input pickle) and the decoder --
         so it is built a single time per input pickle and cached on the runner,
         rather than rebuilt for each of the (potentially dozens of) univariate
         features. Per fold, each event's (prediction, truth) pair snaps to the
@@ -1925,7 +1925,7 @@ class ContinuousModelRunner:
            difference between sessions. The test fold is left untouched so the
            null estimator is evaluated on the same real `(X_test,
            Y_test)` pairing as the actual model.
-        3. `null_model_free` — bypasses modelling entirely and predicts a
+        3. `null_model_free` — bypasses modeling entirely and predicts a
            uniform random draw from the training `Y` for every test trial.
            This is the chance floor (sampling the observed repertoire,
            ignoring kinematics) that any model with genuine signal must beat.
@@ -1946,7 +1946,7 @@ class ContinuousModelRunner:
         Hyperparameter tuning
         ---------------------
         `hyperparameters.linear_models.manifold_regression.tune_regularization_bool`
-        is honoured on BOTH geometries; the inner-CV objective is not a
+        is honored on BOTH geometries; the inner-CV objective is not a
         settings knob but the geometry's own selection score (`vm_logscore`
         on the torus, `dcor_xy` on euclidean), so it responds to the
         smoothness penalty:
@@ -1956,14 +1956,14 @@ class ContinuousModelRunner:
           B-spline `temporal_basis`, the basis's own `lambda_smooth_fixed`
           and `l2_reg_fixed`, see `modeling_bases_functions.resolve_temporal_basis`).
         - `true`: each outer fold runs a joint inner CV over the log-
-          spaced `(lambda_smooth, l2_reg)` grids (centred on the fixed
+          spaced `(lambda_smooth, l2_reg)` grids (centered on the fixed
           values, half-width controlled by
           `tune_regularization_params.{lambda_smooth, l2_reg}_decades_each_side`;
           a B-spline basis uses its own `lambda_smooth` decades and pins the
-          L2 grid to its `l2_reg_fixed`) and picks the pair that maximises the selection
+          L2 grid to its `l2_reg_fixed`) and picks the pair that maximizes the selection
           score on held-out inner folds. The `null` strategy is tuned the
           same way so the permutation test compares like-against-like
-          hyperparameters rather than penalising the null by forcing it to
+          hyperparameters rather than penalizing the null by forcing it to
           use the actual model's settings.
 
           When `inner_cv_use_one_se_rule` is `true` (shipped `false`) the
@@ -1973,7 +1973,7 @@ class ContinuousModelRunner:
           with `l2_reg` broken as a secondary tiebreak. This prevents
           the tuner from chasing wiggly filters whose score gains are
           statistically indistinguishable from noise. Leave it `false`
-          for the raw performance-argmax behaviour.
+          for the raw performance-argmax behavior.
 
         The winning pair per outer fold is persisted alongside the filter
         weights (see `selected_lambda_smooth`, `selected_l2_reg`,
@@ -1990,7 +1990,7 @@ class ContinuousModelRunner:
         basis is used, else None — `intercepts`, convergence diagnostics,
         `w_test`) for every strategy so
         downstream comparative scatter plotting and manifold
-        visualisation can be regenerated without re-training.
+        visualization can be regenerated without re-training.
 
         Parameters
         ----------
@@ -2001,7 +2001,7 @@ class ContinuousModelRunner:
             binned — matches the multinomial runner's per-feature HPC
             dispatch convention.
         feat_name : str
-            The specific behavioural feature (e.g., `'self.speed'`) to
+            The specific behavioral feature (e.g., `'self.speed'`) to
             evaluate.
 
         Returns
@@ -2010,7 +2010,7 @@ class ContinuousModelRunner:
             Nested dictionary keyed by strategy. Each strategy exposes a
             `folds` dict whose `metrics` sub-dict mirrors the output of
             `SmoothBivariateRegression.evaluate_metrics` plus the per-fold
-            optimiser diagnostics documented in the class docstring.
+            optimizer diagnostics documented in the class docstring.
         """
 
         print(f"--- Starting Univariate Training: {feat_name} ---")
@@ -2041,7 +2041,7 @@ class ContinuousModelRunner:
         n_time_bins = feat_data['n_time_bins']
 
         # Per-region-floor for the torus macro von Mises score (a region must
-        # contribute at least this many labelled events to enter the macro
+        # contribute at least this many labeled events to enter the macro
         # average). Read once here; ignored on euclidean and by the pooled
         # (inner-CV) objective.
         min_region_events = self.modeling_settings['vocal_features']['usv_manifold_min_region_events']
@@ -2081,7 +2081,7 @@ class ContinuousModelRunner:
         tune_regularization_bool = hp['tune_regularization_bool']
         tune_params = hp['tune_regularization_params']
         # Grids are reconstructed once up front from the settings-level
-        # centre + half-width so the user interacts with a compact numeric
+        # center + half-width so the user interacts with a compact numeric
         # spec rather than explicit lists.
         lambda_smooth_grid = _log_spaced_grid(
             center=lam_smooth_fixed,
@@ -2109,7 +2109,7 @@ class ContinuousModelRunner:
         # Manifold-metric configuration. Threaded through every site that
         # compares predictions to ground truth (spatial splitter,
         # regressor, inner-CV tuner, null-baseline metrics) so a single
-        # settings flip produces consistent torus / euclidean behaviour
+        # settings flip produces consistent torus / euclidean behavior
         # end-to-end.
         manifold_metric, manifold_period = resolve_manifold_metric(self.modeling_settings)
         warn_if_no_region_labels(region, metric=manifold_metric, context=f"manifold univariate '{feat_name}'")
@@ -2117,7 +2117,7 @@ class ContinuousModelRunner:
         # sin-cos embedding ridge (wound-aware); euclidean runs keep the
         # unchanged coordinate model, so they stay byte-identical.
         regressor_cls = resolve_manifold_regressor_cls(manifold_metric)
-        # Regularisation tuning is honored on BOTH geometries now. The inner-CV
+        # Regularization tuning is honored on BOTH geometries now. The inner-CV
         # objective is the geometry's own selection score -- `vm_logscore` (the
         # POOLED, label-free von Mises log-lik) on the torus, `dcor_xy` on
         # euclidean -- which responds to the smoothness penalty, so the tuner
@@ -2151,7 +2151,7 @@ class ContinuousModelRunner:
         folds = [(_dev_positions[tr_idx], _dev_positions[te_idx]) for (tr_idx, te_idx) in _folds_dev]
 
         # Canonical set of metric keys emitted by `evaluate_metrics`. Used
-        # both to initialise the per-fold metric dict and to summarise at
+        # both to initialize the per-fold metric dict and to summarize at
         # the end so the two stay in lockstep. `r2_spatial` is first
         # because it is the selection score on Euclidean manifolds
         # (on the torus the selection score is `vm_logscore`; `dcor_xy` is NaN
@@ -2221,7 +2221,7 @@ class ContinuousModelRunner:
                     # `null` strategies; `null_model_free` predicts a uniform
                     # draw from the training `Y` (an on-manifold sample).
                     'y_pred_xy': [],
-                    # Per-fold optimiser diagnostics. `converged=False`
+                    # Per-fold optimizer diagnostics. `converged=False`
                     # flags folds that terminated at `max_iter` without
                     # meeting the tolerance — the main silent-failure
                     # mode of the JAX estimator.
@@ -2289,7 +2289,7 @@ class ContinuousModelRunner:
 
                 if strategy == 'null_model_free':
                     # Empirical-density baseline: for every test trial predict a
-                    # uniform random draw from the training `Y` ("vocalise from
+                    # uniform random draw from the training `Y` ("vocalize from
                     # the observed repertoire, ignoring kinematics"). This is the
                     # chance floor shared with the CNN runner. Unlike a centroid
                     # the draw has real geometry, so the per-axis correlations
@@ -2335,11 +2335,11 @@ class ContinuousModelRunner:
                     }
                     fold_tuned_flag = False
                 else:
-                    # Pick the regularisation strengths for this outer fold.
+                    # Pick the regularization strengths for this outer fold.
                     # Tuning is strategy-agnostic: the
                     # target-permuted `null` is also tuned, so the
                     # permutation test compares like-against-like
-                    # hyperparameters rather than penalising the null by
+                    # hyperparameters rather than penalizing the null by
                     # forcing it to use the actual model's fixed values.
                     if tune_regularization_bool:
                         fold_lambda_smooth, fold_l2_reg, fold_grid_audit = _tune_manifold_regularization(
@@ -2370,7 +2370,7 @@ class ContinuousModelRunner:
                             # fold, each paying a fresh JIT compile. The
                             # Python-loop path is the docstring-recommended
                             # choice here. The univariate runner's outer
-                            # fit (a few lines below) still honours the
+                            # fit (a few lines below) still honors the
                             # user `use_lax_loop` setting.
                             use_lax_loop=False,
                             regressor_cls=regressor_cls,
@@ -2743,9 +2743,9 @@ class ContinuousModelRunner:
         # Cross-fold hyperparameter report. If tuning was on, the spread of
         # the selected `(λ_smooth, l2_reg)` across folds is a direct
         # diagnostic: tight concentration (small SD of log10) means the
-        # data pick the same regularisation strength regardless of which
+        # data pick the same regularization strength regardless of which
         # folds they see; wide spread means the "right" amount of
-        # regularisation is itself fold-dependent and any single number
+        # regularization is itself fold-dependent and any single number
         # would be a poor summary.
         if tune_regularization_bool:
             print("-" * 90)
@@ -2759,7 +2759,7 @@ class ContinuousModelRunner:
                 )
                 grid_audits = results[strategy]['folds']['hyperparam_grid_audit']
                 # `one_se_applied` is always set by the audit
-                # builder (`_empty_audit` initialises it to False;
+                # builder (`_empty_audit` initializes it to False;
                 # the regular path overwrites it with a bool). Use
                 # direct lookup.
                 one_se_fired = [bool(a['one_se_applied']) for a in grid_audits]

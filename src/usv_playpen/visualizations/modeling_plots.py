@@ -91,7 +91,7 @@ apply_plot_style()
 # below are derived from this single source; in particular both the
 # multinomial-filter `DYADIC_COLOR` and the timescale-audit
 # `TIMESCALE_SOCIAL_COLOR` now share the `social_colors[0]` value, so
-# the project's "social-feature" colour is in one place.
+# the project's "social-feature" color is in one place.
 _PKG_ROOT = pathlib.Path(__file__).parent.parent
 with (_PKG_ROOT / "_parameter_settings" / "visualizations_settings.json").open() as _vf:
     _VIZ_SETTINGS = json.load(_vf)
@@ -103,7 +103,7 @@ female_color = _VIZ_SETTINGS["female_colors"][0]
 DYADIC_COLOR = _VIZ_SETTINGS["social_colors"][0]
 # Name fragments that mark a behavioral feature as dyadic (a relation between the
 # two animals, e.g. 'nose-nose' distance or 'allo_yaw-head' angle). One list, shared
-# by every plot that colours predictors by feature group.
+# by every plot that colors predictors by feature group.
 DYADIC_KEYWORDS = ("nose-nose", "nose-TTI", "TTI-nose", "allo_yaw-nose",
                    "nose-allo_yaw", "allo_yaw-TTI", "TTI-allo_yaw", "allo_yaw-head", "head-allo_yaw", "head-head", "TTI-TTI",
                    "allo_pitch-head", "head-allo_pitch", "allo_pitch-nose", "nose-allo_pitch",
@@ -117,7 +117,7 @@ TEXT_COLOR = _VIZ_SETTINGS["modeling_plots"]["colors"]["text"]
 REFERENCE_LINE_COLOR = _VIZ_SETTINGS["modeling_plots"]["colors"]["reference_line"]
 
 # Timescale-audit palette overrides: zero / axis lines stay black, so
-# social/dyadic gets the canonical social colour (distinct from the
+# social/dyadic gets the canonical social color (distinct from the
 # axis lines and from the male/female sex colors).
 TIMESCALE_SOCIAL_COLOR = DYADIC_COLOR
 TIMESCALE_AXIS_COLOR = _VIZ_SETTINGS["modeling_plots"]["colors"]["timescale_axis"]   # zero / spine reference lines
@@ -1370,7 +1370,7 @@ def _step_test_winner(step: dict, candidates: dict) -> str | None:
     The candidate a step's per-step shift test was run on
     (``step['step_test']['winner']``), when the step carries a test record and that
     candidate is present in ``candidates``. On a rejected step this is the feature
-    the test turned down, so a trajectory figure draws THAT feature in its grey
+    the test turned down, so a trajectory figure draws THAT feature in its gray
     rejection row instead of whichever candidate happens to rank best on the
     figure's display metric (which can be a different feature, e.g. the best
     balanced-accuracy candidate when the test winner was chosen on the selection
@@ -1414,21 +1414,21 @@ _REJECTED_STEP_TEXT_COLOR = '#A8A8A8'
 
 def _lighten_hex(hex_color: str, factor: float = 0.65) -> str:
     """
-    Linearly interpolate a hex colour toward white.
+    Linearly interpolate a hex color toward white.
 
     Parameters
     ----------
     hex_color : str
-        ``#RRGGBB`` source colour.
+        ``#RRGGBB`` source color.
     factor : float, default 0.65
-        0.0 returns the source colour unchanged; 1.0 returns white. The
+        0.0 returns the source color unchanged; 1.0 returns white. The
         model-selection summaries use 0.65 for the "previous cumulative" shade
         of a step's bar.
 
     Returns
     -------
     str
-        The lightened colour as a lowercase ``#rrggbb`` string.
+        The lightened color as a lowercase ``#rrggbb`` string.
     """
 
     h = hex_color.lstrip('#')
@@ -1452,7 +1452,7 @@ def _selection_summary_figure(n_accepted: int, has_rejection: bool,
     plus the rejected step below a gap) and ``_SELECTION_TRAJ_WIDTH`` wide; each
     scatter panel is ``_SELECTION_STEP_COLUMN_WIDTH`` per accepted step (plus
     0.3 in) wide and at least ``_SELECTION_MIN_AXES_HEIGHT`` tall. When the
-    scatter panels are taller than the trajectory, the trajectory is centred
+    scatter panels are taller than the trajectory, the trajectory is centered
     vertically beside them by ``_finish_selection_summary_layout``.
 
     Parameters
@@ -1515,7 +1515,7 @@ def _selection_summary_figure(n_accepted: int, has_rejection: bool,
 
 def _finish_selection_summary_layout(fig: plt.Figure, ax_traj, layout: dict) -> None:
     """
-    Apply the inch margins of ``_selection_summary_figure`` and centre the
+    Apply the inch margins of ``_selection_summary_figure`` and center the
     trajectory panel vertically when the scatter panels are taller.
 
     Parameters
@@ -1555,14 +1555,14 @@ def _draw_selection_trajectory(ax, *, features: list, values: list, chance: floa
     One horizontal bar per accepted step, top to bottom, on a "Model selection
     step #" axis numbered from 1. Each bar starts at the chance baseline (with a
     1% margin from the y-axis) and is split into a light segment (the previous
-    cumulative value) and a dark tip (this step's change), coloured by the added
+    cumulative value) and a dark tip (this step's change), colored by the added
     feature's category. The feature's name and the step's change,
     "name (Δ +0.012)", are written inside the bar, starting just past the
     chance end, in white on a dark fill (the first bar has no light segment, so
-    its text sits on the category colour itself) and in the text colour
+    its text sits on the category color itself) and in the text color
     otherwise.
-    A rejected final step is drawn grey below a thin separator, with its text in
-    a light grey, and takes the next step number. For a minimised metric the
+    A rejected final step is drawn gray below a thin separator, with its text in
+    a light gray, and takes the next step number. For a minimized metric the
     x-axis is inverted so better is always to the right.
 
     Parameters
@@ -1620,9 +1620,9 @@ def _draw_selection_trajectory(ax, *, features: list, values: list, chance: floa
         cur_value : float
             The cumulative value after it.
         light : str
-            Hex colour of the light segment.
+            Hex color of the light segment.
         dark : str
-            Hex colour of the dark tip.
+            Hex color of the dark tip.
 
         Returns
         -------
@@ -1638,12 +1638,12 @@ def _draw_selection_trajectory(ax, *, features: list, values: list, chance: floa
 
     def _text_color_on(hex_color: str) -> str:
         """
-        Pick white or the text colour for text drawn on a fill.
+        Pick white or the text color for text drawn on a fill.
 
         Parameters
         ----------
         hex_color : str
-            ``#RRGGBB`` fill colour.
+            ``#RRGGBB`` fill color.
 
         Returns
         -------
@@ -1707,7 +1707,7 @@ def _draw_step_fold_scatter(ax, *, fold_values: list, colors: list, chance: floa
     Draw one per-fold scatter panel of a model-selection summary.
 
     At each accepted step (x = 1, 2, ...), the metric's value in every
-    cross-validation fold is a black-edged dot in the colour of the feature that
+    cross-validation fold is a black-edged dot in the color of the feature that
     step added, with a fixed-seed horizontal jitter; a thick horizontal line
     marks the across-fold mean and a thin vertical line spans +/- 1 SEM. The
     y-axis starts at ``chance`` (or, when a fold falls below it, at the tick
@@ -1726,7 +1726,7 @@ def _draw_step_fold_scatter(ax, *, fold_values: list, colors: list, chance: floa
         Per accepted step, the metric's value in each fold; non-finite values
         are skipped.
     colors : list of str
-        Per accepted step, the hex colour of the feature it added.
+        Per accepted step, the hex color of the feature it added.
     chance : float
         The metric's chance level (the y-axis floor).
     ylabel : str
@@ -1820,7 +1820,7 @@ def _draw_step_fold_scatter(ax, *, fold_values: list, colors: list, chance: floa
         ax.set_xticklabels([str(k) for k in range(1, n_steps + 1)], fontsize=8, color=TEXT_COLOR)
         ax.set_xlim(0.4, n_steps + 0.6)
     # A fixed offset in points keeps it level with the trajectory's x-label. With a
-    # test item the label names only the steps, so it is centred under them (x in
+    # test item the label names only the steps, so it is centered under them (x in
     # data units, y in axes units).
     if has_test:
         ax.annotate(_SELECTION_STEP_LABEL, xy=((1 + n_steps) / 2.0, 0.0),
@@ -2006,15 +2006,15 @@ def plot_model_selection_results(
          previous cumulative NLL) and a darker tip (THIS step's NLL
          reduction). The added feature's name and the step's change
          in the metric, "name (Δ -0.021)", are written inside the
-         bar. Bars are coloured by the same self / other / dyadic
+         bar. Bars are colored by the same self / other / dyadic
          palette used in the filter grid. A rejected final step, if
-         any, is drawn below a thin separator in desaturated grey,
-         with its text in a much lighter grey.
+         any, is drawn below a thin separator in desaturated gray,
+         with its text in a much lighter gray.
        * **Right panel** -- the secondary metric (for onset, balanced
          accuracy; chance = 0.5) of the model at each accepted step,
          on a "Model selection step #" axis matching the left panel
          (the rejected step is left out). Each cross-validation fold
-         is a black-edged dot in the colour of the feature that step
+         is a black-edged dot in the color of the feature that step
          added, with a small horizontal jitter; a thick horizontal line marks the
          across-fold mean and a thin vertical line spans +/- 1 SEM.
          The y-axis runs from chance (lower when a fold falls below
@@ -2228,8 +2228,8 @@ def plot_model_selection_results(
     # Left panel: horizontal bars per accepted step, growing LEFTWARD
     # from the chance NLL baseline (right side of the axis) toward 0
     # as features are added. Light base = previous cumulative NLL,
-    # dark tip = THIS step's NLL reduction. Coloured by self / other
-    # / dyadic palette. Optional rejected last step rendered grey
+    # dark tip = THIS step's NLL reduction. Colored by self / other
+    # / dyadic palette. Optional rejected last step rendered gray
     # below a small visual gap.
     #
     # Right panel: three vertical bars on the secondary-metric axis
@@ -2238,7 +2238,7 @@ def plot_model_selection_results(
     #     candidates);
     #   * final accepted multivariate model;
     #   * final + the rejected step's best secondary-metric candidate,
-    #     drawn grey.
+    #     drawn gray.
     # Above each bar, a vertical stack of constituent features
     # (renamed via ``feature_label_overrides``) makes the composition
     # of each model self-explanatory without needing a legend.
@@ -2246,7 +2246,7 @@ def plot_model_selection_results(
 
     def _category_color(fname: str) -> str:
         """
-        Return the self / other / dyadic hex colour for a feature.
+        Return the self / other / dyadic hex color for a feature.
 
         Parameters
         ----------
@@ -2671,7 +2671,7 @@ def plot_univariate_multinomial_performance(
         output_dir = configure_path(str(output_dir))
 
     # Local override: MEAN_LINE_COLOR differs from the module-level default
-    # ('#DCB400') because the ranking plot reads better with a neutral grey.
+    # ('#DCB400') because the ranking plot reads better with a neutral gray.
     MEAN_LINE_COLOR = "#202020"
 
     results_path = pathlib.Path(results_file_loc)
@@ -2865,7 +2865,7 @@ def plot_univariate_multinomial_performance(
             if j == 2:
                 # NaN-aware: a class absent from the pooled validation set produces an
                 # all-NaN row under normalize='true', so plain np.max would make v_limit
-                # NaN and degenerate the colour scaling. Fall back to a unit scale if no
+                # NaN and degenerate the color scaling. Fall back to a unit scale if no
                 # finite spread remains.
                 v_limit = np.nanmax(np.abs(diff_cm))
                 if not np.isfinite(v_limit) or v_limit == 0:
@@ -3138,7 +3138,7 @@ def plot_multinomial_selection_trajectory(
     """
     Plot the multinomial forward-selection trajectory as a compact
     two-panel summary, mirroring the design of
-    ``plot_model_selection_results`` (the binary bout-onset analogue).
+    ``plot_model_selection_results`` (the binary bout-onset analog).
 
     Layout
     ------
@@ -3146,14 +3146,14 @@ def plot_multinomial_selection_trajectory(
       ``_draw_selection_trajectory``: one horizontal bar per accepted step
       on a "Model selection step #" axis numbered from 1, split into a
       light base (the previous cumulative value of ``metric_primary``) and
-      a dark tip (this step's change), coloured by the self / other /
+      a dark tip (this step's change), colored by the self / other /
       dyadic palette, with the added feature and its change written inside
-      the bar. A rejected final step is drawn grey below a thin separator.
-      For minimisation metrics (log-loss, brier) the x-axis is inverted so
+      the bar. A rejected final step is drawn gray below a thin separator.
+      For minimization metrics (log-loss, brier) the x-axis is inverted so
       better is always to the right.
     * **Right panel** -- ``_draw_step_fold_scatter``: ``metric_secondary``
       of the model at every accepted step, one black-edged dot per
-      cross-validation fold in the added feature's colour, with the mean
+      cross-validation fold in the added feature's color, with the mean
       (thick line) and +/- 1 SEM. The y-axis floor is the chance baseline
       computed for the number of USV categories in the pickle (``1 / K``
       for balanced accuracy / recall, ``0.5`` for macro-AUC).
@@ -3359,13 +3359,13 @@ def plot_multinomial_selection_trajectory(
                     'prim_mean': best_rej_pri,
                 }
 
-    # Feature-category colour map (mirrors the bout-onset selector
-    # plotter so the same feature always gets the same colour across
+    # Feature-category color map (mirrors the bout-onset selector
+    # plotter so the same feature always gets the same color across
     # figures).
 
     def _category_color(fname: str) -> str:
         """
-        Return the self / other / dyadic hex colour for a feature.
+        Return the self / other / dyadic hex color for a feature.
 
         Parameters
         ----------
@@ -3376,8 +3376,8 @@ def plot_multinomial_selection_trajectory(
         -------
         str
             ``DYADIC_COLOR`` when the name contains a ``DYADIC_KEYWORDS`` entry,
-            the self colour for SEI (``-sei``) and ``self`` features, the other
-            colour otherwise.
+            the self color for SEI (``-sei``) and ``self`` features, the other
+            color otherwise.
         """
         if any(x in fname for x in DYADIC_KEYWORDS):
             return DYADIC_COLOR
@@ -3730,8 +3730,8 @@ def plot_multinomial_multivariate_filters(
         cbar_ax = fig.add_axes([0.92, 0.3, 0.012, 0.4])
         sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(vmin=-1, vmax=1))
         cbar = fig.colorbar(sm, cax=cbar_ax)
-        # The colours come from the configurable diverging map (figures.diverging_cmap), so the
-        # label names the sign, not a colour.
+        # The colors come from the configurable diverging map (figures.diverging_cmap), so the
+        # label names the sign, not a color.
         cbar.set_label('Predictive Weight (-: suppress | +: promote)', color=TEXT_COLOR, fontsize=11, labelpad=15)
         cbar.ax.yaxis.set_tick_params(color=TEXT_COLOR, labelcolor=TEXT_COLOR)
         cbar.set_ticks([-1, 0, 1])
@@ -3778,7 +3778,7 @@ def plot_multinomial_selection_diagnosis(
         K x K heatmap where cell (i, j) is the binary AUC of "class i
         vs class j" computed on samples whose true label is i or j,
         using the model's ``p_i / (p_i + p_j)`` as the score. Reveals
-        which class pairs are behaviourally separable; the full
+        which class pairs are behaviorally separable; the full
         multinomial accuracy can be modest while many pairs are
         well-separated. Only the lower triangle + diagonal is drawn
         because the matrix is symmetric.
@@ -3788,7 +3788,7 @@ def plot_multinomial_selection_diagnosis(
         model's recall (= correctly classified / total per class).
         Chance baseline (1/K) plotted as a dashed reference line.
         Log scale because recall ranges span ~50x across categories
-        when one class is heavily favoured by the model.
+        when one class is heavily favored by the model.
 
     Parameters
     ----------
@@ -4119,9 +4119,9 @@ def plot_manifold_selection_trajectory(
       ``_draw_selection_trajectory``: one horizontal bar per accepted step
       on a "Model selection step #" axis numbered from 1, split into a
       light base (the previous cumulative value of ``metric_primary``) and
-      a dark tip (this step's change), coloured by the self / other /
+      a dark tip (this step's change), colored by the self / other /
       dyadic palette, with the added feature and its change written inside
-      the bar. A rejected final step is drawn grey below a thin separator.
+      the bar. A rejected final step is drawn gray below a thin separator.
       Higher-is-better metrics (``vm_logscore``, ``r2_spatial``,
       ``pearson_x/y``, ``spearman_x/y``) run rightward from the chance
       baseline; lower-is-better error metrics (``euclidean_mae``,
@@ -4132,7 +4132,7 @@ def plot_manifold_selection_trajectory(
       intercept-only) baseline.
     * **Right panels** -- one ``_draw_step_fold_scatter`` panel per secondary
       metric: at every accepted step, one black-edged dot per
-      cross-validation fold in the added feature's colour, with the mean
+      cross-validation fold in the added feature's color, with the mean
       (thick line) and +/- 1 SEM. Each fold value is that fold's improvement
       over the step-0 baseline -- in percent of the baseline,
       ``(baseline - value) / baseline`` for an error metric, when
@@ -4347,7 +4347,7 @@ def plot_manifold_selection_trajectory(
         ----------
         metric_name : str
             Metric key in the per-fold metrics.
-        minimisation : bool
+        minimization : bool
             True when the metric is lower-is-better (an error metric).
 
         Returns
@@ -4425,14 +4425,14 @@ def plot_manifold_selection_trajectory(
                     'prim_mean': best_rej_pri,
                 }
 
-    # Feature-category colour map: dyadic features get the social
-    # colour; self-prefixed and sex-emitted-from-self features get
+    # Feature-category color map: dyadic features get the social
+    # color; self-prefixed and sex-emitted-from-self features get
     # self_col; everything else (other.*, partner orofacial, etc.)
     # gets other_col.
 
     def _category_color(fname: str) -> str:
         """
-        Return the self / other / dyadic hex colour for a feature.
+        Return the self / other / dyadic hex color for a feature.
 
         Parameters
         ----------
@@ -4613,7 +4613,7 @@ def _extract_manifold_final_bivariate_weights(selection_results_path,
         containing one (latest mtime wins). Passed straight to
         ``load_selection_results``.
     collapse_magnitude : bool, default True
-        When True (the historical behaviour used by the temporal atlas and the
+        When True (the historical behavior used by the temporal atlas and the
         last-bin summary), a torus ``(sin, cos)`` weight pair is collapsed to its
         non-negative per-coordinate magnitude. When False, the raw signed
         per-coordinate weights are returned unchanged (2 columns on euclidean, 4
@@ -4637,12 +4637,12 @@ def _extract_manifold_final_bivariate_weights(selection_results_path,
           non-negative per-coordinate magnitude ``sqrt(sin^2 + cos^2)``,
         * ``features`` is the ordered list of feature names for the converged
           model (anchor duplicate removed),
-        * ``n_time_bins`` is the behavioural-history bin count,
+        * ``n_time_bins`` is the behavioral-history bin count,
         * ``selection_metadata`` is the metadata block from
           ``load_selection_results`` (cohort sexes etc., for pretty labels), and
         * ``is_magnitude`` is ``True`` for the torus (non-negative magnitude
           influence) and ``False`` for the euclidean (signed) model, so callers
-          can pick a diverging vs sequential colour scale / bar convention.
+          can pick a diverging vs sequential color scale / bar convention.
 
         Returns ``None`` -- after printing why -- when there are no selection
         steps, no accepted feature step, or the weight block has an
@@ -4783,9 +4783,9 @@ def _resolve_atlas_tiles_and_categories(qlvm_map: str = QLVM_REGULAR_MAP,
       ``os_utils.resolve_consolidated_h5_path``), masked by the union of their
       SAM masks and shown at their natural duration
       (``qlvm_figures.read_thumbnail``: the storage window of 128 time bins with
-      the vocalization centred in it, NOT time-stretched; the decoder's
+      the vocalization centered in it, NOT time-stretched; the decoder's
       canonical, time-stretched reconstructions are deliberately not used). The
-      torus is tiled by an ``n_per_dim`` x ``n_per_dim`` grid of node centres and
+      torus is tiled by an ``n_per_dim`` x ``n_per_dim`` grid of node centers and
       each node shows the embedded vocalization nearest to it (flat-torus
       distance, ``qlvm_figures.neighbor_indices``) among the store rows of the
       run's sessions (``session_ids``; every session of the store when None),
@@ -4818,7 +4818,7 @@ def _resolve_atlas_tiles_and_categories(qlvm_map: str = QLVM_REGULAR_MAP,
         the tiles are drawn from these sessions' vocalizations. None takes every
         session of the store.
     n_per_dim (int)
-        Tiling density: ``n_per_dim ** 2`` node centres ``(i + 0.5) / n_per_dim``.
+        Tiling density: ``n_per_dim ** 2`` node centers ``(i + 0.5) / n_per_dim``.
     message_output : Callable
         Sink for user-facing messages (progress, skips, saved-file paths);
         defaults to ``print``.
@@ -4826,7 +4826,7 @@ def _resolve_atlas_tiles_and_categories(qlvm_map: str = QLVM_REGULAR_MAP,
     Returns
     -------
     lattice (np.ndarray)
-        ``(n_per_dim ** 2, 2)`` node centres, the tile positions.
+        ``(n_per_dim ** 2, 2)`` node centers, the tile positions.
     tiles (np.ndarray)
         ``(n_per_dim ** 2, n_freq, window)`` masked spectrogram tiles, one per
         node.
@@ -4924,7 +4924,7 @@ def plot_manifold_filter_atlas(
       window (never time-stretched; the decoder's canonical reconstructions are
       stretched and are not shown), each drawn as a small
       ``figures.sequential_cmap`` (inferno) image on a black background at its
-      torus location and **normalised to its own peak** so the contour shape
+      torus location and **normalized to its own peak** so the contour shape
       reads at every position regardless of absolute intensity.
       On the regular map the QLVM categories (R-1..R-k of the category bundle,
       ``os_utils.load_qlvm_category_bundle``) are overlaid as thin white
@@ -4941,12 +4941,12 @@ def plot_manifold_filter_atlas(
       from ``-history_window_sec`` (left) to onset (right, shown in full), each
       instant decoded as the signed ``e(theta) . W`` field over the torus. Decks
       overlap so only the ``t = 0`` plane shows in full; earlier slices recede as
-      faded slivers. A **single shared** colour scale (``figures.diverging_cmap``,
+      faded slivers. A **single shared** color scale (``figures.diverging_cmap``,
       rounded up to one significant figure) is faithful about relative strength across
       features -- weak features render pale. The white category boundaries
       are repeated (depth-faded) on every plane.
-    * **Colour scale (top-right).** A small colourbar for the affinity fields,
-      ticked only at ``-vmax / 0 / +vmax`` and labelled "vocal region affinity
+    * **Color scale (top-right).** A small colorbar for the affinity fields,
+      ticked only at ``-vmax / 0 / +vmax`` and labeled "vocal region affinity
       (per SD)" -- the change in the model's alignment for a torus location per
       +1 SD of the feature (the positive end of ``figures.diverging_cmap``, brown
       with ``BrBG_r`` = toward that vocal region; the negative end, teal = away).
@@ -4960,7 +4960,7 @@ def plot_manifold_filter_atlas(
         The run must be a **torus** manifold (4-D ``(sin, cos)`` embedding filter);
         a euclidean run prints why and returns.
     history_window_sec : float, optional
-        Duration of the behavioural-history window (labels the time axes). ``None``
+        Duration of the behavioral-history window (labels the time axes). ``None``
         (default) reads ``filter_history_seconds`` from the artifact metadata,
         falling back to 4.0 s only for a legacy artifact.
     save_plot : bool, default False
@@ -5063,7 +5063,7 @@ def plot_manifold_filter_atlas(
         manifold_tag_segment(manifold_columns), _run_sessions, int(atlas_grid_n),
         message_output=message_output)
 
-    # Feature colours: self / partner by cohort, dyadic social; features sharing a
+    # Feature colors: self / partner by cohort, dyadic social; features sharing a
     # category are separated by OPACITY only (mirrors the trajectory plotter).
     _path_l = str(selection_results_path).lower()
     if '_female_' in _path_l:
@@ -5077,7 +5077,7 @@ def plot_manifold_filter_atlas(
 
     def _cat_color(fname: str) -> str:
         """
-        Return the self / other / dyadic hex colour for a feature.
+        Return the self / other / dyadic hex color for a feature.
 
         Parameters
         ----------
@@ -5144,7 +5144,7 @@ def plot_manifold_filter_atlas(
 
     # Filmstrip fields: sample the filter at n_time_slices instants (index 0 =
     # -history, last = onset) and decode each to its torus field. The shared
-    # colour scale is fixed by the strongest onset (t = 0) field, rounded up to
+    # color scale is fixed by the strongest onset (t = 0) field, rounded up to
     # one significant figure (e.g. 0.0023 -> 0.003), so it follows the filters'
     # actual size instead of washing them out on a fixed grid.
     n_slices = int(n_time_slices)
@@ -5159,10 +5159,10 @@ def plot_manifold_filter_atlas(
         vmax = 0.1
 
     # Layout constants (data-unit geometry of the filmstrip decks and the
-    # labelled-time axis), fixed by the figure design and kept here as named values.
+    # labeled-time axis), fixed by the figure design and kept here as named values.
     stack_dx = 0.12          # horizontal overlap offset per time slice
     row_pitch = 1.22         # vertical spacing between feature rows
-    time_tick_step = 0.5     # data units between labelled seconds on the filmstrip
+    time_tick_step = 0.5     # data units between labeled seconds on the filmstrip
     tick_nudge_mm = 1.0      # rightward nudge of the pre-onset ticks
     side = 1.0
     front_center = (n_slices - 1) * stack_dx + side / 2.0
@@ -5174,7 +5174,7 @@ def plot_manifold_filter_atlas(
         Parameters
         ----------
         t_norm : float
-            Normalised slice position in ``[0, 1]``.
+            Normalized slice position in ``[0, 1]``.
 
         Returns
         -------
@@ -5191,7 +5191,7 @@ def plot_manifold_filter_atlas(
     left_gs = gridspec.GridSpecFromSubplotSpec(2, 1, subplot_spec=outer[0, 0], hspace=0.22)
 
     # (1) Top-left: vocal-space atlas (real vocalizations at natural duration,
-    # per-tile peak-normalised).
+    # per-tile peak-normalized).
     ax_atlas = fig.add_subplot(left_gs[0, 0])
     ax_atlas.set_box_aspect(1)
     ax_atlas.set_anchor('N')
@@ -5290,9 +5290,9 @@ def plot_manifold_filter_atlas(
         ax_film.spines[_s].set_visible(False)
     ax_film.set_xlabel("time prior to USV onset (s)", color=TEXT_COLOR)
 
-    # Time ticks at the map centres: 0 on the front (onset) map, each earlier
+    # Time ticks at the map centers: 0 on the front (onset) map, each earlier
     # second one `time_tick_step` to the left, with the approved 1 mm rightward
-    # nudge of the pre-onset ticks (computed from the finalised axes transform).
+    # nudge of the pre-onset ticks (computed from the finalized axes transform).
     fig.canvas.draw()
     _x0px = ax_film.transData.transform((0, 0))[0]
     _x1px = ax_film.transData.transform((1, 0))[0]
@@ -5307,8 +5307,8 @@ def plot_manifold_filter_atlas(
     ax_film.set_xticks(_xticks)
     ax_film.set_xticklabels([str(_lt) for _lt in _labels])
 
-    # (4) Colourbar: small, top-right, aligned to the top (first) filmstrip row.
-    # A throwaway axes measures the reference geometry, then the real colourbar is
+    # (4) Colorbar: small, top-right, aligned to the top (first) filmstrip row.
+    # A throwaway axes measures the reference geometry, then the real colorbar is
     # placed at half width / three-quarter height with its top on the first row.
     cb_gs = gridspec.GridSpecFromSubplotSpec(3, 2, subplot_spec=outer[0, 2],
                                              height_ratios=[1, 1.4, 1], width_ratios=[1, 2])
@@ -6038,9 +6038,9 @@ class DeepResultsVisualizer:
             if density >= min_samples:
                 selected_patches.append({'center': (cx, cy), 'density': density, 'indices': indices})
             else:
-                # Wrap-aware nearest-neighbour to the K-means centre.
-                # On torus this picks up neighbours from across the
-                # wrap boundary so a centre near the period edge isn't
+                # Wrap-aware nearest-neighbor to the K-means center.
+                # On torus this picks up neighbors from across the
+                # wrap boundary so a center near the period edge isn't
                 # silently snapped to a far-side point.
                 center_arr = np.asarray([[cx, cy]], dtype=Y_true.dtype)
                 dist_to_center = pairwise_distance(
@@ -6187,7 +6187,7 @@ class DeepResultsVisualizer:
           * a wrap-aware rectangular sample mask (torus distance
             ``(p - c + period/2) % period - period/2`` per axis);
           * a 3x3-tiled ``gaussian_kde`` so the periodic boundary of
-            the predicted-density estimate is honoured;
+            the predicted-density estimate is honored;
           * a 9-tiled dashed square outline so a patch crossing the
             wrap boundary shows its wrapped half on the opposite
             edge;
@@ -6215,11 +6215,11 @@ class DeepResultsVisualizer:
         min_samples : int
             Minimum number of data points required inside a patch.
         bg_pt_color : str
-            Hex colour of the background manifold coordinates.
+            Hex color of the background manifold coordinates.
         peak_pt_color : str
-            Colour of the crosshair marking the predicted-density peak.
+            Color of the crosshair marking the predicted-density peak.
         square_edge_color : str
-            Colour of the (9-tiled) patch outline.
+            Color of the (9-tiled) patch outline.
         panel_fontsize : int
             Font size of the bias score in the panel titles.
         figsize_unit : float
@@ -6263,7 +6263,7 @@ class DeepResultsVisualizer:
         cmap_colors[:25, :] = np.linspace(white, cmap_colors[25, :], 25)
         white_inferno = ListedColormap(cmap_colors)
 
-        # uniform grid centres on the unit cell
+        # uniform grid centers on the unit cell
         x_centres = (np.arange(nx) + 0.5) / nx * period
         y_centres = (np.arange(ny) + 0.5) / ny * period
         # Row-major top-to-bottom: reverse y so figure-top = torus-top.
@@ -6275,7 +6275,7 @@ class DeepResultsVisualizer:
         # and inherits the inline backend's default ~100). Setting
         # dpi=300 here caused the inline preview to render at 3x
         # the Euclidean equivalent's pixel count for the same
-        # ``figsize_unit``. SVG / PNG saves still honour
+        # ``figsize_unit``. SVG / PNG saves still honor
         # ``savefig.dpi`` from the project style.
         fig, axes = plt.subplots(
             ny, nx,
@@ -6733,7 +6733,7 @@ class DeepResultsVisualizer:
 
         # 4. SPATIAL FILTERING (circle, wrap-aware on torus)
         # Distances are computed with the same manifold metric the
-        # CNN used at training so torus wrap is honoured automatically
+        # CNN used at training so torus wrap is honored automatically
         # when applicable.
         distances = pairwise_distance(
             Y_te, centroid.reshape(1, 2),
@@ -6781,7 +6781,7 @@ class DeepResultsVisualizer:
         context_prefix = 'QLVM' if self.manifold_metric == 'torus' else 'UMAP'
         ax1.set_title(f"{context_prefix} Context: {display_title}", fontsize=14, color=text_color, pad=15)
 
-        # Background scatter (both the out-of-region grey dots and
+        # Background scatter (both the out-of-region gray dots and
         # the in-region highlighted dots) intentionally omitted --
         # the density layer + dashed circle outline carry the
         # spatial story on their own and the per-sample scatter
@@ -6875,7 +6875,7 @@ class DeepResultsVisualizer:
         ax_ins = ax1.inset_axes([0.07, 0.07, 0.22, 0.16])
         ax_ins.set_facecolor('none')
         ax_ins.grid(False)
-        # Darken the highlight (male) colour 50% toward black for the
+        # Darken the highlight (male) color 50% toward black for the
         # CNN-histogram edges; null histogram gets a plain black edge.
         _h = highlight_color.lstrip('#')
         _r, _g, _b = int(_h[0:2], 16), int(_h[2:4], 16), int(_h[4:6], 16)
@@ -7016,25 +7016,25 @@ def _order_and_color_predictor_features(feature_names, source_pickle: str):
     """
     Stable-sort `feature_names` into the canonical timescale-audit
     group order (self → SEI → other → social/dyadic) and emit a
-    parallel list of per-feature colours.
+    parallel list of per-feature colors.
 
-    Colour scheme
+    Color scheme
     -------------
-    - self.*       → male/female colour of the focal/target mouse.
-    - SEI          → same colour as `self.*` (full saturation). The
+    - self.*       → male/female color of the focal/target mouse.
+    - SEI          → same color as `self.*` (full saturation). The
                      audit's column-selection rule
                      (`select_kinematic_columns` in
                      `modeling.modeling_utils`) keeps the
                      `{target}-{predictor}.{feature}` orientation of
                      each SEI column, so the kept SEI is the focal
                      mouse observing the partner — i.e. it *is* the
-                     focal's engagement signal. Shared colour with the
+                     focal's engagement signal. Shared color with the
                      self group; SEI block sits immediately after
                      self in the row order, and each row carries its
                      own y-axis label, so the groups are
                      distinguishable without a hue / saturation
                      difference.
-    - other.*      → male/female colour of the partner mouse.
+    - other.*      → male/female color of the partner mouse.
     - social/dyadic → `TIMESCALE_SOCIAL_COLOR` (a neutral slate that is
                       distinct from the axis lines, which stay black).
 
@@ -7054,7 +7054,7 @@ def _order_and_color_predictor_features(feature_names, source_pickle: str):
     tuple
         `(order, ordered_colors)` where `order` is a list of indices
         into `feature_names` giving the new presentation order, and
-        `ordered_colors` is a list of hex colour strings of the same
+        `ordered_colors` is a list of hex color strings of the same
         length as `feature_names`, indexed in the new order.
     """
 
@@ -7064,7 +7064,7 @@ def _order_and_color_predictor_features(feature_names, source_pickle: str):
     # `select_kinematic_columns` rule keeping the
     # `{target}-{predictor}.{feature}` SEI orientation, the focal is
     # the observer in the kept SEI columns, so SEI features are drawn
-    # in the same target colour as `self.*` at full saturation. The
+    # in the same target color as `self.*` at full saturation. The
     # two groups are distinguished by their position in the row order
     # and by the per-row y-axis labels, not by hue or saturation.
     fname_low = (source_pickle or '').lower()
@@ -7092,7 +7092,7 @@ def _order_and_color_predictor_features(feature_names, source_pickle: str):
 
 def _rolling_mean_1d(arr, window: int):
     """
-    Centred rolling-average smoothing of a 1-D array.
+    Centered rolling-average smoothing of a 1-D array.
 
     Uses reflection at the boundaries (no zero-padding bias) so the
     edge bins remain comparable to interior bins. Returns the input
@@ -7104,7 +7104,7 @@ def _rolling_mean_1d(arr, window: int):
         1-D array to smooth. NaN values propagate within the window.
     window : int
         Window size in bins. Even windows are bumped up to the next
-        odd integer so the smoothing remains centred.
+        odd integer so the smoothing remains centered.
 
     Returns
     -------
@@ -7397,13 +7397,13 @@ def plot_collinearity_audit(audit_pkl_path: str,
     Renders the collinearity audit produced by
     `modeling.modeling_collinearity_audit.audit_predictor_collinearity`
     as a two-panel diagnostic figure that mirrors the timescale-audit
-    plots in feature ordering and colour coding.
+    plots in feature ordering and color coding.
 
     The figure tells the reader, at a glance, whether the kept
     predictor set is sufficiently decorrelated for stable forward
     stepwise selection. It is meant to be inspected side-by-side with
     `plot_timescale_audit_per_feature` and `plot_timescale_audit`:
-    the row order, the per-feature group colour, and the
+    the row order, the per-feature group color, and the
     single-legend-bottom-right convention are deliberately aligned
     across all three so that a feature can be cross-referenced by
     position and hue without re-reading axis labels.
@@ -7415,12 +7415,12 @@ def plot_collinearity_audit(audit_pkl_path: str,
         other → social/dyadic) using
         `_order_and_color_predictor_features`, the same routine
         the timescale plots use; within each group, features are
-        alphabetised. Hairline black separator lines on both axes
+        alphabetized. Hairline black separator lines on both axes
         delimit group boundaries so the within-group vs. cross-
         group block structure is explicit. Tick labels are bold
-        and coloured per feature group (matching the per-feature
+        and colored per feature group (matching the per-feature
         timescale panels); the axis tick *marks* are suppressed
-        because the colour-coded labels are sufficient. Diverging
+        because the color-coded labels are sufficient. Diverging
         symmetric colormap (default the ``figures.diverging_cmap`` setting, exposed via the
         `cmap` parameter so the caller can plug in any other
         diverging colormap — sequential maps would misrepresent
@@ -7430,10 +7430,10 @@ def plot_collinearity_audit(audit_pkl_path: str,
         signed ρ value. The diagonal is unannotated (ρ_ii = 1 by
         construction).
 
-    Right panel — VIF horizontal bars (group-coloured)
+    Right panel — VIF horizontal bars (group-colored)
         Per-feature variance inflation factors, sorted descending,
-        with bar fill and y-tick label colours matching the
-        feature's group colour from the heatmap. Mean (solid) and
+        with bar fill and y-tick label colors matching the
+        feature's group color from the heatmap. Mean (solid) and
         median (dashed) reference lines, with a ▲ pointer + bold
         numeric annotation at the cohort mean — the same
         convention used by `plot_timescale_audit` so the two
@@ -7442,7 +7442,7 @@ def plot_collinearity_audit(audit_pkl_path: str,
         finite VIF, so the bars use the available width without
         a fixed cap. Only the first (`0`) and last
         (`{cap_x:g}`) x-tick labels are drawn — the intermediate
-        decade tick marks remain visible but unlabelled. Infinite
+        decade tick marks remain visible but unlabeled. Infinite
         VIFs (perfect linear dependence) are drawn at the right
         edge and annotated as ``inf``.
 
@@ -7466,7 +7466,7 @@ def plot_collinearity_audit(audit_pkl_path: str,
         `save_plot_bool` is True.
     cmap : str, default the ``figures.diverging_cmap`` setting
         Matplotlib colormap name for the Spearman ρ heatmap. Must
-        be a *diverging* colormap because the colour scale is
+        be a *diverging* colormap because the color scale is
         symmetric on `[-1, 1]` — sequential maps would conflate
         sign information.
     message_output : Callable
@@ -7488,8 +7488,8 @@ def plot_collinearity_audit(audit_pkl_path: str,
         figure is meant to flag.
     outline_color : str
         ``modeling_plots.collinearity_audit.outline_color`` (shipped "#000000").
-        Hex colour used both for the cell outline and for the
-        in-cell numeric ρ annotation. Pick a colour that contrasts
+        Hex color used both for the cell outline and for the
+        in-cell numeric ρ annotation. Pick a color that contrasts
         with the chosen `cmap` so the outline reads against the
         cell fill.
 
@@ -7568,7 +7568,7 @@ def plot_collinearity_audit(audit_pkl_path: str,
     ax1.set_xticks(np.arange(n_features))
     ax1.set_yticks(np.arange(n_features))
     # Bold tick labels — same fontsize as before, but bold weight so
-    # the per-group colour reads cleanly even on the lighter SEI /
+    # the per-group color reads cleanly even on the lighter SEI /
     # social hues.
     ax1.set_xticklabels(names_ord, rotation=90, fontsize=7,
                         fontweight='bold')
@@ -7671,7 +7671,7 @@ def plot_collinearity_audit(audit_pkl_path: str,
         median_vif = float('nan')
 
     # Cohort mean / median lines (matching the timescale-cohort plot
-    # style: solid mean, dashed median, both in axis colour). No
+    # style: solid mean, dashed median, both in axis color). No
     # canonical-threshold reference lines — the cohort references
     # are the only ones drawn on this panel.
     if np.isfinite(mean_vif):
@@ -7862,7 +7862,7 @@ def _compute_timescale_horizons(payload: dict,
 
         # XC marker (earliest sign-consistent run ≥ `sig_min_run_bins`).
         # Under the lag convention (negative = feature precedes bout),
-        # the behaviour-leads half is the NEGATIVE lags; mirror it onto
+        # the behavior-leads half is the NEGATIVE lags; mirror it onto
         # an ascending 0..+L magnitude axis so the floor/run logic
         # applies unchanged and the horizon is a positive |lag|.
         if signal_lags_seconds.size and i < rho_signal.shape[0]:
@@ -7898,7 +7898,7 @@ def plot_timescale_audit(timescale_pkl_path: str,
     """
     Cohort-level summary companion to `plot_timescale_audit_per_feature`.
 
-    Two horizontal-bar panels, one per measure, summarising the
+    Two horizontal-bar panels, one per measure, summarizing the
     triangle-marker positions from the per-feature plot as a single
     number per feature:
 
@@ -7906,7 +7906,7 @@ def plot_timescale_audit(timescale_pkl_path: str,
       which the ACF leaves a sustained run above its upper null.
       One bar per feature with an ACF marker.
     - **Right panel ("Cross-correlation")**: bar length = the
-      behaviour-leads significance horizon — the |lag| end of the
+      behavior-leads significance horizon — the |lag| end of the
       outside-null run on the negative (feature-precedes-bout) side,
       with the lag-floor `signal_floor_seconds` applied. One bar per
       feature with a qualifying XC marker.
@@ -7914,11 +7914,11 @@ def plot_timescale_audit(timescale_pkl_path: str,
     Each panel is sorted independently descending by value (longest
     horizon at top) so the cohort distribution is legible at a
     glance. Bars touch (no inter-bar gap), each with a thin black
-    outline. Bar colour is the per-feature group colour
+    outline. Bar color is the per-feature group color
     (`_order_and_color_predictor_features`), matching the per-feature
-    panel; rows can be cross-referenced by colour. The y-tick
-    labels are coloured to match each row's bar, and the y-tick
-    *marks* are suppressed (the colour-coded labels are sufficient).
+    panel; rows can be cross-referenced by color. The y-tick
+    labels are colored to match each row's bar, and the y-tick
+    *marks* are suppressed (the color-coded labels are sufficient).
 
     Both panels share an x-axis range `[0, ceil(max_horizon)]`
     so they're directly comparable; tick marks are placed every 1 s,
@@ -8014,7 +8014,7 @@ def plot_timescale_audit(timescale_pkl_path: str,
         acf_run_length=_VIZ_SETTINGS["modeling_plots"]["timescale_audit"]["acf_run_length"]
     )
 
-    # Per-feature group colour, matching the per-feature panel exactly.
+    # Per-feature group color, matching the per-feature panel exactly.
     order, ordered_colors = _order_and_color_predictor_features(
         feature_names, source
     )
@@ -8076,7 +8076,7 @@ def plot_timescale_audit(timescale_pkl_path: str,
 
     def _render_panel(ax, items, panel_title, x_axis_label):
         """
-        Draw one horizon bar panel: one coloured horizontal bar per feature, a
+        Draw one horizon bar panel: one colored horizontal bar per feature, a
         solid line at the mean and a dashed line at the median, a pointer and bold
         value at the mean, and the shared x-range and sparse ticks. With no items
         it draws a "no features with marker" placeholder.
@@ -8122,8 +8122,8 @@ def plot_timescale_audit(timescale_pkl_path: str,
         ax.barh(y_pos, vals, color=cols,
                 edgecolor=TIMESCALE_AXIS_COLOR, linewidth=0.5,
                 height=1.0, zorder=2)
-        # Y-axis: feature names coloured to match each row's bar
-        # colour (so the row → feature mapping is doubly encoded by
+        # Y-axis: feature names colored to match each row's bar
+        # color (so the row → feature mapping is doubly encoded by
         # the bar fill and the label hue), and tick marks suppressed
         # because the colored labels alone are sufficient.
         ax.set_yticks(y_pos)
@@ -8161,7 +8161,7 @@ def plot_timescale_audit(timescale_pkl_path: str,
                 fontsize=8, color=TIMESCALE_AXIS_COLOR,
                 transform=x_data_y_axes, clip_on=False)
 
-        # Shared x-range and sparse tick labelling (only first and
+        # Shared x-range and sparse tick labeling (only first and
         # last tick get a label).
         ax.set_xlim(0, x_max_int)
         ax.set_xticks(shared_xticks)
@@ -8235,14 +8235,14 @@ def plot_timescale_audit_per_feature(timescale_pkl_path: str,
     right). Complements `plot_timescale_audit` (which overlays every
     feature on a single pair of axes) by giving each feature its own
     panel so the per-feature shape, peak location, and null margin are
-    legible without colour discrimination across 20+ overlapping curves.
+    legible without color discrimination across 20+ overlapping curves.
 
     Layout
     ------
     - One row per feature, two columns. Each subplot is titled with
-      the feature name in the feature's group colour.
+      the feature name in the feature's group color.
     - Left column: ACF (median ± IQR across sessions, positive lags).
-      A grey band shows the shuffled-feature null at 0.5 / 99.5
+      A gray band shows the shuffled-feature null at 0.5 / 99.5
       percentiles, with a thin dashed line on the upper boundary so
       the threshold is visible even when the band collapses to
       near-zero. A downward triangle marks the latest lag at which
@@ -8256,13 +8256,13 @@ def plot_timescale_audit_per_feature(timescale_pkl_path: str,
       filled band around it. The circular-shift null is on the
       cohort-mean scale (shuffles paired by index across sessions,
       cohort-mean per shuffle, 0.5/99.5 percentiles across the
-      `n_shuffles` cohort-mean curves) and is shown as a grey filled
-      band plus a pair of thin dashed grey lines at the upper /
+      `n_shuffles` cohort-mean curves) and is shown as a gray filled
+      band plus a pair of thin dashed gray lines at the upper /
       lower envelope. The dashed lines guarantee the null threshold
       stays visible even when the band collapses below pixel
       resolution because the actual peak is large (e.g. nose-nose
       at ρ ≈ 0.3 with cohort-mean null at ±0.001). A triangle
-      marker on the *negative lag axis* (behaviour leads, as in
+      marker on the *negative lag axis* (behavior leads, as in
       `plot_timescale_audit`) indicates the cross-correlation
       significance horizon, defined as the end (largest |lag|) of the
       **earliest-starting sign-consistent outside-null run** on the
@@ -8303,7 +8303,7 @@ def plot_timescale_audit_per_feature(timescale_pkl_path: str,
         When True (default), the figure is written to disk via
         `_save_audit_figure` and closed. When False, the figure is
         neither saved nor closed — the caller can display it inline
-        (notebook) or further customise it. `figure_path` in the
+        (notebook) or further customize it. `figure_path` in the
         returned dict is `''` in that case.
     plot_format : str, default: the figures.fig_format setting
         Matplotlib `savefig` format. Only consulted when
@@ -8323,7 +8323,7 @@ def plot_timescale_audit_per_feature(timescale_pkl_path: str,
         signal-correlation mean curve and SEM band at plot time only —
         the artifact remains raw. `0` or `1` disables smoothing.
         `10` ≈ 67 ms at 150 fps. Even windows are bumped odd-up so
-        the smoothing stays centred.
+        the smoothing stays centered.
 
     Returns
     -------
@@ -8385,7 +8385,7 @@ def plot_timescale_audit_per_feature(timescale_pkl_path: str,
         message_output(f"[plot] timescale audit at {timescale_pkl_path} has no features — skipping.")
         return {'figure': None, 'figure_path': '', 'n_features': 0, 'configured_filter_history': cfg_hist}
 
-    # Group + colour features: self → SEI → other → social-dyadic.
+    # Group + color features: self → SEI → other → social-dyadic.
     order, ordered_colors = _order_and_color_predictor_features(
         feature_names, source
     )
@@ -8419,7 +8419,7 @@ def plot_timescale_audit_per_feature(timescale_pkl_path: str,
         axA = axes[new_i, 0]
         # Circular-shift ACF null: shaded band between 0.5 and 99.5
         # percentiles. No mean line — it sits very close to zero and
-        # is visually redundant with the band centre.
+        # is visually redundant with the band center.
         axA.fill_between(acf_lags_seconds,
                          acf_null_lo[orig_i], acf_null_hi[orig_i],
                          color=TIMESCALE_NULL_COLOR, alpha=0.30, linewidth=0)
@@ -8443,7 +8443,7 @@ def plot_timescale_audit_per_feature(timescale_pkl_path: str,
         # doesn't collide with the x-axis when the curve is near
         # zero (e.g. fast-decorrelating features like
         # `other.usv_rate`), and a minimum x (as a fraction of the
-        # x-axis span) so the centred label doesn't overrun the
+        # x-axis span) so the centered label doesn't overrun the
         # y-axis when the marker lag is small (e.g. ~0.2 s on a
         # 10 s axis).
         above_mask = acf_med[orig_i] > acf_null_hi[orig_i]
@@ -8457,7 +8457,7 @@ def plot_timescale_audit_per_feature(timescale_pkl_path: str,
                 axA.transData, fig=fig, x=0, y=marker_size / 2.0, units='points'
             )
             # Black outline (`#000000`) on the filled triangle so the
-            # marker reads cleanly against any per-feature fill colour.
+            # marker reads cleanly against any per-feature fill color.
             axA.plot(lag_s, y_at, marker='v', color=col,
                      markersize=marker_size, linestyle='None', zorder=5,
                      markeredgecolor='#000000', markeredgewidth=0.6,
@@ -8534,7 +8534,7 @@ def plot_timescale_audit_per_feature(timescale_pkl_path: str,
         if signal_lags_seconds.size:
             axB.set_xlim(signal_lags_seconds[0], signal_lags_seconds[-1])
 
-        # Cross-correlation behaviour-leads (negative-lag) significance marker.
+        # Cross-correlation behavior-leads (negative-lag) significance marker.
         #
         # Algorithm: earliest-starting sign-consistent outside-null
         # run on the symmetric lag axis (above-null and below-null
@@ -8560,7 +8560,7 @@ def plot_timescale_audit_per_feature(timescale_pkl_path: str,
         # `-max_lag`, the marker is drawn at the left edge of the
         # panel and the lag annotation gets a trailing `+` to
         # indicate the horizon exceeds the configured window.
-        # The horizon is read on the behaviour-leads half, the NEGATIVE lags (the audit's
+        # The horizon is read on the behavior-leads half, the NEGATIVE lags (the audit's
         # convention: negative lag = feature precedes bout), exactly as the cohort plot
         # (`plot_timescale_audit`) reads it: the curve and its null are mirrored onto an
         # ascending 0..+L magnitude axis for the floor / run logic, and the picked bin is
@@ -8607,7 +8607,7 @@ def plot_timescale_audit_per_feature(timescale_pkl_path: str,
                 axB.transData, fig=fig, x=0, y=sig_offset_pts, units='points'
             )
             # Black outline (`#000000`) on the filled triangle so the
-            # marker reads cleanly against any per-feature fill colour
+            # marker reads cleanly against any per-feature fill color
             # and the apex is visually clear against the curve.
             axB.plot(sig_lag_s, sig_y_at, marker=sig_marker, color=col,
                      markersize=marker_size, linestyle='None', zorder=5,
@@ -8693,7 +8693,7 @@ def plot_timescale_audit_per_feature(timescale_pkl_path: str,
     }
 
 
-# Display names for the behavioural-response figures. `ego_yaw` is the head's yaw
+# Display names for the behavioral-response figures. `ego_yaw` is the head's yaw
 # relative to the body, which the settings key does not say to a reader.
 _BEHAVIORAL_RESPONSE_NAMES = {
     'speed': 'female speed',
@@ -8776,11 +8776,11 @@ def plot_behavioral_response_forest(
         message_output: Callable = print,
 ) -> plt.Figure:
     """
-    Both behavioural-response questions as forest plots, one row per feature.
+    Both behavioral-response questions as forest plots, one row per feature.
 
     The left column carries the fitted model, a schematic of the windows and the
     variance each model explains; the two right columns carry the estimates. The
-    first is the contrast itself -- behaviour in the forward window after a bout
+    first is the contrast itself -- behavior in the forward window after a bout
     offset against the matched control -- and the second is the
     ``vocal x log(duration)`` slope, which answers whether longer bouts do more.
 
@@ -8810,7 +8810,7 @@ def plot_behavioral_response_forest(
     for the correction while the intervals stay at ``1 - alpha``.
 
     The variance panels are ordered by fit, which makes the inverse relation
-    legible: the features the model explains least from behaviour alone are the
+    legible: the features the model explains least from behavior alone are the
     ones the vocal terms contribute most to. The share axis is logarithmic
     because it spans more than two decades, and on a linear axis most features
     would sit on the spine.
@@ -8868,7 +8868,7 @@ def plot_behavioral_response_forest(
         payload = pickle.load(handle)
     features = payload['response_features']
     likelihoods = payload['response_likelihoods']
-    columns = (('behaviour after a bout\nvs matched silence', 'vocal'),
+    columns = (('behavior after a bout\nvs matched silence', 'vocal'),
                (f'effect of bout duration\n(per SD of log duration, {duration_sd_factor:g}x)',
                 'vocal_x_log_duration'))
     groups = [[f for f in features if likelihoods[f] == 'lognormal'],
@@ -8891,9 +8891,9 @@ def plot_behavioral_response_forest(
     key_entries = (
         (r'$y_i$', r'mean of the feature over the forward window'),
         (r'$V_i$', '1 after a bout offset, 0 in the control'),
-        (r'$d_i$', 'bout duration (s), standardised in log; control rows carry none'),
+        (r'$d_i$', 'bout duration (s), standardized in log; control rows carry none'),
         (r'$x_{ik}$', 'pre-anchor covariates, each Yeo-Johnson transformed,'),
-        ('', r'$\lambda$ by ML, then standardised'),
+        ('', r'$\lambda$ by ML, then standardized'),
         (r'$\varepsilon_i$', r'$\mathbb{E}[\varepsilon_i \mid X] = 0$; SEs cluster-robust on session'),
     )
 
@@ -9002,7 +9002,7 @@ def _draw_behavioral_response_key(fig, grid, payload: dict, features: list,
 
     # The schematic draws the covariate windows themselves, so their widths come
     # from `covariate_summary_seconds` rather than from the pre-anchor history:
-    # a window the model never summarises would be a window the figure invents.
+    # a window the model never summarizes would be a window the figure invents.
     settings = payload['_input_metadata']['analysis_specific']
     summary_widths = sorted(float(s) for s in settings['covariate_summary_seconds'])
     short, history = summary_widths[0], summary_widths[-1]
@@ -9072,7 +9072,7 @@ def plot_matched_divergence(
     Each feature gets two stacked panels: the two arms above, and the paired
     difference below. Pairing removes the between-anchor variance that dominates
     the upper panel, so the lower one is far more sensitive and is what should be
-    read. The difference curve is coloured by its own value off a diverging map,
+    read. The difference curve is colored by its own value off a diverging map,
     and its band is split AT ZERO -- the part of each frame's interval below zero
     is blue and the part above is red -- rather than by the sign of the mean,
     which breaks the band into slivers wherever the curve crosses.
@@ -9275,7 +9275,7 @@ def plot_matched_divergence(
             if value == time_axis[peak]:
                 tick_label.set_color(peak_colour)
 
-        # One colour key for the figure, in the first difference panel.
+        # One color key for the figure, in the first difference panel.
         if position == 0:
             key = bottom.inset_axes([0.05, 0.10, 0.045, 0.26])
             key.imshow(np.linspace(0.0, 1.0, 256).reshape(-1, 1), aspect='auto',

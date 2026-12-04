@@ -4,7 +4,7 @@ Unit tests for ``usv_playpen.neural_modeling.shift_null_inference``.
 
 Coverage: the circular-shift range, the empirical p and its floor, the BH floor requirement, and the
 escalation ladder. The ladder is the piece that decides whether a cohort's strongest units can clear
-BH at all, so its accumulate-and-stop-early behaviour is asserted directly rather than assumed.
+BH at all, so its accumulate-and-stop-early behavior is asserted directly rather than assumed.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ class TestShiftRange:
 
     def test_sampled_shifts_respect_the_guard(self):
         """Over 200 draws every sampled shift (in seconds) must lie inside [guard, duration - guard], so no null
-        draw sits close enough to zero lag to keep the true spike-behaviour alignment."""
+        draw sits close enough to zero lag to keep the true spike-behavior alignment."""
         generator = np.random.default_rng(0)
         fps, n_frames = 150.0, 180_000
         # the sampler returns SECONDS, which is what `shifted_spike_frames` takes
@@ -52,7 +52,7 @@ class TestShiftRange:
 
     def test_shifting_preserves_the_spike_count(self):
         """A circular shift moves the train without creating or destroying spikes -- that is what makes
-        it preserve rate, burstiness and slow drift while breaking alignment to behaviour."""
+        it preserve rate, burstiness and slow drift while breaking alignment to behavior."""
         spikes = np.sort(np.random.default_rng(1).choice(50_000, 3_000, replace=False))
         shifted = shifted_spike_frames(spikes, 51.85, 150.0, 50_000)   # seconds
 
@@ -75,7 +75,7 @@ class TestEmpiricalPvalue:
         assert at_floor
 
     def test_an_ordinary_observation_is_not_at_the_floor(self):
-        """An observation at the null centre must give a mid-range p and leave the at-floor flag unset, so the
+        """An observation at the null center must give a mid-range p and leave the at-floor flag unset, so the
         ladder is not triggered for unremarkable units."""
         null = np.random.default_rng(3).normal(size=999)
         p_value, at_floor = empirical_pvalue(null, 0.0)

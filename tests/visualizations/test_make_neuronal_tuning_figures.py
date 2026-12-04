@@ -269,7 +269,7 @@ def _make_visualizations_parameters() -> dict:
     each is touched), a `figures` block (PDF output, dpi, seed and the
     colormaps, read directly by the figure maker) and the shipped
     `neuronal_tuning_figures` block (the bout panels' binning, smoothing and
-    contour settings) and the QLVM category colours
+    contour settings) and the QLVM category colors
     (the zoom panel's USV row).
 
     Parameters
@@ -1234,7 +1234,7 @@ def _vocal_modalities(archetype):
     Description
     -----------
     Build the full set of self-vocal modality blocks for one condition,
-    parameterised by `archetype`. The archetype drives the VMI sign /
+    parameterized by `archetype`. The archetype drives the VMI sign /
     significance pattern and whether the unit carries consistent PETH /
     property / category peaks:
 
@@ -2424,7 +2424,7 @@ def test_consistent_peth_majority_is_strict(tmp_path):
     The `require_majority` gate is **strict** (`> 0.5`): a unit whose
     largest in-tolerance peak_t cluster is exactly half of its
     significant sessions (`k / n_sig == 0.5`) is NOT consistent, while a
-    unit just above half (2/3) is. Locks the harmonised strict-majority
+    unit just above half (2/3) is. Locks the harmonized strict-majority
     boundary shared by the PETH / property / category collectors.
 
     Parameters
@@ -2898,7 +2898,7 @@ def test_qlvm_segmentation_comes_from_the_category_bundle(qlvm_category_bundle):
     assert segmentation["qlvm_category"]["unique_labels"] == [1, 2, 3, 4]
     assert segmentation["qlvm_category"]["names"] == ["R-1", "R-2", "R-3", "R-4"]
     np.testing.assert_array_equal(segmentation["qlvm_category"]["bounds"], [0.0, 1.0, 0.0, 1.0])
-    # Pixel [row=y, col=x] is centred at ((x + 0.5) / res, (y + 0.5) / res).
+    # Pixel [row=y, col=x] is centered at ((x + 0.5) / res, (y + 0.5) / res).
     res = expected.shape[0]
     assert segmentation["qlvm_category"]["xx"][1, 3] == 3.5 / res
     assert segmentation["qlvm_category"]["yy"][1, 3] == 1.5 / res
@@ -3216,7 +3216,7 @@ def test_first_vs_later_contour_styles_match_their_legend_entries(density_levels
         return draw_contour(*args, **kwargs)
 
     def _record_line(*args, **kwargs):
-        """Record the line style of every labelled legend proxy."""
+        """Record the line style of every labeled legend proxy."""
         if "label" in kwargs:
             legend_styles[kwargs["label"]] = kwargs["linestyle"]
         return draw_line(*args, **kwargs)
@@ -3667,7 +3667,7 @@ def test_first_vs_later_without_2d_spread_draws_points_and_skips_the_density():
     A unit silent around every USV puts every bout at (0, 0), so the first-versus-later cloud
     has a singular covariance and `gaussian_kde` raises LinAlgError. The panel must not fail:
     it draws the bouts, the identity line and the mean diamond, leaves out the density image,
-    contours and their legend, and writes a grey note saying why.
+    contours and their legend, and writes a gray note saying why.
 
     Parameters
     ----------
@@ -3703,7 +3703,7 @@ def test_bout_raster_without_spikes_draws_bouts_over_the_configured_window(tmp_p
     When the unit's spike file cannot be found the bout-triggered raster still draws every
     bout's block but no spike rows, over the `bout_trigger_window_seconds` x-range the
     settings give (here a non-default window). Every bout block is a solid rectangle in the
-    emitter's colour (no colour ramp, so no images), one row tall and inside the window.
+    emitter's color (no color ramp, so no images), one row tall and inside the window.
 
     Parameters
     ----------

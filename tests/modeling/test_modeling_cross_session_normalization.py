@@ -1,7 +1,7 @@
 """
 @author: bartulem
 Unit tests for ``usv_playpen.modeling.modeling_cross_session_normalization``
-— the pooled (across-session) z-scoring of behavioural features and the
+— the pooled (across-session) z-scoring of behavioral features and the
 theoretical-bounds capping helper.
 
 The function pools every session's copy of a feature, computes a single

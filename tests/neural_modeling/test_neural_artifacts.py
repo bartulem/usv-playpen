@@ -98,7 +98,7 @@ class TestMergedFile:
 
     def test_a_missing_file_reads_as_empty_rather_than_raising(self, tmp_path):
         """Reading a unit that was never written must return an empty dict, so the first write and any reader of
-        an unanalysed unit do not need a special case."""
+        an unanalyzed unit do not need a special case."""
         assert read_unit_artifact(str(tmp_path), "nobody") == {}
 
     def test_the_path_is_named_for_the_unit(self, tmp_path):

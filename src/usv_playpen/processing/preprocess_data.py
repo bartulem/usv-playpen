@@ -1381,7 +1381,7 @@ def das_command_line_inference_cli(ctx, root_directory, **kwargs):
 @click.option('--consensus-remerge-min-agreeing-channels', 'consensus_remerge_min_agreeing_channels', type=int, default=None, required=False, help='Consensus re-merge: fire only when at least this many channels remain once dissenting channels are set aside.')
 @click.option('--consensus-remerge-min-gap-s', 'consensus_remerge_min_gap_s', type=float, default=None, required=False, help="Consensus re-merge: narrowest gap (s) a cut may sit in; below the segmenter's own --segment-fillgap the gap was manufactured by the union rather than found in the audio.")
 @click.option('--consensus-remerge-rescue-dissenting-channels', 'consensus_remerge_rescue_dissenting_channels', type=int, default=None, required=False, help='Consensus re-merge: dissent limit used only for an interval about to be rejected for exceeding --max-usv-duration-s.')
-@click.option('--consensus-remerge-max-depth', 'consensus_remerge_max_depth', type=int, default=None, required=False, help='Consensus re-merge: how many times a corrected interval may itself be re-examined; 0 reproduces the single-pass behaviour.')
+@click.option('--consensus-remerge-max-depth', 'consensus_remerge_max_depth', type=int, default=None, required=False, help='Consensus re-merge: how many times a corrected interval may itself be re-examined; 0 reproduces the single-pass behavior.')
 @click.option('--seam-repair/--no-seam-repair', 'seam_repair_bool', default=None, required=False, help='Run the post-summary seam check-and-repair (default: disabled). Only meaningful for annotations from the legacy non-overlapping model (stride 8128); pass --seam-repair to enable.')
 @click.option('--seam-repair-legacy-stride-samples', 'seam_repair_legacy_stride_samples', type=int, default=None, required=False, help='Seam repair: window-stitching stride (samples) of the legacy DAS model whose seam artifact is checked for.')
 @click.option('--seam-repair-max-rung', 'seam_repair_max_rung', type=int, default=None, required=False, help='Seam repair: highest stride multiple tested for the seam-ladder fingerprint.')
@@ -1394,9 +1394,9 @@ def das_command_line_inference_cli(ctx, root_directory, **kwargs):
 @click.option('--seam-repair-subprocess-timeout-hours', 'seam_repair_subprocess_timeout_hours', type=float, default=None, required=False, help='Seam repair: hours the snippet re-detection subprocess may run before it is killed as hung.')
 @click.option('--noise-histogram-bins', 'noise_histogram_bins', type=int, default=None, required=False, help='Bins over [-1, 1] of the correlation / coherence histograms in the noise-rejection figure.')
 @click.option('--noise-histogram-figure-size', 'noise_histogram_figure_size', nargs=2, type=float, default=None, required=False, help='Width and height (in) of the noise-rejection figure, e.g. --noise-histogram-figure-size 24 4.')
-@click.option('--noise-histogram-face-color', 'noise_histogram_face_color', type=str, default=None, required=False, help='Hex fill colour of the noise-rejection histograms.')
-@click.option('--noise-histogram-edge-color', 'noise_histogram_edge_color', type=str, default=None, required=False, help='Hex edge colour of the noise-rejection histograms.')
-@click.option('--noise-histogram-cutoff-line-color', 'noise_histogram_cutoff_line_color', type=str, default=None, required=False, help='Hex colour of the cutoff lines in the noise-rejection figure.')
+@click.option('--noise-histogram-face-color', 'noise_histogram_face_color', type=str, default=None, required=False, help='Hex fill color of the noise-rejection histograms.')
+@click.option('--noise-histogram-edge-color', 'noise_histogram_edge_color', type=str, default=None, required=False, help='Hex edge color of the noise-rejection histograms.')
+@click.option('--noise-histogram-cutoff-line-color', 'noise_histogram_cutoff_line_color', type=str, default=None, required=False, help='Hex color of the cutoff lines in the noise-rejection figure.')
 @click.pass_context
 def summarize_das_findings_cli(ctx, root_directory, **kwargs):
     """
