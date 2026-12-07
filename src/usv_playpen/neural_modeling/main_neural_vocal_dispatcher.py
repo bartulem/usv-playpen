@@ -867,7 +867,9 @@ def vocal_gating_payload(feature_names: list, observed: dict, nulls: dict, verdi
     The gating section as written: statistics, nulls and p-values, and no decisions.
 
     The per-feature label, the borderline flag and the unit's best label are dropped; the verdicts
-    are read only for their p-values and sigma margin. Untested features carry their reason.
+    are read only for their p-values and sigma margin. Untested features carry their reason. The unit
+    carries both gating families' p-values: over the vocal main effect (``p_unit``) and over the feature's
+    quiet main effect as well (``p_unit_pose``), each with its feature and floor flag.
 
     Parameters
     ----------
@@ -917,6 +919,7 @@ def vocal_gating_payload(feature_names: list, observed: dict, nulls: dict, verdi
                              "baseline": statistic["baseline"],
                              "quiet_baseline": statistic["quiet_baseline"],
                              "interaction_minus_vocal": statistic["interaction_minus_vocal"],
+                             "interaction_minus_main": statistic["interaction_minus_main"],
                              "gating_sign": statistic["gating_sign"],
                              "interaction_coefficient": statistic["interaction_coefficient"],
                              # each term's leave-one-session-out added deviance per held-out session
@@ -924,15 +927,19 @@ def vocal_gating_payload(feature_names: list, observed: dict, nulls: dict, verdi
                              "vocal_iqr": None if spreads is None else spreads[name],
                              "null_interaction": null["interaction"], "null_vocal_main": null["vocal_main"],
                              "null_feature_main": null["feature_main"], "null_difference": null["difference"],
+                             "null_difference_main": null["difference_main"],
                              "p_interaction": verdict["p_interaction"],
                              "p_interaction_gt_vocal": verdict["p_interaction_gt_vocal"],
                              "p_feature_main_quiet": verdict["p_feature_main_quiet"],
+                             "p_interaction_gt_main": verdict["p_interaction_gt_main"],
                              "sigma_margin": verdict["sigma_margin"],
                              # this feature's own draw count (above n_draws when it was escalated)
                              "n_draws": verdict["n_draws"]}
     return {"ran": True, "reason": None, "n_draws": int(n_draws), "per_feature": per_feature,
             "p_unit": unit_p["p_unit"], "p_unit_feature": unit_p["feature"],
             "p_unit_at_floor": unit_p["at_floor"],
+            "p_unit_pose": unit_p["p_unit_pose"], "p_unit_pose_feature": unit_p["pose_feature"],
+            "p_unit_pose_at_floor": unit_p["pose_at_floor"],
             "n_features_tested": len(observed), "bonferroni_bar": bonferroni_bar,
             "n_vocal_spikes": n_vocal_spikes, "per_session": universe_bookkeeping}
 
@@ -1470,11 +1477,13 @@ def run_vocal_gating(unit: dict, settings: dict, data_root: str, output_director
     Vocal gating for one unit: every feature's feature x vocalization interaction, with its
     null, written without the per-feature decisions.
 
-    Whether to run is decided first, from the vocal-occurrence and vocalization-identity p-values.
-    With both identifiability gates off (the shipped default) an untuned unit is skipped without
-    assembling its kinematics; with either gate on, the universe is built first so identifiability
-    is checked before tuning. The Bonferroni family for the printed labels and the unit-level p is
-    the features actually tested.
+    Whether to run is decided first, from the vocal-occurrence and vocalization-identity p-values when
+    ``vocal_gating.require_vocal_tuning`` restricts the test to vocally tuned units (the shipped default
+    gates every unit, since the classification applies gating to pose-tuned units as well). With both
+    identifiability gates off (the shipped default) an untuned unit is then skipped without assembling
+    its kinematics; with either gate on, the universe is built first so identifiability is checked
+    before tuning. The Bonferroni family for the printed labels and the two unit-level p-values is the
+    features actually tested.
 
     Parameters
     ----------
@@ -1577,7 +1586,7 @@ def run_vocal_gating(unit: dict, settings: dict, data_root: str, output_director
             name = names[index]
             observed[name], nulls[name] = statistic, null
             verdicts[name] = gating_verdict(statistic, null["interaction"], null["difference"],
-                                            null["feature_main"], gating, len(tested))
+                                            null["feature_main"], null["difference_main"], gating, len(tested))
         # Escalation: a feature beaten by every draw sits at its floor, which only more draws can lower. Each
         # rung tops those features up to the rung's total, continuing their own seed streams, and recomputes
         # their verdicts; a feature that lifts off the floor is left where it is.
@@ -1596,13 +1605,14 @@ def run_vocal_gating(unit: dict, settings: dict, data_root: str, output_director
                 nulls[name] = {key: np.concatenate([nulls[name][key], extra[key]]) for key in nulls[name]}
                 verdicts[name] = gating_verdict(observed[name], nulls[name]["interaction"],
                                                 nulls[name]["difference"], nulls[name]["feature_main"],
-                                                gating, len(tested))
+                                                nulls[name]["difference_main"], gating, len(tested))
     unit_p = gating_unit_pvalue(verdicts, gating)
     for name in sorted(verdicts, key=lambda feature: -verdicts[feature]["sigma_margin"]):
         verdict = verdicts[name]
         message_output(f"    {name:<24} int {observed[name]['interaction']:+9.1f} "
                        f"vocal {observed[name]['vocal_main']:+9.1f} p_int {verdict['p_interaction']:.1e} "
-                       f"p_d>b {verdict['p_interaction_gt_vocal']:.1e} sigma {verdict['sigma_margin']:+6.1f} "
+                       f"p_d>b {verdict['p_interaction_gt_vocal']:.1e} p_d>a {verdict['p_interaction_gt_main']:.1e} "
+                       f"sigma {verdict['sigma_margin']:+6.1f} "
                        f"| {verdict['label']} (uncorrected, not persisted)")
     payload = vocal_gating_payload(names, observed, nulls, verdicts, unit_p, reasons, n_draws, spreads,
                                    universe["per_session"], n_vocal_spikes, bonferroni_bar)
@@ -1612,7 +1622,8 @@ def run_vocal_gating(unit: dict, settings: dict, data_root: str, output_director
                     "vocal_frame_correlation": vocal_frame_correlations(universe["features"], universe["vocal"])})
     payload["seconds"] = time.perf_counter() - step_started
     write_unit_section(output_directory, unit, "vocal_gating", payload, settings)
-    message_output(f"    unit p {unit_p['p_unit']:.4e} from {unit_p['feature']} | wrote [vocal_gating]")
+    message_output(f"    unit p {unit_p['p_unit']:.4e} from {unit_p['feature']}, over pose "
+                   f"{unit_p['p_unit_pose']:.4e} from {unit_p['pose_feature']} | wrote [vocal_gating]")
     return payload
 
 

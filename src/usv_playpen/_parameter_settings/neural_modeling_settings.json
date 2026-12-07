@@ -291,7 +291,7 @@
   },
   "vocal_gating": {
     "vocal_window": "during_vocalization",
-    "require_vocal_tuning": true,
+    "require_vocal_tuning": false,
     "vocal_tuning_alpha": 0.01,
     "ridge_frac": 0.02,
     "max_quiet_frames_per_session": 12000,

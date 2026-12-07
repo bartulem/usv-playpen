@@ -18,8 +18,12 @@ peri-vocal frames in between are excluded. ``alpha_f`` is fitted and scored on q
 scored over feature plus vocal indicator. Every effect is a held-out (leave-one-session-out) added
 deviance with a ridge proportional to the training row count, fitted on a quiet subsample and scored
 on every row; the sign of ``delta_f`` comes from a strongly ridged fit. Significance is an empirical
-p against a circular-shift null (:func:`gating_null`), and :func:`gating_unit_pvalue` reduces a unit's
-features to one p for the cohort correction.
+p against a circular-shift null (:func:`gating_null`), with the interaction compared against each main
+effect by a difference paired draw by draw: against ``beta_V`` for a unit otherwise tuned to
+vocalization, against ``alpha_f`` as well for one otherwise tuned to pose (the quiet-only fit keeps
+every spike frame, so ``alpha_f`` is the added deviance over every quiet frame of the universe and the
+two differences are sums over the same universe). :func:`gating_unit_pvalue` reduces a unit's features
+to one p per family for the cohort correction.
 """
 
 from __future__ import annotations
@@ -274,7 +278,11 @@ def feature_gating_statistic(feature_vocal: np.ndarray, feature_quiet: np.ndarra
 
     ``alpha_f`` runs on the quiet rows alone; ``beta_V`` and ``delta_f`` run on the vocal-plus-quiet
     universe. The two row sets are separate arguments so the feature main effect cannot be scored on
-    the full universe by accident.
+    the full universe by accident. The quiet-only rows keep every quiet spike frame, and a rare-event
+    model's deviance reduction is carried by its spike frames, so ``alpha_f`` is the added deviance over
+    every quiet frame of the universe: ``alpha_f`` and ``delta_f`` are sums over the same universe, each
+    non-zero only on the frames that identify it, which is what lets ``interaction_minus_main`` be
+    compared like ``interaction_minus_vocal``.
 
     Parameters
     ----------
@@ -301,7 +309,8 @@ def feature_gating_statistic(feature_vocal: np.ndarray, feature_quiet: np.ndarra
     -------
     statistic (dict)
         ``feature_main``, ``vocal_main``, ``interaction`` and ``additive`` (each an added deviance),
-        the difference ``interaction_minus_vocal``, ``gating_sign``, ``baseline`` and ``quiet_baseline``
+        the differences ``interaction_minus_vocal`` and ``interaction_minus_main``, ``gating_sign``,
+        ``baseline`` and ``quiet_baseline``
         (the intercept-only deviances of the universe and quiet rows, which put any term on the scale of
         the kinematic encoding's D2), and ``per_fold``.
     """
@@ -336,6 +345,8 @@ def feature_gating_statistic(feature_vocal: np.ndarray, feature_quiet: np.ndarra
             "baseline": additive["baseline"],
             "quiet_baseline": main["baseline"],
             "interaction_minus_vocal": interaction["added"] - vocal_main["added"],
+            # the interaction against the feature's own quiet main effect, two sums over the same universe
+            "interaction_minus_main": interaction["added"] - main["added"],
             "gating_sign": float(np.sign(coefficients[-1])),
             # the strongly ridged interaction coefficient itself (its sign is ``gating_sign``)
             "interaction_coefficient": float(coefficients[-1]),
@@ -344,11 +355,12 @@ def feature_gating_statistic(feature_vocal: np.ndarray, feature_quiet: np.ndarra
 
 
 def gating_verdict(observed: dict, interaction_null: np.ndarray, difference_null: np.ndarray,
-                   main_null: np.ndarray, settings: dict, n_features: int) -> dict:
+                   main_null: np.ndarray, main_difference_null: np.ndarray, settings: dict,
+                   n_features: int) -> dict:
     """
     Description
     -----------
-    The gating label for one feature, from three conditions.
+    The gating label for one feature, from three conditions, and the p-value of a fourth.
 
     (i) ``delta_f`` significant: its empirical p clears the within-unit Bonferroni bar
     ``screen_alpha / n_features`` (:func:`settings_bonferroni_bar`).
@@ -360,15 +372,19 @@ def gating_verdict(observed: dict, interaction_null: np.ndarray, difference_null
     (iii) ``alpha_f`` present at an uncorrected ``feature_main_alpha``, deliberately generous, so the
     clean ``GATE`` label is reserved for convincingly absent main effects.
 
-    A significant ``beta_V`` is expected, since the screen runs only on vocal-responsive units.
+    (iv) ``delta_f > alpha_f`` by a paired null (``p_interaction_gt_main``): the interaction against the
+    feature's own quiet main effect, from the same draws. It enters no label; the pose family of
+    :func:`gating_unit_pvalue` reads it, for a unit whose other tuning is to pose.
+
+    A significant ``beta_V`` is expected for a vocally tuned unit.
 
     Parameters
     ----------
     observed (dict)
         From :func:`feature_gating_statistic`.
-    interaction_null, difference_null, main_null (np.ndarray)
-        Null distributions of the interaction, of ``interaction - vocal_main``, and of the quiet-only
-        feature main effect.
+    interaction_null, difference_null, main_null, main_difference_null (np.ndarray)
+        Null distributions of the interaction, of ``interaction - vocal_main``, of the quiet-only feature
+        main effect, and of ``interaction - feature_main``.
     settings (dict)
         The ``vocal_gating`` block.
     n_features (int)
@@ -377,7 +393,7 @@ def gating_verdict(observed: dict, interaction_null: np.ndarray, difference_null
     Returns
     -------
     verdict (dict)
-        ``label`` in {GATE, GATE+silentME, int<vocal, ns}, the three empirical p-values, the sigma
+        ``label`` in {GATE, GATE+silentME, int<vocal, ns}, the four empirical p-values, the sigma
         margin, and a ``borderline`` flag.
     """
 
@@ -389,6 +405,7 @@ def gating_verdict(observed: dict, interaction_null: np.ndarray, difference_null
     p_interaction = empirical(interaction_null, observed["interaction"])
     p_difference = empirical(difference_null, observed["interaction_minus_vocal"])
     p_main = empirical(main_null, observed["feature_main"])
+    p_main_difference = empirical(main_difference_null, observed["interaction_minus_main"])
 
     spread = float(np.std(np.asarray(interaction_null, dtype=np.float64)))
     margin = (observed["interaction"] - float(np.mean(interaction_null))) / (spread + 1e-12)
@@ -413,6 +430,7 @@ def gating_verdict(observed: dict, interaction_null: np.ndarray, difference_null
             "p_interaction": p_interaction,
             "p_interaction_gt_vocal": p_difference,
             "p_feature_main_quiet": p_main,
+            "p_interaction_gt_main": p_main_difference,
             "sigma_margin": float(margin),
             "borderline": bool(interaction_ok and margin < settings["borderline_sigma_flag"]),
             "bonferroni_bar": bonferroni,
@@ -692,7 +710,8 @@ def gating_null(universe: dict, feature_index: int, settings: dict, guard_second
     by its blocks. The vocal-plus-quiet
     universe is relabelled at its fixed positions; the quiet-only rows are redrawn from the shifted
     labels by :func:`quiet_subsample_rows`, as the observed rows were. Because all statistics come from
-    the same draw, ``difference`` is a paired null for the ``delta_f > beta_V`` condition.
+    the same draw, ``difference`` is a paired null for the ``delta_f > beta_V`` condition and
+    ``difference_main`` for ``delta_f > alpha_f``.
 
     Parameters
     ----------
@@ -715,8 +734,8 @@ def gating_null(universe: dict, feature_index: int, settings: dict, guard_second
     Returns
     -------
     null (dict)
-        ``interaction``, ``vocal_main``, ``feature_main`` and ``difference`` -- four arrays of
-        ``n_draws`` values, aligned draw by draw so the difference is paired.
+        ``interaction``, ``vocal_main``, ``feature_main``, ``difference`` and ``difference_main`` -- five
+        arrays of ``n_draws`` values, aligned draw by draw so the differences are paired.
     """
 
     feature = universe["features"][:, feature_index]
@@ -728,7 +747,7 @@ def gating_null(universe: dict, feature_index: int, settings: dict, guard_second
     zeros_per_spike = settings["quiet_zeros_per_spike"]
 
     values = {key: np.empty(n_draws, dtype=np.float64)
-              for key in ("interaction", "vocal_main", "feature_main", "difference")}
+              for key in ("interaction", "vocal_main", "feature_main", "difference", "difference_main")}
     for draw in range(n_draws):
         rng = np.random.default_rng((int(seed), int(feature_index), int(start + draw)))
         spikes = np.empty(frames.size, dtype=np.float64)
@@ -761,6 +780,7 @@ def gating_null(universe: dict, feature_index: int, settings: dict, guard_second
         values["vocal_main"][draw] = drawn["vocal_main"]
         values["feature_main"][draw] = drawn["feature_main"]
         values["difference"][draw] = drawn["interaction_minus_vocal"]
+        values["difference_main"][draw] = drawn["interaction_minus_main"]
     return values
 
 
@@ -770,7 +790,9 @@ def gating_feature_at_floor(verdict: dict, settings: dict) -> bool:
     -----------
     Whether a feature's conjunction p-value sits at the floor of its own null, so only more draws could
     lower it: the interaction (and, when required, the interaction-over-vocal condition) beaten by every
-    draw. Such features are the ones the gating escalation ladder tops up.
+    draw. Such features are the ones the gating escalation ladder tops up. The pose family of
+    :func:`gating_unit_pvalue` needs no rung of its own: its conjunction adds a third p-value to this
+    maximum, so it sits at the floor only when this conjunction does.
 
     Parameters
     ----------
@@ -795,7 +817,8 @@ def gating_unit_pvalue(per_feature: dict, settings: dict) -> dict:
     """
     Description
     -----------
-    The one p-value per tested unit that the cohort correction uses, and the feature it came from.
+    The two p-values per tested unit that the cohort correction uses, one per gating family, and the
+    feature each came from.
 
     Each feature's p is the conjunction ``max(p_delta, p_{delta > beta_V})``, since both conditions must
     hold (``p_delta`` alone when ``require_interaction_gt_vocal`` is off). The unit p is the within-unit
@@ -803,10 +826,15 @@ def gating_unit_pvalue(per_feature: dict, settings: dict) -> dict:
 
         p_unit = min(1, n_features * min_f p_f)
 
-    with ``n_features`` the number of features tested for this unit. Every tested unit carries its p,
-    survivor or not, so it enters the cohort correction's denominator; NaN marks a unit with no feature
-    tested. The reported feature is the one with the smallest conjunction p (ties broken by the larger
-    sigma margin). Strongly gated units sit at the shuffle floor and tie; ``at_floor`` flags them.
+    with ``n_features`` the number of features tested for this unit. The pose family adds the fourth
+    condition to the conjunction, ``max(p_delta, p_{delta > beta_V}, p_{delta > alpha_f})``: the
+    interaction must also beat the feature's own quiet main effect, which is what the classification
+    asks of a unit otherwise tuned to pose. Its unit p is the same Bonferroni adjustment of its own best
+    feature, so it can never be smaller than the first family's and may come from another feature.
+    Every tested unit carries both p-values, survivor or not, so it enters each correction's denominator;
+    NaN marks a unit with no feature tested. The reported feature is the one with the smallest conjunction
+    p (ties broken by the larger sigma margin). Strongly gated units sit at the shuffle floor and tie;
+    ``at_floor`` and ``pose_at_floor`` flag them.
 
     Parameters
     ----------
@@ -819,24 +847,31 @@ def gating_unit_pvalue(per_feature: dict, settings: dict) -> dict:
     -------
     result (dict)
         ``p_unit`` (NaN only when no feature was tested), ``feature`` (or None), ``label`` and
-        ``at_floor`` (the best conjunction p sits at the shuffle floor ``1 / (n + 1)``).
+        ``at_floor`` (the best conjunction p sits at the shuffle floor ``1 / (n + 1)``), and the pose
+        family's ``p_unit_pose``, ``pose_feature`` and ``pose_at_floor``.
     """
 
     if not per_feature:
-        return {"p_unit": float("nan"), "feature": None, "label": "not_testable", "at_floor": False}
+        return {"p_unit": float("nan"), "feature": None, "label": "not_testable", "at_floor": False,
+                "p_unit_pose": float("nan"), "pose_feature": None, "pose_at_floor": False}
 
-    def conjunction(verdict: dict) -> float:
-        """The feature's conjunction p: the weaker of the two conditions that must both hold."""
+    def conjunction(verdict: dict, over_pose: bool) -> float:
+        """The feature's conjunction p: the weakest of the conditions that must all hold."""
+        p_value = float(verdict["p_interaction"])
         if settings["require_interaction_gt_vocal"]:
-            return float(max(verdict["p_interaction"], verdict["p_interaction_gt_vocal"]))
-        return float(verdict["p_interaction"])
+            p_value = max(p_value, float(verdict["p_interaction_gt_vocal"]))
+        return max(p_value, float(verdict["p_interaction_gt_main"])) if over_pose else p_value
 
-    best = min(per_feature, key=lambda name: (conjunction(per_feature[name]),
-                                              -per_feature[name]["sigma_margin"]))
-    best_p = conjunction(per_feature[best])
-    # The floor of the best feature's own null, which escalation can have deepened beyond the shuffle count.
-    floor = 1.0 / (float(per_feature[best]["n_draws"]) + 1.0)
-    return {"p_unit": float(min(1.0, len(per_feature) * best_p)),
-            "feature": best,
-            "label": per_feature[best]["label"],
-            "at_floor": bool(np.isclose(best_p, floor))}
+    def family(over_pose: bool) -> tuple:
+        """The Bonferroni-adjusted best feature of one family: its unit p, the feature, and the floor flag."""
+        best = min(per_feature, key=lambda name: (conjunction(per_feature[name], over_pose),
+                                                  -per_feature[name]["sigma_margin"]))
+        best_p = conjunction(per_feature[best], over_pose)
+        # The floor of the best feature's own null, which escalation can have deepened beyond the shuffle count.
+        floor = 1.0 / (float(per_feature[best]["n_draws"]) + 1.0)
+        return float(min(1.0, len(per_feature) * best_p)), best, bool(np.isclose(best_p, floor))
+
+    p_unit, best, at_floor = family(False)
+    p_unit_pose, best_pose, pose_at_floor = family(True)
+    return {"p_unit": p_unit, "feature": best, "label": per_feature[best]["label"], "at_floor": at_floor,
+            "p_unit_pose": p_unit_pose, "pose_feature": best_pose, "pose_at_floor": pose_at_floor}

@@ -4382,17 +4382,22 @@ and on the torus a regression-based descriptor of the same comparison (``point_r
 
 Vocal gating
 ~~~~~~~~~~~~
-Vocal gating runs only on a unit whose occurrence or identity p-value reaches
-``vocal_gating.vocal_tuning_alpha``; the section says why when it does not. For each behavioural feature
-it fits a contemporaneous spike model with a vocalization term, the feature and their interaction, on
-frames inside the male's USVs and on quiet frames (frames near a USV but in neither set are left out), and
-measures each term's held-out added deviance.
+Vocal gating runs on every unit; ``vocal_gating.require_vocal_tuning`` can restrict it to units whose
+occurrence or identity p-value reaches ``vocal_gating.vocal_tuning_alpha``, and the section then says why
+a unit was skipped. For each behavioural feature it fits a contemporaneous spike model with a vocalization
+term, the feature and their interaction, on frames inside the male's USVs and on quiet frames (frames near a
+USV but in neither set are left out), and measures each term's held-out added deviance.
 
 The interaction is the gate. Each feature is tested against ``gating_screen_n_shuffles`` (2,000) circular
-shifts (topped up to 20,000 for a feature beaten by every draw, ``escalation_ladder``), and its p-value requires both that the interaction beats the null and that it exceeds the
-vocalization term (``require_interaction_gt_vocal``). The unit's p-value is the Bonferroni adjustment of
-its best feature over the features tested. The section stores every feature's terms, nulls and p-values,
-but no labels: whether a unit counts as gated is decided at the cohort step.
+shifts (topped up to 20,000 for a feature beaten by every draw, ``escalation_ladder``), and its p-value
+requires both that the interaction beats the null and that it exceeds the vocalization term
+(``require_interaction_gt_vocal``). The unit carries two p-values, one per gating family, each the
+Bonferroni adjustment of its best feature over the features tested: ``p_unit`` requires the interaction to
+beat its null and the vocal main effect; ``p_unit_pose`` requires it to beat the feature's quiet main
+effect as well, the comparison the cohort step applies to a unit otherwise tuned to pose. Both
+comparisons are paired, draw by draw, from the same shifted trains. The section stores every feature's
+terms, nulls and p-values, but no labels: whether a unit counts as gated, and in which family, is decided
+at the cohort step.
 
 Running the cohort on the cluster
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -4504,9 +4509,12 @@ refit to recover:
   behaviour prior's own per-USV log-score, and the design's per-session drop counts.
 * ``nested_vocal_decoding_onset``: the control's log-odds per window and their AUROC on the unit's windows,
   the per-window added log-score, probability and behaviour log-score, and the windows.
-* ``vocal_gating``: each term's added deviance per held-out session, the ridged interaction coefficient,
-  every feature's vocal-frame spread, the correlation of every feature with every other during vocal
-  frames, the universe's per-session counts, the number of features tested and the Bonferroni bar.
+* ``vocal_gating``: each term's added deviance per held-out session, the interaction's paired differences
+  against the vocal and against the quiet main effect with their nulls and p-values, the two unit-level
+  p-values (over the vocal main effect, and over the quiet main effect as well) with their features and
+  floor flags, the ridged interaction coefficient, every feature's vocal-frame spread, the correlation of
+  every feature with every other during vocal frames, the universe's per-session counts, the number of
+  features tested and the Bonferroni bar.
 * every vocal section: its wall time in ``seconds``.
 
 Cohort consolidation
@@ -4514,7 +4522,7 @@ Cohort consolidation
 Once the units have run, ``consolidate_neural_modeling_results`` reads every result file, corrects each
 test across units with ``inference.fdr_method`` at ``inference.fdr_q`` (within each brain area
 unless ``cohort.pool_areas``), and assigns each unit one of five categories, the first whose rule it
-meets: ``Transformer AND``, ``Transformer OR``, ``Buffer USV``, ``Buffer POSE`` or ``None``:
+meets: ``Transformer OR``, ``Transformer AND``, ``Buffer USV``, ``Buffer POSE`` or ``None``:
 
 .. code-block:: bash
 
@@ -4524,26 +4532,34 @@ meets: ``Transformer AND``, ``Transformer OR``, ``Buffer USV``, ``Buffer POSE`` 
         --exclude-recording-days 20250909
 
 The names are circuit elements: a transformer combines the two inputs, pose and vocalization (AND when the
-vocal response exists only under a pose condition, OR when both drive the unit independently), and a
-buffer is tuned to one input and named by it: USV, the recorded animal's vocalizations, or POSE, the
-tracked pose of both animals and its dynamics (the kinematic features). Below, a vocal test is any of occurrence, nested onset, identity and
-nested. The rules, in priority order:
+unit's response is the conjunction of the two, the interaction exceeding the main effect of the input the
+unit is otherwise tuned to; OR when both drive the unit independently), and a buffer is tuned to one input
+and named by it: USV, the recorded animal's vocalizations, or POSE, the tracked pose of both animals and
+its dynamics (the kinematic features). Below, a vocal test is any of occurrence, nested onset, identity and
+nested, and gating contributes two corrected families: ``gating`` (the interaction beats its null and the
+vocal main effect) and ``gating_pose`` (it also beats the feature's quiet main effect). The rules, in
+priority order:
 
-1. ``Transformer AND``: the vocal gating test passes. It ranks first because the interaction is the more
-   specific statement about a unit that also meets a transformation branch; the branches any unit meets
-   are carried in ``transformation_branches`` whatever its category.
-2. ``Transformer OR``: the quiet encoding passes and a nested test passes. There are two branches, each
+1. ``Transformer OR``: the quiet encoding passes and a nested test passes. There are two branches, each
    the intersection of the quiet encoding with one nested test: content (quiet and nested) and onset
    (quiet and nested onset); a unit can meet both. Subclasses ``content`` and ``onset``. No combined
    p-value is formed or corrected: each component is corrected across units on its own, and requiring
    every component to pass is an intersection-union test that needs no further adjustment. Whether the
    marginal decoding (identity, occurrence) also passed is noted in ``marginal_decoding``; it is not
-   required.
+   required. A gating pass on such a unit is a modifier (``gated``, ``gated_pose``), not a category: both
+   tunings are present on their own.
+2. ``Transformer AND``: a gating family passes and the interaction beats the main effect of the input the
+   unit is otherwise tuned to. Two routes, each a subclass: ``vocal``, when the quiet encoding does not
+   pass, a vocal test passes and ``gating`` passes (the vocal response exists only under the pose
+   condition); ``pose``, when the quiet encoding passes, no nested test passes and ``gating_pose`` passes
+   (the pose tuning alone does not account for the unit). A gating pass alone, with neither tuning,
+   names no category.
 3. ``Buffer USV``: the quiet encoding does not pass and a vocal test does. Subclasses, one per aspect that
    passes: ``onset`` or ``onset_beyond_behavior``, ``content`` or ``content_beyond_behavior``.
 4. ``Buffer POSE``: the quiet encoding passes. No nested test passes here, so a marginal vocal pass
    (occurrence, identity), when there is one, is a vocal signal accounted for by behavior; it is carried
-   in ``vocal_tests_passed``.
+   in ``vocal_tests_passed``, and a ``gating`` pass whose interaction does not beat the quiet main effect
+   in ``gated``.
 5. ``None``: nothing passes.
 
 The transfer is a property, not a criterion: every unit carries ``transfer_state`` (``transferring``
@@ -6807,7 +6823,7 @@ follow, in the order the file reads.
 
     "vocal_gating": {
         "vocal_window": "during_vocalization",
-        "require_vocal_tuning": true,
+        "require_vocal_tuning": false,
         "vocal_tuning_alpha": 0.01,
         "ridge_frac": 0.02,
         "max_quiet_frames_per_session": 12000,
@@ -6841,7 +6857,7 @@ follow, in the order the file reads.
      - ``'during_vocalization'``
      - ``'during_vocalization'`` (only value)
    * - :ref:`require_vocal_tuning <nm-vocal-gating-vocal-tuning>`
-     - ``true``
+     - ``false``
      - ``true``, ``false``
    * - :ref:`vocal_tuning_alpha <nm-vocal-gating-vocal-tuning>`
      - ``0.01``
@@ -6906,12 +6922,13 @@ follow, in the order the file reads.
 .. _nm-vocal-gating-vocal-tuning:
 
 ``require_vocal_tuning`` / ``vocal_tuning_alpha``
-   Restrict the gating analysis to vocally tuned units.
+   Whether to restrict the gating analysis to vocally tuned units.
 
    :Options:
-      * ``require_vocal_tuning`` — ``true``: only units whose vocal-occurrence or vocalization-identity test passes at ``vocal_tuning_alpha`` are gated; ``false``: no such restriction
-      * ``vocal_tuning_alpha`` — the significance level of that vocal-tuning requirement
-   :Default: ``true`` and ``0.01``
+      * ``require_vocal_tuning`` — ``true``: only units whose vocal-occurrence or vocalization-identity test passes at ``vocal_tuning_alpha`` are gated; ``false``: every unit is gated
+      * ``vocal_tuning_alpha`` — the significance level of that vocal-tuning requirement, read only when the restriction is on
+   :Default: ``false`` and ``0.01``
+   :Notes: the cohort consolidation names a Transformer AND among pose-tuned units by the gating test (the interaction beating the feature's own quiet main effect), so the shipped run gates every unit; the restriction is kept as a cost control.
 
 .. _nm-vocal-gating-ridge-frac:
 

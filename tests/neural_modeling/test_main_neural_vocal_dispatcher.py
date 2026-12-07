@@ -157,21 +157,30 @@ class TestTheWrittenSections:
         draws = np.zeros(4)
         observed = {"f0": {"feature_main": -3.0, "vocal_main": 400.0, "interaction": 560.0,
                            "additive": 420.0, "baseline": 9000.0, "quiet_baseline": 700.0,
-                           "interaction_minus_vocal": 160.0, "gating_sign": 1.0,
+                           "interaction_minus_vocal": 160.0, "interaction_minus_main": 563.0, "gating_sign": 1.0,
                            "interaction_coefficient": 0.4, "per_fold": {"interaction": [12.0, 9.0]}}}
-        nulls = {"f0": {"interaction": draws, "vocal_main": draws, "feature_main": draws, "difference": draws}}
+        nulls = {"f0": {"interaction": draws, "vocal_main": draws, "feature_main": draws, "difference": draws,
+                        "difference_main": draws}}
         verdicts = {"f0": {"label": "GATE", "p_interaction": 5e-4, "p_interaction_gt_vocal": 5e-4,
-                           "p_feature_main_quiet": 0.4, "sigma_margin": 12.0, "borderline": False,
-                           "bonferroni_bar": 5e-4, "n_draws": 4}}
-        unit_p = {"p_unit": 5e-4, "feature": "f0", "label": "GATE", "at_floor": True}
+                           "p_feature_main_quiet": 0.4, "p_interaction_gt_main": 2e-3, "sigma_margin": 12.0,
+                           "borderline": False, "bonferroni_bar": 5e-4, "n_draws": 4}}
+        unit_p = {"p_unit": 5e-4, "feature": "f0", "label": "GATE", "at_floor": True,
+                  "p_unit_pose": 2e-3, "pose_feature": "f0", "pose_at_floor": False}
         payload = vocal.vocal_gating_payload(["f0", "f1"], observed, nulls, verdicts, unit_p,
                                        {"f1": "not_testable"}, 2000)
         assert decision_key_paths(payload) == []
         assert payload["per_feature"]["f1"] == {"tested": False, "reason": "not_testable", "vocal_iqr": None}
         assert payload["per_feature"]["f0"]["p_interaction"] == 5e-4
         assert payload["per_feature"]["f0"]["per_fold"] == {"interaction": [12.0, 9.0]}
+        # the second family travels with the first: the paired difference, its null, its p and the unit p
+        assert payload["per_feature"]["f0"]["interaction_minus_main"] == 563.0
+        assert payload["per_feature"]["f0"]["null_difference_main"] is draws
+        assert payload["per_feature"]["f0"]["p_interaction_gt_main"] == 2e-3
         assert payload["n_features_tested"] == 1
         assert payload["p_unit_feature"] == "f0"
+        assert payload["p_unit_pose"] == 2e-3
+        assert payload["p_unit_pose_feature"] == "f0"
+        assert payload["p_unit_pose_at_floor"] is False
         write_unit_section(str(tmp_path), UNIT, "vocal_gating", payload, _settings())
 
     def test_the_vocalization_identity_section_derives_its_counts_from_the_null_and_events(self):
@@ -219,7 +228,9 @@ class TestTheGatingSwitch:
             raise AssertionError(msg)
 
         monkeypatch.setattr(vocal, "assemble_unit_sessions", refuse)
-        payload = vocal.run_vocal_gating(UNIT, _settings(), "unused", str(tmp_path), 1, 0.2, 0.3, _quiet)
+        settings = _settings()
+        settings["vocal_gating"]["require_vocal_tuning"] = True
+        payload = vocal.run_vocal_gating(UNIT, settings, "unused", str(tmp_path), 1, 0.2, 0.3, _quiet)
         assert {key: value for key, value in payload.items() if key != "seconds"} == {
             "ran": False, "reason": "no_vocal_tuning"}
         assert payload["seconds"] >= 0.0
@@ -251,6 +262,7 @@ class TestTheGatingSwitch:
             raise Reached
 
         settings = _settings()
+        settings["vocal_gating"]["require_vocal_tuning"] = True
         settings["vocal_gating"]["vocal_tuning_alpha"] = 0.5
         monkeypatch.setattr(vocal, "assemble_unit_sessions", reached)
         with pytest.raises(Reached):
@@ -1237,6 +1249,8 @@ def _gating_statistic(call: tuple) -> dict:
         "baseline": 900.0,
         "quiet_baseline": 70.0,
         "interaction_minus_vocal": 5.0 + spread,
+        # the interaction against the quiet main effect: positive too, so every all-zero null is beaten
+        "interaction_minus_main": 100.0 * spread + 2.0,
         "gating_sign": 1.0,
         "interaction_coefficient": 0.3,
         "per_fold": {"feature_main": [], "vocal_main": [], "interaction": [], "additive": []},
@@ -1285,7 +1299,8 @@ class TestVocalGatingRun:
             "gating_null",
             _recording_stub(calls, "gating_null",
                             lambda call: {key: np.zeros(int(call[0][4]))
-                                          for key in ("interaction", "vocal_main", "feature_main", "difference")}),
+                                          for key in ("interaction", "vocal_main", "feature_main", "difference",
+                                                      "difference_main")}),
         )
         return calls
 
@@ -1355,6 +1370,9 @@ class TestVocalGatingRun:
         assert payload["per_feature"]["f0"]["p_interaction"] == pytest.approx(1.0 / 20001.0)
         assert payload["p_unit"] == pytest.approx(2.0 / 20001.0)
         assert payload["p_unit_at_floor"] is True
+        # the stubbed differences beat every draw too, so the pose family floors with the first
+        assert payload["p_unit_pose"] == pytest.approx(2.0 / 20001.0)
+        assert payload["p_unit_pose_at_floor"] is True
 
     def test_a_tuned_unit_tests_every_identifiable_feature_and_stores_no_decisions(
         self, tmp_path, monkeypatch
@@ -1414,6 +1432,8 @@ class TestVocalGatingRun:
             1.0 / 2001.0
         )
         assert payload["p_unit"] == pytest.approx(2.0 / 2001.0)
+        assert payload["p_unit_pose"] == pytest.approx(2.0 / 2001.0)
+        assert payload["p_unit_pose_feature"] in ("f0", "f1")
         assert payload["n_draws"] == 2000
         assert decision_key_paths(payload) == []
         assert (
@@ -1482,6 +1502,7 @@ class TestVocalGatingRun:
         """
         settings = _settings()
         settings["vocal_gating"]["min_vocal_spikes"] = 1
+        settings["vocal_gating"]["require_vocal_tuning"] = True
         self._install(monkeypatch)
         payload = vocal.run_vocal_gating(
             UNIT, settings, "/data", str(tmp_path), 2, 0.5, 0.5, _quiet

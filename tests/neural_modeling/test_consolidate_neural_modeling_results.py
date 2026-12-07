@@ -2,10 +2,12 @@
 @author: bartulem
 Unit tests for ``usv_playpen.neural_modeling.consolidate_neural_modeling_results``.
 
-Coverage: reading one unit's p-values with every way a test can be missing, the false-discovery
-procedures, the transfer state, the category rules (including that a missing test is neither a pass nor a
-failure, that a Transformer OR is the intersection of the corrected quiet and nested passes, and that the
-transfer decides nothing), and the cohort consolidation -- correction within each area or pooled, the
+Coverage: reading one unit's p-values with every way a test can be missing (the two gating families
+among them), the false-discovery procedures, the transfer state, the category rules (including that a
+missing test is neither a pass nor a failure, that a Transformer OR is the intersection of the corrected
+quiet and nested passes and outranks a gating pass, that a Transformer AND needs the interaction to beat
+the main effect of the input the unit is otherwise tuned to, that a gating pass alone names no category,
+and that the transfer decides nothing), and the cohort consolidation -- correction within each area or pooled, the
 exclusion of single-session units and of whole recording days, the report's floor requirements,
 exclusion counts, transformation branches and transfer states, a group left with nothing to correct --
 and the command line, which writes the cohort table and report, never reads the files of an excluded
@@ -119,10 +121,38 @@ class TestUnitRow:
     def test_a_unit_with_every_test_reads_every_p_value(self):
         """Each test's p-value is read from its own section, the encoding z-scores from the stored nulls."""
         row = unit_row(_record("u"), _artifact(p=2e-3), "manifold")
-        assert all(row[f"p_{test}"] == pytest.approx(2e-3) for test in TESTS if test != "gating")
+        assert all(row[f"p_{test}"] == pytest.approx(2e-3) for test in TESTS if not test.startswith("gating"))
         assert row["z_quiet"] == pytest.approx(null_z(3.0, np.linspace(-1, 1, 1000)))
-        assert row["reason_gating"] == "no_vocal_tuning"
+        assert row["reason_gating"] == row["reason_gating_pose"] == "no_vocal_tuning"
         assert np.isnan(row["p_gating"])
+        assert np.isnan(row["p_gating_pose"])
+
+    def test_the_two_gating_families_are_read_from_one_section(self):
+        """The section's ``p_unit`` feeds ``gating`` and its ``p_unit_pose`` feeds ``gating_pose``, each with
+        its own feature, floor flag and z; a section written before the second family existed has that
+        test missing, with the reason, and the first family intact."""
+        features = {"head-head": {"sigma_margin": 40.0}, "self.speed": {"sigma_margin": 6.0}}
+        gating = {"ran": True, "p_unit": 19 / 2001, "p_unit_feature": "head-head", "p_unit_at_floor": True,
+                  "p_unit_pose": 0.3, "p_unit_pose_feature": "self.speed", "p_unit_pose_at_floor": False,
+                  "n_draws": 2000, "per_feature": features}
+        row = unit_row(_record("u"), _artifact(gating=gating), "manifold")
+        assert row["p_gating"] == pytest.approx(19 / 2001)
+        assert row["gating_feature"] == "head-head"
+        assert row["gating_at_floor"] is True
+        assert row["z_gating"] == pytest.approx(40.0)
+        assert row["p_gating_pose"] == pytest.approx(0.3)
+        assert row["gating_pose_feature"] == "self.speed"
+        assert row["gating_pose_at_floor"] is False
+        assert row["z_gating_pose"] == pytest.approx(6.0)
+        assert row["reason_gating"] is None
+        assert row["reason_gating_pose"] is None
+        older = {key: value for key, value in gating.items() if "pose" not in key}
+        row = unit_row(_record("u"), _artifact(gating=older), "manifold")
+        assert row["p_gating"] == pytest.approx(19 / 2001)
+        assert np.isnan(row["p_gating_pose"])
+        assert row["reason_gating_pose"] == "no_p_value"
+        assert row["gating_pose_feature"] is None
+        assert row["gating_pose_at_floor"] is False
 
     def test_an_unrun_unit_is_missing_everywhere_never_failed(self):
         """A unit with no result file has a NaN p-value and a ``not_run`` reason for every test."""
@@ -267,19 +297,56 @@ class TestClassifyUnit:
         assert classify_unit(self._passes(quiet=None, nested=True), 0.4)[0] == "Buffer USV"
         assert classify_unit(self._passes(quiet=True, nested=None, identity=True), 0.4)[0] == "Buffer POSE"
 
-    def test_transformer_and_outranks_transformer_or(self):
-        """A gated unit is a Transformer AND whatever else it passes; the transformation branches it also
-        meets stay visible as a modifier."""
-        passes = self._passes(quiet=True, transfer=True, occurrence=True, nested=False, gating=True)
-        assert classify_unit(passes, 0.4)[0] == "Transformer AND"
-        assert classify_unit(self._passes(identity=True, gating=True), float("nan"))[0] == "Transformer AND"
-        category, modifiers = classify_unit(self._passes(quiet=True, nested=True, gating=True), 0.4)
-        assert category == "Transformer AND"
+    def test_transformer_or_outranks_a_gating_pass(self):
+        """A unit meeting a branch is a Transformer OR whatever gating says: both tunings are present on
+        their own, and the gating passes are carried as modifiers."""
+        category, modifiers = classify_unit(self._passes(quiet=True, nested=True, gating=True, gating_pose=True), 0.4)
+        assert category == "Transformer OR"
+        assert modifiers["subclasses"] == "content"
         assert modifiers["transformation_branches"] == "content"
-        assert modifiers["subclasses"] == ""
+        assert modifiers["gated"] is True
+        assert modifiers["gated_pose"] is True
         assert modifiers["marginal_decoding"] == "none"
-        assert classify_unit(self._passes(quiet=True, nested=True), 0.4)[1]["transformation_branches"] == "content"
+        assert classify_unit(self._passes(quiet=True, nested_onset=True, gating=True), 0.4)[0] == "Transformer OR"
         assert classify_unit(self._passes(quiet=True, identity=True), 0.4)[1]["transformation_branches"] == ""
+
+    def test_transformer_and_by_the_vocal_route(self):
+        """Without quiet tuning, a vocal pass with a gating pass is a Transformer AND (the interaction beats
+        the vocal main effect), subclass ``vocal``; a missing quiet test counts as not passing."""
+        category, modifiers = classify_unit(self._passes(identity=True, gating=True), float("nan"))
+        assert category == "Transformer AND"
+        assert modifiers["subclasses"] == "vocal"
+        assert modifiers["gated"] is True
+        assert modifiers["gated_pose"] is False
+        assert modifiers["transformation_branches"] == ""
+        for vocal in ("occurrence", "nested", "nested_onset"):
+            assert classify_unit(self._passes(quiet=None, gating=True, **{vocal: True}), float("nan"))[0] == "Transformer AND"
+        # the pose family passing as well changes nothing on this route
+        assert classify_unit(self._passes(identity=True, gating=True, gating_pose=True), 0.4)[1]["subclasses"] == "vocal"
+
+    def test_transformer_and_by_the_pose_route(self):
+        """With quiet tuning and no nested pass, the interaction must also beat the quiet main effect
+        (``gating_pose``): then a Transformer AND, subclass ``pose``, with or without a marginal vocal
+        pass; a gating pass of the first family alone leaves the unit a Buffer POSE, gated."""
+        category, modifiers = classify_unit(self._passes(quiet=True, gating=True, gating_pose=True), 0.4)
+        assert category == "Transformer AND"
+        assert modifiers["subclasses"] == "pose"
+        assert modifiers["gated_pose"] is True
+        category, modifiers = classify_unit(self._passes(quiet=True, identity=True, gating=True, gating_pose=True), 0.4)
+        assert category == "Transformer AND"
+        assert modifiers["vocal_tests_passed"] == "identity"
+        category, modifiers = classify_unit(self._passes(quiet=True, identity=True, gating=True), 0.4)
+        assert category == "Buffer POSE"
+        assert modifiers["gated"] is True
+        assert modifiers["gated_pose"] is False
+        assert classify_unit(self._passes(quiet=True, gating_pose=None, gating=True), 0.4)[0] == "Buffer POSE"
+
+    def test_a_gating_pass_alone_names_no_category(self):
+        """Neither tuning present: a gating pass of either family is a modifier on None."""
+        for states in ({"gating": True}, {"gating": True, "gating_pose": True}):
+            category, modifiers = classify_unit(self._passes(**states), float("nan"))
+            assert category == "None"
+            assert modifiers["gated"] is True
 
     @pytest.mark.parametrize("nested", [False, None])
     def test_a_marginal_vocal_pass_without_a_nested_pass_is_a_buffer_pose(self, nested):
@@ -331,7 +398,7 @@ class TestClassifyUnit:
     def test_every_category_is_named(self):
         """The rules use exactly the five declared categories, in priority order, and the two branches
         are the quiet encoding with one nested test each."""
-        assert CATEGORIES == ("Transformer AND", "Transformer OR", "Buffer USV", "Buffer POSE", "None")
+        assert CATEGORIES == ("Transformer OR", "Transformer AND", "Buffer USV", "Buffer POSE", "None")
         assert TRANSFORMATION_BRANCHES == {"content": ("quiet", "nested"), "onset": ("quiet", "nested_onset")}
 
 
@@ -459,8 +526,9 @@ class TestConsolidate:
         assert quiet["n_tested"] == 3
         assert quiet["excluded"] == {"not_run": 1}
         assert quiet["floor_requirement"] == pytest.approx(3 / (0.05 * 1001))
-        assert report["PAG"]["tests"]["gating"]["excluded"] == {"no_vocal_tuning": 3, "not_run": 1}
-        assert report["PAG"]["tests"]["gating"]["floor_requirement"] is None
+        for family in ("gating", "gating_pose"):
+            assert report["PAG"]["tests"][family]["excluded"] == {"no_vocal_tuning": 3, "not_run": 1}
+            assert report["PAG"]["tests"][family]["floor_requirement"] is None
         assert sum(report["PAG"]["categories"].values()) == 4
 
     def test_the_transformer_or_count_and_its_transfer_states_are_reported(self):
@@ -521,15 +589,59 @@ class TestCorrelationMatrix:
 
 
     def test_the_gating_floor_is_the_bonferroni_adjusted_one(self):
-        """Gating p-values floor at F / (N + 1), so its floor requirement is m * that floor / q."""
+        """Both gating families' p-values floor at F / (N + 1), so each floor requirement is m * that
+        floor / q, read off the floor its own units reach."""
         cohort = [_record(f"u{i}") for i in range(4)]
         gating = {"ran": True, "p_unit": 19 / 2001, "p_unit_at_floor": True, "p_unit_feature": "head-head",
+                  "p_unit_pose": 19 / 20001, "p_unit_pose_at_floor": True, "p_unit_pose_feature": "head-head",
                   "n_draws": 2000}
         artifacts = {f"u{i}": _artifact(gating=dict(gating)) for i in range(4)}
         _table, report = consolidate(cohort, artifacts, SETTINGS)
         entry = report["PAG"]["tests"]["gating"]
         assert entry["floor_p"] == pytest.approx(19 / 2001)
         assert entry["floor_requirement"] == pytest.approx(4 * (19 / 2001) / 0.05)
+        pose = report["PAG"]["tests"]["gating_pose"]
+        assert pose["floor_p"] == pytest.approx(19 / 20001)
+        assert pose["floor_requirement"] == pytest.approx(4 * (19 / 20001) / 0.05)
+
+    def test_the_two_gating_families_are_corrected_on_their_own(self):
+        """A unit whose first family floors and whose second does not passes ``gating`` and fails
+        ``gating_pose``; with quiet tuning and no nested pass it is then a gated Buffer POSE, and once the
+        second family passes too it is a Transformer AND by the pose route. A section without the second
+        family leaves that test missing for its unit."""
+        cohort = [_record(f"u{i}") for i in range(10)]
+        artifacts = {f"u{i}": _artifact(p=0.9) for i in range(10)}
+        gating = {"ran": True, "p_unit": 1e-3, "p_unit_at_floor": False, "p_unit_feature": "head-head",
+                  "p_unit_pose": 0.5, "p_unit_pose_at_floor": False, "p_unit_pose_feature": "head-head",
+                  "n_draws": 2000, "per_feature": {"head-head": {"sigma_margin": 30.0}}}
+        candidate = _artifact(p=0.9, gating=dict(gating))
+        candidate["kinematic_encoding"]["quiet_p"] = 1e-3
+        artifacts["u0"] = candidate
+        artifacts["u1"] = _artifact(p=0.9, gating={"ran": True, "p_unit": 0.4, "p_unit_feature": "self.speed",
+                                                   "p_unit_at_floor": False, "n_draws": 2000,
+                                                   "per_feature": {"self.speed": {"sigma_margin": 1.0}}})
+        table, report = consolidate(cohort, artifacts, SETTINGS)
+        row = table.filter(table["unit_uid"] == "u0").row(0, named=True)
+        assert row["pass_gating"] is True
+        assert row["pass_gating_pose"] is False
+        assert row["category"] == "Buffer POSE"
+        assert row["gated"] is True
+        assert row["gated_pose"] is False
+        older = table.filter(table["unit_uid"] == "u1").row(0, named=True)
+        assert older["pass_gating"] is False
+        assert older["pass_gating_pose"] is None
+        assert report["PAG"]["tests"]["gating_pose"] == {
+            "n_tested": 1, "n_rejected": 0, "excluded": {"no_p_value": 1, "no_vocal_tuning": 8},
+            # no unit of the family sits at its floor, so no floor requirement can be read off
+            "n_draws": 2000, "floor_requirement": None, "floor_p": None}
+        candidate["vocal_gating"]["p_unit_pose"] = 1e-3
+        table, report = consolidate(cohort, artifacts, SETTINGS)
+        row = table.filter(table["unit_uid"] == "u0").row(0, named=True)
+        assert row["pass_gating_pose"] is True
+        assert row["category"] == "Transformer AND"
+        assert row["subclasses"] == "pose"
+        assert report["PAG"]["categories"]["Transformer AND"] == 1
+        assert report["PAG"]["subclasses"]["Transformer AND"] == {"pose": 1}
 
 
 class TestBehaviourModifier:

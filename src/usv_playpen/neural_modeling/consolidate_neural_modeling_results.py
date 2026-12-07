@@ -9,20 +9,24 @@ cannot be made from one unit. This module makes those decisions once, over the w
 - it reads the run's own cohort manifest when the results directory holds one, and refuses sections
   written under other settings than its own (``--allow-stale-sections`` excludes them instead);
 - it collects one p-value per test per unit (quiet encoding, transfer with its slope, vocal occurrence,
-  vocalization identity, nested decoding, nested onset decoding, vocal gating), treating a test that did
-  not run as missing, never as failed, and a unit without a kinematic model as failing quiet (p 1.0) and
-  untested on transfer;
+  vocalization identity, nested decoding, nested onset decoding, and vocal gating in two families: the
+  interaction beating the vocal main effect, and beating the feature's quiet main effect as well),
+  treating a test that did not run as missing, never as failed, and a unit without a kinematic model as
+  failing quiet (p 1.0) and untested on transfer;
 - it applies the Benjamini-Hochberg (or Benjamini-Yekutieli) procedure at ``inference.fdr_q`` to each
   test over the units where it ran, within each brain area unless ``cohort.pool_areas`` pools them, and a
   decoding test passes only with a positive effect as well;
 - it names a unit a Transformer OR when the quiet encoding and a nested test both pass after that
   correction: content (quiet and nested) or onset (quiet and nested onset). Requiring every component to
   pass is an intersection-union test, so no combined p-value is formed and nothing is corrected twice;
-- it assigns each unit one of five categories by priority (Transformer AND, Transformer OR, Buffer
-  USV, Buffer POSE, None), gives Transformer OR and Buffer USV their subclasses, and records
-  everything else as modifiers, among them the transformation branches a unit meets whatever its
-  category, and the transfer's state (transferring, reversed, not detected, untested), which is a
-  reported property of a unit and never a criterion;
+- it assigns each unit one of five categories by priority (Transformer OR, Transformer AND, Buffer
+  USV, Buffer POSE, None): a Transformer AND is a gated unit whose interaction beats the main effect of
+  the input it is otherwise tuned to (the vocal main effect for a vocally tuned unit, the quiet main
+  effect as well for a pose-tuned one), and a gating pass alone names no category. It gives Transformer
+  OR, Transformer AND and Buffer USV their subclasses, and records everything else as modifiers, among
+  them the transformation branches a unit meets whatever its category, the gating passes, and the
+  transfer's state (transferring, reversed, not detected, untested), which is a reported property of a
+  unit and never a criterion;
 - it reports, per area, the floor requirement of each test, how many units each test could not use, each
   transformation branch's units tested and met, the transfer states among the quiet-encoding and the
   Transformer OR units, the share of quiet-encoding units each nested test removes, and the correlation of
@@ -76,7 +80,9 @@ from .neural_significance import benjamini_hochberg
 from .shift_null_inference import bh_floor_requirement
 
 #: The tests corrected across units, in report order, with the section and key each p-value is read from.
-TESTS = ("quiet", "transfer", "occurrence", "identity", "nested", "nested_onset", "gating")
+#: Gating contributes two families: ``gating`` (the interaction beats its null and the vocal main effect) and
+#: ``gating_pose`` (it also beats the feature's quiet main effect), each a Bonferroni-adjusted unit p-value.
+TESTS = ("quiet", "transfer", "occurrence", "identity", "nested", "nested_onset", "gating", "gating_pose")
 
 #: The two transformation branches, each the intersection of the quiet encoding with one nested test.
 #: The transfer is not a component (it is reported as a property), and neither are the marginal decodings
@@ -98,7 +104,7 @@ SIGNED_TESTS = ("occurrence", "identity", "nested", "nested_onset")
 VOCAL_TESTS = ("occurrence", "nested_onset", "identity", "nested")
 
 #: The five primary categories, in priority order.
-CATEGORIES = ("Transformer AND", "Transformer OR", "Buffer USV", "Buffer POSE", "None")
+CATEGORIES = ("Transformer OR", "Transformer AND", "Buffer USV", "Buffer POSE", "None")
 
 #: The false-discovery procedures implemented.
 FDR_METHODS = ("bh", "by")
@@ -448,11 +454,22 @@ def unit_row(record: dict, artifact: dict, target: str) -> dict:
                            if feature is not None and feature in per_feature else float("nan"))
         if not np.isfinite(row["p_gating"]):
             row["reason_gating"] = "no_p_value"
+        # The second family: the interaction also beats the feature's quiet main effect. A section written
+        # before the family existed has no such p-value, and reads as that test not having run.
+        row["p_gating_pose"] = _number(gating, "p_unit_pose")
+        row["gating_pose_feature"] = gating["p_unit_pose_feature"] if "p_unit_pose_feature" in gating else None
+        row["gating_pose_at_floor"] = (bool(gating["p_unit_pose_at_floor"]) if "p_unit_pose_at_floor" in gating
+                                       else False)
+        pose_feature = row["gating_pose_feature"]
+        row["z_gating_pose"] = (_number(per_feature[pose_feature], "sigma_margin")
+                                if pose_feature is not None and pose_feature in per_feature else float("nan"))
+        if not np.isfinite(row["p_gating_pose"]):
+            row["reason_gating_pose"] = "no_p_value"
     else:
-        row["gating_feature"] = None
-        row["gating_at_floor"] = False
-        row["reason_gating"] = (gating["reason"] if isinstance(gating, dict) and "reason" in gating
-                                else "not_run")
+        row["gating_feature"] = row["gating_pose_feature"] = None
+        row["gating_at_floor"] = row["gating_pose_at_floor"] = False
+        row["reason_gating"] = row["reason_gating_pose"] = (gating["reason"] if isinstance(gating, dict)
+                                                            and "reason" in gating else "not_run")
     row.update(unit_descriptors(record, artifact, target))
     return row
 
@@ -537,28 +554,35 @@ def classify_unit(passes: dict, slope: float) -> tuple[str, dict]:
     to fail, is not met by a missing one. A vocal test is any of occurrence, nested onset, identity and
     nested. The rules, first match wins:
 
-    1. Transformer AND -- the vocal gating test passes: the unit's vocal response depends on a kinematic
-       feature. It ranks first because the interaction is the more specific statement about a unit that
-       also meets a transformation branch; the branches such a unit meets stay visible in
-       ``transformation_branches``.
-    2. Transformer OR -- quiet passes and a nested test passes: nested makes the content branch, nested
+    1. Transformer OR -- quiet passes and a nested test passes: nested makes the content branch, nested
        onset the onset branch, and a unit can meet both. Subclasses: the branches met (``content``,
        ``onset``). Each component is corrected across units on its own; requiring every component to pass
-       is an intersection-union test, so no combined p-value exists and none is corrected.
+       is an intersection-union test, so no combined p-value exists and none is corrected. A gating pass
+       on such a unit is a modifier (``gated``, ``gated_pose``), not a category: both tunings are present
+       on their own, so the interaction is a modulation of a unit that already combines the two inputs.
+    2. Transformer AND -- a gating family passes and the interaction beats the main effect of the input the
+       unit is otherwise tuned to. Two routes, each a subclass: ``vocal`` when quiet does not pass, a vocal
+       test passes and ``gating`` passes (the interaction beats the vocal main effect, so the vocal response
+       exists only under the pose condition); ``pose`` when quiet passes, no nested test passes and
+       ``gating_pose`` passes (the interaction also beats the feature's quiet main effect, so the pose
+       tuning alone does not account for the unit). A gating pass alone, with neither tuning, names no
+       category.
     3. Buffer USV -- quiet does not pass and a vocal test passes. Subclasses, one per aspect that passes:
        ``onset`` or ``onset_beyond_behavior``, ``content`` or ``content_beyond_behavior`` (the nested test
        replaces its marginal one when both pass).
     4. Buffer POSE -- quiet passes. No nested test passes here, so a marginal vocal pass (occurrence,
        identity), when there is one, is a vocal signal accounted for by behavior; it is carried in
-       ``vocal_tests_passed``.
+       ``vocal_tests_passed``. A gating pass whose interaction does not beat the quiet main effect is
+       carried in ``gated``.
     5. None.
 
     The names are circuit elements. A transformer combines the two inputs, pose and vocalization: AND
-    when the vocal response exists only under a pose condition (the interaction), OR when the two drive the
-    unit independently (both tunings present, no interaction detected). A buffer is tuned to one input and
-    is named by it: USV, the recorded animal's vocalizations, or POSE, the tracked pose of both animals and
-    its dynamics, the kinematic features.
-    In the mixed-selectivity vocabulary these are nonlinear mixed, linear mixed and pure selectivity.
+    when the unit's response is the conjunction of the two (the interaction exceeds the main effect of
+    the input the unit is otherwise tuned to), OR when the two drive the unit independently (both tunings
+    present on their own). A buffer is tuned to one input and is named by it: USV, the recorded animal's
+    vocalizations, or POSE, the tracked pose of both animals and its dynamics, the kinematic features.
+    In the mixed-selectivity vocabulary these are nonlinear mixed, linear mixed and pure selectivity; a
+    Transformer OR may carry an interaction as a modifier.
 
     The transfer is not part of any rule: its state (:func:`transfer_state`) is a modifier of every unit,
     and the report counts the states among the quiet-encoding and the Transformer OR units. Which marginal
@@ -581,7 +605,8 @@ def classify_unit(passes: dict, slope: float) -> tuple[str, dict]:
         (the branches the unit meets whatever its category, ``+``-joined, ``""`` for none),
         ``marginal_decoding`` (for a unit meeting a branch, the branches whose marginal decoding also
         passed, ``+``-joined or ``none``; None otherwise), ``transfer_state`` (one of
-        :data:`TRANSFER_STATES`), ``vocal_tests_passed``, ``nested``, ``nested_onset`` and ``gated``.
+        :data:`TRANSFER_STATES`), ``vocal_tests_passed``, ``nested``, ``nested_onset``, ``gated`` and
+        ``gated_pose``.
     """
 
     quiet = passes["quiet"] is True
@@ -589,10 +614,13 @@ def classify_unit(passes: dict, slope: float) -> tuple[str, dict]:
     branches = [branch for branch, components in TRANSFORMATION_BRANCHES.items()
                 if all(passes[test] is True for test in components)]
     subclasses: list = []
-    if passes["gating"] is True:
-        category = "Transformer AND"
-    elif branches:
+    if branches:
         category, subclasses = "Transformer OR", branches
+    elif not quiet and vocal_pass and passes["gating"] is True:
+        category, subclasses = "Transformer AND", ["vocal"]
+    elif quiet and passes["gating_pose"] is True:
+        # no nested pass here, or the unit would be a Transformer OR above
+        category, subclasses = "Transformer AND", ["pose"]
     elif not quiet and vocal_pass:
         category = "Buffer USV"
         for marginal, nested in (("occurrence", "nested_onset"), ("identity", "nested")):
@@ -611,7 +639,7 @@ def classify_unit(passes: dict, slope: float) -> tuple[str, dict]:
                  "marginal_decoding": marginal, "transfer_state": transfer_state(passes["transfer"], slope),
                  "vocal_tests_passed": "+".join(vocal_pass) if vocal_pass else "none",
                  "nested": passes["nested"], "nested_onset": passes["nested_onset"],
-                 "gated": passes["gating"]}
+                 "gated": passes["gating"], "gated_pose": passes["gating_pose"]}
     return category, modifiers
 
 
@@ -668,7 +696,8 @@ def _draw_counts(artifacts: dict, target: str) -> dict:
                                 ("identity", target_section("vocalization_identity", target), "n_permutations"),
                                 ("nested", target_section("nested_vocal_decoding", target), "n_permutations"),
                                 ("nested_onset", NESTED_ONSET_SECTION, "n_shuffles"),
-                                ("gating", "vocal_gating", "n_draws")):
+                                ("gating", "vocal_gating", "n_draws"),
+                                ("gating_pose", "vocal_gating", "n_draws")):
             section = _section(artifact, name)
             if _ran(section) and key in section:
                 found[test].append(int(section[key]))
@@ -770,11 +799,11 @@ def _area_report(frame: pls.DataFrame, q: float, draws: dict) -> dict:
     -------
     report (dict)
         Per test: units tested, units rejected, units excluded by reason and the floor requirement (for
-        gating, read off the Bonferroni-adjusted floor its units reach, ``floor_p``). ``transformation``:
-        per branch, the units on which both components ran and the units meeting both
+        the two gating families, read off the Bonferroni-adjusted floor their units reach, ``floor_p``).
+        ``transformation``: per branch, the units on which both components ran and the units meeting both
         (``n_transformation``), the units meeting any branch whatever their category
         (``n_meeting_any_branch``), the number of Transformer OR units (``n_units``, those meeting a
-        branch and not gated), and their transfer states. ``removed_by_requirement``: the share of
+        branch), and their transfer states. ``removed_by_requirement``: the share of
         quiet-encoding units each nested test removes, over
         the units on which it was tested (a missing test is neither a pass nor a fail), and
         ``transfer_among_quiet_encoding``, the transfer states of the same units. The correlation matrix of
@@ -794,10 +823,10 @@ def _area_report(frame: pls.DataFrame, q: float, draws: dict) -> dict:
         if test in draws and tested.height:
             entry["n_draws"] = draws[test]
             entry["floor_requirement"] = bh_floor_requirement(tested.height, q, draws[test])
-        if test == "gating":
+        if test.startswith("gating"):
             # A unit's gating p is Bonferroni-adjusted over its features, so it floors at
             # F / (N + 1) rather than 1 / (N + 1); the requirement is read off the floor reached.
-            floored = frame.filter(pls.col("gating_at_floor"))["p_gating"].drop_nans()
+            floored = frame.filter(pls.col(f"{test}_at_floor"))[f"p_{test}"].drop_nans()
             entry["floor_p"] = float(floored.min()) if floored.len() else None
             entry["floor_requirement"] = (tested.height * entry["floor_p"] / q
                                           if entry["floor_p"] is not None else None)
@@ -949,7 +978,8 @@ def consolidate(cohort: list, artifacts: dict, settings: dict,
         row.update({f"pass_{test}": None for test in TESTS})
         row.update({"category": None, "subclasses": None, "transformation_branches": None,
                     "marginal_decoding": None, "transfer_state": None, "vocal_tests_passed": None,
-                    "nested": None, "nested_onset": None, "gated": None, "behaviour_informative": None})
+                    "nested": None, "nested_onset": None, "gated": None, "gated_pose": None,
+                    "behaviour_informative": None})
     report["excluded_single_session"] = [row["unit_uid"] for row in excluded]
     report["excluded_recording_days"] = left_out_days
     table = pls.DataFrame(out + excluded, infer_schema_length=None)

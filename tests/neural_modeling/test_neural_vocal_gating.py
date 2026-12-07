@@ -199,6 +199,16 @@ class TestTheStatistic:
         assert statistic["interaction"] > 0            # the interaction is REAL
         assert statistic["interaction_minus_vocal"] < 0   # and still smaller than the vocal main
 
+    def test_the_interaction_is_also_compared_with_the_quiet_main_effect(self):
+        """``interaction_minus_main`` is the interaction against the feature's own quiet main effect, two
+        deviance sums over the same universe: positive for a planted gate on a feature with no quiet
+        tuning, negative when the planted quiet tuning outweighs the gate."""
+        gate_only = _statistic(_universe(gate=1.5, main=0.0, seed=5))
+        assert gate_only["interaction_minus_main"] == pytest.approx(gate_only["interaction"] - gate_only["feature_main"])
+        assert gate_only["interaction_minus_main"] > 0
+        pose_unit = _statistic(_universe(gate=0.3, main=2.0, seed=5))
+        assert pose_unit["interaction_minus_main"] < 0
+
     def test_a_single_session_is_refused_rather_than_silently_scored(self):
         """Leave-one-session-out needs at least two sessions; one session must raise instead of
         returning a score fitted and tested on the same data."""
@@ -258,35 +268,54 @@ class TestTheVerdict:
     def test_all_three_conditions_must_hold_for_a_clean_gate(self):
         """Significant interaction, interaction above the vocal main, and no quiet main effect together
         give the clean ``GATE`` label."""
-        observed = {"interaction": 50.0, "interaction_minus_vocal": 20.0, "feature_main": -3.0}
-        verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, _gating(), 19)
+        observed = {"interaction": 50.0, "interaction_minus_vocal": 20.0, "feature_main": -3.0,
+                    "interaction_minus_main": 53.0}
+        verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, self.NULL, _gating(), 19)
         assert verdict["label"] == "GATE"
+
+    def test_the_fourth_condition_is_a_p_value_not_a_label(self):
+        """The interaction against the quiet main effect is scored against its own paired null and
+        reported as ``p_interaction_gt_main``; it changes no label, since the classification applies it
+        at the unit level for a pose-tuned unit."""
+        beats = {"interaction": 50.0, "interaction_minus_vocal": 20.0, "feature_main": 30.0,
+                 "interaction_minus_main": 20.0}
+        loses = {**beats, "feature_main": 90.0, "interaction_minus_main": -40.0}
+        for observed in (beats, loses):
+            verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, self.NULL, _gating(), 19)
+            assert verdict["label"] == "GATE+silentME"
+        assert gating_verdict(beats, self.NULL, self.NULL, self.NULL, self.NULL, _gating(), 19)["p_interaction_gt_main"] == pytest.approx(
+            (1 + np.sum(self.NULL >= 20.0)) / (1 + self.NULL.size))
+        assert gating_verdict(loses, self.NULL, self.NULL, self.NULL, self.NULL, _gating(), 19)["p_interaction_gt_main"] == 1.0
 
     def test_a_present_main_effect_is_labelled_not_hidden(self):
         """The alpha bar is deliberately GENEROUS toward detecting a main effect, so the clean GATE
         label is reserved for convincingly-absent mains."""
-        observed = {"interaction": 50.0, "interaction_minus_vocal": 20.0, "feature_main": 50.0}
-        verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, _gating(), 19)
+        observed = {"interaction": 50.0, "interaction_minus_vocal": 20.0, "feature_main": 50.0,
+                    "interaction_minus_main": 0.0}
+        verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, self.NULL, _gating(), 19)
         assert verdict["label"] == "GATE+silentME"
 
     def test_an_interaction_smaller_than_the_vocal_main_is_not_a_gate(self):
         """A significant interaction that does not beat the vocal main effect is labelled
         ``int<vocal``, separating secondary modulation from gating."""
-        observed = {"interaction": 50.0, "interaction_minus_vocal": -20.0, "feature_main": -3.0}
-        verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, _gating(), 19)
+        observed = {"interaction": 50.0, "interaction_minus_vocal": -20.0, "feature_main": -3.0,
+                    "interaction_minus_main": 53.0}
+        verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, self.NULL, _gating(), 19)
         assert verdict["label"] == "int<vocal"
 
     def test_an_unremarkable_interaction_is_ns(self):
         """An interaction at the centre of its null is ``ns`` whatever the other two conditions say."""
-        observed = {"interaction": 0.0, "interaction_minus_vocal": 20.0, "feature_main": -3.0}
-        verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, _gating(), 19)
+        observed = {"interaction": 0.0, "interaction_minus_vocal": 20.0, "feature_main": -3.0,
+                    "interaction_minus_main": 3.0}
+        verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, self.NULL, _gating(), 19)
         assert verdict["label"] == "ns"
 
     def test_the_borderline_flag_is_diagnostic_and_not_a_second_gate(self):
         """A pass with a small sigma margin is FLAGGED for eyes-on review, not demoted -- keeping the
         formal alpha interpretable."""
-        observed = {"interaction": 6.0, "interaction_minus_vocal": 20.0, "feature_main": -3.0}
-        verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, _gating(), 19)
+        observed = {"interaction": 6.0, "interaction_minus_vocal": 20.0, "feature_main": -3.0,
+                    "interaction_minus_main": 9.0}
+        verdict = gating_verdict(observed, self.NULL, self.NULL, self.NULL, self.NULL, _gating(), 19)
         assert verdict["label"] == "GATE"
         assert verdict["borderline"]
 
@@ -326,18 +355,22 @@ class TestActivation:
         assert reason is None
         assert should_run_gating(False, True, 500, 1.0, _gating())[0]
 
-    def test_a_unit_with_no_vocal_tuning_is_skipped(self):
-        """The screen is 19 features x 2,000 shuffles, and a unit with no vocal tuning has nothing for a
-        gate to modulate, so it is skipped."""
+    def test_the_shipped_default_gates_every_unit(self):
+        """The classification names a Transformer AND among pose-tuned units by the gating test, so the
+        shipped block gates a unit with no vocal tuning too."""
+        assert _gating()["require_vocal_tuning"] is False
         run, reason = should_run_gating(False, False, 500, 1.0, _gating())
+        assert run
+        assert reason is None
+
+    def test_the_tuning_filter_can_be_turned_on(self):
+        """``require_vocal_tuning=True`` skips a unit with no vocal tuning as ``no_vocal_tuning`` (19
+        features x 2,000 shuffles saved), so the filter is a real knob."""
+        settings = _gating()
+        settings["require_vocal_tuning"] = True
+        run, reason = should_run_gating(False, False, 500, 1.0, settings)
         assert not run
         assert reason == "no_vocal_tuning"
-
-    def test_the_filter_can_be_turned_off(self):
-        """``require_vocal_tuning=False`` runs an untuned unit, so the tuning filter is a real knob."""
-        settings = _gating()
-        settings["require_vocal_tuning"] = False
-        assert should_run_gating(False, False, 500, 1.0, settings)[0]
 
     def test_an_unidentifiable_unit_reads_not_testable_not_ns(self):
         """`ns` says we tested it and found nothing; `not_testable` says we could not test it.
@@ -362,6 +395,7 @@ class TestActivation:
         could not be run -- rather than implying it was skipped merely for lacking tuning."""
         settings = _gating()
         settings["min_vocal_spikes"] = 100
+        settings["require_vocal_tuning"] = True
         assert should_run_gating(False, False, 10, 1.0, settings)[1] == "not_testable"
 
     def test_the_gates_default_off_like_every_other_min_knob(self):
@@ -679,11 +713,11 @@ class TestTheNull:
                 "recording_quiet_all": index[quiet_rows], "recording_of_slot": np.arange(n_sessions),
                 "feature_names": ["f0"], "per_session": {}}
 
-    def test_all_four_arrays_come_back_aligned(self):
-        """The null returns exactly the four statistics, each with one value per draw, so they can be
+    def test_all_five_arrays_come_back_aligned(self):
+        """The null returns exactly the five statistics, each with one value per draw, so they can be
         compared draw by draw."""
         null = gating_null(self._universe(), 0, _gating(), 1.0, 6, seed=0)
-        assert set(null) == {"interaction", "vocal_main", "feature_main", "difference"}
+        assert set(null) == {"interaction", "vocal_main", "feature_main", "difference", "difference_main"}
         for values in null.values():
             assert values.shape == (6,)
 
@@ -694,6 +728,9 @@ class TestTheNull:
         null = gating_null(self._universe(), 0, _gating(), 1.0, 8, seed=0)
         np.testing.assert_allclose(null["difference"],
                                    null["interaction"] - null["vocal_main"], atol=1e-9)
+        # the same pairing for the interaction against the quiet main effect
+        np.testing.assert_allclose(null["difference_main"],
+                                   null["interaction"] - null["feature_main"], atol=1e-9)
 
     def test_draws_differ_from_each_other(self):
         """Different shifts give different interaction values; identical draws would mean the shift is
@@ -829,49 +866,51 @@ class TestTheAlphasAreSettings:
     def test_the_generous_main_bar_can_be_tightened_alone(self):
         """It is deliberately generous toward DETECTING a main effect, so the clean GATE label is
         reserved for convincingly-absent mains. Tightening it must not touch the other two."""
-        observed = {"interaction": 50.0, "interaction_minus_vocal": 20.0, "feature_main": 6.0}
+        observed = {"interaction": 50.0, "interaction_minus_vocal": 20.0, "feature_main": 6.0, "interaction_minus_main": 44.0}
         null = np.linspace(-5.0, 5.0, 4001)
         loose = _gating()
-        assert gating_verdict(observed, null, null, null, loose, 19)["label"] == "GATE+silentME"
+        assert gating_verdict(observed, null, null, null, null, loose, 19)["label"] == "GATE+silentME"
         strict = _gating()
         strict["feature_main_alpha"] = 1e-9
-        assert gating_verdict(observed, null, null, null, strict, 19)["label"] == "GATE"
+        assert gating_verdict(observed, null, null, null, null, strict, 19)["label"] == "GATE"
 
     def test_the_difference_bar_can_be_relaxed_alone(self):
         """Relaxing ``interaction_gt_vocal_alpha`` alone turns ``int<vocal`` into ``GATE``, so that
         condition reads its own alpha."""
-        observed = {"interaction": 50.0, "interaction_minus_vocal": 0.0, "feature_main": -3.0}
+        observed = {"interaction": 50.0, "interaction_minus_vocal": 0.0, "feature_main": -3.0, "interaction_minus_main": 44.0}
         null = np.linspace(-5.0, 5.0, 4001)
-        assert gating_verdict(observed, null, null, null, _gating(), 19)["label"] == "int<vocal"
+        assert gating_verdict(observed, null, null, null, null, _gating(), 19)["label"] == "int<vocal"
         relaxed = _gating()
         relaxed["interaction_gt_vocal_alpha"] = 0.99
-        assert gating_verdict(observed, null, null, null, relaxed, 19)["label"] == "GATE"
+        assert gating_verdict(observed, null, null, null, null, relaxed, 19)["label"] == "GATE"
 
 
 class TestTheUnitPvalue:
-    """One p per UNIT for the cohort correction, from three per FEATURE."""
+    """Two p-values per UNIT for the cohort correction, one per gating family, from four per FEATURE."""
 
     @staticmethod
     def _verdicts(rows):
         """
         Description
         -----------
-        Build per-feature verdicts carrying label, margin and the two p-values the unit p combines.
+        Build per-feature verdicts carrying label, margin and the three p-values the unit p-values combine.
 
         Parameters
         ----------
-        rows (list[tuple[str, str, float, float, float]])
-            ``(feature_name, label, sigma_margin, p_interaction, p_interaction_gt_vocal)``.
+        rows (list[tuple])
+            ``(feature_name, label, sigma_margin, p_interaction, p_interaction_gt_vocal)`` with an
+            optional sixth ``p_interaction_gt_main`` (the vocal difference's p when absent).
 
         Returns
         -------
         per_feature (dict)
-            ``{feature_name: {...}}`` with those four fields.
+            ``{feature_name: {...}}`` with those fields.
         """
-        return {name: {"label": label, "sigma_margin": margin,
-                       "p_interaction": p_int, "p_interaction_gt_vocal": p_diff,
-                       "n_draws": _gating()["gating_screen_n_shuffles"]}
-                for name, label, margin, p_int, p_diff in rows}
+        return {row[0]: {"label": row[1], "sigma_margin": row[2],
+                         "p_interaction": row[3], "p_interaction_gt_vocal": row[4],
+                         "p_interaction_gt_main": row[5] if len(row) > 5 else row[4],
+                         "n_draws": _gating()["gating_screen_n_shuffles"]}
+                for row in rows}
 
     def test_it_is_the_max_of_the_two_conditions(self):
         """Both must hold, so the weaker decides -- as the intersection-union test does across the analyses it combines."""
@@ -886,6 +925,36 @@ class TestTheUnitPvalue:
         result = gating_unit_pvalue(per_feature, _gating())
         assert result["feature"] == "strong"
         assert result["p_unit"] == pytest.approx(2 * 5.0e-4)
+
+    def test_the_pose_family_adds_the_quiet_main_condition(self):
+        """The pose family's p is the Bonferroni-adjusted best of ``max(p_delta, p_delta>beta, p_delta>alpha)``,
+        so it is never below the first family's, and it can come from another feature: here the strong
+        gate on ``head`` fails to beat its own quiet main effect, and ``speed`` carries the pose family."""
+        floor = 1.0 / (_gating()["gating_screen_n_shuffles"] + 1.0)
+        per_feature = self._verdicts([("head", "GATE+silentME", 60.0, floor, floor, 0.9),
+                                      ("speed", "GATE", 8.0, floor, 4.0e-3, 2.0e-3)])
+        result = gating_unit_pvalue(per_feature, _gating())
+        assert result["feature"] == "head"
+        assert result["p_unit"] == pytest.approx(2 * floor)
+        assert result["pose_feature"] == "speed"
+        assert result["p_unit_pose"] == pytest.approx(2 * 4.0e-3)
+        assert result["p_unit_pose"] >= result["p_unit"]
+        assert result["at_floor"]
+        assert not result["pose_at_floor"]
+
+    def test_the_pose_family_floors_only_with_the_first(self):
+        """At the shuffle floor on all three conditions both families are flagged; the empty case carries
+        NaN and no feature for both."""
+        settings = _gating()
+        floor = 1.0 / (settings["gating_screen_n_shuffles"] + 1.0)
+        result = gating_unit_pvalue(self._verdicts([("a", "GATE", 72.0, floor, floor, floor)]), settings)
+        assert result["at_floor"]
+        assert result["pose_at_floor"]
+        assert result["p_unit_pose"] == pytest.approx(result["p_unit"])
+        empty = gating_unit_pvalue({}, settings)
+        assert np.isnan(empty["p_unit_pose"])
+        assert empty["pose_feature"] is None
+        assert not empty["pose_at_floor"]
 
     def test_the_adjusted_p_is_capped_at_one(self):
         """``n_features * min p`` is capped at 1, so the adjusted value is still a p-value."""
