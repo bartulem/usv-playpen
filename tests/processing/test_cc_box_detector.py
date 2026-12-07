@@ -102,12 +102,12 @@ def test_ridge_map_none_on_degenerate_spec():
 
 def test_detect_boxes_finds_single_bright_blob():
     """A single bright bar yields exactly one box whose (dilated) extent covers
-    the blob; ``box_to_xyxy`` then places the blob centre inside the SAM box."""
+    the blob; ``box_to_xyxy`` then places the blob center inside the SAM box."""
 
     boxes = detect_boxes(_blob_spec(), duration=64)
     assert len(boxes) == 1
     top, left, bottom, right = boxes[0]
-    # blob centre (row 30, col 30) is inside the detected (dilated) box.
+    # blob center (row 30, col 30) is inside the detected (dilated) box.
     assert top <= 30 <= bottom
     assert left <= 30 <= right
     x0, y0, x1, y1 = box_to_xyxy(boxes[0])

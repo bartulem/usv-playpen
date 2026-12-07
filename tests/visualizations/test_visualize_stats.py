@@ -35,7 +35,7 @@ import matplotlib.pyplot as plt
 
 from usv_playpen import os_utils
 from usv_playpen.analyses.compute_inter_usv_interval_distributions import (
-    build_em_initialisation,
+    build_em_initialization,
     fit_mixture_model_sweep,
 )
 from usv_playpen.analyses.usv_interval_archive import write_ivi_h5
@@ -92,9 +92,9 @@ from usv_playpen.visualizations.usv_summary_statistics import (
 
 def test_component_palette_colors_derive_from_settings():
     """The per-mixture-component palette pairs code-defined line styles with
-    colours read from the ``component_colors`` block of
+    colors read from the ``component_colors`` block of
     ``visualizations_settings.json`` rather than hard-coded hex, so the palette's
-    colour column must equal the shipped list (line styles stay in code)."""
+    color column must equal the shipped list (line styles stay in code)."""
 
     settings_path = (Path(uiss.__file__).parent.parent
                      / "_parameter_settings" / "visualizations_settings.json")
@@ -1008,7 +1008,7 @@ def test_plot_assignment_stacked_bars_counts_and_proportions():
     -----------
     `plot_assignment_stacked_bars` must render the horizontal stacked-bar
     chart in both the raw-count and the proportion modes, returning a
-    Figure and a stats dict summarising the session totals.
+    Figure and a stats dict summarizing the session totals.
 
     Parameters
     ----------
@@ -1086,7 +1086,7 @@ def test_plot_polar_kde_distance_angle():
     Description
     -----------
     `plot_polar_kde_distance_angle` must compute the raw / occupancy-
-    normalised polar KDEs from the USV-moment and all-frame
+    normalized polar KDEs from the USV-moment and all-frame
     distance/angle arrays and return the two polar axes plus the point
     counts.
 
@@ -1316,7 +1316,7 @@ def test_plot_log_usv_interval_histograms():
     Description
     -----------
     `plot_log_usv_interval_histograms` must overlay the per-sex log-interval
-    histograms (normalised per sex) and return the per-sex counts and
+    histograms (normalized per sex) and return the per-sex counts and
     median intervals (in seconds).
 
     Parameters
@@ -1443,7 +1443,7 @@ def test_plot_category_global_fatigue_heatmap():
     -----------
     `plot_category_global_fatigue_heatmap` must bin the day into 2-hour
     blocks, build per-sex category-by-time heatmaps (smoothed + row-
-    normalised), and return the processed pivot tables.
+    normalized), and return the processed pivot tables.
 
     Parameters
     ----------
@@ -1684,7 +1684,7 @@ def test_fit_mixture_model_sweep_feeds_plot_ic_curves():
             "em_max_iter", "em_tol", "split_delta", "mode_grid_size_gauss", "mode_span_scales_gauss",
             "mode_grid_size_t", "mode_span_scales_t", "cv_t_n_init_offset",
         )},
-        em_init=build_em_initialisation(interval_settings),
+        em_init=build_em_initialization(interval_settings),
     )
     assert df_results.height > 0
     assert {"sex", "n_comp", "bic"}.issubset(df_results.columns)
@@ -1742,7 +1742,7 @@ def test_plot_category_local_fatigue_heatmap_both_sexes():
     Description
     -----------
     `plot_category_local_fatigue_heatmap` must build per-sex smoothed,
-    row-normalised category-by-time-bin heatmaps and return the per-sex
+    row-normalized category-by-time-bin heatmaps and return the per-sex
     peak raw rates. Drives the main (smoothed) path with both sexes
     populated.
 
@@ -1785,7 +1785,7 @@ def test_plot_category_local_fatigue_heatmap_empty_sex_and_no_smoothing():
     -----------
     With one sex entirely absent, the empty-subset branch must render its
     "No data available" placeholder rather than crash; `smoothing_sigma=0`
-    additionally takes the un-smoothed normalisation path. Asserts a
+    additionally takes the un-smoothed normalization path. Asserts a
     figure is still returned with both axes.
 
     Parameters
@@ -1950,7 +1950,7 @@ def test_plot_category_polar_kde_grid_dense_and_sparse():
     """
     Description
     -----------
-    `plot_category_polar_kde_grid` must occupancy-normalise per-category
+    `plot_category_polar_kde_grid` must occupancy-normalize per-category
     USV density against the background, render the half-circle polar
     small-multiples, blank out the trailing unused axes, and (for the
     sparse 4th category) draw the "Insufficient Data" placeholder.
@@ -2171,7 +2171,7 @@ def test_plot_estrous_category_kde_grid_degenerate_grid_shapes(cats, stages, wan
     """
     Description
     -----------
-    The axes-normalisation branches must coerce a 1xN (single category) or
+    The axes-normalization branches must coerce a 1xN (single category) or
     Nx1 (single stage) subplot result back to a 2D array so the
     `axes[r, c]` indexing in the render loop stays valid. Asserts the
     returned axes grid has the expected 2D shape for each degenerate case.
@@ -2587,7 +2587,7 @@ def _tied_archive(tmp_path):
 
 def test_load_tied_model_from_h5_rebuilds_the_selected_and_requested_fits(tmp_path):
     """Without n_peak the selected count (2) is rebuilt from its components; an explicit count is
-    honoured; a pool with no fit raises."""
+    honored; a pool with no fit raises."""
     arc = _tied_archive(tmp_path)
     model, order, n_peak, rows = load_tied_model_from_h5(arc, "e2s", "male", "usv")
     assert n_peak == 2
@@ -2746,7 +2746,7 @@ def test_plot_session_squeak_time_heatmap_rates_order_and_silence(tmp_path):
     """
     Checks the numbers behind the figure: noise segments are dropped before counting, a
     session without any squeak is still drawn (as a 0 % row), drawn rows are sorted by squeak rate
-    within their condition, the kernel share at the centre of the 10-13 s cluster equals the
+    within their condition, the kernel share at the center of the 10-13 s cluster equals the
     cluster's squeak fraction (the two squeaks sit at 10 s and 13 s, symmetric about 11.5 s,
     so the share there is exactly the weight of the outer pair, strictly between 0 and 1/2),
     a lone non-squeak far from any squeak reads 0 %, and a stretch with no vocalization within

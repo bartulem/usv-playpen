@@ -1,7 +1,7 @@
 """
 @author: bartulem
 Population content decoding by unit category: how well a recording day's simultaneously recorded units of
-one category decode vocal content, relative to the behaviour-only prediction.
+one category decode vocal content, relative to the behavior-only prediction.
 
 This module holds the computation; ``main_neural_population_dispatcher`` drives it one recording day at
 a time over a finished cohort run. Its first measurement is the repertoire similarity across a day's
@@ -18,13 +18,13 @@ shared repertoire). The divergence between whole days says what genuinely differ
 like.
 
 The USVs a day contributes are the ones every unit recorded on it is scored on: the recorded male's
-analysed USVs in the day's vocal sessions, with a torus position and a clean pre-onset window
+analyzed USVs in the day's vocal sessions, with a torus position and a clean pre-onset window
 (:func:`neural_design_assembly.session_focal_vocalizations`, the one definition shared with the
 per-unit vocal-event assembler). A population's members are the day's units recorded in every one of
 its vocal sessions, so every held-out session sees the same columns; units tested on blocks of a single
 session do not join. The day assembly (:func:`assemble_day`) then counts every member's spikes in the
-analysis window around every USV, builds the behavioural history of every USV once, as the cohort
-behaviour controls read it, and attaches both controls' held-out-day outputs: the torus control's
+analysis window around every USV, builds the behavioral history of every USV once, as the cohort
+behavior controls read it, and attaches both controls' held-out-day outputs: the torus control's
 predicted position and the categorical control's base-rate-free log evidence. Every array is built
 through the per-unit code paths, and :func:`check_assembly_against_unit` compares a member's rows with
 what its own result file stores.
@@ -36,7 +36,7 @@ full adds one column per member, its spike count in the window z-scored within e
 reduced across the day's leave-one-session-out folds, one concentration fitted on the pooled residuals
 (:func:`population_scores`, through the nested module's own fit and scorer). The population's ridge acts on
 the member columns alone: the control's four columns keep the nested decoding's own ridge, so the reduced
-model, the behaviour baseline, is one and the same for every population and every ridge of a day
+model, the behavior baseline, is one and the same for every population and every ridge of a day
 (:func:`ridged_neural_columns`). That ridge is fixed at one value for every population; the grid curve
 and the ridge tuned per fold by an inner rotation over the training sessions on that same added score
 (:func:`tuned_population_scores`) are kept as a descriptor and a robustness arm, measured by
@@ -59,7 +59,7 @@ as one population, every member of a listed category together, and that whole po
 category in turn, whose difference from the whole is the category's unique contribution, on both targets.
 The null is the within-session circular shift of the spike trains with the controls' outputs and the USV
 positions and categories fixed: counts recounted on the shifted trains (by moving the windows the other
-way on the session's circle, :func:`wrapped_window_counts`), columns re-standardised, full models
+way on the session's circle, :func:`wrapped_window_counts`), columns re-standardized, full models
 refitted. Its primary form gives every member of a session the same lag, which keeps the population's
 internal correlations and breaks only its alignment to the USVs; one lag per member is the
 noise-correlation diagnostic. The same draws serve every population, so the unique contribution has a
@@ -108,7 +108,7 @@ from ..modeling.manifold_metric import (
     signed_diff,
 )
 from ..os_utils import configure_path
-from .behaviour_control_model import (
+from .behavior_control_model import (
     EMBEDDING_COLUMNS,
     category_control_evidence,
     control_predictions,
@@ -126,10 +126,10 @@ from .neural_design_assembly import (
 from .neural_nested_decoding import (
     VOCAL_TARGETS,
     _fit_predict,
-    behaviour_history_design,
+    behavior_history_design,
     nested_scores,
     nested_settings,
-    no_behaviour_predictions,
+    no_behavior_predictions,
     pooled_macro_score,
     reduced_model_features,
     reduced_predictions,
@@ -153,7 +153,7 @@ def day_vocal_sessions(cohort: list, rec_date: int | str) -> dict:
 
     The vocal sessions are the union, over the day's units recorded in several sessions, of the sessions
     the cohort builder admitted to the vocal side (at least ``cohort.min_emitter_usvs_per_session``
-    analysed USVs). Units tested on blocks of a single session are counted and set aside: a population's
+    analyzed USVs). Units tested on blocks of a single session are counted and set aside: a population's
     columns must be present in every held-out session, and a block unit's one session is not a fold.
 
     Parameters
@@ -200,7 +200,7 @@ def assemble_day_vocalizations(day: dict, data_root: str, settings: dict, pre_of
     The USVs of a recording day's vocal sessions that the vocal-decoding analyses score, without any
     unit's spikes: positions, labels and onsets, session by session.
 
-    Mirrors the per-unit vocal-event assembler USV for USV -- the same analysed set, the same torus
+    Mirrors the per-unit vocal-event assembler USV for USV -- the same analyzed set, the same torus
     position requirement and the same clean pre-onset filter, through the shared
     :func:`neural_design_assembly.session_focal_vocalizations` -- so a unit's stored identity events are
     a subset of these rows selected by its sessions, and a population's columns can be counted over the
@@ -313,11 +313,11 @@ def assemble_day_kinematics(day: dict, data_root: str, kinematic_features: dict)
     """
     Description
     -----------
-    The z-scored behavioural feature time series of each of a day's vocal sessions, standardised per
-    session, which is the scale the cohort behaviour controls were fitted at.
+    The z-scored behavioral feature time series of each of a day's vocal sessions, standardized per
+    session, which is the scale the cohort behavior controls were fitted at.
 
-    One build per session, as the per-unit assembler does under its ``per_session`` standardisation,
-    so a day's histories equal the ones every unit on it was given. Only what the behaviour controls read
+    One build per session, as the per-unit assembler does under its ``per_session`` standardization,
+    so a day's histories equal the ones every unit on it was given. Only what the behavior controls read
     is kept: the series, the feature names, the frame rate and the frame count.
 
     Parameters
@@ -341,7 +341,7 @@ def assemble_day_kinematics(day: dict, data_root: str, kinematic_features: dict)
             session_dirs=[f"{data_root}/{session_id}"], kinematic_features=kinematic_features,
             recorded_mouse_id=day["mouse_id"])
         if session_id not in frames:
-            msg = (f"no behavioural features were loaded for session {session_id} (features CSV or tracking "
+            msg = (f"no behavioral features were loaded for session {session_id} (features CSV or tracking "
                    f"file missing under {data_root}/{session_id}).")
             raise FileNotFoundError(msg)
         frame = frames[session_id]
@@ -521,7 +521,7 @@ def day_control_outputs(events: dict, per_session: dict, settings: dict, held_ou
     """
     Description
     -----------
-    Both cohort behaviour controls applied to a day's USVs from the fold that did not see that day: the
+    Both cohort behavior controls applied to a day's USVs from the fold that did not see that day: the
     torus control's predicted position and the categorical control's base-rate-free log evidence, each
     on its own frozen features.
 
@@ -565,7 +565,7 @@ def day_control_outputs(events: dict, per_session: dict, settings: dict, held_ou
     for target in VOCAL_TARGETS:
         artifact = load_control_model(settings, target)
         features = reduced_model_features(settings, target)
-        history = behaviour_history_design(events, per_session, features, n_lags)
+        history = behavior_history_design(events, per_session, features, n_lags)
         if kept is None:
             kept = history["kept"]
             control["kept"] = kept
@@ -574,12 +574,12 @@ def day_control_outputs(events: dict, per_session: dict, settings: dict, held_ou
             msg = "the two targets kept different USVs; the history rule reads only onsets and frame counts."
             raise ValueError(msg)
         if target == "manifold":
-            predicted = control_predictions(artifact, held_out_day, history["behaviour"], settings)
+            predicted = control_predictions(artifact, held_out_day, history["behavior"], settings)
             control[target] = {"predicted_positions": np.asarray(predicted, dtype=np.float64),
                                "features": list(artifact["features"]),
                                "settings_sha256": artifact["settings_sha256"]}
         else:
-            evidence = category_control_evidence(artifact, held_out_day, history["behaviour"], settings)
+            evidence = category_control_evidence(artifact, held_out_day, history["behavior"], settings)
             control[target] = {"log_evidence": np.log(np.maximum(np.asarray(evidence, dtype=np.float64), 1e-300)),
                                "classes": [float(value) for value in np.asarray(artifact["classes"])],
                                "features": list(artifact["features"]),
@@ -592,7 +592,7 @@ def assemble_day(cohort: list, rec_date: int | str, data_root: str, settings: di
     Description
     -----------
     Everything a day's population decoders read: the day's USVs, the members, every member's spike count
-    per USV, and both behaviour controls' held-out-day outputs per USV.
+    per USV, and both behavior controls' held-out-day outputs per USV.
 
     Parameters
     ----------
@@ -731,11 +731,11 @@ def check_assembly_against_unit(assembly: dict, artifact: dict, position_toleran
         same_kept = np.array_equal(np.asarray(multinomial["kept"]), np.asarray(control["kept"]))
         classes = control["multinomial"]["classes"]
         columns = [classes.index(float(value)) for value in multinomial["categories"]]
-        labelled = np.asarray(multinomial["labelled"], dtype=bool)
+        labeled = np.asarray(multinomial["labeled"], dtype=bool)
         stored = np.asarray(multinomial["control_log_evidence"], dtype=np.float64)
         rebuilt = control["multinomial"]["log_evidence"]
-        if same_kept and labelled.size == rebuilt.shape[0] and stored.shape == (int(labelled.sum()), len(columns)):
-            difference = float(np.max(np.abs(stored - rebuilt[labelled][:, columns]))) if stored.size else 0.0
+        if same_kept and labeled.size == rebuilt.shape[0] and stored.shape == (int(labeled.sum()), len(columns)):
+            difference = float(np.max(np.abs(stored - rebuilt[labeled][:, columns]))) if stored.size else 0.0
             checks["control_multinomial"] = {"checked": True, "passed": difference <= evidence_tolerance,
                                              "max_abs_diff": difference}
         else:
@@ -812,10 +812,10 @@ def population_design(assembly: dict, unit_rows: np.ndarray, sigma_floor: float)
     categorical control's log evidence per class, and one column per member, its spike count per USV
     z-scored within each session.
 
-    The within-session standardisation does two jobs, neither about information: a raw count carries a
+    The within-session standardization does two jobs, neither about information: a raw count carries a
     session label through rate drift, and the ridge is scale-dependent. The spread is floored by
     ``sigma_floor``, as the per-unit nested design floors it, so a member silent in a session gives a
-    constant column there rather than an enormous z. Rows are the USVs with a full behavioural history
+    constant column there rather than an enormous z. Rows are the USVs with a full behavioral history
     (the assembly's ``kept``), the ones the controls predict for.
 
     Parameters
@@ -830,9 +830,9 @@ def population_design(assembly: dict, unit_rows: np.ndarray, sigma_floor: float)
     Returns
     -------
     design (dict)
-        ``behaviour`` ``(n, 4)``, ``log_evidence`` ``(n, n_classes)``, ``classes``, ``class_codes``
-        ``(n,)`` (``-1`` for an unlabelled USV), ``neural`` ``(n, n_units)``, ``counts`` ``(n_units, n)``
-        (the raw counts the columns were standardised from), ``positions``, ``session_index``,
+        ``behavior`` ``(n, 4)``, ``log_evidence`` ``(n, n_classes)``, ``classes``, ``class_codes``
+        ``(n,)`` (``-1`` for an unlabeled USV), ``neural`` ``(n, n_units)``, ``counts`` ``(n_units, n)``
+        (the raw counts the columns were standardized from), ``positions``, ``session_index``,
         ``session_ids``, ``recording_index``, ``region_labels``, ``feature_names``, ``kept``, ``unit_rows``
         and ``event_times``, in the shape the nested module's fit and scorers read.
     """
@@ -844,7 +844,7 @@ def population_design(assembly: dict, unit_rows: np.ndarray, sigma_floor: float)
     counts = np.asarray(assembly["counts"], dtype=np.float64)[unit_rows][:, kept]
     labels = np.asarray(events["category_labels"], dtype=np.float64)[kept]
     classes = list(assembly["control"]["multinomial"]["classes"])
-    return {"behaviour": torus_embedding(np.asarray(assembly["control"]["manifold"]["predicted_positions"],
+    return {"behavior": torus_embedding(np.asarray(assembly["control"]["manifold"]["predicted_positions"],
                                                     dtype=np.float64)),
             "log_evidence": np.asarray(assembly["control"]["multinomial"]["log_evidence"], dtype=np.float64),
             "classes": classes, "class_codes": class_codes(labels, classes),
@@ -878,7 +878,7 @@ def standardized_counts(counts: np.ndarray, session_index: np.ndarray, sigma_flo
     Returns
     -------
     neural (np.ndarray)
-        ``(n_events, n_units)`` standardised columns.
+        ``(n_events, n_units)`` standardized columns.
     """
 
     counts = np.asarray(counts, dtype=np.float64)
@@ -886,9 +886,9 @@ def standardized_counts(counts: np.ndarray, session_index: np.ndarray, sigma_flo
     neural = np.empty((counts.shape[1], counts.shape[0]), dtype=np.float64)
     for session in np.unique(session_index):
         rows = session_index == session
-        centre = counts[:, rows].mean(axis=1)
+        center = counts[:, rows].mean(axis=1)
         spread = np.maximum(counts[:, rows].std(axis=1), sigma_floor)
-        neural[rows] = ((counts[:, rows] - centre[:, None]) / spread[:, None]).T
+        neural[rows] = ((counts[:, rows] - center[:, None]) / spread[:, None]).T
     return neural
 
 
@@ -899,7 +899,7 @@ def ridged_neural_columns(neural: np.ndarray, l2_reg: float, base_l2_reg: float)
     The member columns scaled so that the estimator's uniform ridge ``base_l2_reg`` acts on them as a
     ridge of ``l2_reg``.
 
-    A ridge penalises the squared coefficients; dividing a column by ``sqrt(l2_reg / base_l2_reg)``
+    A ridge penalizes the squared coefficients; dividing a column by ``sqrt(l2_reg / base_l2_reg)``
     multiplies its coefficient by that factor for the same prediction, so the uniform penalty on the scaled
     coefficient equals ``l2_reg`` on the original one. The member columns carry no smoothness penalty, so
     this is exact, and the control's four columns are untouched: they keep the nested decoding's ridge,
@@ -932,7 +932,7 @@ def population_scores(design: dict, nested: dict, l2_reg: float, reduced_predict
     -----------
     The population's added score at one fixed ridge on the member columns: full (control plus every
     member) over reduced (the control alone), pooled over the day's leave-one-session-out folds, beside
-    what the control itself adds over no behaviour; with the full model's held-out predictions, its
+    what the control itself adds over no behavior; with the full model's held-out predictions, its
     fitted map per fold and its concentration, so a figure needs no refit.
 
     Reuses the nested module's fit and scorers, so a population of one member at the nested decoding's
@@ -956,7 +956,7 @@ def population_scores(design: dict, nested: dict, l2_reg: float, reduced_predict
     scores (dict)
         ``nested_scores`` output (``added``, ``reduced``, ``full``, ``per_fold`` with each fold's
         ``held_out_session`` added, ``min_leave_one_fold_out``, ``n_events``, ``n_regions_scored``) plus
-        ``no_behaviour``, ``behaviour_over_no_behaviour``, ``l2_reg``, ``n_units``, ``predicted`` (the full
+        ``no_behavior``, ``behavior_over_no_behavior``, ``l2_reg``, ``n_units``, ``predicted`` (the full
         model's held-out positions, ``(n_events, 2)``), ``coefficients`` (per fold: ``held_out``,
         ``held_out_session``, ``coefficients`` ``(4 + n_units, 4)`` on the embedded target, ``intercept``
         ``(4,)``) and ``kappa`` (the concentration fitted on the full model's pooled residuals).
@@ -968,9 +968,9 @@ def population_scores(design: dict, nested: dict, l2_reg: float, reduced_predict
     predicted, coefficients = full_predictions(design, design["neural"], nested, l2_reg, with_coefficients=True)
     for fold in scores["per_fold"]:
         fold["held_out_session"] = design["session_ids"][int(fold["held_out"])]
-    scores["no_behaviour"] = pooled_macro_score(no_behaviour_predictions(design, nested, 1), design["positions"],
+    scores["no_behavior"] = pooled_macro_score(no_behavior_predictions(design, nested, 1), design["positions"],
                                                 design["region_labels"], nested)
-    scores["behaviour_over_no_behaviour"] = scores["reduced"] - scores["no_behaviour"]
+    scores["behavior_over_no_behavior"] = scores["reduced"] - scores["no_behavior"]
     scores["l2_reg"] = float(l2_reg)
     scores["n_units"] = int(design["neural"].shape[1])
     scores["predicted"] = predicted
@@ -1007,7 +1007,7 @@ def tuned_population_scores(design: dict, nested: dict, ridge_grid: list, single
     Returns
     -------
     scores (dict)
-        ``added``, ``reduced``, ``full``, ``no_behaviour``, ``behaviour_over_no_behaviour``, ``per_fold``
+        ``added``, ``reduced``, ``full``, ``no_behavior``, ``behavior_over_no_behavior``, ``per_fold``
         (held-out slot, events, the chosen ridge, its inner curve and whether it was tuned),
         ``min_leave_one_fold_out``, ``ridges``, ``n_events`` and ``n_units``.
     """
@@ -1016,7 +1016,7 @@ def tuned_population_scores(design: dict, nested: dict, ridge_grid: list, single
     if not grid:
         msg = "the ridge grid is empty."
         raise ValueError(msg)
-    behaviour, neural = design["behaviour"], design["neural"]
+    behavior, neural = design["behavior"], design["neural"]
     scaled = {l2_reg: ridged_neural_columns(neural, l2_reg, nested["l2_reg"]) for l2_reg in grid}
     positions, regions = design["positions"], design["region_labels"]
     session_index = np.asarray(design["session_index"])
@@ -1044,14 +1044,14 @@ def tuned_population_scores(design: dict, nested: dict, ridge_grid: list, single
                   else np.empty(0, dtype=np.int64))
         inner_reduced = np.full_like(positions, np.nan)
         for inner_train, inner_test in splits:
-            inner_reduced[inner_test] = _fit_predict(behaviour, None, positions, weights, inner_train, inner_test,
+            inner_reduced[inner_test] = _fit_predict(behavior, None, positions, weights, inner_train, inner_test,
                                                      1, n_features, nested)
         reduced_inner = pooled(inner_reduced, scored, nested) if scored.size else float("nan")
         curve: dict = {}
         for l2_reg in grid:
             inner_full = np.full_like(positions, np.nan)
             for inner_train, inner_test in splits:
-                inner_full[inner_test] = _fit_predict(behaviour, scaled[l2_reg], positions, weights, inner_train,
+                inner_full[inner_test] = _fit_predict(behavior, scaled[l2_reg], positions, weights, inner_train,
                                                       inner_test, 1, n_features, nested)
             curve[l2_reg] = (pooled(inner_full, scored, nested) - reduced_inner if scored.size else float("nan"))
         finite = {l2_reg: value for l2_reg, value in curve.items() if np.isfinite(value)}
@@ -1060,8 +1060,8 @@ def tuned_population_scores(design: dict, nested: dict, ridge_grid: list, single
             chosen = max(l2_reg for l2_reg, value in finite.items() if value == best)
         else:
             chosen = grid[len(grid) // 2]
-        predicted_reduced[test] = _fit_predict(behaviour, None, positions, weights, train, test, 1, n_features, nested)
-        predicted_full[test] = _fit_predict(behaviour, scaled[chosen], positions, weights, train, test, 1, n_features,
+        predicted_reduced[test] = _fit_predict(behavior, None, positions, weights, train, test, 1, n_features, nested)
+        predicted_full[test] = _fit_predict(behavior, scaled[chosen], positions, weights, train, test, 1, n_features,
                                             nested)
         per_fold.append({"held_out": held_out, "n_events": int(test.size), "l2_reg": chosen,
                          "inner_curve": curve, "tuned": bool(finite)})
@@ -1069,7 +1069,7 @@ def tuned_population_scores(design: dict, nested: dict, ridge_grid: list, single
     everything = np.arange(positions.shape[0])
     reduced_score = pooled(predicted_reduced, everything, nested)
     full_score = pooled(predicted_full, everything, nested)
-    no_behaviour = pooled_macro_score(no_behaviour_predictions(design, nested, 1), positions, regions, nested)
+    no_behavior = pooled_macro_score(no_behavior_predictions(design, nested, 1), positions, regions, nested)
     dropped = []
     for fold in per_fold:
         fold_rows = rows_by_session[fold["held_out"]]
@@ -1077,7 +1077,7 @@ def tuned_population_scores(design: dict, nested: dict, ridge_grid: list, single
         fold["added"] = pooled(predicted_full, fold_rows, nested) - pooled(predicted_reduced, fold_rows, nested)
         dropped.append(pooled(predicted_full, rest, nested) - pooled(predicted_reduced, rest, nested))
     return {"added": full_score - reduced_score, "reduced": reduced_score, "full": full_score,
-            "no_behaviour": no_behaviour, "behaviour_over_no_behaviour": reduced_score - no_behaviour,
+            "no_behavior": no_behavior, "behavior_over_no_behavior": reduced_score - no_behavior,
             "per_fold": per_fold, "min_leave_one_fold_out": finite_min_or_nan(dropped),
             "ridges": [fold["l2_reg"] for fold in per_fold],
             "n_events": int(positions.shape[0]), "n_units": int(neural.shape[1])}
@@ -1157,7 +1157,7 @@ def ridge_probe(assembly: dict, members: dict, settings: dict, population_settin
                        "tuned": tuned_population_scores(design, nested, grid, blocks),
                        "multinomial": {l2_reg: category_scores(design, nested, decoder, l2_reg,
                                                                baselines["multinomial"]["reduced"],
-                                                               baselines["multinomial"]["no_behaviour"])
+                                                               baselines["multinomial"]["no_behavior"])
                                        for l2_reg in grid}}
     return probe
 
@@ -1180,7 +1180,7 @@ def probe_rows(rec_date: str, probe: dict) -> list:
     rows (list)
         Dicts with the day, the population, its size, the target, the policy (a ridge value, or ``"tuned"``
         with the per-fold ridges, torus only), whether that row is the shipped ridge, and the added,
-        reduced, full and no-behaviour scores with the leave-one-fold-out minimum, the balanced accuracy
+        reduced, full and no-behavior scores with the leave-one-fold-out minimum, the balanced accuracy
         (categories only) and the fold count.
     """
 
@@ -1188,14 +1188,14 @@ def probe_rows(rec_date: str, probe: dict) -> list:
         """The row of a population without members."""
         return {"rec_date": rec_date, "population": name, "n_units": 0, "target": target, "policy": "none",
                 "ridges": "", "shipped": False, "added": float("nan"), "reduced": float("nan"), "full": float("nan"),
-                "no_behaviour": float("nan"), "min_leave_one_fold_out": float("nan"), "balanced_accuracy": float("nan"),
+                "no_behavior": float("nan"), "min_leave_one_fold_out": float("nan"), "balanced_accuracy": float("nan"),
                 "n_folds": 0, "n_events": 0}
 
     def scored(name: str, entry: dict, target: str, policy: str, ridges: str, scores: dict, shipped: bool) -> dict:
         """One policy's row."""
         return {"rec_date": rec_date, "population": name, "n_units": entry["n_units"], "target": target,
                 "policy": policy, "ridges": ridges, "shipped": shipped, "added": scores["added"],
-                "reduced": scores["reduced"], "full": scores["full"], "no_behaviour": scores["no_behaviour"],
+                "reduced": scores["reduced"], "full": scores["full"], "no_behavior": scores["no_behavior"],
                 "min_leave_one_fold_out": scores["min_leave_one_fold_out"],
                 "balanced_accuracy": (scores["balanced_accuracy"]["full"] if target == "multinomial"
                                       else float("nan")),
@@ -1227,10 +1227,10 @@ def full_predictions(design: dict, neural: np.ndarray, nested: dict, l2_reg: flo
     Parameters
     ----------
     design (dict)
-        Output of :func:`population_design`; its ``behaviour``, ``positions``, ``region_labels``,
+        Output of :func:`population_design`; its ``behavior``, ``positions``, ``region_labels``,
         ``session_index``, ``session_ids`` and ``feature_names`` are read.
     neural (np.ndarray)
-        ``(n_events, n_units)`` standardised member columns (:func:`standardized_counts`).
+        ``(n_events, n_units)`` standardized member columns (:func:`standardized_counts`).
     nested (dict)
         The ``nested_vocal_decoding`` block with the torus period merged in (``nested_settings``).
     l2_reg (float)
@@ -1244,7 +1244,7 @@ def full_predictions(design: dict, neural: np.ndarray, nested: dict, l2_reg: flo
         ``(n_events, 2)`` held-out torus predictions; with ``with_coefficients`` the tuple
         ``(predicted, coefficients)``, the latter one dict per fold (``held_out``, ``held_out_session``,
         ``coefficients`` ``(4 + n_units, 4)`` on the embedded target, in the scaled member columns'
-        units rescaled back to the standardised ones, and ``intercept`` ``(4,)``).
+        units rescaled back to the standardized ones, and ``intercept`` ``(4,)``).
     """
 
     scaled = ridged_neural_columns(neural, l2_reg, nested["l2_reg"])
@@ -1262,12 +1262,12 @@ def full_predictions(design: dict, neural: np.ndarray, nested: dict, l2_reg: flo
     for held_out in sessions:
         test = np.flatnonzero(session_index == held_out)
         train = np.flatnonzero(session_index != held_out)
-        fitted = _fit_predict(design["behaviour"], scaled, positions, weights, train, test, 1, n_features, nested,
+        fitted = _fit_predict(design["behavior"], scaled, positions, weights, train, test, 1, n_features, nested,
                               with_coefficients=True)
         predicted[test] = fitted[0]
         if with_coefficients:
             # the member columns were scaled by 1/factor before the fit, so a coefficient on a scaled column
-            # is `factor` times the coefficient on the standardised one
+            # is `factor` times the coefficient on the standardized one
             coefficient = np.array(fitted[1], dtype=np.float64)
             coefficient[n_features:] /= factor
             coefficients.append({"held_out": held_out, "held_out_session": design["session_ids"][held_out],
@@ -1287,7 +1287,7 @@ def added_over_reduced(design: dict, neural: np.ndarray, nested: dict, l2_reg: f
     design (dict)
         Output of :func:`population_design`.
     neural (np.ndarray)
-        ``(n_events, n_units)`` standardised member columns.
+        ``(n_events, n_units)`` standardized member columns.
     nested (dict)
         The ``nested_vocal_decoding`` block with the torus period merged in.
     l2_reg (float)
@@ -1314,7 +1314,7 @@ def class_codes(labels: np.ndarray, classes: list) -> np.ndarray:
     Parameters
     ----------
     labels (np.ndarray)
-        ``(n_events,)`` category labels (the assembly's ``category_labels``), NaN for an unlabelled USV.
+        ``(n_events,)`` category labels (the assembly's ``category_labels``), NaN for an unlabeled USV.
     classes (list)
         The control's classes, in its column order.
 
@@ -1347,7 +1347,7 @@ def multinomial_objective(flat: np.ndarray, matrix: np.ndarray, codes: np.ndarra
     Parameters
     ----------
     flat (np.ndarray)
-        The coefficients, ``(n_columns * n_classes,)``, as the optimiser holds them.
+        The coefficients, ``(n_columns * n_classes,)``, as the optimizer holds them.
     matrix (np.ndarray)
         ``(n_rows, n_columns)`` design.
     codes (np.ndarray)
@@ -1372,11 +1372,11 @@ def multinomial_objective(flat: np.ndarray, matrix: np.ndarray, codes: np.ndarra
     norm = probabilities.sum(axis=1)
     rows = np.arange(codes.size)
     log_probability_at_truth = logits[rows, codes] - np.log(norm)
-    normalised = weights / weights.sum()
-    value = -(normalised * log_probability_at_truth).sum() + (penalties[:, None] * coefficients ** 2).sum()
+    normalized = weights / weights.sum()
+    value = -(normalized * log_probability_at_truth).sum() + (penalties[:, None] * coefficients ** 2).sum()
     probabilities /= norm[:, None]
     probabilities[rows, codes] -= 1.0
-    gradient = matrix.T @ (normalised[:, None] * probabilities) + 2.0 * penalties[:, None] * coefficients
+    gradient = matrix.T @ (normalized[:, None] * probabilities) + 2.0 * penalties[:, None] * coefficients
     return float(value), gradient.ravel()
 
 
@@ -1405,7 +1405,7 @@ def fit_multinomial(matrix: np.ndarray, codes: np.ndarray, weights: np.ndarray, 
     max_iter (int)
         Iteration cap (``decoder.multinomial_max_iter``).
     gradient_tolerance (float)
-        The optimiser stops when no gradient entry exceeds it (``decoder.multinomial_gradient_tolerance``).
+        The optimizer stops when no gradient entry exceeds it (``decoder.multinomial_gradient_tolerance``).
 
     Returns
     -------
@@ -1471,7 +1471,7 @@ def category_matrix(design: dict, neural: np.ndarray | None, with_control: bool)
     Description
     -----------
     The categorical model's design: an intercept column, the control's log evidence per class (unless
-    ``with_control`` is False, the no-behaviour model) and the member columns (unless ``neural`` is None,
+    ``with_control`` is False, the no-behavior model) and the member columns (unless ``neural`` is None,
     the reduced model).
 
     Parameters
@@ -1479,7 +1479,7 @@ def category_matrix(design: dict, neural: np.ndarray | None, with_control: bool)
     design (dict)
         Output of :func:`population_design`; ``log_evidence`` is read.
     neural (np.ndarray | None)
-        ``(n_events, n_units)`` standardised member columns, or None.
+        ``(n_events, n_units)`` standardized member columns, or None.
     with_control (bool)
         Whether the control's columns enter.
 
@@ -1545,18 +1545,18 @@ def category_predictions(design: dict, neural: np.ndarray | None, nested: dict, 
     -----------
     The categorical model's held-out log class probabilities over the day's leave-one-session-out folds:
     the control's log evidence (and the members' columns) fitted by ridge multinomial logistic
-    regression on the labelled training USVs, under the torus fit's equal-category weights, and read on
+    regression on the labeled training USVs, under the torus fit's equal-category weights, and read on
     the held-out session.
 
     Only USVs with a class enter the fit and carry a prediction that is scored; the torus fit keeps an
-    unlabelled USV at the median weight, which a class likelihood cannot.
+    unlabeled USV at the median weight, which a class likelihood cannot.
 
     Parameters
     ----------
     design (dict)
         Output of :func:`population_design`.
     neural (np.ndarray | None)
-        ``(n_events, n_units)`` standardised member columns, or None for a model without members.
+        ``(n_events, n_units)`` standardized member columns, or None for a model without members.
     nested (dict)
         The ``nested_vocal_decoding`` block with the torus period merged in; ``l2_reg`` is the control's
         ridge.
@@ -1566,7 +1566,7 @@ def category_predictions(design: dict, neural: np.ndarray | None, nested: dict, 
     l2_reg (float)
         The ridge on the member columns.
     with_control (bool)
-        False fits the intercepts alone (the no-behaviour model).
+        False fits the intercepts alone (the no-behavior model).
     starts (dict | None)
         ``held-out slot -> coefficients`` to start each fold's fit from, leading columns first (the reduced
         fit's, so the full fit starts at the control's solution with the members at zero); None starts
@@ -1575,13 +1575,13 @@ def category_predictions(design: dict, neural: np.ndarray | None, nested: dict, 
     Returns
     -------
     predictions (dict)
-        ``log_probabilities`` ``(n_events, n_classes)`` (NaN on unlabelled rows) and ``fits``, one per
+        ``log_probabilities`` ``(n_events, n_classes)`` (NaN on unlabeled rows) and ``fits``, one per
         fold: ``held_out`` (slot), ``held_out_session``, ``n_train``, ``n_test`` and the
         :func:`fit_multinomial` output.
     """
 
     codes = np.asarray(design["class_codes"], dtype=np.int64)
-    labelled = codes >= 0
+    labeled = codes >= 0
     n_classes = len(design["classes"])
     matrix = category_matrix(design, neural, with_control)
     n_units = 0 if neural is None else int(np.asarray(neural).shape[1])
@@ -1595,10 +1595,10 @@ def category_predictions(design: dict, neural: np.ndarray | None, nested: dict, 
     log_probabilities = np.full((matrix.shape[0], n_classes), np.nan)
     fits = []
     for held_out in sessions:
-        test = np.flatnonzero((session_index == held_out) & labelled)
-        train = np.flatnonzero((session_index != held_out) & labelled)
+        test = np.flatnonzero((session_index == held_out) & labeled)
+        train = np.flatnonzero((session_index != held_out) & labeled)
         if train.size == 0:
-            msg = f"no labelled training USV when session slot {held_out} is held out."
+            msg = f"no labeled training USV when session slot {held_out} is held out."
             raise ValueError(msg)
         start = np.zeros((matrix.shape[1], n_classes))
         if starts is not None:
@@ -1625,7 +1625,7 @@ def macro_log_score(log_probabilities: np.ndarray, codes: np.ndarray, min_class_
     log_probabilities (np.ndarray)
         ``(n, n_classes)`` held-out log class probabilities (NaN rows are skipped).
     codes (np.ndarray)
-        ``(n,)`` true class per row; negative for an unlabelled USV, which is skipped.
+        ``(n,)`` true class per row; negative for an unlabeled USV, which is skipped.
     min_class_events (int)
         Scored USVs a class needs to enter the mean (``nested_vocal_decoding.min_region_events``).
 
@@ -1659,7 +1659,7 @@ def event_log_score(log_probabilities: np.ndarray, codes: np.ndarray) -> float:
     log_probabilities (np.ndarray)
         ``(n, n_classes)`` held-out log class probabilities.
     codes (np.ndarray)
-        ``(n,)`` true class per row; negative for an unlabelled USV.
+        ``(n,)`` true class per row; negative for an unlabeled USV.
 
     Returns
     -------
@@ -1685,7 +1685,7 @@ def balanced_accuracy(log_probabilities: np.ndarray, codes: np.ndarray) -> float
     log_probabilities (np.ndarray)
         ``(n, n_classes)`` held-out log class probabilities.
     codes (np.ndarray)
-        ``(n,)`` true class per row; negative for an unlabelled USV.
+        ``(n,)`` true class per row; negative for an unlabeled USV.
 
     Returns
     -------
@@ -1714,7 +1714,7 @@ def confusion_counts(log_probabilities: np.ndarray, codes: np.ndarray, n_classes
     log_probabilities (np.ndarray)
         ``(n, n_classes)`` held-out log class probabilities.
     codes (np.ndarray)
-        ``(n,)`` true class per row; negative for an unlabelled USV.
+        ``(n,)`` true class per row; negative for an unlabeled USV.
     n_classes (int)
         Classes.
 
@@ -1734,7 +1734,7 @@ def confusion_counts(log_probabilities: np.ndarray, codes: np.ndarray, n_classes
 
 
 def category_scores(design: dict, nested: dict, decoder: dict, l2_reg: float, reduced: dict | None = None,
-                    no_behaviour: dict | None = None) -> dict:
+                    no_behavior: dict | None = None) -> dict:
     """
     Description
     -----------
@@ -1743,7 +1743,7 @@ def category_scores(design: dict, nested: dict, decoder: dict, l2_reg: float, re
     over the day's leave-one-session-out folds, beside what the control adds over the intercepts alone;
     the categorical twin of :func:`population_scores`.
 
-    The reduced and no-behaviour fits do not depend on the population or its ridge, so a caller decoding
+    The reduced and no-behavior fits do not depend on the population or its ridge, so a caller decoding
     several populations of a day hands them in once (:func:`day_baselines`).
 
     Parameters
@@ -1759,23 +1759,23 @@ def category_scores(design: dict, nested: dict, decoder: dict, l2_reg: float, re
         The ridge on the member columns.
     reduced (dict | None)
         :func:`category_predictions` of the control alone, or None to fit it.
-    no_behaviour (dict | None)
+    no_behavior (dict | None)
         :func:`category_predictions` of the intercepts alone, or None to fit it.
 
     Returns
     -------
     scores (dict)
-        ``added``, ``reduced``, ``full``, ``no_behaviour``, ``behaviour_over_no_behaviour`` (class-balanced
+        ``added``, ``reduced``, ``full``, ``no_behavior``, ``behavior_over_no_behavior`` (class-balanced
         log-scores), ``event_weighted`` (the same four, event-weighted), ``balanced_accuracy`` (``full``,
-        ``reduced``, ``no_behaviour``), ``confusion`` (``full``, ``reduced``; true by decoded counts),
+        ``reduced``, ``no_behavior``), ``confusion`` (``full``, ``reduced``; true by decoded counts),
         ``per_fold`` (``held_out``, ``held_out_session``, ``n_events``, ``reduced``, ``full``, ``added``,
-        ``n_iter``, ``converged``), ``min_leave_one_fold_out``, ``n_events`` (labelled), ``classes_scored``,
+        ``n_iter``, ``converged``), ``min_leave_one_fold_out``, ``n_events`` (labeled), ``classes_scored``,
         ``l2_reg``, ``n_units``, ``log_probabilities`` (the full model's held-out rows) and ``fits``.
     """
 
     reduced = category_predictions(design, None, nested, decoder, l2_reg) if reduced is None else reduced
-    no_behaviour = (category_predictions(design, None, nested, decoder, l2_reg, with_control=False)
-                    if no_behaviour is None else no_behaviour)
+    no_behavior = (category_predictions(design, None, nested, decoder, l2_reg, with_control=False)
+                    if no_behavior is None else no_behavior)
     full = category_predictions(design, design["neural"], nested, decoder, l2_reg,
                                 starts={fit["held_out"]: fit["coefficients"] for fit in reduced["fits"]})
     codes = np.asarray(design["class_codes"], dtype=np.int64)
@@ -1790,7 +1790,7 @@ def category_scores(design: dict, nested: dict, decoder: dict, l2_reg: float, re
     everything = np.arange(codes.size)
     reduced_score = macro(reduced["log_probabilities"], everything)
     full_score = macro(full["log_probabilities"], everything)
-    none_score = macro(no_behaviour["log_probabilities"], everything)
+    none_score = macro(no_behavior["log_probabilities"], everything)
     per_fold = []
     dropped = []
     for fit in full["fits"]:
@@ -1804,15 +1804,15 @@ def category_scores(design: dict, nested: dict, decoder: dict, l2_reg: float, re
     scored = (codes >= 0) & np.isfinite(full["log_probabilities"]).all(axis=1)
     classes_scored = [int(code) for code in np.unique(codes[scored]) if int((scored & (codes == code)).sum()) >= minimum]
     return {"added": full_score - reduced_score, "reduced": reduced_score, "full": full_score,
-            "no_behaviour": none_score, "behaviour_over_no_behaviour": reduced_score - none_score,
+            "no_behavior": none_score, "behavior_over_no_behavior": reduced_score - none_score,
             "event_weighted": {"added": (event_log_score(full["log_probabilities"], codes)
                                          - event_log_score(reduced["log_probabilities"], codes)),
                                "reduced": event_log_score(reduced["log_probabilities"], codes),
                                "full": event_log_score(full["log_probabilities"], codes),
-                               "no_behaviour": event_log_score(no_behaviour["log_probabilities"], codes)},
+                               "no_behavior": event_log_score(no_behavior["log_probabilities"], codes)},
             "balanced_accuracy": {"full": balanced_accuracy(full["log_probabilities"], codes),
                                   "reduced": balanced_accuracy(reduced["log_probabilities"], codes),
-                                  "no_behaviour": balanced_accuracy(no_behaviour["log_probabilities"], codes)},
+                                  "no_behavior": balanced_accuracy(no_behavior["log_probabilities"], codes)},
             "confusion": {"full": confusion_counts(full["log_probabilities"], codes, n_classes),
                           "reduced": confusion_counts(reduced["log_probabilities"], codes, n_classes)},
             "per_fold": per_fold, "min_leave_one_fold_out": finite_min_or_nan(dropped),
@@ -1834,7 +1834,7 @@ def added_category_over_reduced(design: dict, neural: np.ndarray, nested: dict, 
     design (dict)
         Output of :func:`population_design`.
     neural (np.ndarray)
-        ``(n_events, n_units)`` standardised member columns.
+        ``(n_events, n_units)`` standardized member columns.
     nested (dict)
         The ``nested_vocal_decoding`` block with the torus period merged in.
     decoder (dict)
@@ -1889,8 +1889,8 @@ def day_baselines(design: dict, nested: dict, decoder: dict) -> dict:
     Description
     -----------
     Everything of a day's decoding that does not depend on which members are in the population, computed
-    once: on the torus the control's held-out predictions and score and the no-behaviour ones; on the
-    categories the control's held-out log probabilities, fits and score and the no-behaviour ones.
+    once: on the torus the control's held-out predictions and score and the no-behavior ones; on the
+    categories the control's held-out log probabilities, fits and score and the no-behavior ones.
 
     Parameters
     ----------
@@ -1905,35 +1905,35 @@ def day_baselines(design: dict, nested: dict, decoder: dict) -> dict:
     -------
     baselines (dict)
         ``manifold``: ``reduced_predicted``, ``reduced`` (score), ``reduced_kappa``,
-        ``no_behaviour_predicted``, ``no_behaviour`` (score), ``no_behaviour_kappa``,
-        ``behaviour_over_no_behaviour``; ``multinomial``: ``reduced`` and ``no_behaviour``
+        ``no_behavior_predicted``, ``no_behavior`` (score), ``no_behavior_kappa``,
+        ``behavior_over_no_behavior``; ``multinomial``: ``reduced`` and ``no_behavior``
         (:func:`category_predictions` outputs, each with its class-balanced ``score``, ``event_weighted``
-        score, ``balanced_accuracy`` and ``confusion``), ``behaviour_over_no_behaviour``.
+        score, ``balanced_accuracy`` and ``confusion``), ``behavior_over_no_behavior``.
     """
 
     positions, regions = design["positions"], design["region_labels"]
     reduced_predicted = reduced_predictions(design, nested, 1)
-    none_predicted = no_behaviour_predictions(design, nested, 1)
+    none_predicted = no_behavior_predictions(design, nested, 1)
     reduced_score = pooled_macro_score(reduced_predicted, positions, regions, nested)
     none_score = pooled_macro_score(none_predicted, positions, regions, nested)
     manifold = {"reduced_predicted": reduced_predicted, "reduced": reduced_score,
                 "reduced_kappa": fitted_concentration(reduced_predicted, positions, nested),
-                "no_behaviour_predicted": none_predicted, "no_behaviour": none_score,
-                "no_behaviour_kappa": fitted_concentration(none_predicted, positions, nested),
-                "behaviour_over_no_behaviour": reduced_score - none_score}
+                "no_behavior_predicted": none_predicted, "no_behavior": none_score,
+                "no_behavior_kappa": fitted_concentration(none_predicted, positions, nested),
+                "behavior_over_no_behavior": reduced_score - none_score}
     codes = np.asarray(design["class_codes"], dtype=np.int64)
     minimum = int(nested["min_region_events"])
     n_classes = len(design["classes"])
     l2_reg = float(decoder["l2_reg"])
     multinomial: dict = {}
-    for key, with_control in (("reduced", True), ("no_behaviour", False)):
+    for key, with_control in (("reduced", True), ("no_behavior", False)):
         entry = category_predictions(design, None, nested, decoder, l2_reg, with_control=with_control)
         entry["score"] = macro_log_score(entry["log_probabilities"], codes, minimum)
         entry["event_weighted"] = event_log_score(entry["log_probabilities"], codes)
         entry["balanced_accuracy"] = balanced_accuracy(entry["log_probabilities"], codes)
         entry["confusion"] = confusion_counts(entry["log_probabilities"], codes, n_classes)
         multinomial[key] = entry
-    multinomial["behaviour_over_no_behaviour"] = multinomial["reduced"]["score"] - multinomial["no_behaviour"]["score"]
+    multinomial["behavior_over_no_behavior"] = multinomial["reduced"]["score"] - multinomial["no_behavior"]["score"]
     return {"manifold": manifold, "multinomial": multinomial}
 
 
@@ -2129,7 +2129,7 @@ def shift_null_draws(assembly: dict, spike_times: list, sets: dict, nested: dict
     The within-session circular-shift null of the added score for several populations of one day, on both
     targets, under the same draws: per draw every member's train is shifted (one lag per session for all
     members, or one per member), the window counts are recounted on the kept USVs, every population's
-    columns are re-standardised and its full models refitted, while the controls' outputs and the USV
+    columns are re-standardized and its full models refitted, while the controls' outputs and the USV
     positions and categories stay as they are.
 
     Sharing the draws across populations is what makes a difference between two of them (the unique
@@ -2308,7 +2308,7 @@ def decode_populations(assembly: dict, spike_times: list, members: dict, setting
     -------
     decode (dict)
         ``l2_reg``, ``n_events``, ``classes``, ``session_ids``; ``manifold`` and ``multinomial``
-        (:func:`day_baselines` entries: the reduced and no-behaviour scores and held-out outputs);
+        (:func:`day_baselines` entries: the reduced and no-behavior scores and held-out outputs);
         ``sets`` (``name -> {"unit_rows", "n_units", "spikes_per_usv", "manifold": {"scores"
         (population_scores output), "nats_per_spike", "common_lag" (null_summary + "null"),
         "independent_lag" (null_summary + "null")}, "multinomial": {"scores" (category_scores output),
@@ -2330,8 +2330,8 @@ def decode_populations(assembly: dict, spike_times: list, members: dict, setting
     started = time.perf_counter()
     reference = population_design(assembly, sets["All"], nested["sigma_floor"])
     baselines = day_baselines(reference, nested, decoder)
-    message_output(f"  control over no behaviour: torus {baselines['manifold']['behaviour_over_no_behaviour']:+.4f}, "
-                   f"categories {baselines['multinomial']['behaviour_over_no_behaviour']:+.4f} nats/USV")
+    message_output(f"  control over no behavior: torus {baselines['manifold']['behavior_over_no_behavior']:+.4f}, "
+                   f"categories {baselines['multinomial']['behavior_over_no_behavior']:+.4f} nats/USV")
 
     decoded: dict = {}
     for name, rows in sets.items():
@@ -2344,7 +2344,7 @@ def decode_populations(assembly: dict, spike_times: list, members: dict, setting
         entry["manifold"] = {"scores": population_scores(design, nested, l2_reg, baselines["manifold"]["reduced_predicted"])}
         entry["multinomial"] = {"scores": category_scores(design, nested, decoder, l2_reg,
                                                           baselines["multinomial"]["reduced"],
-                                                          baselines["multinomial"]["no_behaviour"])}
+                                                          baselines["multinomial"]["no_behavior"])}
         for target in VOCAL_TARGETS:
             entry[target]["nats_per_spike"] = nats_per_spike(entry[target]["scores"]["added"], budget)
         decoded[name] = entry
@@ -2630,7 +2630,7 @@ def decode_rows(rec_date: str, decode: dict) -> list:
     -------
     rows (list)
         Dicts with the day, the set, the target (``manifold`` or ``multinomial``), its kind (``alone`` or
-        ``unique``), size, added score, spike budget, nats per spike, the reduced / full / no-behaviour
+        ``unique``), size, added score, spike budget, nats per spike, the reduced / full / no-behavior
         scores, leave-one-fold-out minimum, balanced accuracy and event-weighted added score (alone only;
         the last two on the categories only), and both nulls' mean, sd, z and p (the unique rows carry the
         common-lag null only).
@@ -2650,12 +2650,12 @@ def decode_rows(rec_date: str, decode: dict) -> list:
         for target in VOCAL_TARGETS:
             baseline = decode[target]
             reduced = baseline["reduced"] if target == "manifold" else baseline["reduced"]["score"]
-            none = baseline["no_behaviour"] if target == "manifold" else baseline["no_behaviour"]["score"]
+            none = baseline["no_behavior"] if target == "manifold" else baseline["no_behavior"]["score"]
             row = {"rec_date": rec_date, "population": name, "target": target, "kind": "alone",
                    "n_units": entry["n_units"], "n_events": decode["n_events"], "l2_reg": decode["l2_reg"]}
             if entry["n_units"] == 0:
                 row.update({"added": float("nan"), "spikes_per_usv": float("nan"), "nats_per_spike": float("nan"),
-                            "reduced": reduced, "full": float("nan"), "no_behaviour": none,
+                            "reduced": reduced, "full": float("nan"), "no_behavior": none,
                             "min_leave_one_fold_out": float("nan"), "balanced_accuracy": float("nan"),
                             "event_weighted_added": float("nan")})
                 for key in ("common_lag", "independent_lag"):
@@ -2665,7 +2665,7 @@ def decode_rows(rec_date: str, decode: dict) -> list:
             scores = entry[target]["scores"]
             row.update({"added": scores["added"], "spikes_per_usv": entry["spikes_per_usv"],
                         "nats_per_spike": entry[target]["nats_per_spike"], "reduced": scores["reduced"],
-                        "full": scores["full"], "no_behaviour": scores["no_behaviour"],
+                        "full": scores["full"], "no_behavior": scores["no_behavior"],
                         "min_leave_one_fold_out": scores["min_leave_one_fold_out"],
                         "balanced_accuracy": (scores["balanced_accuracy"]["full"] if target == "multinomial"
                                               else float("nan")),
@@ -2678,13 +2678,13 @@ def decode_rows(rec_date: str, decode: dict) -> list:
         for target in VOCAL_TARGETS:
             baseline = decode[target]
             reduced = baseline["reduced"] if target == "manifold" else baseline["reduced"]["score"]
-            none = baseline["no_behaviour"] if target == "manifold" else baseline["no_behaviour"]["score"]
+            none = baseline["no_behavior"] if target == "manifold" else baseline["no_behavior"]["score"]
             summary = entry[target]
             row = {"rec_date": rec_date, "population": category, "target": target, "kind": "unique",
                    "n_units": entry["n_units"], "n_events": decode["n_events"], "l2_reg": decode["l2_reg"],
                    "added": summary["added"], "spikes_per_usv": float("nan"),
                    "nats_per_spike": summary["nats_per_spike"], "reduced": reduced, "full": float("nan"),
-                   "no_behaviour": none, "min_leave_one_fold_out": float("nan"), "balanced_accuracy": float("nan"),
+                   "no_behavior": none, "min_leave_one_fold_out": float("nan"), "balanced_accuracy": float("nan"),
                    "event_weighted_added": float("nan")}
             null_columns(row, "common_lag", summary)
             null_columns(row, "independent_lag", None)
@@ -2696,7 +2696,7 @@ def matched_rows(rec_date: str, matched: dict) -> list:
     """
     Description
     -----------
-    One flat row per category, size, draw variant and target of the matched curves, summarising the draws.
+    One flat row per category, size, draw variant and target of the matched curves, summarizing the draws.
 
     Parameters
     ----------
@@ -2805,7 +2805,7 @@ def occupancy_density(positions: np.ndarray, grid_positions: np.ndarray, bandwid
     """
     Description
     -----------
-    The identity decoder's kernel occupancy of a set of USVs, normalised to a probability over the grid
+    The identity decoder's kernel occupancy of a set of USVs, normalized to a probability over the grid
     cells.
 
     The same wrapped-Gaussian kernel and grid as the decoder's prior (:func:`torus_occupancy`), so a
@@ -2817,7 +2817,7 @@ def occupancy_density(positions: np.ndarray, grid_positions: np.ndarray, bandwid
     positions (np.ndarray)
         ``(n_events, 2)`` torus positions; at least one.
     grid_positions (np.ndarray)
-        ``(n_cells, 2)`` grid cell centres (:func:`torus_grid`).
+        ``(n_cells, 2)`` grid cell centers (:func:`torus_grid`).
     bandwidth (float)
         Kernel bandwidth (``vocal_decoding.tuning_surface.kde_bandwidth``).
     period (float)
@@ -2843,7 +2843,7 @@ def jensen_shannon_divergence(p: np.ndarray, q: np.ndarray) -> float:
     -----------
     Jensen-Shannon divergence between two distributions over the same support, in nats.
 
-    Each argument is normalised to sum to one, so unnormalised weights (kernel occupancies, counts) are
+    Each argument is normalized to sum to one, so unnormalized weights (kernel occupancies, counts) are
     accepted. Symmetric, zero for identical distributions and at most ``log 2`` for disjoint ones;
     cells where one distribution is zero contribute nothing from that side (``0 log 0 = 0``).
 
@@ -2933,7 +2933,7 @@ def masked_fraction(positions: np.ndarray, train_positions: np.ndarray, grid_pos
     train_positions (np.ndarray)
         ``(n_train, 2)`` training torus positions.
     grid_positions (np.ndarray)
-        ``(grid_n ** 2, 2)`` grid cell centres.
+        ``(grid_n ** 2, 2)`` grid cell centers.
     grid_n (int)
         Cells per dimension.
     bandwidth (float)
@@ -3105,7 +3105,7 @@ def repertoire_similarity(events: dict, settings: dict, population_settings: dic
 
     def category_divergence(rows_a: np.ndarray, rows_b: np.ndarray) -> float:
         """The divergence between the category frequencies of two row sets; NaN when the summaries
-        carry no category at all, or one side has no labelled USV."""
+        carry no category at all, or one side has no labeled USV."""
         _counts_a, freq_a = category_frequencies(labels[rows_a], categories)
         _counts_b, freq_b = category_frequencies(labels[rows_b], categories)
         if freq_a.size == 0 or not (np.all(np.isfinite(freq_a)) and np.all(np.isfinite(freq_b))):
@@ -3177,7 +3177,7 @@ def between_day_divergence(day_densities: dict, day_frequencies: dict) -> dict:
     day_densities (dict)
         ``rec_date -> density over the grid`` (``day_density`` of :func:`repertoire_similarity`).
     day_frequencies (dict)
-        ``rec_date -> category frequencies`` over one common category list; a day with no labelled USV
+        ``rec_date -> category frequencies`` over one common category list; a day with no labeled USV
         carries NaN (or an empty array, when no day has a category column) and gets NaN against every
         other day.
 

@@ -9,7 +9,7 @@ the per-shank channel ordering.
 
 Coverage: catalog-path resolution, the metric-name split and the 55-column
 catalog, per-shank channel ordering, the session-in-catalog check and the
-``run`` skip / overwrite behaviour, ``SpikeQualityMetricsExtractor``
+``run`` skip / overwrite behavior, ``SpikeQualityMetricsExtractor``
 construction (paths, meta, metric-parameter overrides, hemisphere and meta
 errors), the template / amplitude / unit-location / cross-session firing-rate
 computations on duck-typed analyzer stubs, and the idempotent session-catalog
@@ -164,7 +164,7 @@ def test_is_session_in_catalog_false_when_catalog_missing(tmp_path):
     -----------
     :meth:`is_session_in_catalog` must return ``False`` — not raise —
     when the global catalog file does not exist yet, so the very first
-    run of a session is never mistaken for an already-catalogued one.
+    run of a session is never mistaken for an already-cataloged one.
     """
     extractor = _new_extractor()
     extractor.session_date = '20241107'
@@ -191,23 +191,23 @@ def test_is_session_in_catalog_matches_on_rec_date_mouse_probe(tmp_path):
     extractor = _new_extractor()
     extractor.mouse_id = '158112_0'
 
-    # present: both probes of the 20241107 session are catalogued
+    # present: both probes of the 20241107 session are cataloged
     extractor.session_date, extractor.probe_id = '20241107', 'imec0'
     assert extractor.is_session_in_catalog(catalog_path) is True
     extractor.session_date, extractor.probe_id = '20241107', 'imec1'
     assert extractor.is_session_in_catalog(catalog_path) is True
 
-    # absent: 20250909 has only imec0 rows, so its imec1 is not catalogued
+    # absent: 20250909 has only imec0 rows, so its imec1 is not cataloged
     extractor.session_date, extractor.probe_id = '20250909', 'imec1'
     assert extractor.is_session_in_catalog(catalog_path) is False
 
-    # absent: a different mouse never matches, even on a catalogued date
+    # absent: a different mouse never matches, even on a cataloged date
     extractor.session_date, extractor.probe_id = '20241107', 'imec0'
     extractor.mouse_id = '999999_0'
     assert extractor.is_session_in_catalog(catalog_path) is False
 
 
-def test_run_skips_pipeline_when_session_already_catalogued(tmp_path):
+def test_run_skips_pipeline_when_session_already_cataloged(tmp_path):
     """
     Description
     -----------
@@ -217,7 +217,7 @@ def test_run_skips_pipeline_when_session_already_catalogued(tmp_path):
     carrying none of the attributes :meth:`load` needs, so any attempt to
     compute would raise ``AttributeError``. The returned frame,
     :attr:`session_catalog` and :attr:`catalog_path` must all reflect the
-    catalogued rows for this session + probe.
+    cataloged rows for this session + probe.
     """
     catalog_path = tmp_path / 'unit_catalog.csv'
     _write_stub_catalog(catalog_path)
@@ -239,7 +239,7 @@ def test_run_overwrite_true_bypasses_the_catalog_skip(tmp_path):
     Description
     -----------
     ``overwrite=True`` must bypass the catalog-presence check even when
-    the session + probe is already catalogued — :meth:`run` then proceeds
+    the session + probe is already cataloged — :meth:`run` then proceeds
     straight into :meth:`load`, which on this bare extractor (no
     ``ephys_path`` and friends) raises ``AttributeError``. Reaching that
     error is the proof the skip gate was not taken.
@@ -511,19 +511,33 @@ def test_constructor_raises_on_multiple_meta(tmp_path):
         )
 
 
-def test_compute_template_metrics_populates_all_keys():
+def _write_cluster_waveforms(extractor, directory, cluster_waveforms, n_sorted_clusters):
+    """Write ``clusters.waveforms.npy`` and a ``spike_clusters.npy`` whose largest
+    cluster id is ``n_sorted_clusters - 1`` under ``directory``, and point the bare
+    extractor at them, as :meth:`_classify_somatic_from_cluster_waveforms` reads
+    both."""
+    extractor.cluster_waveforms_file = directory / "clusters.waveforms.npy"
+    np.save(extractor.cluster_waveforms_file, cluster_waveforms)
+    extractor.ks_path = directory / "kilosort4"
+    extractor.ks_path.mkdir()
+    np.save(extractor.ks_path / "spike_clusters.npy", np.arange(n_sorted_clusters))
+
+
+def test_compute_template_metrics_populates_all_keys(tmp_path):
     """
     Description
     -----------
     :meth:`_compute_template_metrics` computes, per unit, the single-
     channel metrics (peak-to-valley, peak/trough ratio, half-width,
-    repolarization / recovery slopes, somatic flag) on the extremum
-    channel and the multi-channel metrics (exp_decay, spread) on the
-    sparse template. With a clean biphasic template on channel 0 every
+    repolarization / recovery slopes) on the extremum channel and the
+    multi-channel metrics (exp_decay, spread) on the sparse template,
+    and takes the somatic flag and its shape features from the unit's
+    cluster waveform. With a clean biphasic template on channel 0 every
     key is produced and ``somatic`` is a bool.
     """
 
     extractor = _new_extractor()
+    _write_cluster_waveforms(extractor, tmp_path, np.stack([_biphasic(a) for a in (1.0, 0.7)], axis=1)[None, :, :], 1)
     n_channels = 4
     amps = np.array([1.0, 0.7, 0.4, 0.2])
     template = np.stack([_biphasic(a) for a in amps], axis=1)   # (60, 4)
@@ -548,6 +562,70 @@ def test_compute_template_metrics_populates_all_keys():
     }
     assert set(metrics) == expected
     assert isinstance(metrics['somatic'], bool)
+
+
+def test_classify_somatic_reads_the_cluster_waveform_not_the_recording_template(tmp_path):
+    """
+    Description
+    -----------
+    The somatic flag comes from the unit's cluster waveform. A recording
+    template whose baseline sits far above zero (which would read as
+    non-somatic) does not change the flag of a unit whose cluster
+    waveform is a clean trough-dominated spike, and the shape features
+    equal those of the cluster waveform.
+    """
+
+    extractor = _new_extractor()
+    cluster_waveforms = np.zeros((3, 60, 2))
+    cluster_waveforms[2, :, 1] = _biphasic(1.0)
+    cluster_waveforms[2, :, 0] = _biphasic(0.5)
+    cluster_waveforms[0, :, 0] = _biphasic(1.0)
+    cluster_waveforms[1, :, 0] = _biphasic(1.0)
+    _write_cluster_waveforms(extractor, tmp_path, cluster_waveforms, 3)
+
+    classification = extractor._classify_somatic_from_cluster_waveforms(unit_ids=np.array([2]), sampling_frequency=30000.0)
+    assert classification[2]['somatic'] is True
+    assert classification[2]['main_trough_size'] == pytest.approx(np.abs(_biphasic(1.0)).max())
+
+    channel_locations = np.column_stack([np.zeros(2), np.arange(2) * 30.0])
+    shifted_template = np.stack([_biphasic(1.0) + 2.0, _biphasic(0.5) + 2.0], axis=1)
+    extractor.dense_templates = np.zeros((1, 60, 2))
+    extractor.dense_templates[0] = shifted_template
+    extractor.analyzer = _StubAnalyzer(
+        unit_ids=np.array([2]),
+        sampling_frequency=30000.0,
+        channel_locations=channel_locations,
+        sparsity=_StubSparsity(mask=np.ones((1, 2), dtype=bool)),
+    )
+    extractor._compute_template_metrics()
+    assert extractor.template_metrics[2]['somatic'] is True
+    assert extractor.template_metrics[2]['main_trough_size'] == classification[2]['main_trough_size']
+
+
+def test_classify_somatic_rejects_a_stale_or_missing_export(tmp_path):
+    """
+    Description
+    -----------
+    The cluster waveforms must describe the current sorting. A missing
+    ``clusters.waveforms.npy`` raises ``FileNotFoundError``; a cluster
+    count that differs from the sorting's, or a unit whose waveform is
+    all zeros, raises ``ValueError``.
+    """
+
+    extractor = _new_extractor()
+    extractor.cluster_waveforms_file = tmp_path / "clusters.waveforms.npy"
+    with pytest.raises(FileNotFoundError, match="alignment export"):
+        extractor._classify_somatic_from_cluster_waveforms(unit_ids=np.array([0]), sampling_frequency=30000.0)
+
+    cluster_waveforms = np.zeros((2, 60, 2))
+    cluster_waveforms[0, :, 0] = _biphasic(1.0)
+    _write_cluster_waveforms(extractor, tmp_path, cluster_waveforms, 3)
+    with pytest.raises(ValueError, match="predates the current curation"):
+        extractor._classify_somatic_from_cluster_waveforms(unit_ids=np.array([0]), sampling_frequency=30000.0)
+
+    np.save(extractor.ks_path / "spike_clusters.npy", np.arange(2))
+    with pytest.raises(ValueError, match="no usable waveform"):
+        extractor._classify_somatic_from_cluster_waveforms(unit_ids=np.array([1]), sampling_frequency=30000.0)
 
 
 def test_compute_amplitude_metrics_returns_per_unit_frame():

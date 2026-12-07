@@ -18,7 +18,7 @@ two absolute-dB bands (30-120 kHz and 3-30 kHz, 128 linear rows each) of the
 variance-weighted average of the channels of the session's broadband memmap
 (``audio/broadband_filtered``, :func:`detect_usv_noise.squeak_audio_channels`; metadata-excluded channels
 dropped when ``exclude_metadata_audio_channels`` is on), Blackman-Harris STFT
-(nperseg 2048, hop 512 = 2.048 ms, centred), mapped by
+(nperseg 2048, hop 512 = 2.048 ms, centered), mapped by
 ``(clip(x, -100, 50) + 25) / 75``. The audio window is the noise model's
 (``context_frames`` = 49 hops, 100.4 ms, before the segment's first sample and
 after its last, fewer at the file edges), but, unlike the noise model, the
@@ -26,7 +26,7 @@ spectrogram is NOT cropped back to the segment: the classifier sees the context
 too, because squeaks often run past the segment the ultrasonic segmenter cut.
 The third input channel is the segment indicator (1 on the segment's own frames,
 0 on context frames), so the network knows which frames the class decision is
-about. Frame ``k`` of a window is centred at ``read_start + k * 0.002048`` s,
+about. Frame ``k`` of a window is centered at ``read_start + k * 0.002048`` s,
 ``read_start`` being the window's first sample in session seconds. A window
 longer than the bundle's ``max_frames`` (1024 frames, 2.1 s) keeps its first
 ``max_frames`` frames.
@@ -59,8 +59,8 @@ the columns of earlier encodings -- ``squeak_frame_runs``, ``call_class``,
   envelope of every frame whose ensemble-mean squeak probability exceeds the
   bundle's threshold (``extent_rule['threshold']``, 0.6), counting only the
   above-threshold runs that touch the segment's own frames (a run lying wholly
-  in the context belongs to a neighbouring segment) and with no minimum run
-  length, from half a hop before the first such frame's centre to half a hop
+  in the context belongs to a neighboring segment) and with no minimum run
+  length, from half a hop before the first such frame's center to half a hop
   after the last (:func:`squeak_envelope_frames`). The extent may reach into
   the context. A ``squeak`` row whose rule gives no extent or a one-frame
   extent falls back to the half-peak extent: from the segment frame of highest
@@ -88,10 +88,10 @@ masking (checked), and the old-layout phase 3 broadband-vocalization cells
 (``qlvm_models_latest/phase3_BBVs_qlvm/<cell>``: zero-padded, un-stretched,
 unfloored). Its input is the sonic spectrogram (3-30 kHz, 128 linear bins,
 absolute dB, the cells' front end) cropped to the squeak extent the way the
-cells' training sets were built: the frames whose centres lie inside
+cells' training sets were built: the frames whose centers lie inside
 ``[squeak_start, squeak_end]`` plus two frames of context either side, min-max
 normalized per crop, written into a 128-frame zero frame, resized by
-``stretch_specs`` (time-stretched to fill all 128 frames, or centred without
+``stretch_specs`` (time-stretched to fill all 128 frames, or centered without
 stretching, as the cell was trained) and normalized once more as the decoder's
 data loader did, with the cell's loudness floor when it has one
 (:func:`squeak_qlvm_inputs`). One row has one squeak extent (the envelope of all its
@@ -108,11 +108,11 @@ contract, ``lattice_m`` of an old-layout cell's ``manifest.json``) built in
 float32 as the torch driver built it (:func:`qlvm_model.gen_fib_basis_float32`).
 
 Training (``train-usv-squeak-model``, :class:`USVSqueakModelTrainer`): from the
-labelling tool's files -- one or more label sets, each a labels CSV
+labeling tool's files -- one or more label sets, each a labels CSV
 (``panel_id``, ``label`` 0 usv / 1 squeak / 2 overlap / 3 unsure,
 ``squeak_extents_s`` JSON spans) and its sample CSV (``panel_id``,
 ``session_dir``, ``row_index``, ``start``, ``stop``), plus optional review CSVs
-that override a set's labels by panel -- it builds every labelled segment's
+that override a set's labels by panel -- it builds every labeled segment's
 input with the same function scoring uses (:func:`usv_squeak_window_input`),
 trains one :class:`USVSqueakTimeMIL` per seed (trunk initialized from the noise
 ensemble, the noise model's augmentation, joint class cross-entropy + frame
@@ -120,7 +120,7 @@ binary cross-entropy) and writes a bundle this step loads unchanged. Training
 lives in this module, not in its own, for the reason the noise model's does: the
 network, the input construction and the label-to-frame mapping must exist once,
 shared by both directions, so a trained bundle sees exactly the input it is
-later scored on. The labelled spans (several per segment where the labeller
+later scored on. The labeled spans (several per segment where the labeler
 marked several squeaks) remain the frame head's training targets; the envelope
 rule is applied at inference only. Session-grouped cross-validation and the
 choice of the threshold are an evaluation step outside the package; the trainer
@@ -214,18 +214,18 @@ RETIRED_SQUEAK_COLUMNS = ("squeak_frame_runs", "call_class", "squeak_spans", "n_
 USV_SQUEAK_MODEL_NAME = "usv_squeak_timemil_ensemble"
 
 # Input contract of the vocal-class model: the noise model's, with the frame cap raised so a whole
-# window (the longest labelled segment is 0.81 s = 396 frames, plus 2 x 49 context frames) is never
+# window (the longest labeled segment is 0.81 s = 396 frames, plus 2 x 49 context frames) is never
 # truncated. Training writes these into the bundle; scoring reads them back from it.
 USV_SQUEAK_INPUT_CONTRACT = {**NOISE_INPUT_CONTRACT, "max_frames": 1024}
 
-# Labelling-tool answers: 0 usv, 1 squeak, 2 overlap (the class index), 3 unsure (never trained on).
+# Labeling-tool answers: 0 usv, 1 squeak, 2 overlap (the class index), 3 unsure (never trained on).
 USV_SQUEAK_UNSURE_LABEL = 3
 
-# Columns a labels CSV, a sample CSV and an override CSV of the labelling tool must hold.
+# Columns a labels CSV, a sample CSV and an override CSV of the labeling tool must hold.
 USV_SQUEAK_LABEL_COLUMNS = ("panel_id", "label", "squeak_extents_s")
 USV_SQUEAK_SAMPLE_COLUMNS = ("panel_id", "session_dir", "row_index", "start", "stop")
 
-# Largest |summary start - sample start| (s) accepted when a labelled segment is looked up in its
+# Largest |summary start - sample start| (s) accepted when a labeled segment is looked up in its
 # session's USV summary: a larger gap means the summary was rewritten since the sample was drawn.
 USV_SQUEAK_START_TOLERANCE_S = 1e-5
 
@@ -235,7 +235,7 @@ SQUEAK_TIME_DECIMALS = 6
 
 # Front end of the squeak QLVM cells (the sonic band of the retired squeak classifier, which their
 # training sets were cropped from): 3-30 kHz, 128 linear bins, Blackman-Harris STFT (nperseg 2048, hop
-# 512, centred), absolute dB (ref 1.0, no top_db clamp), variance-weighted channel average. Constants,
+# 512, centered), absolute dB (ref 1.0, no top_db clamp), variance-weighted channel average. Constants,
 # because the cells' inputs depend on them.
 SQUEAK_SAMPLING_RATE = NOISE_SAMPLING_RATE
 SQUEAK_SPEC_PARAMS = {
@@ -269,7 +269,7 @@ SQUEAK_QLVM_CROP_EPSILON = 1e-6
 SQUEAK_QLVM_TARGET_SHAPE = (128, 128)
 
 # Input contract of the old-layout phase 3 squeak (BBV) QLVM cells, which record it
-# only in their model cards: the crop centred in the frame without time stretching,
+# only in their model cards: the crop centered in the frame without time stretching,
 # then the data loader's second per-spectrogram min-max with epsilon 1e-8
 # (qmc_deep_gen data/mouse_data.py) and no loudness floor. A train-qlvm cell reads
 # the same three normalization fields and its time stretch from its own
@@ -478,7 +478,7 @@ def usv_squeak_window_input(
     Returns
     -------
     window (dict | None)
-        ``x`` (``(3, 128, T)`` float32 input), ``read_start_s`` (session time of frame 0's centre),
+        ``x`` (``(3, 128, T)`` float32 input), ``read_start_s`` (session time of frame 0's center),
         ``first_frame`` (first segment frame) and ``n_segment_frames`` (segment frames kept after the
         cap); None when the window is too short for one STFT window or the cap leaves no segment frame.
     """
@@ -574,7 +574,7 @@ def squeak_envelope_frames(
     The single squeak extent of one window, in frames: every maximal run of consecutive frames whose
     probability EXCEEDS ``threshold`` (strictly; no minimum run length) is kept when it touches the
     segment's own frames ``segment_first .. segment_last`` (a run lying wholly in the context belongs
-    to a neighbouring segment), and the extent runs from the first kept run's first frame to the last
+    to a neighboring segment), and the extent runs from the first kept run's first frame to the last
     kept run's last frame (so it may reach into the context).
 
     When that rule gives no extent (no frame above the threshold touches the segment) or a one-frame
@@ -630,7 +630,7 @@ def frames_to_session_seconds(first: int, last: int, read_start_s: float) -> tup
     Description
     -----------
     Converts an inclusive frame range of a window into session seconds: from half a hop before the
-    first frame's centre to half a hop after the last frame's centre (frame ``k`` is centred at
+    first frame's center to half a hop after the last frame's center (frame ``k`` is centered at
     ``read_start_s + k * hop``), rounded to ``SQUEAK_TIME_DECIMALS``.
 
     Parameters
@@ -640,7 +640,7 @@ def frames_to_session_seconds(first: int, last: int, read_start_s: float) -> tup
     last (int)
         Last frame (inclusive).
     read_start_s (float)
-        Session time of frame 0's centre.
+        Session time of frame 0's center.
 
     Returns
     -------
@@ -944,9 +944,9 @@ def read_usv_squeak_labels(label_sets: list[dict], label_overrides: list[dict], 
     """
     Description
     -----------
-    Reads the labelling tool's files into one training table. Each label set is a labels CSV
+    Reads the labeling tool's files into one training table. Each label set is a labels CSV
     (``panel_id``, ``label``, ``squeak_extents_s``) and its sample CSV (``panel_id``, ``session_dir``,
-    ``row_index``, ``start``, ``stop``), joined on ``panel_id`` (every labelled panel must have a sample
+    ``row_index``, ``start``, ``stop``), joined on ``panel_id`` (every labeled panel must have a sample
     row); ``sample_id`` is ``<set name>_<panel_id>``, so panel ids may repeat across sets. Each override
     (a review CSV in the labels format) replaces the label and spans of the panels it lists in the named
     set (an empty extents cell in a review row means no span, so a review can relabel a squeak / overlap
@@ -1034,7 +1034,7 @@ def read_usv_squeak_labels(label_sets: list[dict], label_overrides: list[dict], 
         sample = _read(label_set['sample_csv'], USV_SQUEAK_SAMPLE_COLUMNS)
         joined = labels.join(sample, on="panel_id", how="inner", maintain_order="left")
         if joined.height != labels.height:
-            error_message = f"Label set {label_set['name']!r}: {labels.height - joined.height} labelled panel(s) have no row in {label_set['sample_csv']}."
+            error_message = f"Label set {label_set['name']!r}: {labels.height - joined.height} labeled panel(s) have no row in {label_set['sample_csv']}."
             raise ValueError(error_message)
         joined = joined.with_columns(pls.lit(False).alias("reviewed"))
         for override in label_overrides:
@@ -1093,7 +1093,7 @@ def read_usv_squeak_labels(label_sets: list[dict], label_overrides: list[dict], 
         raise ValueError(error_message)
     counts = {name: int((labels_array == index).sum()) for index, name in enumerate(VOCAL_CLASSES)}
     message_output(
-        f"{table.height} labelled segment(s) from {table['session_dir'].n_unique()} session(s) in {len(label_sets)} set(s) "
+        f"{table.height} labeled segment(s) from {table['session_dir'].n_unique()} session(s) in {len(label_sets)} set(s) "
         f"({counts}; {int(table['reviewed'].sum())} reviewed); {n_unsure} unsure answer(s) dropped."
     )
     return table
@@ -1107,7 +1107,7 @@ def session_usv_squeak_training_inputs(
     """
     Description
     -----------
-    Builds the vocal-class inputs of one session's labelled segments, opening the session's broadband
+    Builds the vocal-class inputs of one session's labeled segments, opening the session's broadband
     memmap (:func:`detect_usv_noise.squeak_audio_channels`) and USV summary once, and reads each
     segment's ``chs_count`` from the summary row the sample names (checking
     that the row still starts where the sample says). Run in a worker thread by
@@ -1118,7 +1118,7 @@ def session_usv_squeak_training_inputs(
     session_dir (str)
         Session root directory.
     segments (list[tuple[int, int, float, float]])
-        ``(label row, summary row_index, start, stop)`` of every labelled segment of the session.
+        ``(label row, summary row_index, start, stop)`` of every labeled segment of the session.
     exclude_metadata_audio_channels (bool)
         Drop channels the session metadata marks as excluded from the average.
 
@@ -1144,7 +1144,7 @@ def session_usv_squeak_training_inputs(
     try:
         for row, row_index, start, stop in segments:
             if not 0 <= row_index < summary.height or abs(summary_start[row_index] - start) > USV_SQUEAK_START_TOLERANCE_S:
-                error_message = f"{usv_summary_loc}: row {row_index} does not start at the labelled {start} s; the summary changed since sampling."
+                error_message = f"{usv_summary_loc}: row {row_index} does not start at the labeled {start} s; the summary changed since sampling."
                 raise ValueError(error_message)
             window = usv_squeak_window_input(handles, handles[0].frames, start, stop, USV_SQUEAK_INPUT_CONTRACT)
             if window is not None:
@@ -1164,7 +1164,7 @@ def build_usv_squeak_training_inputs(
     """
     Description
     -----------
-    Builds every labelled segment's vocal-class input exactly as ``detect-usv-squeaks`` builds it at
+    Builds every labeled segment's vocal-class input exactly as ``detect-usv-squeaks`` builds it at
     inference (:func:`usv_squeak_window_input` with ``USV_SQUEAK_INPUT_CONTRACT``, over the same
     broadband memmap channels and channel exclusion). Sessions are processed in ``n_workers``
     threads (the work is the latency of reading short windows on a network share), each
@@ -1205,7 +1205,7 @@ def build_usv_squeak_training_inputs(
     kept_rows = np.array(sorted(built), dtype=np.int64)
     if kept_rows.size < labels.height:
         dropped = sorted(set(range(labels.height)) - set(kept_rows.tolist()))
-        message_output(f"{len(dropped)} labelled segment(s) are too short for one STFT window and are left out: {[labels['sample_id'][row] for row in dropped]}.")
+        message_output(f"{len(dropped)} labeled segment(s) are too short for one STFT window and are left out: {[labels['sample_id'][row] for row in dropped]}.")
     return [built[row] for row in kept_rows], kept_rows
 
 
@@ -1213,8 +1213,8 @@ def usv_squeak_frame_targets(windows: list[dict], squeak_extents: list[str]) -> 
     """
     Description
     -----------
-    Builds each segment's frame target: 1 on every frame whose centre (``read_start_s + k * hop``)
-    lies inside any labelled span (closed interval), 0 elsewhere. The labeller marked every squeak in
+    Builds each segment's frame target: 1 on every frame whose center (``read_start_s + k * hop``)
+    lies inside any labeled span (closed interval), 0 elsewhere. The labeler marked every squeak in
     view, the context included, so a target can be 1 outside the segment.
 
     Parameters
@@ -1233,10 +1233,10 @@ def usv_squeak_frame_targets(windows: list[dict], squeak_extents: list[str]) -> 
     hop_s = HOP_SAMPLES / NOISE_SAMPLING_RATE
     targets = []
     for window, extents in zip(windows, squeak_extents, strict=True):
-        centres = window["read_start_s"] + np.arange(window["x"].shape[2]) * hop_s
+        centers = window["read_start_s"] + np.arange(window["x"].shape[2]) * hop_s
         target = np.zeros(window["x"].shape[2], dtype=np.float32)
         for span_start, span_end in json.loads(extents):
-            target[(centres >= span_start) & (centres <= span_end)] = 1.0
+            target[(centers >= span_start) & (centers <= span_end)] = 1.0
         targets.append(target)
     return targets
 
@@ -1289,7 +1289,7 @@ def train_usv_squeak_seed(
     cross-entropy (label smoothing ``recipe['label_smoothing']``; with ``recipe['class_weighted']``
     weighted by inverse training class frequency, which needs every class among the labels) plus ``recipe['frame_loss_weight']`` times the frame
     binary cross-entropy, averaged over the supervised frames of the batch: every valid frame of a
-    squeak / overlap segment (the labeller marked every squeak in view), but only the segment's own frames
+    squeak / overlap segment (the labeler marked every squeak in view), but only the segment's own frames
     of a usv segment (the label says the segment holds no squeak, not that its context holds none).
     Adam (``learning_rate``, ``weight_decay``) under a cosine schedule over all epochs, stepped per batch.
 
@@ -1382,7 +1382,7 @@ class USVSqueakModelTrainer:
     """
     Description
     -----------
-    Trains the vocal-class ensemble on the labelling tool's files and writes a bundle
+    Trains the vocal-class ensemble on the labeling tool's files and writes a bundle
     ``detect-usv-squeaks`` loads unchanged.
     """
 
@@ -1422,7 +1422,7 @@ class USVSqueakModelTrainer:
         Description
         -----------
         Reads and checks the labels (before any audio is read, so a bad file fails fast), builds every
-        labelled segment's input with the detector's own extraction, standardizes the scalars over the
+        labeled segment's input with the detector's own extraction, standardizes the scalars over the
         training set, trains one member per seed (cuDNN in deterministic mode for the run; a GPU is still
         not bit-reproducible, so a retrained ensemble matches an earlier one in its decisions, not its
         weights), writes the bundle with the input contract, the scalar standardization, the class
@@ -1567,7 +1567,7 @@ def squeak_crop_window(
     Returns
     -------
     window_start_s (np.ndarray)
-        ``(N,)`` float64 window starts (s); frame ``t`` of the window's spectrogram is centred at
+        ``(N,)`` float64 window starts (s); frame ``t`` of the window's spectrogram is centered at
         ``window_start_s + t * FRAME_DT_S``.
     window_stop_s (np.ndarray)
         ``(N,)`` float64 window stops (s).
@@ -1585,7 +1585,7 @@ def squeak_window_n_frames(window_start_s: np.ndarray, window_stop_s: np.ndarray
     -----------
     Number of frames of each window's sonic spectrogram (:func:`squeak_window_spectrograms`), without
     reading audio: the window spans ``round(stop * 250000) - round(start * 250000)`` samples, and the
-    centred STFT (``nperseg`` 2048, hop 512) of ``n`` samples has ``1 + n // 512`` frames; a window
+    centered STFT (``nperseg`` 2048, hop 512) of ``n`` samples has ``1 + n // 512`` frames; a window
     shorter than one STFT window has none (0). A window running past the end of the recording has fewer
     frames than this when it is read.
 
@@ -1619,10 +1619,10 @@ def squeak_window_spectrograms(
     -----------
     Rebuilds the full-length, absolute-dB sonic spectrogram of each requested audio window from the
     session's broadband memmap channels (:func:`detect_usv_noise.squeak_audio_channels`), with the squeak QLVM cells' front end (``SQUEAK_SPEC_PARAMS``:
-    Blackman-Harris STFT, nperseg 2048, hop 512, centred, 3-30 kHz, 128 linear frequency bins,
+    Blackman-Harris STFT, nperseg 2048, hop 512, centered, 3-30 kHz, 128 linear frequency bins,
     ``ref=1.0``, no ``top_db`` clamp, variance-weighted channel average; the front end that reproduces
     the reference ``_sonic_wav_`` store bit-exactly). A window spans ``round(start * 250000)`` to
-    ``round(stop * 250000)`` samples on every channel, and frame ``t`` of its spectrogram is centred at
+    ``round(stop * 250000)`` samples on every channel, and frame ``t`` of its spectrogram is centered at
     ``start + t * FRAME_DT_S`` s. The squeak QLVM embedding (:func:`squeak_qlvm_inputs`) and the squeak
     training-set builder read their spectrograms here.
 
@@ -1680,20 +1680,20 @@ def squeak_extent_frames(
     """
     Description
     -----------
-    The first and last frame of a window's spectrogram whose centres lie inside the squeak extent
+    The first and last frame of a window's spectrogram whose centers lie inside the squeak extent
     ``[squeak_start, squeak_end]`` (closed): ``ceil((squeak_start - window_start) / FRAME_DT_S)`` and
     ``floor((squeak_end - window_start) / FRAME_DT_S)``, with a 1e-9-frame tolerance against float
     error. This is the frame rule the vocal-class model's frame targets use, so a squeak's crop holds
-    exactly the frames its span was labelled on.
+    exactly the frames its span was labeled on.
 
     Known one-frame asymmetry, kept on purpose until the next squeak-QLVM retrain: the detector writes
-    extents whose edges sit half a hop from frame centres (:func:`frames_to_session_seconds`), so an
+    extents whose edges sit half a hop from frame centers (:func:`frames_to_session_seconds`), so an
     ``n``-frame squeak spans exactly ``n`` hops. When the window starts at the segment start (the squeak
-    lies inside its segment), the edges fall between frame centres and the closed rule keeps ``n``
+    lies inside its segment), the edges fall between frame centers and the closed rule keeps ``n``
     frames. When the squeak starts before its segment, :func:`squeak_crop_window` starts the window at
     ``squeak_start - SQUEAK_QLVM_CONTEXT_FRAMES * FRAME_DT_S``, both edges then fall exactly on frame
-    centres, and the closed rule keeps ``n + 1`` frames (one frame wider; the extra frame is the one
-    centred on ``squeak_end``). With the time-stretched production cell the same squeak is therefore
+    centers, and the closed rule keeps ``n + 1`` frames (one frame wider; the extra frame is the one
+    centered on ``squeak_end``). With the time-stretched production cell the same squeak is therefore
     stretched very slightly differently depending on where the segmenter cut. The rule is kept because
     the embedding of every squeak already stored was made with it and because which rule the shipped
     cell's training crops used is not verified; switching to the half-open rule
@@ -1703,7 +1703,7 @@ def squeak_extent_frames(
     Parameters
     ----------
     window_start_s (np.ndarray)
-        ``(N,)`` window starts (s; frame 0's centre).
+        ``(N,)`` window starts (s; frame 0's center).
     squeak_start_s (np.ndarray)
         ``(N,)`` ``squeak_start`` (s).
     squeak_end_s (np.ndarray)
@@ -1893,7 +1893,7 @@ def squeak_qlvm_inputs(
     (:func:`squeak_crop_frames`), leaves out crops narrower than ``SQUEAK_QLVM_MIN_CROP_FRAMES`` (the
     training set's minimum) or wider than the 128-frame decoder frame (never trained on: the decoder
     frame has no room for them and no training set held a wider crop), and normalizes the rest the way
-    the cell was trained (:func:`squeak_crop_inputs`, time-stretched or centred). The extent is already the envelope of all the row's
+    the cell was trained (:func:`squeak_crop_inputs`, time-stretched or centered). The extent is already the envelope of all the row's
     above-threshold squeak frames, so a row with several squeaks is cropped to their envelope (one row
     holds one pair of coordinates). A half-peak fallback extent of three frames or fewer gives a crop
     below the 8-frame minimum, so those rows get nulls.
@@ -2051,7 +2051,7 @@ def load_contract_squeak_qlvm_cell(cell: pathlib.Path) -> dict:
     * ``masking_type`` must be ``"none"`` and ``require_mask`` false (squeaks have
       no SAM masks, so a masked cell cannot be fed);
     * ``time_stretch`` (a boolean) decides whether each crop is time-stretched to
-      the 128-frame frame or centred in it (:func:`squeak_crop_inputs`);
+      the 128-frame frame or centered in it (:func:`squeak_crop_inputs`);
     * ``floor`` (null, or a loudness floor in ``[0, 1)``), ``input_normalization``
       (``"minmax"`` or ``"none"``) and ``normalization_epsilon`` are the data
       loader's normalization, applied after the resize
@@ -2153,7 +2153,7 @@ def load_old_layout_squeak_qlvm_cell(cell: pathlib.Path) -> dict:
       on, rebuilt in float32 as the torch driver built it
       (:func:`qlvm_model.gen_fib_basis_float32`).
 
-    The input rule of these cells is fixed (their model cards): crops centred
+    The input rule of these cells is fixed (their model cards): crops centered
     without time stretching (``SQUEAK_QLVM_OLD_LAYOUT_TIME_STRETCH``) and the
     normalization ``SQUEAK_QLVM_INPUT_CONTRACT`` (min-max, epsilon 1e-8, no floor).
 
@@ -2260,7 +2260,7 @@ class USVSqueakQLVMEmbedder:
         production cell by ``os_utils.derive_spectrogram_model_paths`` and raises
         only when there is no ``spectrograms_root`` to derive it from), builds the decoder inputs of the
         session's ``squeak`` / ``overlap`` rows that are not noise (:func:`squeak_qlvm_inputs`, one crop
-        per row over its squeak envelope, time-stretched or centred and normalized as the loaded cell
+        per row over its squeak envelope, time-stretched or centered and normalized as the loaded cell
         was trained), embeds them as the posterior mean over the cell's lattice
         (:func:`qlvm_model.embed_data`) and writes ``qlvm_squeak1`` / ``qlvm_squeak2`` (torus
         coordinates in ``[0, 1)``) on those rows and nulls on every other row, replacing any earlier
@@ -2294,7 +2294,7 @@ class USVSqueakQLVMEmbedder:
         self.message_output(
             f"{'/'.join(SQUEAK_QLVM_COLUMNS)}: squeak QLVM cell {model['model_id']} ({model['layout']} layout, "
             f"{model['head']} head, {model['lattice'].shape[0]}-point float32 Fibonacci lattice, m = {model['lattice_m']}; "
-            f"inputs {'time-stretched' if model['time_stretch'] else 'centred, not stretched'}, {floor_note})."
+            f"inputs {'time-stretched' if model['time_stretch'] else 'centered, not stretched'}, {floor_note})."
         )
 
         root = pathlib.Path(self.root_directory)
@@ -2398,7 +2398,7 @@ def detect_usv_squeaks_cli(ctx, root_directory, **kwargs) -> None:
 
 @click.command(name="train-usv-squeak-model")
 @click.option('--bundle-path', 'bundle_path', type=click.Path(file_okay=True, dir_okay=False), required=True, help='Output bundle (.pt); must not exist yet.')
-@click.option('--label-set', 'label_set', type=(str, str, str), multiple=True, default=None, required=False, help='NAME LABELS_CSV SAMPLE_CSV of one label set (labelling-tool labels and their sample); repeat per set (replaces the label_sets setting).')
+@click.option('--label-set', 'label_set', type=(str, str, str), multiple=True, default=None, required=False, help='NAME LABELS_CSV SAMPLE_CSV of one label set (labeling-tool labels and their sample); repeat per set (replaces the label_sets setting).')
 @click.option('--label-override', 'label_override', type=(str, str), multiple=True, default=None, required=False, help='NAME OVERRIDE_CSV: a review CSV (labels format) whose panels replace those of label set NAME; repeat per file (replaces the label_overrides setting).')
 @click.option('--pretrained/--no-pretrained', 'pretrained', default=None, required=False, help='Initialize every member\'s trunk from the noise ensemble (detect_usv_noise.noise_model_path).')
 @click.option('--span-threshold', 'span_threshold', type=float, default=None, required=False, help='Frame squeak-probability threshold of the squeak-extent rule the bundle carries.')
@@ -2417,7 +2417,7 @@ def train_usv_squeak_model_cli(ctx, bundle_path, label_set, label_override, **kw
     """
     Description
     -----------
-    A command-line tool to train the vocal-class (usv / squeak / overlap) ensemble on the labelling tool's
+    A command-line tool to train the vocal-class (usv / squeak / overlap) ensemble on the labeling tool's
     files and write a bundle detect-usv-squeaks loads unchanged.
 
     Parameters
@@ -2427,7 +2427,7 @@ def train_usv_squeak_model_cli(ctx, bundle_path, label_set, label_override, **kw
     bundle_path (str)
         Output bundle (.pt); must not exist yet.
     label_set (tuple[str, ...])
-        NAME LABELS_CSV SAMPLE_CSV of one label set (labelling-tool labels and their sample); repeat per set (replaces the label_sets setting).
+        NAME LABELS_CSV SAMPLE_CSV of one label set (labeling-tool labels and their sample); repeat per set (replaces the label_sets setting).
     label_override (tuple[str, ...])
         NAME OVERRIDE_CSV: a review CSV (labels format) whose panels replace those of label set NAME; repeat per file (replaces the label_overrides setting).
     **kwargs (dict)

@@ -375,5 +375,41 @@
       "low_energy_frac": 0.05,
       "high_energy_frac": 0.95
     }
+  },
+  "spike_cross_correlations": {
+    "seed": 0,
+    "unit_selection": {
+      "cluster_groups": ["good"],
+      "min_spikes": 100,
+      "catalog_path": "/mnt/falkner/Bartul/EPHYS/unit_catalog.csv",
+      "require_somatic": true,
+      "brain_areas": [],
+      "max_sync_spike_2": null
+    },
+    "probe_alignment": {
+      "camera_sync_bit_position": 6
+    },
+    "correlogram": {
+      "bin_width_s": 0.0004,
+      "half_window_s": 0.02
+    },
+    "monosynaptic": {
+      "kernel_sd_s": 0.01,
+      "kernel_truncation_sd": 3.0,
+      "hollow_fraction": 0.6,
+      "synaptic_lag_range_s": [0.0008, 0.0028],
+      "anticausal_span_s": 0.002,
+      "adjacent_bin_alpha": 0.01,
+      "causal_alpha": 0.01,
+      "synchrony_alpha": 0.01,
+      "zero_lag_excess_ratio": 2.0,
+      "fdr_q": 0.05,
+      "n_stored_uncoupled_pairs": 200,
+      "jitter": {
+        "window_s": 0.005,
+        "n_draws": 1000,
+        "band_level": 0.99
+      }
+    }
   }
 }

@@ -1,6 +1,6 @@
 """
 @author: bartulem
-Unit tests for visualizations/auxiliary_plot_functions.py — the pure colour
+Unit tests for visualizations/auxiliary_plot_functions.py — the pure color
 helpers (`luminance_equalizer`, `create_colormap`) that back every per-mouse
 colormap and luminance-matched palette in the figure suite, the per-category
 outline helper (`draw_category_outlines`) and the periodic torus density
@@ -9,7 +9,7 @@ outline helper (`draw_category_outlines`) and the periodic torus density
 Coverage: the luminance equalizer's three match modes, its explicit set value, saturation override
 and unknown-mode refusal; sequential and diverging colormap construction (0-255 RGB scaling at any
 length, even-length diverging maps, the input left unmodified, unknown types refused); the category
-outline drawing exactly one shared border between neighbouring categories; and the torus density
+outline drawing exactly one shared border between neighboring categories; and the torus density
 being additive and wrapping across the periodic edges.
 """
 
@@ -92,8 +92,8 @@ def test_luminance_equalizer_unknown_match_by_raises():
     """
     Description
     -----------
-    An unrecognised `match_by` (with luminance matching requested) must raise
-    ValueError rather than silently passing colours through.
+    An unrecognized `match_by` (with luminance matching requested) must raise
+    ValueError rather than silently passing colors through.
 
     Parameters
     ----------
@@ -172,7 +172,7 @@ def test_create_colormap_sequential_returns_listed_colormap():
     Description
     -----------
     A sequential request must return a `ListedColormap` of the requested
-    length; with a non-white `cm_end` the luminance-equalisation branch also
+    length; with a non-white `cm_end` the luminance-equalization branch also
     runs.
 
     Parameters
@@ -192,7 +192,7 @@ def test_create_colormap_scales_rgb_by_255_at_any_length_and_leaves_the_input_al
     """
     Description
     -----------
-    The 0-255 end colours become matplotlib's 0-1 by dividing by 255 whatever the
+    The 0-255 end colors become matplotlib's 0-1 by dividing by 255 whatever the
     colormap's length: a white-to-red map of length 64 runs exactly from (1, 1, 1) to
     (1, 0, 0), and the caller's dict is not modified by the luminance step, so building
     twice from one dict gives the same map.
@@ -220,7 +220,7 @@ def test_create_colormap_diverging_returns_listed_colormap():
     Description
     -----------
     A diverging request must build a two-sided ramp (start -> end -> start_div)
-    and return a `ListedColormap`, exercising the diverging luminance-equalise
+    and return a `ListedColormap`, exercising the diverging luminance-equalize
     and fill branches.
 
     Parameters
@@ -253,7 +253,7 @@ def test_create_colormap_unknown_type_raises():
     """
     Description
     -----------
-    An unrecognised `cm_type` must raise ValueError.
+    An unrecognized `cm_type` must raise ValueError.
 
     Parameters
     ----------
@@ -276,7 +276,7 @@ def test_draw_category_outlines_puts_a_shared_border_at_one_position():
     a quarter and three quarters of the pixel gap), drawing a doubled, thicker line.
     `draw_category_outlines` outlines each category as the 0.5 contour of its own
     mask, so both categories' outlines sit exactly half-way between the pixel
-    centres, one contour set per category, each at level 0.5 in the given colour.
+    centers, one contour set per category, each at level 0.5 in the given color.
     NaN pixels belong to no category.
 
     Parameters

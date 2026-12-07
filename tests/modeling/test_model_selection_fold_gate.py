@@ -3,19 +3,19 @@
 Unit tests for the fold-grain manifold selection gate helper in
 ``usv_playpen.modeling.model_selection``.
 
-These drive the operative building block of the behaviour -> acoustic-manifold-
+These drive the operative building block of the behavior -> acoustic-manifold-
 position feature-acceptance rule directly, with hand-built CV-fold dicts, so no
-model fitting or on-disk artefacts are needed.
+model fitting or on-disk artifacts are needed.
 
 Coverage:
 
 * ``_fold_paired_margin_bootstrap`` -- the per-fold paired score margin and fold
   bootstrap that both the screen (pooled von Mises, ``event_to_region=None``) and
-  the forward-selection acceptance (macro von Mises, region-labelled) use: a
+  the forward-selection acceptance (macro von Mises, region-labeled) use: a
   predictor that tracks the truth must clear the gate (CI lower bound above 0,
   one-sided p ~ 0), a predictor independent of the truth must not (CI spanning 0,
   p not small), a degenerate single-fold input must return the non-significant
-  sentinel rather than raise, the macro path must honour supplied region labels,
+  sentinel rather than raise, the macro path must honor supplied region labels,
   and folds below ``min_fold_events`` must be dropped from the margin.
 * ``_frozen_selection_kappa`` -- the frozen concentration lets a fold predicted
   worse than the marginal score below the flat-torus floor.

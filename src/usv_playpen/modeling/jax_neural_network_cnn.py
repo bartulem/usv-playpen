@@ -34,7 +34,7 @@ from typing import Any
 
 import numpy as np
 
-# The XLA / allocator environment below is read when JAX initialises its
+# The XLA / allocator environment below is read when JAX initializes its
 # backend, so it must be set before the first `import jax` -- of this module
 # AND of every package module imported after it that pulls in JAX
 # (manifold_metric, modeling_usv_manifold_position, ...). That is the only
@@ -231,7 +231,7 @@ def apply_temporal_warping(x_seq: np.ndarray, warp_factors: np.ndarray) -> np.nd
     t_query = center + (input_t[None, :] - center) * warp_factors[:, None]
     t_query = np.clip(t_query, 0.0, n_bins - 1)
 
-    # Vectorised linear interpolation replacing the per-(batch, feature)
+    # Vectorized linear interpolation replacing the per-(batch, feature)
     # `np.interp` loop. Because every query lies in `[0, n_bins - 1]`, the
     # left index `t0 = floor(t_query)` and right index `t1 = min(t0 + 1,
     # n_bins - 1)` bracket it, and the result is the lerp
@@ -347,7 +347,7 @@ def _output_axes_count(hp: dict[str, Any]) -> int:  # noqa: ARG001  reserved for
     """
     Returns the number of manifold axes the CNN predicts. The CNN
     pipeline assumes a 2-D acoustic manifold (e.g. `qlvm{1,2}` /
-    `qlvm_duration{1,2}`); this helper centralises that constant so the
+    `qlvm_duration{1,2}`); this helper centralizes that constant so the
     output-head sizing logic doesn't sprinkle bare `2`s through
     `init_cnn_params_and_state`, `cnn_forward`, and the loss block.
 
@@ -376,7 +376,7 @@ def _use_sin_cos_torus_output(hp: dict[str, Any]) -> bool:
     output encoding on the torus.
 
     Two-key gate, evaluated at Python compile time so the JIT graph
-    specialises once: the manifold metric must be `'torus'` AND
+    specializes once: the manifold metric must be `'torus'` AND
     `cnn_torus_output_encoding` must be the string `'sin_cos'`. The
     encoding flag accepts `'sin_cos'` (the principled fix) or
     `'raw'` (the legacy `tanh * Y_scale + Y_center` head, kept
@@ -928,7 +928,7 @@ class NeuralContinuousCNNRunner:
         # splitter, the training loss / RMSE evaluations, and the
         # region-saliency centroid distance — so a settings flip from
         # `'euclidean'` to `'torus'` produces consistent wrap-aware
-        # behaviour across training and post-hoc analyses.
+        # behavior across training and post-hoc analyses.
         self.manifold_metric, self.manifold_period = resolve_manifold_metric(self.modeling_settings)
 
         # Hyperparameter block read directly as a dict
@@ -1222,7 +1222,7 @@ class NeuralContinuousCNNRunner:
             """
             Description
             -----------
-            JIT-compiled, ``vmap``-vectorised gradient of :func:`glob_scalar_fn` with
+            JIT-compiled, ``vmap``-vectorized gradient of :func:`glob_scalar_fn` with
             respect to each input sequence in a batch.
 
             Parameters
@@ -1424,7 +1424,7 @@ class NeuralContinuousCNNRunner:
             """
             Description
             -----------
-            JIT-compiled, ``vmap``-vectorised gradient of :func:`region_scalar_fn` with
+            JIT-compiled, ``vmap``-vectorized gradient of :func:`region_scalar_fn` with
             respect to each input sequence in a batch.
 
             Parameters
@@ -1551,7 +1551,7 @@ class NeuralContinuousCNNRunner:
 
         # Pre-flight: if Phase 3 (saliency) is enabled, validate the
         # requested labels are present in the modeling pickle AND that
-        # they resolve to at least two cluster centres BEFORE running
+        # they resolve to at least two cluster centers BEFORE running
         # any folds. Without this the runner happily completes Phase 1
         # (10 folds of CNN training) and Phase 2 (permutation
         # importance) and only dies in Phase 3 — burning ~all of the
@@ -1582,7 +1582,7 @@ class NeuralContinuousCNNRunner:
                     f"that would die in Phase 3."
                 )
                 raise RuntimeError(msg)
-            preflight_centres = derive_cluster_centers_empirically(
+            preflight_centers = derive_cluster_centers_empirically(
                 np.asarray(Y),
                 np.asarray(preflight_labels),
                 min_points_per_label=saliency_cfg['center_min_points_per_label'],
@@ -1593,10 +1593,10 @@ class NeuralContinuousCNNRunner:
                 metric=self.manifold_metric,
                 period=self.manifold_period,
             )
-            if len(preflight_centres) < 2:
+            if len(preflight_centers) < 2:
                 msg = (
                     f"saliency.segmentation='{preflight_seg}' produces only "
-                    f"{len(preflight_centres)} cluster centre(s) on this "
+                    f"{len(preflight_centers)} cluster center(s) on this "
                     f"modeling pickle; need at least 2 for the alpha-gap "
                     f"radius rule. Check the label coverage. Failing now "
                     f"(before Phase 1)."
@@ -1623,7 +1623,7 @@ class NeuralContinuousCNNRunner:
         # `_dev_positions`, so every fold index stays a valid row of the full
         # `X_seq`/`Y`/`w`/`groups` arrays while no held-out row enters a train or
         # validation split. With holdout disabled `_dev_positions` is the identity
-        # map, so this is byte-identical to the pre-holdout behaviour.
+        # map, so this is byte-identical to the pre-holdout behavior.
         _folds_dev = self.get_stratified_spatial_splits_stable(
             groups=groups[_dev_mask], Y=Y[_dev_mask], n_clusters=self.modeling_settings['model_validation']['spatial_cluster_num'],
             test_prop=self.modeling_settings['model_validation']['cv_validation_proportion'], split_strategy=self.split_strategy,
@@ -1656,7 +1656,7 @@ class NeuralContinuousCNNRunner:
                 # filesystem timestamps.
                 'source_pkl_path': str(data_blocks['source_pkl_path']),
                 # Manifold-metric provenance — downstream
-                # visualisation code reads these to compute wrap-aware
+                # visualization code reads these to compute wrap-aware
                 # distances on the saved Y_pred / Y_true arrays.
                 'manifold_metric': self.manifold_metric,
                 'manifold_period': self.manifold_period,
@@ -1711,7 +1711,7 @@ class NeuralContinuousCNNRunner:
             """
             Description
             -----------
-            Defensive serialisation hook called between phases.
+            Defensive serialization hook called between phases.
             Converts every JAX device array currently held in
             `deep_storage` into NumPy via `jax.device_get`, then
             writes the resulting object to `save_path` via pickle.
@@ -1799,7 +1799,7 @@ class NeuralContinuousCNNRunner:
             x_s : jax.Array
                 Input tensor, shape ``(N, Features, Time_Bins)``.
             y_center : jax.Array
-                The 2-D centre of the prediction box the weights were trained against.
+                The 2-D center of the prediction box the weights were trained against.
             y_scale : jax.Array
                 The 2-D half-width of that prediction box.
 
@@ -1839,7 +1839,7 @@ class NeuralContinuousCNNRunner:
         # box baked in when the graph was first traced on fold 0. Because jit caches on
         # argument avals (identical fold-to-fold), the conv-heavy graph is still traced
         # and compiled a SINGLE time and reused across every fold and strategy. Only the
-        # small optimiser-update graph (`_apply_update` below), which depends on the
+        # small optimizer-update graph (`_apply_update` below), which depends on the
         # per-fold LR schedule, is re-jitted per fold — avoiding a full forward /
         # backward recompile on every fold and strategy.
         @jax.jit
@@ -1865,7 +1865,7 @@ class NeuralContinuousCNNRunner:
             rng_key : jax.Array
                 JAX PRNG key for this step.
             y_center : jax.Array
-                The fold's 2-D prediction-box centre (a traced argument, so each fold
+                The fold's 2-D prediction-box center (a traced argument, so each fold
                 trains against its own box without recompiling).
             y_scale : jax.Array
                 The fold's 2-D prediction-box half-width.
@@ -1928,7 +1928,7 @@ class NeuralContinuousCNNRunner:
                     # `'raw'` head and on euclidean: plain
                     # `yt - preds` on euclidean, folded into
                     # `(-period/2, period/2]` on torus. Captured
-                    # at trace time so the JIT graph specialises
+                    # at trace time so the JIT graph specializes
                     # on the metric tag.
                     residual = signed_diff_jax(
                         yt, preds,
@@ -2117,19 +2117,19 @@ class NeuralContinuousCNNRunner:
                 )
                 opt_state = optimizer.init(params)
 
-                # Optimiser-update step. A small graph (AdamW update + apply)
+                # Optimizer-update step. A small graph (AdamW update + apply)
                 # that depends on the per-fold LR schedule baked into
                 # `optimizer`, so it is cheap to re-jit per fold / strategy; the
                 # expensive conv forward / backward lives in the once-compiled
                 # `_compute_grads` hoisted above the fold loop. Closes over the
                 # per-fold `optimizer`, so it must be defined here (after the
-                # optimiser is rebuilt) rather than hoisted.
+                # optimizer is rebuilt) rather than hoisted.
                 @jax.jit
                 def _apply_update(p, o_state, grads):
                     """
                     Description
                     -----------
-                    JIT-compiled AdamW optimiser step: compute the update from the gradients
+                    JIT-compiled AdamW optimizer step: compute the update from the gradients
                     with the per-fold ``optimizer`` (its LR schedule and weight-decay mask are
                     closed over) and apply it to the weights.
 
@@ -2138,14 +2138,14 @@ class NeuralContinuousCNNRunner:
                     p : Dict[str, jax.Array]
                         Current trainable network weights.
                     o_state : optax.OptState
-                        Current optimiser state.
+                        Current optimizer state.
                     grads : Dict[str, jax.Array]
                         Loss gradients w.r.t. ``p``.
 
                     Returns
                     -------
                     Tuple[Dict[str, jax.Array], optax.OptState]
-                        ``(p_new, o_state_new)``: the updated weights and optimiser state.
+                        ``(p_new, o_state_new)``: the updated weights and optimizer state.
                     """
                     updates, o_state_new = optimizer.update(grads, o_state, p)  # noqa: B023  used only within this iteration; binding it as an argument would break the jit trace
                     p_new = optax.apply_updates(p, updates)
@@ -2189,7 +2189,7 @@ class NeuralContinuousCNNRunner:
                                 rng=rng
                             )
 
-                        # 3. Forward / backward (once-compiled) then optimiser step
+                        # 3. Forward / backward (once-compiled) then optimizer step
                         grads, state, dropout_rng = _compute_grads(
                             params, state, jnp.array(X_batch), jnp.array(Y_tr[idx]), dropout_rng,
                             Y_center, Y_scale
@@ -2425,10 +2425,10 @@ class NeuralContinuousCNNRunner:
             labels_all_np = np.asarray(labels_all)
             labels_test = labels_all_np[test_idx_final]
 
-            # Empirical centres from ALL Y + labels. The centres are a
-            # property of the data labelling, not the trained model, so no
+            # Empirical centers from ALL Y + labels. The centers are a
+            # property of the data labeling, not the trained model, so no
             # train/test leakage is introduced by pooling here.
-            centres = derive_cluster_centers_empirically(
+            centers = derive_cluster_centers_empirically(
                 np.asarray(Y),
                 labels_all_np,
                 min_points_per_label=saliency_cfg['center_min_points_per_label'],
@@ -2440,16 +2440,16 @@ class NeuralContinuousCNNRunner:
                 period=self.manifold_period,
             )
 
-            if len(centres) < 2:
+            if len(centers) < 2:
                 msg_0 = (
-                    f"saliency.segmentation='{segmentation}' produced only {len(centres)} "
-                    f"cluster centre(s); need at least 2 for the alpha-gap radius rule. "
+                    f"saliency.segmentation='{segmentation}' produced only {len(centers)} "
+                    f"cluster center(s); need at least 2 for the alpha-gap radius rule. "
                     f"Check label coverage in the modeling pickle."
                 )
                 raise RuntimeError(msg_0)
 
             geometry = derive_cluster_geometry(
-                centres,
+                centers,
                 alpha=saliency_cfg['alpha'],
                 mode=saliency_cfg['radius_mode'],
                 metric=self.manifold_metric,
@@ -2474,7 +2474,7 @@ class NeuralContinuousCNNRunner:
                     str(int(k) if float(k).is_integer() else k): {
                         'centroid': np.asarray(v['centroid'], dtype=np.float64),
                         'radius': float(v['radius']),
-                        'nearest_neighbour_distance': float(v['nearest_neighbour_distance']),
+                        'nearest_neighbor_distance': float(v['nearest_neighbor_distance']),
                     }
                     for k, v in geometry.items()
                 },

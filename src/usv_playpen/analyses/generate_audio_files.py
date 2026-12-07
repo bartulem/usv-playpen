@@ -345,7 +345,7 @@ class AudioGenerator:
                         # draw a bout: uniform by default, or steered toward the scheduled
                         # target complexity (a linear ramp across the file position) when
                         # complexity_enabled -- bouts whose complex-fraction is near the
-                        # current target are favoured via a Gaussian weight; repetition (with
+                        # current target are favored via a Gaussian weight; repetition (with
                         # replacement) supplies complex bouts as needed
                         if complexity_enabled:
                             file_position = min(1.0, total_playback_time_created / total_acceptable_playback_time)

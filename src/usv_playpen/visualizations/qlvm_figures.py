@@ -7,13 +7,13 @@ Three figures, each split into a compute step and a plotting step so the numbers
 can be inspected (and tested) without drawing:
 
 * ``plot_qlvm_overview`` -- the map at a glance: the USV density, the content
-  change of the category bundle with the category boundaries, the USVs coloured
+  change of the category bundle with the category boundaries, the USVs colored
   by category with ten example spectrograms per category (sampled along a spiral
-  around each category's densest point), and the USVs coloured by duration,
+  around each category's densest point), and the USVs colored by duration,
   spectral entropy, frequency bandwidth, mean frequency and loudness.
 * ``compute_qlvm_quality_metrics`` / ``plot_qlvm_quality`` -- how good a map of
   the USVs the regular QLVM is, against PCA and UMAP of the same decoder inputs:
-  the three maps coloured by the six measured USV properties; (a) the acoustic
+  the three maps colored by the six measured USV properties; (a) the acoustic
   readout from 2-D position (kNN rank R^2, whole sessions held out); (b1-b3)
   neighborhood preservation against the six properties (neighbor overlap,
   false-neighbor severity = 1 - trustworthiness, torn-apart severity =
@@ -53,7 +53,7 @@ i-to-j and j-to-i percentiles are averaged. 0.5 is the similarity of a typical
 random pair for those two USVs.
 
 All figure text uses the project style (``apply_plot_style``: Helvetica Light);
-every colour is a hex string. Settings: the ``qlvm_figures`` block of
+every color is a hex string. Settings: the ``qlvm_figures`` block of
 ``visualizations_settings.json``.
 """
 
@@ -123,7 +123,7 @@ BOUNDARY_PROPERTIES = (("mask_number", "mask count"), ("duration", "duration"), 
 SPECTROGRAM_SIZE = 128
 FREQUENCY_RANGE_KHZ = (30.0, 120.0)
 # The distance-fidelity measures of panel (b'), in panel order: metric labels shared by the compute and plot
-# steps (a schema, not a tunable); their colours are ``qlvm_figures.style.distance_colors``.
+# steps (a schema, not a tunable); their colors are ``qlvm_figures.style.distance_colors``.
 DISTANCE_LABELS = ("QLVM pullback geodesic", "QLVM density geodesic", "QLVM flat torus", "PCA Euclidean", "UMAP Euclidean")
 
 
@@ -654,7 +654,7 @@ def bar_with_dots(axis, x: float, values, color: str, jitter: float, half_width:
     values (array-like)
         The repeated values.
     color (str)
-        Hex colour of the group.
+        Hex color of the group.
     jitter (float)
         Half-spread of the dots around ``x``.
     half_width (float)
@@ -703,7 +703,7 @@ def plot_qlvm_quality(sample: dict, metrics: dict, cfg: dict, cmap_name: str, se
     Description
     -----------
     Draws the QLVM quality figure from ``compute_qlvm_quality_metrics``: the three
-    maps (rows) coloured by the six properties (columns, 1st-99th percentile);
+    maps (rows) colored by the six properties (columns, 1st-99th percentile);
     (a) readout, bars = mean of the folds, dots = folds, red = shuffled positions;
     (c) readout per training seed (when computed; at most ``len(style["seed_colors"])``
     trainings, the production cell included, else ValueError rather than
@@ -719,8 +719,8 @@ def plot_qlvm_quality(sample: dict, metrics: dict, cfg: dict, cmap_name: str, se
     metrics (dict)
         ``compute_qlvm_quality_metrics`` output.
     cfg (dict)
-        The ``qlvm_figures`` settings block (its ``style`` sub-block sets the colours,
-        font sizes, figure size and the 1st-99th percentile colour range).
+        The ``qlvm_figures`` settings block (its ``style`` sub-block sets the colors,
+        font sizes, figure size and the 1st-99th percentile color range).
     cmap_name (str)
         Sequential colormap of the maps (the project's ``sequential_cmap``).
     seed (int)
@@ -734,7 +734,7 @@ def plot_qlvm_quality(sample: dict, metrics: dict, cfg: dict, cmap_name: str, se
     Raises
     ------
     ValueError
-        ``metrics["per_seed"]`` holds more trainings than ``qlvm_figures.style.seed_colors`` has colours.
+        ``metrics["per_seed"]`` holds more trainings than ``qlvm_figures.style.seed_colors`` has colors.
     """
 
     apply_plot_style()
@@ -796,7 +796,7 @@ def plot_qlvm_quality(sample: dict, metrics: dict, cfg: dict, cmap_name: str, se
     if metrics["per_seed"]:
         seeds = list(metrics["per_seed"])
         if len(seeds) > len(style["seed_colors"]):
-            msg = (f"Panel (c) draws at most {len(style['seed_colors'])} trainings (one colour of qlvm_figures.style.seed_colors each, "
+            msg = (f"Panel (c) draws at most {len(style['seed_colors'])} trainings (one color of qlvm_figures.style.seed_colors each, "
                    f"the production cell included), but {len(seeds)} were given ({seeds}); list at most "
                    f"{len(style['seed_colors']) - 1} cells in "
                    f"qlvm_figures.seed_cell_directories.")
@@ -879,7 +879,7 @@ def aligned_correlation(features: np.ndarray, max_shift: int) -> np.ndarray:
     -----------
     Pairwise correlation after alignment: the largest Pearson correlation over
     shifts of up to ``max_shift`` bins along both image axes, the shifted image
-    padded with zeros (nothing wraps around), each shifted copy re-centred and
+    padded with zeros (nothing wraps around), each shifted copy re-centered and
     re-scaled to unit norm. Made symmetric by taking the larger of the two
     directions.
 
@@ -900,7 +900,7 @@ def aligned_correlation(features: np.ndarray, max_shift: int) -> np.ndarray:
         """
         Description
         -----------
-        Centre every image on its own mean and scale it to unit L2 norm (the norm
+        Center every image on its own mean and scale it to unit L2 norm (the norm
         floored at ``1e-12`` so a constant image does not divide by zero), then
         flatten, so the dot product of two rows is their Pearson correlation.
 
@@ -912,11 +912,11 @@ def aligned_correlation(features: np.ndarray, max_shift: int) -> np.ndarray:
         Returns
         -------
         unit_rows (np.ndarray)
-            ``(m, h * w)`` float32, one centred unit-norm row per image.
+            ``(m, h * w)`` float32, one centered unit-norm row per image.
         """
-        centred = stack - stack.mean(axis=(1, 2), keepdims=True)
-        scale = np.maximum(np.sqrt((centred ** 2).sum(axis=(1, 2), keepdims=True)), 1e-12)
-        return (centred / scale).reshape(stack.shape[0], -1).astype(np.float32)
+        centered = stack - stack.mean(axis=(1, 2), keepdims=True)
+        scale = np.maximum(np.sqrt((centered ** 2).sum(axis=(1, 2), keepdims=True)), 1e-12)
+        return (centered / scale).reshape(stack.shape[0], -1).astype(np.float32)
 
     m, height, width = features.shape
     base = unit(features)
@@ -1069,13 +1069,13 @@ def aligned_category_mean(stack: np.ndarray, max_shift: int, iterations: int) ->
     stack = stack.astype(np.float32)
     template = stack.mean(axis=0)
     for _ in range(iterations):
-        centred = template - template.mean()
+        centered = template - template.mean()
         best = np.full(stack.shape[0], -np.inf)
         moved = np.empty_like(stack)
         for shift_f in range(-max_shift, max_shift + 1):
             for shift_t in range(-max_shift, max_shift + 1):
                 candidate = np.roll(stack, (shift_f, shift_t), axis=(1, 2))
-                score = candidate.reshape(stack.shape[0], -1) @ centred.ravel()
+                score = candidate.reshape(stack.shape[0], -1) @ centered.ravel()
                 better = score > best
                 best[better] = score[better]
                 moved[better] = candidate[better]
@@ -1099,7 +1099,7 @@ def compute_category_similarity(sample: dict, label_grid: np.ndarray, watershed_
       USV, the share of its ``closest_matches`` most similar USVs in each
       category, averaged per category (rows sum to 1, chance 1 / k).
     * Random sample: ``partition_sample_size`` random USVs (not balanced, so no
-      partition is favoured), ranked against ``partition_reference_size`` random
+      partition is favored), ranked against ``partition_reference_size`` random
       references. (iv) per partition, the per-USV own-group-minus-other-groups
       similarity averaged per group; the partition score is the mean of its group
       values. A group with a single sampled USV has no own-group comparison and is
@@ -1268,7 +1268,7 @@ def style_torus(axis, title: str, title_size: float, text_color: str) -> None:
     title_size (float)
         Title font size.
     text_color (str)
-        Hex colour of the title (``qlvm_figures.style.text_color``).
+        Hex color of the title (``qlvm_figures.style.text_color``).
 
     Returns
     -------
@@ -1289,7 +1289,7 @@ def draw_category_field(axis, field: np.ndarray, title: str, bundle: dict, color
     Description
     -----------
     A torus field (1st-99th percentile) with the category boundaries and numbers,
-    and a labelled colour bar without tick marks.
+    and a labeled color bar without tick marks.
 
     Parameters
     ----------
@@ -1302,12 +1302,12 @@ def draw_category_field(axis, field: np.ndarray, title: str, bundle: dict, color
     bundle (dict)
         ``os_utils.load_qlvm_category_bundle()``.
     colorbar_label (str)
-        Colour-bar label with its unit in parentheses.
+        Color-bar label with its unit in parentheses.
     cmap_name (str)
         Sequential colormap.
     style (dict)
-        The ``qlvm_figures.style`` settings block (colour range ``color_percentiles``,
-        boundary colour, title and colour-bar font sizes, text colour).
+        The ``qlvm_figures.style`` settings block (color range ``color_percentiles``,
+        boundary color, title and color-bar font sizes, text color).
 
     Returns
     -------
@@ -1337,11 +1337,11 @@ def plot_category_boundaries(fields: dict, similarity: dict, bundle: dict, cfg: 
     Row 1: the aligned category means (2 x 2), the density, the content change,
     the along-boundary test and the property shares. Row 2: the content change
     per property. Row 3: (i) the category similarity matrix on a diverging scale
-    centred on chance (0.5); (ii) the per-USV own-minus-outside similarity
+    centered on chance (0.5); (ii) the per-USV own-minus-outside similarity
     (violins, median marked, share above 0 to one decimal); (iii) where the
-    closest matches fall, coloured by log2(share / chance) symmetric to
+    closest matches fall, colored by log2(share / chance) symmetric to
     +-``categories.closest_log2_limit`` (lower shares take the deepest blue, the
-    arrow on the colour bar); (iv) the partition scores (bars) with their group
+    arrow on the color bar); (iv) the partition scores (bars) with their group
     values (dots). (iii) is shifted so its visible gap to (ii) equals the gap
     between (i) and (ii).
 
@@ -1354,13 +1354,13 @@ def plot_category_boundaries(fields: dict, similarity: dict, bundle: dict, cfg: 
     bundle (dict)
         ``os_utils.load_qlvm_category_bundle()``.
     cfg (dict)
-        The ``qlvm_figures`` settings block (its ``style`` sub-block sets the colours,
-        font sizes, figure size and colour range).
+        The ``qlvm_figures`` settings block (its ``style`` sub-block sets the colors,
+        font sizes, figure size and color range).
     cmap_name (str)
         Sequential colormap of the maps and spectrograms.
     diverging_cmap_name (str)
         Diverging colormap of the above / below chance tables (the project's
-        ``figures.diverging_cmap``), centred on chance.
+        ``figures.diverging_cmap``), centered on chance.
 
     Returns
     -------
@@ -1530,8 +1530,8 @@ def plot_category_boundaries(fields: dict, similarity: dict, bundle: dict, cfg: 
                    "dots: groups)", fontsize=style["title_size"], color=style["text_color"])
     axis.tick_params(labelsize=style["tick_size"])
 
-    # Equal visible gaps in the similarity row: (iii) and its colour bar are shifted so the gap from (ii)
-    # to (iii) equals the gap from (i)'s colour bar to (ii), labels included.
+    # Equal visible gaps in the similarity row: (iii) and its color bar are shifted so the gap from (ii)
+    # to (iii) equals the gap from (i)'s color bar to (ii), labels included.
     canvas = FigureCanvasAgg(fig)
     canvas.draw()
     renderer = canvas.get_renderer()
@@ -1550,7 +1550,7 @@ def read_thumbnail(h5: h5py.File, session_id: str, row_index: int) -> np.ndarray
     Description
     -----------
     One USV's thumbnail as the embedding explorer builds it: the spectrogram's
-    valid ``[:, :duration]`` slice times the union of its SAM masks, centred in
+    valid ``[:, :duration]`` slice times the union of its SAM masks, centered in
     the storage window.
 
     Parameters
@@ -1608,7 +1608,7 @@ def category_examples(usvs: pls.DataFrame, label_grid: np.ndarray, cfg: dict, se
     Returns
     -------
     examples (list[tuple])
-        Per category ``(centre, picks, path)``: centre ``(2,)``, picks
+        Per category ``(center, picks, path)``: center ``(2,)``, picks
         (pls.DataFrame) in spiral order, path ``(m, 2)`` absolute spiral positions.
     """
 
@@ -1623,11 +1623,11 @@ def category_examples(usvs: pls.DataFrame, label_grid: np.ndarray, cfg: dict, se
         density = periodic_density(rows, cols, resolution, overview["density_bandwidth"])
         density[label_grid != category] = -np.inf
         row, col = np.unravel_index(np.argmax(density), density.shape)
-        centre = np.array([(col + 0.5) / resolution, (row + 0.5) / resolution])
-        local, path_x, path_y = _pick_spiral_with_grid((points - centre + 0.5) % 1.0 - 0.5, n_per=overview["n_examples"], cx0=0.0,
+        center = np.array([(col + 0.5) / resolution, (row + 0.5) / resolution])
+        local, path_x, path_y = _pick_spiral_with_grid((points - center + 0.5) % 1.0 - 0.5, n_per=overview["n_examples"], cx0=0.0,
                                                        cy0=0.0, r_max=overview["spiral_radius"], labels_grid=None, xx=None, yy=None,
                                                        cluster_label=-1, n_turns=overview["spiral_turns"], rng=rng)
-        examples.append((centre, members[local.tolist()], (np.column_stack([path_x, path_y]) + centre) % 1.0))
+        examples.append((center, members[local.tolist()], (np.column_stack([path_x, path_y]) + center) % 1.0))
     return examples
 
 
@@ -1639,10 +1639,10 @@ def plot_qlvm_overview(usvs: pls.DataFrame, bundle: dict, roots: dict[str, pathl
     Draws the QLVM overview figure on at most ``n_usvs`` random cohort USVs.
     Row 1: the USV density (``periodic_density``, 1st-99th percentile of the
     occupied pixels); the bundle's content-change field with the category
-    boundaries and numbers; the USVs coloured by category with each category's
+    boundaries and numbers; the USVs colored by category with each category's
     spiral and densest point, the legend giving each category's share; and per
     category ``overview.n_examples`` spectrograms along its spiral (masked, at
-    the true duration, centred). Row 2: the USVs coloured by the five
+    the true duration, centered). Row 2: the USVs colored by the five
     ``OVERVIEW_PROPERTIES`` (1st-99th percentile) with the boundaries in black.
 
     Parameters
@@ -1654,8 +1654,8 @@ def plot_qlvm_overview(usvs: pls.DataFrame, bundle: dict, roots: dict[str, pathl
     roots (dict[str, pathlib.Path])
         Session id -> root directory (``session_roots_by_id``).
     cfg (dict)
-        The ``qlvm_figures`` settings block (its ``style`` sub-block sets the colours,
-        figure size and the 1st-99th percentile colour range).
+        The ``qlvm_figures`` settings block (its ``style`` sub-block sets the colors,
+        figure size and the 1st-99th percentile color range).
     cmap_name (str)
         Sequential colormap.
     seed (int)
@@ -1667,7 +1667,7 @@ def plot_qlvm_overview(usvs: pls.DataFrame, bundle: dict, roots: dict[str, pathl
         The figure.
     examples_table (pls.DataFrame)
         The example USVs: ``session_id``, ``row_index``, ``category``,
-        ``description``, ``spiral_order``, ``centre_x``, ``centre_y``.
+        ``description``, ``spiral_order``, ``center_x``, ``center_y``.
     """
 
     apply_plot_style()
@@ -1711,20 +1711,20 @@ def plot_qlvm_overview(usvs: pls.DataFrame, bundle: dict, roots: dict[str, pathl
     order = np.random.default_rng(seed).permutation(usvs.height)
     labels = usvs[QLVM_CATEGORY_COLUMN].to_numpy()
     axis.scatter(points[order, 0], points[order, 1], s=0.6, c=np.array(colors)[labels[order] - 1], linewidths=0, rasterized=True)
-    for centre, _, path in examples:
+    for center, _, path in examples:
         jumps = np.flatnonzero(np.abs(np.diff(path, axis=0)).max(axis=1) > 0.5) + 1
         for segment in np.split(path, jumps):
             axis.plot(segment[:, 0], segment[:, 1], color=style["text_color"], linewidth=0.8, zorder=4)
-        axis.scatter(*centre, s=40, color=style["figure_face"], edgecolor=style["text_color"], linewidth=1.0, zorder=5)
+        axis.scatter(*center, s=40, color=style["figure_face"], edgecolor=style["text_color"], linewidth=1.0, zorder=5)
     handles = [Line2D([], [], marker="o", linestyle="", markersize=7, color=colors[index],
                       label=f"{index + 1} {descriptions[index]} ({100.0 * float((labels == index + 1).mean()):.1f}%)")
                for index in range(n_categories)]
     axis.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.01), ncol=2, frameon=False, fontsize=9)
-    style_torus(axis, "categories (spiral centres = densest point)", 11, style["text_color"])
+    style_torus(axis, "categories (spiral centers = densest point)", 11, style["text_color"])
 
     thumbnails = top[3].subgridspec(n_categories, overview["n_examples"], wspace=0.04, hspace=0.12)
     records = []
-    for row, (centre, picks, _) in enumerate(examples):
+    for row, (center, picks, _) in enumerate(examples):
         for column in range(overview["n_examples"]):
             axis = fig.add_subplot(thumbnails[row, column])
             axis.set_xticks([])
@@ -1742,8 +1742,8 @@ def plot_qlvm_overview(usvs: pls.DataFrame, bundle: dict, roots: dict[str, pathl
             if column == 0:
                 axis.set_ylabel(f"{row + 1} {descriptions[row]}", fontsize=10, color=style["text_color"])
             records.append({"session_id": pick["session_id"], "row_index": int(pick["row_index"]), "category": row + 1,
-                            "description": descriptions[row], "spiral_order": column + 1, "centre_x": float(centre[0]),
-                            "centre_y": float(centre[1])})
+                            "description": descriptions[row], "spiral_order": column + 1, "center_x": float(center[0]),
+                            "center_y": float(center[1])})
 
     shuffle = np.random.default_rng(seed).permutation(usvs.height)
     for column, (name, label, scale) in enumerate(OVERVIEW_PROPERTIES):

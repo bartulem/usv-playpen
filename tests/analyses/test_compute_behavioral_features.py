@@ -48,7 +48,7 @@ class TestResolveFeatureLabel:
         assert FeatureZoo.resolve_feature_label('other.speed', 'male', 'female') == 'female speed'
         assert FeatureZoo.resolve_feature_label('self.neck_elevation', 'female', 'male') == 'female neck elevation'
 
-    def test_head_angle_relabelling(self):
+    def test_head_angle_relabeling(self):
         """``allo_roll``/``allo_pitch``/``allo_yaw``/``ego_yaw`` render as
         head roll/pitch/yaw; ego_yaw and allo_yaw share 'head yaw'."""
 
@@ -65,7 +65,7 @@ class TestResolveFeatureLabel:
         assert FeatureZoo.resolve_feature_label('head-head', 'male', 'female') == 'self-partner distance'
 
     def test_dyadic_angle_forward_and_reverse(self):
-        """Both key orders (``allo_*-X`` and ``X-allo_*``) are labelled
+        """Both key orders (``allo_*-X`` and ``X-allo_*``) are labeled
         ``self-partner`` (self first, literal role words even when sexes are
         supplied); the ``-TTI`` variant shares wording with the ``-nose`` variant."""
 

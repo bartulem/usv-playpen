@@ -10,7 +10,7 @@ Coverage: end-to-end -- the factory dispatch (so euclidean runs keep the
 unchanged coordinate model byte-for-byte and torus runs swap in the
 embedding ridge), the closed-form solve validated bit-for-bit against an
 independent normal-equation implementation (so the L2 + temporal-smoothness
-generalised ridge is provably correct), the fit / predict / evaluate_metrics
+generalized ridge is provably correct), the fit / predict / evaluate_metrics
 contract and output shapes, the ``encode`` / ``decode`` round-trip, the
 ``metric='torus'`` guard, determinism, and — the scientific justification for
 the class existing — the wound-recovery superiority over the coordinate model
@@ -46,13 +46,13 @@ def _torus_kwargs(n_features, n_time_bins, l2_reg=0.01, lambda_smooth=1.0,
     -----------
     Reproduce the exact keyword set the wired invocation sites (the runner's
     outer fit and the model-selection candidate fits) pass to the resolved
-    estimator class, including the iterative-optimiser arguments the torus
+    estimator class, including the iterative-optimizer arguments the torus
     estimator accepts-but-ignores.
 
     Parameters
     ----------
     n_features (int)
-        Number of behavioural features in the design.
+        Number of behavioral features in the design.
     n_time_bins (int)
         Number of history bins per feature.
     l2_reg (float)
@@ -84,7 +84,7 @@ def _make_wrapped_torus_2d(n_samples=300, n_inputs=4, period=1.0, seed=3):
     """
     Description
     -----------
-    Synthesise a 2-D torus target as ``(X @ W) % period`` -- coordinates
+    Synthesize a 2-D torus target as ``(X @ W) % period`` -- coordinates
     densely populate the periodic manifold including the wrap seam. Used to
     exercise the closed-form solve and the fit / predict / evaluate paths.
 
@@ -118,7 +118,7 @@ def _make_wound_torus_2d(n_samples=600, n_inputs=4, period=1.0, seed=7):
     """
     Description
     -----------
-    Synthesise a target that *winds* around the torus: each coordinate is
+    Synthesize a target that *winds* around the torus: each coordinate is
     ``atan2(X @ w2, X @ w1)`` wrapped into ``[0, period)``. The 4-D embedding
     of this target is linear in ``X`` (up to the per-pair magnitude that
     ``atan2`` discards), so the embedding ridge recovers it almost exactly,
@@ -178,7 +178,7 @@ def _manual_closed_form(X, Y, sample_weight, n_features, n_time_bins,
     """
     Description
     -----------
-    Independent reference implementation of the weighted generalised-ridge
+    Independent reference implementation of the weighted generalized-ridge
     normal-equation solve, used to validate the estimator's ``fit`` output
     bit-for-bit. Mirrors the documented objective without reusing any of the
     class's private helpers.
@@ -190,7 +190,7 @@ def _manual_closed_form(X, Y, sample_weight, n_features, n_time_bins,
     Y (np.ndarray)
         (n, 2) torus target.
     sample_weight (np.ndarray)
-        (n,) per-row weights (normalised to mean 1 inside).
+        (n,) per-row weights (normalized to mean 1 inside).
     n_features (int)
         Number of features (penalty blocks).
     n_time_bins (int)
@@ -242,7 +242,7 @@ def _manual_closed_form(X, Y, sample_weight, n_features, n_time_bins,
     penalty_s = block if n_features == 1 else block_diag(*([block] * n_features))
 
     x_cw = x_c * w[:, None]
-    # Data term normalised to a weighted MEAN (divide by the effective sample
+    # Data term normalized to a weighted MEAN (divide by the effective sample
     # count), mirroring the estimator so `l2_reg` / `lambda_smooth` are
     # per-observation and n-independent.
     a_mat = (x_cw.T @ x_c) / w_sum + l2_reg * np.eye(X.shape[1]) + lambda_smooth * penalty_s
@@ -293,7 +293,7 @@ def test_smoothing_is_sample_count_invariant():
     """The data term is a weighted MEAN, so a given ``lambda_smooth`` yields the
     SAME fitted filter regardless of how many identically-distributed samples are
     present: duplicating every event leaves ``coef_`` unchanged. This is the
-    regression guard for the sample-count normalisation — before it, the summed
+    regression guard for the sample-count normalization — before it, the summed
     data term scaled with ``n`` while the penalty did not, so doubling the data
     halved the effective smoothing (``lambda_smooth / n``) and moved the solution
     toward a rougher filter, which is exactly why the shared tuning grid was
@@ -359,7 +359,7 @@ def test_predict_contract():
 
 def test_encode_decode_round_trip():
     """``_decode(_encode(Y)) == Y`` to machine precision for coordinates in
-    ``[0, period)`` (the embedding is a lossless re-parameterisation)."""
+    ``[0, period)`` (the embedding is a lossless re-parameterization)."""
 
     model = SmoothTorusManifoldRegression(**_torus_kwargs(1, 1))
     rng = np.random.default_rng(5)

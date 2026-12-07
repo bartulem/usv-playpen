@@ -150,6 +150,7 @@ build-qlvm-squeak-training-set = "usv_playpen.processing.build_qlvm_squeak_train
 consolidate-spectrogram-store = "usv_playpen.processing.consolidate_spectrogram_store:consolidate_spectrogram_store_cli"
 build-squeak-spectrogram-store = "usv_playpen.processing.build_squeak_spectrogram_store:build_squeak_spectrogram_store_cli"
 build-naturalistic-usv-repository = "usv_playpen.analyses.build_naturalistic_usv_repository:build_naturalistic_usv_repository_cli"
+compute-spike-cross-correlations = "usv_playpen.analyses.spike_cross_correlations:compute_spike_cross_correlations_cli"
 train-qlvm = "usv_playpen.processing.train_qlvm:train_qlvm_cli"
 export-yolo-dataset = "usv_playpen.processing.export_yolo_dataset:export_yolo_dataset_cli"
 train-masks = "usv_playpen.processing.train_masks:train_masks_cli"
@@ -190,14 +191,6 @@ addopts = ["-ra", "--showlocals", "--strict-markers", "--strict-config"]
 xfail_strict = true
 filterwarnings = [
     "error",
-    # colorspacious 1.1.2 (latest; unmaintained) ships `\Delta` in docstrings, an
-    # invalid escape sequence that Python 3.13 raises as a SyntaxWarning at import
-    # time. It reached us transitively (cmasher -> colorspacious; cmasher is no longer
-    # a dependency, so the filter can go once every environment is re-synced) and,
-    # under the `error` filter above, escalates to a SyntaxError during test collection.
-    # Module-scoping cannot target it (the warning fires at compile time, before the
-    # offending module has a stack frame), so it is matched by message + category.
-    "ignore:invalid escape sequence:SyntaxWarning",
     # umap-learn announces at import that its optional ParametricUMAP needs
     # TensorFlow (not a dependency here; only the plain UMAP is used, by
     # visualizations/qlvm_figures). Under the `error` filter that ImportWarning
@@ -210,7 +203,7 @@ filterwarnings = [
     # something about the host, not the code; under the `error` filter it would fail
     # every test that touches autograd. Matched by message + category.
     "ignore:CUDA initialization:UserWarning",
-    # optax (pulled in by the neural_modeling optimisers) sets the
+    # optax (pulled in by the neural_modeling optimizers) sets the
     # `jax_pmap_shmap_merge` config flag at import time, which JAX 0.9 marks as
     # deprecated. The warning is raised inside optax's own import, so it cannot be
     # avoided from our code; under the `error` filter it would abort collection.

@@ -245,15 +245,15 @@ def count_matrix(flat: tuple, n_bins: int, trains: list, duration_seconds: float
     return out
 
 
-def nearest_neighbour(train: np.ndarray, train_y: np.ndarray, test: np.ndarray,
+def nearest_neighbor(train: np.ndarray, train_y: np.ndarray, test: np.ndarray,
                       rng: np.random.Generator) -> np.ndarray:
     """
     Description
     -----------
     Label each test bin by the training bin it correlates with most, classes balanced first.
 
-    Each population vector is centred across units and normalised, which is Pearson correlation
-    between bins. Units are NOT standardised first -- see the module docstring. Among training
+    Each population vector is centered across units and normalized, which is Pearson correlation
+    between bins. Units are NOT standardized first -- see the module docstring. Among training
     bins tied at the maximum one is drawn at random rather than taking the first, which would
     otherwise hand every tie to whichever bin comes earliest.
 
@@ -320,7 +320,7 @@ def balanced_accuracy(matrix: np.ndarray, labels: np.ndarray, folds: np.ndarray,
     predicted = np.zeros_like(labels)
     for fold in range(n_folds):
         held_out = folds == fold
-        predicted[held_out] = nearest_neighbour(matrix[~held_out], labels[~held_out],
+        predicted[held_out] = nearest_neighbor(matrix[~held_out], labels[~held_out],
                                                 matrix[held_out], rng)
     return float(np.mean([np.mean(predicted[labels == c] == c) for c in (0, 1)]))
 

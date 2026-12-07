@@ -313,7 +313,7 @@ class TestFilterBand:
         """An empty anchor set must come back empty rather than raise inside the block sampler."""
         assert block_resample_anchors(np.array([]), 10, np.random.default_rng(0)).size == 0
 
-    def test_the_band_has_one_filter_per_resample_and_summarises_them(self):
+    def test_the_band_has_one_filter_per_resample_and_summarizes_them(self):
         """The band stores one filter per resample, and its mean, sd (ddof=1) and low/high summaries are
         computed from exactly those filters, so the reported band is reproducible from what is stored."""
         sessions = {"a": self._session(seed=0), "b": self._session(seed=1)}
@@ -553,7 +553,7 @@ class TestFoldsWithoutAModel:
         assert len(list(tmp_path.glob(f"*{self.UNIT_ID}_fold0.npz"))) == 2
 
     def test_combine_refuses_folds_written_under_other_settings(self, tmp_path):
-        """A fold made under other settings must not be combined into a result labelled with these."""
+        """A fold made under other settings must not be combined into a result labeled with these."""
         sessions = ["s0", "s1"]
         unit = {"unit_id": self.UNIT_ID, "unit_uid": self.UNIT_UID, "mouse_id": "m",
                 "rec_date": 20250101, "courtship_sessions": sessions, "vocal_sessions": sessions}
@@ -935,7 +935,7 @@ class TestTemporalBasis:
         seed (int)
             Seed for ``np.random.default_rng``.
         feature_shift (float)
-            Mean the feature is re-centred on.
+            Mean the feature is re-centered on.
         baseline_shift (float)
             Amount added to the log-odds baseline.
         n_frames (int)
@@ -990,7 +990,7 @@ class TestTemporalBasis:
         assert abs(summed["per_session"] - 0.9) < abs(summed["shared"] - 0.9)
 
     def test_the_shipped_default_is_the_spline_basis(self):
-        """The shipped fit is parametrised in the spline basis, the raw per-frame path staying
+        """The shipped fit is parametrized in the spline basis, the raw per-frame path staying
         selectable as ``"none"``."""
         with (pathlib.Path(__file__).resolve().parents[2] / "src" / "usv_playpen"
               / "_parameter_settings" / "neural_modeling_settings.json").open() as handle:
@@ -1008,7 +1008,7 @@ class TestTemporalBasis:
         assert block == {"scheme": "crossfit", "n_blocks": 5}
 
     def test_the_shipped_fit_has_per_session_intercepts(self):
-        """Each training session gets its own unpenalised baseline."""
+        """Each training session gets its own unpenalized baseline."""
         with (pathlib.Path(__file__).resolve().parents[2] / "src" / "usv_playpen"
               / "_parameter_settings" / "neural_modeling_settings.json").open() as handle:
             block = json.load(handle)["kinematic_encoding"]["session_intercepts"]

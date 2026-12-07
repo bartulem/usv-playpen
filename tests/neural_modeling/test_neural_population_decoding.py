@@ -6,7 +6,7 @@ Unit tests for ``usv_playpen.neural_modeling.neural_population_decoding`` and it
 Coverage: the day as a population sees it (the union of its units' vocal sessions, block units set aside,
 one animal per day); the day-level USV assembly on synthetic session trees, which must select exactly
 the USVs the per-unit vocal-event assembler selects over the same sessions; the occupancy density, the
-Jensen-Shannon divergence (zero for identical, log 2 for disjoint, symmetric, normalisation-free, refusing
+Jensen-Shannon divergence (zero for identical, log 2 for disjoint, symmetric, normalization-free, refusing
 mismatched or negative input), the category counts and the decoder's masked fraction; the partner
 condition read off the session lists; the repertoire similarity on planted sessions (a session drawn from
 another repertoire diverges far above its pool-subsample yardstick while sessions sharing one do not, the
@@ -15,8 +15,8 @@ matrices; the table rows; and the ``repertoire`` stage end to end (manifest chec
 vocal session, excluded day, artifacts, table and figures written under ``tmp_path``, and the command line).
 
 The day assembly: population membership (every vocal session of the day, no block units); the per-session
-kinematics, standardised session by session; every member's spike counts, equal to the per-unit assembler's;
-the behaviour-history block shared with the nested design; both controls' outputs on the kept USVs (the
+kinematics, standardized session by session; every member's spike counts, equal to the per-unit assembler's;
+the behavior-history block shared with the nested design; both controls' outputs on the kept USVs (the
 controls stood in by stubs); the whole assembly; the comparison with a unit's result file, passing on an
 artifact built from the assembly and failing on a perturbed count; and the ``assemble`` stage end to end,
 including the cache reuse under the same settings and the failure on a disagreeing unit.
@@ -30,9 +30,9 @@ per fold, the two-session day's block rotation); the probe and its rows; and the
 on a stored assembly, with its refusals and its command line.
 The categorical twin: the ridge multinomial fit (its gradient against finite differences, its refusals, equal
 classes from intercepts alone under balanced weights, a planted column read), the class-balanced log-score,
-balanced accuracy and confusion counts (unlabelled USVs skipped), and the category scores on the synthetic
+balanced accuracy and confusion counts (unlabeled USVs skipped), and the category scores on the synthetic
 day (tuned members decode the quadrant above the control, untuned ones do not, an informative control raises
-the reduced model, unlabelled USVs leave the categorical fit while the torus keeps them). The save roster:
+the reduced model, unlabeled USVs leave the categorical fit while the torus keeps them). The save roster:
 the event table and the member table a day's file carries, with each member's alone scores on both targets.
 The decode stage carries both targets through the nulls, the unique contributions, the matched curves and
 the tables.
@@ -54,9 +54,9 @@ import polars as pls
 import pytest
 
 from tests.neural_modeling.test_neural_design_assembly import (
-    _behaviour_frame,
+    _behavior_frame,
     _load_settings,
-    _write_behaviour,
+    _write_behavior,
     _write_session,
 )
 from usv_playpen.modeling.manifold_metric import inverse_region_frequency_weights
@@ -73,7 +73,7 @@ from usv_playpen.neural_modeling.neural_design_assembly import (
     assemble_unit_vocal_events,
 )
 from usv_playpen.neural_modeling.neural_nested_decoding import (
-    behaviour_history_design,
+    behavior_history_design,
     nested_design,
     nested_settings,
     pooled_macro_score,
@@ -192,7 +192,7 @@ def _record(unit_uid: str, rec_date: int, mouse_id: str, sessions: list, block_s
             "cluster_group": "good", "somatic": True}
 
 
-def _cluster(rng, n: int, centre: tuple, spread: float) -> np.ndarray:
+def _cluster(rng, n: int, center: tuple, spread: float) -> np.ndarray:
     """
     Description
     -----------
@@ -204,8 +204,8 @@ def _cluster(rng, n: int, centre: tuple, spread: float) -> np.ndarray:
         Draws the scatter.
     n (int)
         Number of positions.
-    centre (tuple)
-        The cluster's centre.
+    center (tuple)
+        The cluster's center.
     spread (float)
         Standard deviation of the scatter per dimension.
 
@@ -215,7 +215,7 @@ def _cluster(rng, n: int, centre: tuple, spread: float) -> np.ndarray:
         ``(n, 2)`` positions in ``[0, 1)``.
     """
 
-    return np.mod(np.asarray(centre, dtype=np.float64) + spread * rng.standard_normal((n, 2)), PERIOD)
+    return np.mod(np.asarray(center, dtype=np.float64) + spread * rng.standard_normal((n, 2)), PERIOD)
 
 
 def _settings() -> dict:
@@ -340,7 +340,7 @@ class TestDivergences:
     """The density, the divergence, the category counts and the masked fraction."""
 
     def test_the_density_sums_to_one_and_needs_a_position(self):
-        """A normalised occupancy is a distribution over the cells."""
+        """A normalized occupancy is a distribution over the cells."""
         grid_positions, _area = torus_grid(GRID_N, PERIOD)
         rng = np.random.default_rng(0)
         density = occupancy_density(_cluster(rng, 50, (0.3, 0.3), 0.05), grid_positions, BANDWIDTH, PERIOD)
@@ -350,7 +350,7 @@ class TestDivergences:
         with pytest.raises(ValueError, match="at least one position"):
             occupancy_density(np.empty((0, 2)), grid_positions, BANDWIDTH, PERIOD)
 
-    def test_the_jensen_shannon_divergence_is_zero_log_two_symmetric_and_normalisation_free(self):
+    def test_the_jensen_shannon_divergence_is_zero_log_two_symmetric_and_normalization_free(self):
         """The bounds and the symmetry are what let a value be read against the yardsticks."""
         p = np.array([0.5, 0.5, 0.0])
         q = np.array([0.0, 0.0, 1.0])
@@ -417,8 +417,8 @@ def _planted_events(rng, n_shared: int = 120, n_other: int = 120) -> dict:
     """
     Description
     -----------
-    Three sessions: two drawn from one repertoire (a cluster labelled category 1), the third from another
-    (a far cluster labelled category 2).
+    Three sessions: two drawn from one repertoire (a cluster labeled category 1), the third from another
+    (a far cluster labeled category 2).
 
     Parameters
     ----------
@@ -527,7 +527,7 @@ class TestBetweenDayDivergence:
 
     def test_the_matrices_are_symmetric_with_a_zero_diagonal(self):
         """Days sharing a repertoire sit near zero against each other and far from a different one; a day
-        without labelled USVs gets NaN on categories only."""
+        without labeled USVs gets NaN on categories only."""
         grid_positions, _area = torus_grid(GRID_N, PERIOD)
         rng = np.random.default_rng(6)
         densities = {"20250101": occupancy_density(_cluster(rng, 150, (0.3, 0.3), 0.05), grid_positions, BANDWIDTH, PERIOD),
@@ -725,7 +725,7 @@ def _write_day_with_kinematics(root, rng) -> dict:
     """
     Description
     -----------
-    Two sessions of one day with behavioural features, male USVs late enough to carry a 4 s history at
+    Two sessions of one day with behavioral features, male USVs late enough to carry a 4 s history at
     10 fps (40 frames), and two units' spike files.
 
     Parameters
@@ -754,7 +754,7 @@ def _write_day_with_kinematics(root, rng) -> dict:
         spikes_b = np.sort(rng.uniform(0.0, N_FRAMES / FPS, 60))
         np.save(root / session_id / "ephys" / "imec0" / "cluster_data" / f"{UNIT_B}.npy",
                 np.vstack([spikes_b, spikes_b * FPS]))
-        _write_behaviour(root, session_id, _behaviour_frame(seed, N_FRAMES))
+        _write_behavior(root, session_id, _behavior_frame(seed, N_FRAMES))
         spikes[(session_id, UNIT_A)] = spikes_a
         spikes[(session_id, UNIT_B)] = spikes_b
     return spikes
@@ -787,7 +787,7 @@ def _stub_controls(monkeypatch, n_lags: int, held_out_day: str = "20250101") -> 
     """
     Description
     -----------
-    Replace the behaviour controls with deterministic stand-ins: one feature per target, a torus
+    Replace the behavior controls with deterministic stand-ins: one feature per target, a torus
     prediction read off the design, and flat category evidence.
 
     Parameters
@@ -849,9 +849,9 @@ class TestPopulationUnits:
 class TestAssembleDayKinematics:
     """The per-session z-scored features a day's controls read."""
 
-    def test_each_session_is_standardised_as_the_unit_assembler_standardises_it(self, tmp_path):
+    def test_each_session_is_standardized_as_the_unit_assembler_standardizes_it(self, tmp_path):
         """Role-named columns, the frame rate and count read off the files, and every array equal to what
-        the per-unit assembler hands a unit of the day under its per-session standardisation -- the claim
+        the per-unit assembler hands a unit of the day under its per-session standardization -- the claim
         the controls' inputs rest on."""
         _write_day_with_kinematics(tmp_path, np.random.default_rng(0))
         settings = _settings()
@@ -862,7 +862,7 @@ class TestAssembleDayKinematics:
         unit_sessions = assemble_unit_sessions(_day_cohort()[0], str(tmp_path), settings["kinematic_features"],
                                                encoding["history_pre_seconds"], encoding["clean_post_seconds"],
                                                settings["vocalizations"]["clean_against"],
-                                               settings["vocalizations"], standardise="per_session")
+                                               settings["vocalizations"], standardize="per_session")
         for session_id, entry in per_session.items():
             assert entry["fps"] == pytest.approx(FPS)
             assert entry["n_frames"] == N_FRAMES
@@ -872,7 +872,7 @@ class TestAssembleDayKinematics:
             np.testing.assert_array_equal(entry["feature_time_series"], unit_sessions[session_id]["feature_time_series"])
             assert entry["fps"] == unit_sessions[session_id]["fps"]
             assert entry["n_frames"] == unit_sessions[session_id]["n_frames"]
-        with pytest.raises(FileNotFoundError, match="no behavioural features"):
+        with pytest.raises(FileNotFoundError, match="no behavioral features"):
             assemble_day_kinematics({**day, "vocal_sessions": ["20250101_120000"]}, str(tmp_path),
                                     settings["kinematic_features"])
 
@@ -903,10 +903,10 @@ class TestDaySpikeCounts:
                 np.testing.assert_array_equal(counts[row, usvs], expected)
 
 
-class TestBehaviourHistoryDesign:
-    """The behaviour block shared by the nested design and the day assembly."""
+class TestBehaviorHistoryDesign:
+    """The behavior block shared by the nested design and the day assembly."""
 
-    def test_the_nested_design_behaviour_block_is_the_shared_history(self):
+    def test_the_nested_design_behavior_block_is_the_shared_history(self):
         """Same rows kept, same columns, same bookkeeping; the nested design only adds the neural column."""
         n_per_session, n_sessions, n_lags = 6, 2, 5
         events = {"vocalization_start": np.concatenate([np.arange(n_per_session) * 1.0 + 1.0 for _ in range(n_sessions)]),
@@ -923,11 +923,11 @@ class TestBehaviourHistoryDesign:
             for column in range(2):
                 series[:, column] = column * 1000 + np.arange(80)
             per_session[sid] = {"feature_time_series": series, "feature_names": names, "fps": 10.0, "n_frames": 80}
-        history = behaviour_history_design(events, per_session, names, n_lags)
+        history = behavior_history_design(events, per_session, names, n_lags)
         design = nested_design(events, per_session, names, n_lags, 0.05)
-        np.testing.assert_array_equal(history["behaviour"], design["behaviour"])
+        np.testing.assert_array_equal(history["behavior"], design["behavior"])
         np.testing.assert_array_equal(history["kept"], design["kept"])
-        assert history["behaviour"].shape[1] == 2 * n_lags
+        assert history["behavior"].shape[1] == 2 * n_lags
         for sid in events["session_ids"]:
             for key in ("n_events_vocal_decoding", "n_events_with_full_history", "n_dropped_short_history"):
                 assert history["per_session"][sid][key] == design["per_session"][sid][key]
@@ -935,9 +935,9 @@ class TestBehaviourHistoryDesign:
         # a shorter history would be dropped
         short = dict(events)
         short["vocalization_start"] = events["vocalization_start"] - 0.8
-        assert behaviour_history_design(short, per_session, names, n_lags)["per_session"]["s0"]["n_dropped_short_history"] == 1
-        with pytest.raises(ValueError, match="at least one behavioural feature"):
-            behaviour_history_design(events, per_session, [], n_lags)
+        assert behavior_history_design(short, per_session, names, n_lags)["per_session"]["s0"]["n_dropped_short_history"] == 1
+        with pytest.raises(ValueError, match="at least one behavioral feature"):
+            behavior_history_design(events, per_session, [], n_lags)
 
 
 class TestDayControlOutputs:
@@ -992,8 +992,8 @@ def _artifact_from_assembly(assembly: dict, row: int) -> dict:
 
     events = assembly["events"]
     control = assembly["control"]
-    labelled = np.isfinite(events["category_labels"][control["kept"]])
-    categories = sorted(set(events["category_labels"][control["kept"]][labelled].tolist()))
+    labeled = np.isfinite(events["category_labels"][control["kept"]])
+    categories = sorted(set(events["category_labels"][control["kept"]][labeled].tolist()))
     columns = [control["multinomial"]["classes"].index(value) for value in categories]
     return {"identity": {"unit_uid": assembly["unit_uids"][row], "vocal_sessions": list(events["session_ids"])},
             "vocal_occurrence": {"usv_events": {"session_index": events["session_index"].copy(),
@@ -1004,9 +1004,9 @@ def _artifact_from_assembly(assembly: dict, row: int) -> dict:
                                                 "counts": assembly["counts"][row].copy()}},
             "nested_vocal_decoding_manifold": {"kept": control["kept"].copy(),
                                                "control_predicted_positions": control["manifold"]["predicted_positions"].copy()},
-            "nested_vocal_decoding_multinomial": {"kept": control["kept"].copy(), "labelled": labelled,
+            "nested_vocal_decoding_multinomial": {"kept": control["kept"].copy(), "labeled": labeled,
                                                   "categories": categories,
-                                                  "control_log_evidence": control["multinomial"]["log_evidence"][labelled][:, columns]
+                                                  "control_log_evidence": control["multinomial"]["log_evidence"][labeled][:, columns]
                                                   .astype(np.float32)}}
 
 
@@ -1026,7 +1026,7 @@ class TestAssembleDayAndCheck:
         assert assembly["spikes_per_session"].shape == (2, 2)
         assert assembly["window"] == {"pre_offset_seconds": 0.05, "width_seconds": 0.1}
         assert set(assembly["dropped"].values()) == {"missing_sessions", "block_unit"}
-        # the synthetic summaries carry no category column, so no USV is labelled
+        # the synthetic summaries carry no category column, so no USV is labeled
         assert np.all(np.isnan(assembly["events"]["category_labels"]))
 
         artifact = _artifact_from_assembly(assembly, 1)
@@ -1111,7 +1111,7 @@ class TestRunAssemble:
             pickle.dump(_artifact_from_assembly(assembly, 0), handle)
         return data_root, results, settings, cohort
 
-    def test_the_stage_assembles_checks_caches_and_summarises(self, tmp_path, monkeypatch):
+    def test_the_stage_assembles_checks_caches_and_summarizes(self, tmp_path, monkeypatch):
         """First run assembles and checks the one member with a file; the second run reuses the stored
         assembly; the summary carries both."""
         data_root, results, settings, _cohort = self._prepare(tmp_path, monkeypatch)
@@ -1180,7 +1180,7 @@ def _synthetic_assembly(rng: np.random.Generator, n_sessions: int = 3, n_per_ses
     """
     Description
     -----------
-    A day assembly built in memory: USVs uniform on the torus, labelled by quadrant; a control that predicts
+    A day assembly built in memory: USVs uniform on the torus, labeled by quadrant; a control that predicts
     the true position with wrapped noise; ``n_tuned`` members whose counts peak at a position of their own,
     and ``n_null`` members whose counts ignore position.
 
@@ -1208,8 +1208,8 @@ def _synthetic_assembly(rng: np.random.Generator, n_sessions: int = 3, n_per_ses
     categories = 1.0 + 2.0 * (positions[:, 0] >= 0.5) + (positions[:, 1] >= 0.5)
     session_index = np.repeat(np.arange(n_sessions), n_per_session)
     starts = np.concatenate([5.0 + 0.5 * np.arange(n_per_session) for _ in range(n_sessions)])
-    centres = rng.random((n_tuned, 2))
-    difference = np.abs(positions[:, None, :] - centres[None, :, :])
+    centers = rng.random((n_tuned, 2))
+    difference = np.abs(positions[:, None, :] - centers[None, :, :])
     distance = np.sqrt((np.minimum(difference, 1.0 - difference) ** 2).sum(axis=2))
     tuned_rates = 0.5 + 6.0 * np.exp(-distance ** 2 / (2.0 * 0.12 ** 2))
     counts = np.vstack([rng.poisson(tuned_rates.T), rng.poisson(2.0, size=(n_null, n_events))]).astype(np.float64)
@@ -1351,14 +1351,14 @@ class TestPopulationDesign:
     """The population's nested design."""
 
     def test_columns_are_the_embedded_control_and_one_zscored_count_per_member(self):
-        """Four control columns, one column per member standardised within each session, kept rows only."""
+        """Four control columns, one column per member standardized within each session, kept rows only."""
         assembly = _synthetic_assembly(np.random.default_rng(1))
         design = population_design(assembly, np.array([0, 1, 7]), 0.05)
         n = assembly["events"]["positions"].shape[0]
-        assert design["behaviour"].shape == (n, 4)
+        assert design["behavior"].shape == (n, 4)
         assert design["neural"].shape == (n, 3)
         assert design["feature_names"] == ["control.cos1", "control.sin1", "control.cos2", "control.sin2"]
-        np.testing.assert_allclose(design["behaviour"][:, 0] ** 2 + design["behaviour"][:, 1] ** 2, 1.0)
+        np.testing.assert_allclose(design["behavior"][:, 0] ** 2 + design["behavior"][:, 1] ** 2, 1.0)
         for session in np.unique(design["session_index"]):
             rows = design["session_index"] == session
             np.testing.assert_allclose(design["neural"][rows].mean(axis=0), 0.0, atol=1e-12)
@@ -1383,7 +1383,7 @@ class TestPopulationScores:
 
     def test_tuned_units_add_over_the_control_and_untuned_units_do_not(self):
         """Position-tuned members raise the pooled macro score above the control's; untuned members do not
-        come near it; the control itself beats no behaviour."""
+        come near it; the control itself beats no behavior."""
         assembly = _synthetic_assembly(np.random.default_rng(2))
         nested = nested_settings(_settings())
         tuned_design = population_design(assembly, np.arange(6), nested["sigma_floor"])
@@ -1393,7 +1393,7 @@ class TestPopulationScores:
         assert tuned["added"] > 0.05
         assert null["added"] < tuned["added"] / 4.0
         assert abs(null["added"]) < 0.05
-        assert tuned["behaviour_over_no_behaviour"] > 0.0
+        assert tuned["behavior_over_no_behavior"] > 0.0
         assert tuned["n_units"] == 6
         assert tuned["l2_reg"] == 1.0
         assert len(tuned["per_fold"]) == 3
@@ -1405,10 +1405,10 @@ class TestPopulationScores:
         assert tuned["coefficients"][0]["intercept"].shape == (4,)
         assert [fold["held_out_session"] for fold in tuned["per_fold"]] == assembly["events"]["session_ids"]
         assert tuned["kappa"] > null["kappa"]
-        # the ridge acts on the member columns only, so the behaviour baseline is one per day
+        # the ridge acts on the member columns only, so the behavior baseline is one per day
         heavy = population_scores(tuned_design, nested, 100.0)
         assert heavy["reduced"] == pytest.approx(tuned["reduced"])
-        assert heavy["behaviour_over_no_behaviour"] == pytest.approx(tuned["behaviour_over_no_behaviour"])
+        assert heavy["behavior_over_no_behavior"] == pytest.approx(tuned["behavior_over_no_behavior"])
         assert heavy["added"] < tuned["added"]
         with pytest.raises(ValueError, match="ridges must be positive"):
             population_scores(tuned_design, nested, 0.0)
@@ -1480,7 +1480,7 @@ class TestMultinomial:
 
     def test_intercepts_alone_under_balanced_weights_give_equal_classes_and_a_planted_column_is_read(self):
         """With inverse-frequency weights the intercept-only fit predicts every class alike; a column that
-        separates one class gets a coefficient favouring that class; the class codes follow the control's
+        separates one class gets a coefficient favoring that class; the class codes follow the control's
         class order and leave unknown labels at -1."""
         rng = np.random.default_rng(22)
         codes = np.repeat(np.arange(4), [10, 20, 30, 40])
@@ -1495,7 +1495,7 @@ class TestMultinomial:
         assert planted["coefficients"][1].argmax() == 2
         assert class_codes(np.array([3.0, 1.0, np.nan, 7.0, 2.0]), [1.0, 2.0, 3.0, 4.0]).tolist() == [2, 0, -1, -1, 1]
 
-    def test_the_class_balanced_scores_read_the_true_class_and_skip_what_is_unlabelled(self):
+    def test_the_class_balanced_scores_read_the_true_class_and_skip_what_is_unlabeled(self):
         """Macro log-score averages classes with equal weight above the minimum, the event-weighted one does
         not; balanced accuracy and the confusion counts follow the most probable class; -1 rows are skipped."""
         log_probabilities = np.log(np.array([[0.7, 0.1, 0.1, 0.1], [0.1, 0.7, 0.1, 0.1], [0.1, 0.1, 0.7, 0.1],
@@ -1532,18 +1532,18 @@ class TestCategoryScores:
         null_design = population_design(assembly, np.arange(6, 12), nested["sigma_floor"])
         baselines = day_baselines(tuned_design, nested, decoder)
         tuned = category_scores(tuned_design, nested, decoder, 1.0, baselines["multinomial"]["reduced"],
-                                baselines["multinomial"]["no_behaviour"])
+                                baselines["multinomial"]["no_behavior"])
         null = category_scores(null_design, nested, decoder, 1.0, baselines["multinomial"]["reduced"],
-                               baselines["multinomial"]["no_behaviour"])
+                               baselines["multinomial"]["no_behavior"])
         assert tuned["added"] > 0.1
         assert tuned["balanced_accuracy"]["full"] > 0.4
         assert abs(null["added"]) < 0.05
         assert abs(null["balanced_accuracy"]["full"] - 0.25) < 0.1
         assert tuned["reduced"] == pytest.approx(null["reduced"])
         # the synthetic control's evidence is flat, so it adds nothing over the intercepts
-        assert abs(tuned["behaviour_over_no_behaviour"]) < 0.02
+        assert abs(tuned["behavior_over_no_behavior"]) < 0.02
         # intercepts alone under weights balanced over the whole day: near, not exactly, equal classes per fold
-        assert tuned["no_behaviour"] == pytest.approx(-np.log(4.0), abs=0.02)
+        assert tuned["no_behavior"] == pytest.approx(-np.log(4.0), abs=0.02)
         assert tuned["confusion"]["full"].sum() == 450
         assert np.trace(tuned["confusion"]["full"]) > np.trace(null["confusion"]["full"])
         assert tuned["n_events"] == 450
@@ -1554,7 +1554,7 @@ class TestCategoryScores:
         assert all(fold["converged"] for fold in tuned["per_fold"])
         assert tuned["min_leave_one_fold_out"] > 0.0
         heavy = category_scores(tuned_design, nested, decoder, 1000.0, baselines["multinomial"]["reduced"],
-                                baselines["multinomial"]["no_behaviour"])
+                                baselines["multinomial"]["no_behavior"])
         assert heavy["added"] < tuned["added"]
         assert heavy["reduced"] == pytest.approx(tuned["reduced"])
         assert added_category_over_reduced(tuned_design, tuned_design["neural"], nested, decoder, 1.0,
@@ -1562,7 +1562,7 @@ class TestCategoryScores:
         with pytest.raises(ValueError, match="ridges must be positive"):
             category_scores(tuned_design, nested, decoder, 0.0)
 
-    def test_an_informative_control_raises_the_reduced_model_and_unlabelled_usvs_are_left_out(self):
+    def test_an_informative_control_raises_the_reduced_model_and_unlabeled_usvs_are_left_out(self):
         """Log evidence that points at the true class makes the control beat the intercepts; USVs without a
         class neither train nor score the categorical model while the torus side keeps them."""
         rng = np.random.default_rng(24)
@@ -1578,11 +1578,11 @@ class TestCategoryScores:
         design = population_design(assembly, np.arange(6), nested["sigma_floor"])
         assert (design["class_codes"] == -1).sum() == 20
         baselines = day_baselines(design, nested, decoder)
-        assert baselines["multinomial"]["behaviour_over_no_behaviour"] > 0.2
+        assert baselines["multinomial"]["behavior_over_no_behavior"] > 0.2
         assert baselines["multinomial"]["reduced"]["balanced_accuracy"] > 0.5
         assert np.isnan(baselines["multinomial"]["reduced"]["log_probabilities"][:20]).all()
         scores = category_scores(design, nested, decoder, 1.0, baselines["multinomial"]["reduced"],
-                                 baselines["multinomial"]["no_behaviour"])
+                                 baselines["multinomial"]["no_behavior"])
         assert scores["n_events"] == 430
         assert scores["confusion"]["full"].sum() == 430
         assert scores["added"] > 0.0
@@ -1644,7 +1644,7 @@ class TestRidgeProbe:
         assert probe["Transformer AND"] == {"n_units": 0}
         entry = probe["Transformer OR (content)"]
         assert entry["n_units"] == 4
-        baselines = {name: value["tuned"]["behaviour_over_no_behaviour"] for name, value in probe.items()
+        baselines = {name: value["tuned"]["behavior_over_no_behavior"] for name, value in probe.items()
                      if value["n_units"]}
         assert max(baselines.values()) == pytest.approx(min(baselines.values()))
         assert set(entry["fixed"]) == {0.01, 1.0, 100.0}
@@ -1666,7 +1666,7 @@ class TestRidgeProbe:
         assert np.isfinite(category_rows["balanced_accuracy"].to_numpy()).all()
         assert np.isnan(or_rows["balanced_accuracy"].to_numpy()).all()
         assert set(frame.columns) >= {"rec_date", "population", "n_units", "target", "policy", "shipped", "added",
-                                      "reduced", "full", "no_behaviour", "min_leave_one_fold_out", "balanced_accuracy",
+                                      "reduced", "full", "no_behavior", "min_leave_one_fold_out", "balanced_accuracy",
                                       "n_folds", "n_events"}
 
     def test_a_shipped_ridge_outside_the_grid_is_decoded_too(self):
@@ -1838,7 +1838,7 @@ class TestShiftNull:
         untuned = null_summary(observed["null"], nulls["null"]["manifold"])
         assert abs(untuned["z"]) < 4.0
         categorical = category_scores(population_design(assembly, np.arange(6), nested["sigma_floor"]), nested, decoder,
-                                      1.0, baselines["multinomial"]["reduced"], baselines["multinomial"]["no_behaviour"])
+                                      1.0, baselines["multinomial"]["reduced"], baselines["multinomial"]["no_behavior"])
         assert null_summary(categorical["added"], nulls["tuned"]["multinomial"])["at_floor"]
         again = shift_null_draws(assembly, trains, sets, nested, decoder, baselines, 20, 20.0, 0, common_lag=True)
         np.testing.assert_array_equal(again["tuned"]["manifold"], nulls["tuned"]["manifold"])
@@ -1912,7 +1912,7 @@ class TestMatchedCurves:
 
     def test_the_curves_cover_every_category_large_enough_at_every_size(self):
         """With the focal category of six members the sizes run 2, 4, 6; the planted category outscores the
-        untuned one at the largest common size; the rows summarise the draws."""
+        untuned one at the largest common size; the rows summarize the draws."""
         rng = np.random.default_rng(17)
         assembly = _synthetic_assembly(rng)
         members = population_members(_synthetic_table(assembly), assembly, POPULATION)
@@ -1983,7 +1983,7 @@ class TestDropSessions:
         part = population_design(reduced, np.arange(6), nested["sigma_floor"])
         keep = whole["session_index"] != 1
         np.testing.assert_array_equal(part["positions"], whole["positions"][keep])
-        np.testing.assert_array_equal(part["behaviour"], whole["behaviour"][keep])
+        np.testing.assert_array_equal(part["behavior"], whole["behavior"][keep])
         np.testing.assert_array_equal(part["neural"], whole["neural"][keep])
         np.testing.assert_array_equal(part["event_times"], whole["event_times"][keep])
         with pytest.raises(ValueError, match="not among the day's vocal sessions"):
@@ -2005,10 +2005,10 @@ class TestDecodePopulations:
         lines: list = []
         decode = decode_populations(assembly, trains, members, _settings(), POPULATION, lines.append)
         assert decode["l2_reg"] == 1.0
-        assert decode["manifold"]["behaviour_over_no_behaviour"] > 0.0
+        assert decode["manifold"]["behavior_over_no_behavior"] > 0.0
         assert decode["manifold"]["reduced_predicted"].shape == (450, 2)
         assert decode["multinomial"]["reduced"]["log_probabilities"].shape == (450, 4)
-        assert decode["multinomial"]["no_behaviour"]["score"] == pytest.approx(-np.log(4.0), abs=0.02)
+        assert decode["multinomial"]["no_behavior"]["score"] == pytest.approx(-np.log(4.0), abs=0.02)
         assert decode["n_events"] == 450
         assert decode["classes"] == [1.0, 2.0, 3.0, 4.0]
         assert decode["session_ids"] == assembly["events"]["session_ids"]

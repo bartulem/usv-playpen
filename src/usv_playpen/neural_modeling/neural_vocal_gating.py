@@ -1,6 +1,6 @@
 """
 @author: bartulem
-Vocal gating: is a unit's vocal response scaled by a specific behavioural feature?
+Vocal gating: is a unit's vocal response scaled by a specific behavioral feature?
 
 A unit that fires during the animal's own courtship USVs but not during solo USVs is socially gated
 rather than vocal-motor, and a courtship-only analysis cannot separate the two directly. This
@@ -199,7 +199,7 @@ def loso_added_deviance(full: np.ndarray, base: np.ndarray, spikes: np.ndarray,
                 # an intercept-only base: nothing is frozen, the held-out rate IS the model
                 offset = np.zeros(test.size, dtype=np.float64)
             else:
-                # The solver fits no intercept of its own, so an unpenalised one is prepended; without
+                # The solver fits no intercept of its own, so an unpenalized one is prepended; without
                 # it the slopes distort to compensate for the base rate.
                 with_intercept = np.hstack([np.ones((design.shape[0], 1)), design])
                 ridge_vector = np.concatenate([[0.0], np.full(design.shape[1], ridge)])
@@ -495,13 +495,13 @@ def vocal_frame_correlations(features: np.ndarray, vocal: np.ndarray) -> np.ndar
     """
 
     values = np.asarray(features, dtype=np.float64)[np.asarray(vocal) > 0]
-    centred = values - values.mean(axis=0)
-    spread = np.sqrt(np.sum(centred ** 2, axis=0))
+    centered = values - values.mean(axis=0)
+    spread = np.sqrt(np.sum(centered ** 2, axis=0))
     correlation = np.full((values.shape[1], values.shape[1]), np.nan)
     varying = spread > 0
     if varying.any():
-        normalised = centred[:, varying] / spread[varying]
-        correlation[np.ix_(varying, varying)] = normalised.T @ normalised
+        normalized = centered[:, varying] / spread[varying]
+        correlation[np.ix_(varying, varying)] = normalized.T @ normalized
     return correlation
 
 
@@ -604,13 +604,13 @@ def gating_universe(unit: dict, data_root: str, per_session: dict, settings: dic
             feature_names = list(session["feature_names"])
         elif list(session["feature_names"]) != feature_names:
             msg = (f"{session_id}: feature names differ from the first session. They are "
-                   f"canonicalised upstream, so this means the assembler changed under us.")
+                   f"canonicalized upstream, so this means the assembler changed under us.")
             raise ValueError(msg)
 
         # A block loads its source session and keeps the frames in its window.
         track_names, fps, n_frames = session_timebase(data_root, source_session(session_id))
         usv = filter_vocalizations(load_session_usvs(data_root, source_session(session_id)), vocal_settings,
-                                   "analysed")
+                                   "analyzed")
         # 'all' resolves to an empty list, meaning no emitter filter.
         focal_names = emitter_names(track_names, unit["mouse_id"], vocal_settings["vocal_emitter"])
         focal = usv.filter(usv["emitter"].is_in(focal_names)) if focal_names else usv
@@ -708,7 +708,7 @@ def gating_null(universe: dict, feature_index: int, settings: dict, guard_second
 
     Per draw each recording session's spike train is circularly shifted, one lag per recording shared
     by its blocks. The vocal-plus-quiet
-    universe is relabelled at its fixed positions; the quiet-only rows are redrawn from the shifted
+    universe is relabeled at its fixed positions; the quiet-only rows are redrawn from the shifted
     labels by :func:`quiet_subsample_rows`, as the observed rows were. Because all statistics come from
     the same draw, ``difference`` is a paired null for the ``delta_f > beta_V`` condition and
     ``difference_main`` for ``delta_f > alpha_f``.

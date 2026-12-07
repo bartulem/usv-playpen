@@ -1,6 +1,6 @@
 """
 @author: bartulem
-Coverage: the cohort-scale behaviour control -- its embedding, its acceptance rule, and its guards.
+Coverage: the cohort-scale behavior control -- its embedding, its acceptance rule, and its guards.
 
 Every regression test here pins a failure that actually occurred. The control was refitted per unit on
 ~2,000 USVs against thousands of columns and scored BELOW a constant fitted on the same USVs, so the added
@@ -12,7 +12,7 @@ added score without changing a single reported configuration value.
 The cohort-scale stages are covered by KNOWN-ANSWER tests on a tiny synthetic cohort (four recording days,
 forty USVs each, three features at two lags) in which one feature ("signal") drives the first torus
 coordinate and the other two are pure noise: the day holdout must never let a day into its own training
-set, the fitted control must recover the planted coefficient and beat the no-behaviour baseline, the
+set, the fitted control must recover the planted coefficient and beat the no-behavior baseline, the
 forward selection must pick the planted feature and nothing when nothing is planted, and the cohort
 assembly must stack sessions in order, record each USV's day and refuse an empty or inconsistent cohort.
 The categorical control is covered the same way: on a cohort whose category one feature sets, it must
@@ -41,13 +41,13 @@ from usv_playpen.modeling.manifold_metric import (
     macro_von_mises_logscore,
 )
 from usv_playpen.modeling.modeling_metadata import compute_settings_sha256
-from usv_playpen.neural_modeling import behaviour_control_model as control_module
-from usv_playpen.neural_modeling.behaviour_control_model import (
+from usv_playpen.neural_modeling import behavior_control_model as control_module
+from usv_playpen.neural_modeling.behavior_control_model import (
     EMBEDDING_COLUMNS,
-    apply_behaviour_control,
+    apply_behavior_control,
     assemble_cohort,
     balanced_log_score_gain,
-    behaviour_history_lags,
+    behavior_history_lags,
     category_control_evidence,
     control_estimator,
     control_predictions,
@@ -234,7 +234,7 @@ def synthetic_cohort(seed: int, planted: bool, per_day: int = 40) -> dict:
     """
     Description
     -----------
-    A tiny cohort, in the exact shape ``assemble_cohort`` returns, with a KNOWN behaviour-to-position map.
+    A tiny cohort, in the exact shape ``assemble_cohort`` returns, with a KNOWN behavior-to-position map.
 
     Each USV carries three features (``signal``, ``noise_a``, ``noise_b``) drawn uniformly on [-1, 1];
     each feature's value is repeated over ``SYNTHETIC_N_LAGS`` lag columns (feature-major, the layout
@@ -380,7 +380,7 @@ class TestTorusEmbedding:
         assert np.allclose(embedded[:, 2] ** 2 + embedded[:, 3] ** 2, 1.0)
 
     def test_the_wrap_is_continuous(self) -> None:
-        """0.99 and 0.01 are neighbours on a torus; a raw coordinate would make them opposites."""
+        """0.99 and 0.01 are neighbors on a torus; a raw coordinate would make them opposites."""
         near_wrap = torus_embedding(np.array([[0.99, 0.5], [0.01, 0.5]]))
         far_apart = torus_embedding(np.array([[0.25, 0.5], [0.75, 0.5]]))
         assert np.linalg.norm(near_wrap[0] - near_wrap[1]) < np.linalg.norm(far_apart[0] - far_apart[1])
@@ -490,7 +490,7 @@ class TestPairedGain:
 
 
 class TestFeatureColumns:
-    """Column selection has to honour the ASKED order, not the design's."""
+    """Column selection has to honor the ASKED order, not the design's."""
 
     def test_columns_follow_the_requested_order(self) -> None:
         """Asking for ``["c", "a"]`` at three lags must return c's lag columns before a's, so the control's
@@ -540,7 +540,7 @@ class TestControlEstimator:
         assert model.smoothness_derivative_order == 2
         assert model.period == 2.0
         assert model.n_neural_columns == 0
-        assert model.n_behaviour_features == 3
+        assert model.n_behavior_features == 3
         assert model.n_lags == 4
         assert model.n_time_bins == 12
 
@@ -576,29 +576,29 @@ class TestPooledMacro:
             macro, abs=1e-12)
 
 
-class TestApplyBehaviourControl:
+class TestApplyBehaviorControl:
     """The swap that keeps the nesting and changes only the representation."""
 
     def test_the_block_becomes_four_columns_at_one_lag(self, settings: dict, artifact: dict) -> None:
-        """Four coefficients are fitted on the unit; the behaviour comes from the cohort."""
+        """Four coefficients are fitted on the unit; the behavior comes from the cohort."""
         generator = np.random.default_rng(3)
-        design = {"behaviour": generator.normal(size=(20, 10)),
+        design = {"behavior": generator.normal(size=(20, 10)),
                   "feature_names": ["nose-nose", "other.speed"],
                   "neural": generator.normal(size=(20, 1))}
-        controlled, n_lags = apply_behaviour_control(design, artifact, "20250919", settings)
+        controlled, n_lags = apply_behavior_control(design, artifact, "20250919", settings)
         assert n_lags == 1
-        assert controlled["behaviour"].shape == (20, 4)
+        assert controlled["behavior"].shape == (20, 4)
         assert controlled["feature_names"] == list(EMBEDDING_COLUMNS)
-        assert controlled["behaviour_control"]["held_out_day"] == "20250919"
-        assert controlled["behaviour_control"]["settings_sha256"] == "abc123"
+        assert controlled["behavior_control"]["held_out_day"] == "20250919"
+        assert controlled["behavior_control"]["settings_sha256"] == "abc123"
 
     def test_the_provenance_record_carries_what_the_dispatcher_reads(self, settings: dict,
                                                                      artifact: dict) -> None:
         """
         Description
         -----------
-        The dispatcher reads ``behaviour_control["features"]`` into every banked result and
-        ``behaviour_control["predicted_positions"]`` to tune the behaviour prior, so the record must hold
+        The dispatcher reads ``behavior_control["features"]`` into every banked result and
+        ``behavior_control["predicted_positions"]`` to tune the behavior prior, so the record must hold
         exactly those keys (plus the held-out day and settings hash): the control's features in order, and
         the predicted positions that ``control_predictions`` gives for the same block and day, which are
         also the positions the four embedding columns encode.
@@ -615,40 +615,40 @@ class TestApplyBehaviourControl:
         None
         """
         generator = np.random.default_rng(5)
-        design = {"behaviour": generator.normal(size=(12, 10)), "feature_names": ["nose-nose", "other.speed"],
+        design = {"behavior": generator.normal(size=(12, 10)), "feature_names": ["nose-nose", "other.speed"],
                   "neural": np.zeros((12, 1))}
-        controlled, _n_lags = apply_behaviour_control(design, artifact, "20250919", settings)
-        record = controlled["behaviour_control"]
+        controlled, _n_lags = apply_behavior_control(design, artifact, "20250919", settings)
+        record = controlled["behavior_control"]
         assert set(record) == {"features", "held_out_day", "predicted_positions", "settings_sha256"}
         assert record["features"] == ["nose-nose", "other.speed"]
-        expected = control_predictions(artifact, "20250919", design["behaviour"], settings)
+        expected = control_predictions(artifact, "20250919", design["behavior"], settings)
         np.testing.assert_array_equal(record["predicted_positions"], expected)
-        np.testing.assert_allclose(controlled["behaviour"], torus_embedding(expected))
+        np.testing.assert_allclose(controlled["behavior"], torus_embedding(expected))
 
     def test_the_original_design_is_not_mutated(self, settings: dict, artifact: dict) -> None:
         """The caller keeps the raw block; an in-place swap would corrupt anything else holding it."""
         generator = np.random.default_rng(4)
-        design = {"behaviour": generator.normal(size=(20, 10)),
+        design = {"behavior": generator.normal(size=(20, 10)),
                   "feature_names": ["nose-nose", "other.speed"], "neural": np.zeros((20, 1))}
-        apply_behaviour_control(design, artifact, "20250919", settings)
-        assert design["behaviour"].shape == (20, 10)
+        apply_behavior_control(design, artifact, "20250919", settings)
+        assert design["behavior"].shape == (20, 10)
         assert design["feature_names"] == ["nose-nose", "other.speed"]
 
     def test_a_unit_whose_day_the_control_saw_is_refused(self, settings: dict,
                                                          artifact: dict) -> None:
         """The unit's own day must be held out of the control, or the reduced score is in-sample."""
-        design = {"behaviour": np.zeros((5, 10)), "feature_names": ["nose-nose", "other.speed"],
+        design = {"behavior": np.zeros((5, 10)), "feature_names": ["nose-nose", "other.speed"],
                   "neural": np.zeros((5, 1))}
         with pytest.raises(KeyError, match="no fold for day"):
-            apply_behaviour_control(design, artifact, "20250923", settings)
+            apply_behavior_control(design, artifact, "20250923", settings)
 
     def test_a_block_built_from_other_features_is_refused(self, settings: dict,
                                                           artifact: dict) -> None:
         """Columns that do not match the control's shape would be multiplied by the wrong weights."""
-        design = {"behaviour": np.zeros((5, 7)), "feature_names": ["nose-nose"],
+        design = {"behavior": np.zeros((5, 7)), "feature_names": ["nose-nose"],
                   "neural": np.zeros((5, 1))}
         with pytest.raises(ValueError, match="must be built from the control's own features"):
-            apply_behaviour_control(design, artifact, "20250919", settings)
+            apply_behavior_control(design, artifact, "20250919", settings)
 
 
 class TestControlPredictions:
@@ -670,12 +670,12 @@ class TestLoadControlModel:
 
     def test_drifted_features_raise(self, settings: dict, artifact: dict, tmp_path) -> None:
         """A stored control whose features differ from the settings' reduced-model features must raise
-        ``ValueError`` ("behaviour control drift") instead of being applied."""
+        ``ValueError`` ("behavior control drift") instead of being applied."""
         path = tmp_path / "control.pkl"
         write_control_model(artifact, str(path))
-        settings["paths"]["behaviour_control_model_path"]["manifold"] = str(path)
+        settings["paths"]["behavior_control_model_path"]["manifold"] = str(path)
         settings["nested_vocal_decoding"]["reduced_model_features"]["manifold"] = ["nose-nose"]
-        with pytest.raises(ValueError, match="behaviour control drift"):
+        with pytest.raises(ValueError, match="behavior control drift"):
             load_control_model(settings, "manifold")
 
     def test_matching_features_load(self, settings: dict, artifact: dict, tmp_path) -> None:
@@ -683,7 +683,7 @@ class TestLoadControlModel:
         drift guard does not refuse a valid control."""
         path = tmp_path / "control.pkl"
         write_control_model(artifact, str(path))
-        settings["paths"]["behaviour_control_model_path"]["manifold"] = str(path)
+        settings["paths"]["behavior_control_model_path"]["manifold"] = str(path)
         settings["nested_vocal_decoding"]["reduced_model_features"]["manifold"] = list(
             artifact["features"])
         assert load_control_model(settings, "manifold")["features"] == artifact["features"]
@@ -708,7 +708,7 @@ class TestLoadControlModel:
         -------
         None
         """
-        path = tmp_path / "results" / "behaviour" / "control.pkl"
+        path = tmp_path / "results" / "behavior" / "control.pkl"
         write_control_model(artifact, str(path))
         with path.open("rb") as handle:
             loaded = pickle.load(handle)
@@ -717,47 +717,47 @@ class TestLoadControlModel:
                                       artifact["coefficients"]["20250919"]["coef"])
 
     def test_a_missing_control_names_the_dispatcher(self, settings: dict, tmp_path) -> None:
-        """A missing control file must raise ``FileNotFoundError`` naming the behaviour-control dispatcher, so the
+        """A missing control file must raise ``FileNotFoundError`` naming the behavior-control dispatcher, so the
         reader knows which job produces it."""
-        settings["paths"]["behaviour_control_model_path"]["manifold"] = str(
+        settings["paths"]["behavior_control_model_path"]["manifold"] = str(
             tmp_path / "absent.pkl")
-        with pytest.raises(FileNotFoundError, match="behaviour-control dispatcher"):
+        with pytest.raises(FileNotFoundError, match="behavior-control dispatcher"):
             load_control_model(settings, "manifold")
 
 
 class TestReducedModelFeaturesRepoint:
     """Either artifact shape may define the feature set, and both are checked against the freeze.
 
-    A behavioural selection's FEATURE SET is adopted while its COEFFICIENTS never are -- the control
+    A behavioral selection's FEATURE SET is adopted while its COEFFICIENTS never are -- the control
     is always refitted in domain, which is what the non-transferring fitted map requires. So the
     reader accepts both shapes and the drift assertion is what guards meaning, not the schema.
     """
 
-    def test_a_behavioural_selection_feature_set_is_adopted(self, settings: dict,
+    def test_a_behavioral_selection_feature_set_is_adopted(self, settings: dict,
                                                             tmp_path) -> None:
         """The selected set is the `final_model_features` of the one step that carries it -- here the
         last step, which was accepted, so its `current_features` (the model BEFORE its winner) lacks
         the last feature and must not be read."""
-        path = tmp_path / "behavioural.pkl"
+        path = tmp_path / "behavioral.pkl"
         chosen = ["allo_yaw-head", "self.neck_elevation", "head-head"]
         path.write_bytes(pickle.dumps({"steps": [
             {"selected_feature": chosen[0], "current_features": []},
             {"selected_feature": chosen[1], "current_features": chosen[:1]},
             {"selected_feature": chosen[2], "current_features": chosen[:2],
              "final_model_features": chosen}]}))
-        settings["paths"]["behaviour_selection_result_path"]["manifold"] = str(path)
+        settings["paths"]["behavior_selection_result_path"]["manifold"] = str(path)
         settings["nested_vocal_decoding"]["reduced_model_features"]["manifold"] = chosen
         assert reduced_model_features(settings, "manifold") == chosen
 
-    def test_a_behavioural_selection_is_still_drift_checked(self, settings: dict,
+    def test_a_behavioral_selection_is_still_drift_checked(self, settings: dict,
                                                             tmp_path) -> None:
         """Adopting a feature set must not let a re-selection silently redefine the control."""
-        path = tmp_path / "behavioural.pkl"
+        path = tmp_path / "behavioral.pkl"
         path.write_bytes(pickle.dumps({"steps": [{"current_features": [],
                                                   "final_model_features": ["head-head"]}]}))
-        settings["paths"]["behaviour_selection_result_path"]["manifold"] = str(path)
+        settings["paths"]["behavior_selection_result_path"]["manifold"] = str(path)
         settings["nested_vocal_decoding"]["reduced_model_features"]["manifold"] = ["nose-nose"]
-        with pytest.raises(ValueError, match="behaviour selection drift"):
+        with pytest.raises(ValueError, match="behavior selection drift"):
             reduced_model_features(settings, "manifold")
 
     @pytest.mark.parametrize("n_carriers", [0, 2])
@@ -766,7 +766,7 @@ class TestReducedModelFeaturesRepoint:
         """
         Description
         -----------
-        A behavioural selection writes ``final_model_features`` to exactly one step. None (an
+        A behavioral selection writes ``final_model_features`` to exactly one step. None (an
         unfinished run) or two (an ambiguous file) must raise rather than guess which list is meant.
 
         Parameters
@@ -785,17 +785,17 @@ class TestReducedModelFeaturesRepoint:
         steps = [{"current_features": []}, {"current_features": ["head-head"]}]
         for step in steps[:n_carriers]:
             step["final_model_features"] = ["head-head"]
-        path = tmp_path / "behavioural.pkl"
+        path = tmp_path / "behavioral.pkl"
         path.write_bytes(pickle.dumps({"steps": steps}))
-        settings["paths"]["behaviour_selection_result_path"]["manifold"] = str(path)
+        settings["paths"]["behavior_selection_result_path"]["manifold"] = str(path)
         with pytest.raises(ValueError, match="carrying 'final_model_features'"):
             reduced_model_features(settings, "manifold")
 
-    def test_an_unrecognised_artifact_is_refused(self, settings: dict, tmp_path) -> None:
+    def test_an_unrecognized_artifact_is_refused(self, settings: dict, tmp_path) -> None:
         """Neither shape present would otherwise raise an unhelpful KeyError deep in the reader."""
         path = tmp_path / "mystery.pkl"
         path.write_bytes(pickle.dumps({"something_else": ["a"]}))
-        settings["paths"]["behaviour_selection_result_path"]["manifold"] = str(path)
+        settings["paths"]["behavior_selection_result_path"]["manifold"] = str(path)
         with pytest.raises(ValueError, match="neither a cohort selection result"):
             reduced_model_features(settings, "manifold")
 
@@ -805,7 +805,7 @@ class TestReducedModelFeaturesRepoint:
         path = tmp_path / "selection.pkl"
         chosen = ["nose-nose", "other.speed", "allo_yaw-nose"]
         path.write_bytes(pickle.dumps({"selected_features": chosen}))
-        settings["paths"]["behaviour_selection_result_path"]["manifold"] = str(path)
+        settings["paths"]["behavior_selection_result_path"]["manifold"] = str(path)
         settings["nested_vocal_decoding"]["reduced_model_features"]["manifold"] = chosen
         assert reduced_model_features(settings, "manifold") == chosen
 
@@ -813,14 +813,14 @@ class TestReducedModelFeaturesRepoint:
         """Freezing alone lets the control drift; reading alone lets a re-run redefine the claim."""
         path = tmp_path / "selection.pkl"
         path.write_bytes(pickle.dumps({"selected_features": ["nose-nose"]}))
-        settings["paths"]["behaviour_selection_result_path"]["manifold"] = str(path)
+        settings["paths"]["behavior_selection_result_path"]["manifold"] = str(path)
         settings["nested_vocal_decoding"]["reduced_model_features"]["manifold"] = ["other.speed"]
-        with pytest.raises(ValueError, match="behaviour selection drift"):
+        with pytest.raises(ValueError, match="behavior selection drift"):
             reduced_model_features(settings, "manifold")
 
 
 class TestSessionVocalizationDesign:
-    """The control trains on EXACTLY the rows the per-unit analysis scores: the analysed vocalization set
+    """The control trains on EXACTLY the rows the per-unit analysis scores: the analyzed vocalization set
     of the configured emitter, guarded against intrusions by the guard set, with every history ending at
     the frame before onset -- the frame the nested decoding builds the unit-side histories at."""
 
@@ -905,7 +905,7 @@ class TestSessionVocalizationDesign:
         """
         Repro basis: the control read the raw summary, so a noise row and a squeak row became training
         rows, and a noise row vetoed the vocalization after it as an "intrusion". It now keeps exactly
-        the analysed set (no noise, no squeaks), guarded by the guard set (no noise).
+        the analyzed set (no noise, no squeaks), guarded by the guard set (no noise).
         """
         block = self._design(monkeypatch, tmp_path, settings, "self")
         np.testing.assert_allclose(block["vocalization_start"], [50.0, 100.0])
@@ -930,7 +930,7 @@ class TestSessionVocalizationDesign:
         Description
         -----------
         One session built so that each filter decides exactly one row at its boundary. The recorded male
-        emits six analysed vocalizations and the per-session minimum is set to exactly six, so the session
+        emits six analyzed vocalizations and the per-session minimum is set to exactly six, so the session
         must be kept (the minimum is inclusive). With ``n_lags = 500`` at 10 fps and a kinematic series of
         1,000 frames (the frame index, with frame 10 missing):
 
@@ -1123,8 +1123,8 @@ class TestSessionVocalizationDesign:
         Description
         -----------
         The session carries four male rows, of which one is noise and one a squeak, plus one female row,
-        so exactly two analysed vocalizations from the recorded male remain. A per-session minimum of
-        three must skip it with the reason ``"2 emitter vocalizations"`` -- the count AFTER the analysed-set
+        so exactly two analyzed vocalizations from the recorded male remain. A per-session minimum of
+        three must skip it with the reason ``"2 emitter vocalizations"`` -- the count AFTER the analyzed-set
         and emitter filters, not the raw row count (5) -- and before any kinematics are loaded (none are
         patched here, so loading them would fail).
 
@@ -1189,11 +1189,11 @@ class TestLegacyCountKeys:
                                                        tmp_path) -> None:
         """A control written before the rename (``n_calls`` at the top level and per day) loads with
         ``n_vocalizations`` in both places and no ``n_calls`` left."""
-        old = {**artifact, "n_calls": 120, "per_day": {"20250919": {"n_calls": 120, "behaviour": -3.4,
-                                                                     "no_behaviour": -3.5}}}
+        old = {**artifact, "n_calls": 120, "per_day": {"20250919": {"n_calls": 120, "behavior": -3.4,
+                                                                     "no_behavior": -3.5}}}
         path = tmp_path / "control.pkl"
         write_control_model(old, str(path))
-        settings["paths"]["behaviour_control_model_path"]["manifold"] = str(path)
+        settings["paths"]["behavior_control_model_path"]["manifold"] = str(path)
         settings["nested_vocal_decoding"]["reduced_model_features"]["manifold"] = list(
             artifact["features"])
         loaded = load_control_model(settings, "manifold")
@@ -1381,7 +1381,7 @@ class TestHeldOutByDay:
         With the real estimator on the planted synthetic cohort, the held-out predictions from the full
         design must track the truth closely (median wrap-aware error under 0.03 torus units, against a
         noise sd of 0.02 and a signal range of 0.3), while predictions from an all-zero design -- the
-        no-behaviour baseline -- can only recover the training mean and so miss by far more (median error
+        no-behavior baseline -- can only recover the training mean and so miss by far more (median error
         above 0.05, the mean absolute value of ``0.15 * U(-1, 1)`` being 0.075). The held-out macro score
         must order the two the same way.
 
@@ -1451,8 +1451,8 @@ class TestFitControlModels:
         Description
         -----------
         The artifact must carry: the requested features and lag count; one per-day entry per day holding
-        that day's USV count (40) and a behaviour score that BEATS that day's no-behaviour score (the
-        planted feature is real); a pooled held-out score above the pooled no-behaviour score; the total
+        that day's USV count (40) and a behavior score that BEATS that day's no-behavior score (the
+        planted feature is real); a pooled held-out score above the pooled no-behavior score; the total
         USV count (160); the cohort's session ids and skip reasons copied through; and the SHA-256 of the
         exact settings it was fitted under, so a drifted control is detectable.
 
@@ -1472,8 +1472,8 @@ class TestFitControlModels:
         assert sorted(artifact["per_day"]) == SYNTHETIC_DAYS
         for scores in artifact["per_day"].values():
             assert scores["n_vocalizations"] == 40
-            assert scores["behaviour"] > scores["no_behaviour"]
-        assert artifact["held_out_score"] > artifact["no_behaviour_score"]
+            assert scores["behavior"] > scores["no_behavior"]
+        assert artifact["held_out_score"] > artifact["no_behavior_score"]
         assert artifact["n_vocalizations"] == 160
         assert artifact["session_ids"] == cohort["session_ids"]
         assert artifact["skipped"] == cohort["skipped"]
@@ -1485,7 +1485,7 @@ class TestFitControlModels:
         -----------
         Only ``coef_`` and ``intercept_`` are stored, on the claim that they are all ``predict`` consumes.
         Re-predicting each day from its stored fold through ``control_predictions`` and re-scoring must
-        therefore give back the artifact's own per-day behaviour score to numerical precision.
+        therefore give back the artifact's own per-day behavior score to numerical precision.
 
         Parameters
         ----------
@@ -1503,7 +1503,7 @@ class TestFitControlModels:
             rows = cohort["days"] == day
             predicted = control_predictions(artifact, day, cohort["design"][rows][:, columns], settings)
             rescored = pooled_macro(predicted, cohort["positions"][rows], cohort["regions"][rows], settings)
-            assert rescored == pytest.approx(artifact["per_day"][day]["behaviour"], abs=1e-9)
+            assert rescored == pytest.approx(artifact["per_day"][day]["behavior"], abs=1e-9)
 
 
     def test_each_fold_is_the_weighted_fit_on_the_other_days_and_scored_by_region(self,
@@ -1515,8 +1515,8 @@ class TestFitControlModels:
         fitted on the OTHER three days with the cohort-wide inverse-region-frequency weights restricted to
         those days. A fold fitted on its own day, or fitted unweighted, gives different coefficients
         (region 1 outnumbers region 2 by 55 to 25 per day, so the weights are far from uniform). The scores
-        must be the region MACRO: each day's behaviour score is the macro score of that fold's predictions
-        on that day, each day's no-behaviour score the macro score of the all-zero-design held-out
+        must be the region MACRO: each day's behavior score is the macro score of that fold's predictions
+        on that day, each day's no-behavior score the macro score of the all-zero-design held-out
         predictions, and the two pooled scores the macro over every USV, all computed with the region
         labels directly from ``macro_von_mises_logscore``. The guard confirms the pooled-per-USV score
         differs here, so a dropped label is detectable.
@@ -1549,14 +1549,14 @@ class TestFitControlModels:
         blank = held_out_by_day(np.zeros_like(design), positions, regions, days, settings, SYNTHETIC_N_LAGS)
         for day in SYNTHETIC_DAYS:
             rows = days == day
-            assert artifact["per_day"][day]["behaviour"] == pytest.approx(
+            assert artifact["per_day"][day]["behavior"] == pytest.approx(
                 macro_reference(predicted[rows], positions[rows], regions[rows]), abs=1e-9)
-            assert artifact["per_day"][day]["no_behaviour"] == pytest.approx(
+            assert artifact["per_day"][day]["no_behavior"] == pytest.approx(
                 macro_reference(blank[rows], positions[rows], regions[rows]), abs=1e-9)
         assert artifact["held_out_score"] == pytest.approx(macro_reference(predicted, positions, regions), abs=1e-9)
-        assert artifact["no_behaviour_score"] == pytest.approx(macro_reference(blank, positions, regions), abs=1e-9)
+        assert artifact["no_behavior_score"] == pytest.approx(macro_reference(blank, positions, regions), abs=1e-9)
         assert abs(macro_reference(predicted, positions, None) - artifact["held_out_score"]) > 0.05
-        assert abs(macro_reference(blank, positions, None) - artifact["no_behaviour_score"]) > 0.05
+        assert abs(macro_reference(blank, positions, None) - artifact["no_behavior_score"]) > 0.05
 
 
 class StubbedScores:
@@ -1658,7 +1658,7 @@ class TestSelectControlFeatures:
         With ``signal`` driving position, the first step must accept ``signal`` with a paired gain that
         clears its own standard error, the second step must REJECT the better of the two noise features
         (gain less error not above zero) and stop, and the selection must be exactly ``["signal"]``. The
-        selected model's pooled score must beat the no-behaviour score, the external reference (a noise
+        selected model's pooled score must beat the no-behavior score, the external reference (a noise
         feature chosen "elsewhere") must score below the selected model, and the bookkeeping (days, count,
         sessions, skips, settings hash) must describe the cohort it ran on. Each step opens one pool with
         the requested two workers and the module's pool context.
@@ -1684,7 +1684,7 @@ class TestSelectControlFeatures:
         assert first["pooled"] == selection["pooled_score"]
         assert selection["rejected"]["feature"] in {"noise_a", "noise_b"}
         assert selection["rejected"]["paired_gain"] - selection["rejected"]["standard_error"] <= 0.0
-        assert selection["pooled_score"] > selection["no_behaviour_score"]
+        assert selection["pooled_score"] > selection["no_behavior_score"]
         assert selection["external_reference"]["features"] == ["noise_a"]
         assert selection["external_reference"]["pooled"] < selection["pooled_score"]
         assert selection["days"] == SYNTHETIC_DAYS
@@ -1700,7 +1700,7 @@ class TestSelectControlFeatures:
         Description
         -----------
         With no feature carrying position, the very first step must be rejected, so the selection is EMPTY,
-        no step is recorded, and the reported pooled score is the no-behaviour score itself (nothing was
+        no step is recorded, and the reported pooled score is the no-behavior score itself (nothing was
         added to it). Only one pool is opened, because the loop stops at the first rejection.
 
         Parameters
@@ -1721,7 +1721,7 @@ class TestSelectControlFeatures:
         assert selection["per_step"] == []
         assert selection["rejected"]["feature"] in set(SYNTHETIC_FEATURES)
         assert selection["rejected"]["paired_gain"] - selection["rejected"]["standard_error"] <= 0.0
-        assert selection["pooled_score"] == selection["no_behaviour_score"]
+        assert selection["pooled_score"] == selection["no_behavior_score"]
         assert serial_pools.requested_workers == [2]
 
     def test_no_external_reference_records_none(self, tmp_path, settings: dict, serial_pools: type) -> None:
@@ -1793,7 +1793,7 @@ class TestSelectControlFeatures:
         Description
         -----------
         Run ``select_control_features`` with every model fit replaced, so the per-day scores are EXACTLY
-        those tabled: the no-behaviour baseline is 0.0 on every day (``held_out_by_day`` returns zeros
+        those tabled: the no-behavior baseline is 0.0 on every day (``held_out_by_day`` returns zeros
         and ``pooled_macro`` returns 0.0), and each candidate's per-day scores come from
         :class:`StubbedScores`. The paired gain of a candidate is therefore the mean of its tabled scores
         and its error their sample standard error.
@@ -1893,12 +1893,12 @@ class TestSelectControlFeatures:
         """
         Description
         -----------
-        On the two-region cohort the no-behaviour score, each day's incumbent score and each candidate's
+        On the two-region cohort the no-behavior score, each day's incumbent score and each candidate's
         per-day and pooled scores must all be REGION MACRO scores. The expected values are rebuilt
         independently: the all-zero-design and ``signal``-only held-out predictions from
         ``held_out_by_day``, scored per day and pooled with the region labels straight from
         ``macro_von_mises_logscore``. The first accepted step must be ``signal`` with exactly that paired
-        gain and pooled score, and the reported no-behaviour score must be the macro one; scoring without
+        gain and pooled score, and the reported no-behavior score must be the macro one; scoring without
         the labels would shift every one of them (the guard confirms by how much).
 
         Parameters
@@ -1927,14 +1927,14 @@ class TestSelectControlFeatures:
         candidate = np.array([macro_reference(signal[days == day], positions[days == day], regions[days == day])
                               for day in SYNTHETIC_DAYS])
         expected_gain, expected_error = paired_gain(candidate, incumbent)
-        assert selection["no_behaviour_score"] == pytest.approx(macro_reference(blank, positions, regions),
+        assert selection["no_behavior_score"] == pytest.approx(macro_reference(blank, positions, regions),
                                                                 abs=1e-9)
         first = selection["per_step"][0]
         assert first["feature"] == "signal"
         assert first["paired_gain"] == pytest.approx(expected_gain, abs=1e-9)
         assert first["standard_error"] == pytest.approx(expected_error, abs=1e-9)
         assert first["pooled"] == pytest.approx(macro_reference(signal, positions, regions), abs=1e-9)
-        assert abs(macro_reference(blank, positions, None) - selection["no_behaviour_score"]) > 0.05
+        assert abs(macro_reference(blank, positions, None) - selection["no_behavior_score"]) > 0.05
 
     def test_a_candidate_is_scored_from_the_mapped_design_by_region(self, tmp_path, settings: dict) -> None:
         """
@@ -1973,7 +1973,7 @@ class TestSelectControlFeatures:
         assert pooled == pytest.approx(macro_reference(predicted, positions, regions), abs=1e-9)
 
 
-class TestBehaviourHistoryLags:
+class TestBehaviorHistoryLags:
     """The control's history length is derived from the encoding's ``history_pre_seconds``, never declared
     a second time."""
 
@@ -2000,7 +2000,7 @@ class TestBehaviourHistoryLags:
         rates = {"20250101_1": 150.056, "20250102_1": 150.1056, "20250103_1": 150.0}
         monkeypatch.setattr(control_module, "session_timebase", lambda _root, session: (["a", "b"], rates[session], 1000))
         settings["kinematic_encoding"]["history_pre_seconds"] = 4.0
-        assert behaviour_history_lags(settings, ["/d/20250101_1", "/d/20250102_1", "/d/20250103_1"]) == 600
+        assert behavior_history_lags(settings, ["/d/20250101_1", "/d/20250102_1", "/d/20250103_1"]) == 600
 
     def test_sessions_at_different_camera_rates_are_refused(self, settings: dict, monkeypatch) -> None:
         """
@@ -2023,12 +2023,12 @@ class TestBehaviourHistoryLags:
         rates = {"20250101_1": 150.0, "20250102_1": 120.0}
         monkeypatch.setattr(control_module, "session_timebase", lambda _root, session: (["a", "b"], rates[session], 1000))
         with pytest.raises(ValueError, match="history lengths"):
-            behaviour_history_lags(settings, ["/d/20250101_1", "/d/20250102_1"])
+            behavior_history_lags(settings, ["/d/20250101_1", "/d/20250102_1"])
 
     def test_an_empty_session_list_is_refused(self, settings: dict) -> None:
         """With no session the camera rate, and so the lag count, is unknown."""
         with pytest.raises(ValueError, match="no session is listed"):
-            behaviour_history_lags(settings, [])
+            behavior_history_lags(settings, [])
 
 
 class TestAssembleCohort:
@@ -2205,7 +2205,7 @@ def category_settings(settings: dict) -> dict:
     -----------
     The shipped settings set up for the categorical control on the tiny synthetic cohort: the
     multinomial target, a four-spline basis (the cohort's histories are eight frames long) and a short
-    optimiser run, so a fold fits in about a second.
+    optimizer run, so a fold fits in about a second.
 
     Parameters
     ----------
@@ -2271,7 +2271,7 @@ def category_cohort(seed: int, planted: bool, per_day: int = 90) -> dict:
 
 
 class TestCategoryControl:
-    """The categorical behaviour control: the behavioural modelling's multinomial model, held out by day."""
+    """The categorical behavior control: the behavioral modeling's multinomial model, held out by day."""
 
     def test_a_planted_category_is_predicted_out_of_day(self, settings: dict) -> None:
         """The category one feature sets is predicted on every held-out day well above chance."""
@@ -2354,7 +2354,7 @@ class TestControlTargets:
         """A torus control cannot be loaded for the categorical target."""
         path = tmp_path / "control.pkl"
         write_control_model({**artifact, "target": "manifold"}, str(path))
-        settings["paths"]["behaviour_control_model_path"]["multinomial"] = str(path)
+        settings["paths"]["behavior_control_model_path"]["multinomial"] = str(path)
         settings["nested_vocal_decoding"]["reduced_model_features"]["multinomial"] = list(
             artifact["features"])
         with pytest.raises(ValueError, match="target mismatch"):
@@ -2365,14 +2365,14 @@ class TestControlTargets:
         """Controls fitted before the categorical one existed carry no target and were all torus."""
         path = tmp_path / "control.pkl"
         write_control_model(artifact, str(path))
-        settings["paths"]["behaviour_control_model_path"]["manifold"] = str(path)
+        settings["paths"]["behavior_control_model_path"]["manifold"] = str(path)
         settings["nested_vocal_decoding"]["reduced_model_features"]["manifold"] = list(artifact["features"])
         assert load_control_model(settings, "manifold")["target"] == "manifold"
 
     def test_each_target_reads_its_own_feature_list(self, settings: dict) -> None:
         """The frozen list follows the target asked for, whatever ``vocal_target`` says, with no selection
         file needed to read it."""
-        settings["paths"]["behaviour_selection_result_path"] = {"manifold": "/absent/a.pkl",
+        settings["paths"]["behavior_selection_result_path"] = {"manifold": "/absent/a.pkl",
                                                                "multinomial": "/absent/b.pkl"}
         settings["vocalizations"]["vocal_target"] = "manifold"
         manifold = reduced_model_features(settings, "manifold", require_selection_file=False)
@@ -2383,9 +2383,9 @@ class TestControlTargets:
 
     def test_an_unknown_target_is_refused(self, settings: dict) -> None:
         """A target outside ``CONTROL_TARGETS`` is refused before any file is read."""
-        with pytest.raises(ValueError, match="behaviour control target must be one of"):
+        with pytest.raises(ValueError, match="behavior control target must be one of"):
             reduced_model_features(settings, "categories", require_selection_file=False)
-        with pytest.raises(ValueError, match="behaviour control target must be one of"):
+        with pytest.raises(ValueError, match="behavior control target must be one of"):
             load_control_model(settings, "categories")
 
 
@@ -2394,7 +2394,7 @@ def onset_settings(settings: dict) -> dict:
     Description
     -----------
     The shipped settings set up for the onset control on the tiny synthetic cohort: a four-spline basis
-    (the cohort's histories are eight frames long) and a short optimiser run, so a fold fits in about a
+    (the cohort's histories are eight frames long) and a short optimizer run, so a fold fits in about a
     second.
 
     Parameters
@@ -2524,13 +2524,13 @@ class TestOnsetControl:
             onset_control_log_odds(artifact, "20250101", np.zeros((3, 5)), settings)
 
     def test_the_onset_control_is_loaded_at_its_own_key_and_checked(self, settings: dict, tmp_path) -> None:
-        """``load_control_model(settings, "onset")`` reads ``paths.behaviour_control_model_path.onset`` and
+        """``load_control_model(settings, "onset")`` reads ``paths.behavior_control_model_path.onset`` and
         checks the artifact's features against ``reduced_model_features.onset``."""
         settings = onset_settings(settings)
         fitted = fit_onset_control_models(onset_cohort(4, planted=True), ["signal"], settings, CATEGORY_N_LAGS)
         path = tmp_path / "onset_control.pkl"
         write_control_model(fitted, str(path))
-        settings["paths"]["behaviour_control_model_path"]["onset"] = str(path)
+        settings["paths"]["behavior_control_model_path"]["onset"] = str(path)
         settings["nested_vocal_decoding"]["reduced_model_features"]["onset"] = ["signal"]
         loaded = load_control_model(settings, "onset")
         assert loaded["target"] == "onset"
@@ -2541,12 +2541,12 @@ class TestOnsetControl:
 
 
 class TestSessionOnsetDesign:
-    """The per-session onset-control rows: clean USV onsets against quiet tiles, histories at the centre."""
+    """The per-session onset-control rows: clean USV onsets against quiet tiles, histories at the center."""
 
-    def test_onsets_and_tiles_are_anchored_at_their_window_centres(self, monkeypatch, tmp_path, settings) -> None:
+    def test_onsets_and_tiles_are_anchored_at_their_window_centers(self, monkeypatch, tmp_path, settings) -> None:
         """The recorded male's clean USVs are the positives (a noise row and the partner's USV are not),
         the tiles are the occurrence decoder's quiet tiles, and every row's history ends at the frame
-        before its window's centre: the onset for a USV, ``edge + pre_offset`` for a tile."""
+        before its window's center: the onset for a USV, ``edge + pre_offset`` for a tile."""
         writer = TestSessionVocalizationDesign()
         session = writer.SESSION
         writer._write(tmp_path, [(50.0, 50.1, "male", False, False),
@@ -2575,12 +2575,12 @@ class TestSessionOnsetDesign:
         # (the noise row at 60 s is not a vocalization and bands nothing): its window ends at least
         # clean_post_seconds before any start and begins at least history_pre_seconds after any stop.
         encoding = settings["kinematic_encoding"]
-        centres = (tile_anchors + 1) / writer.FPS
-        assert np.any(np.abs(centres - 60.0) < encoding["clean_post_seconds"])
+        centers = (tile_anchors + 1) / writer.FPS
+        assert np.any(np.abs(centers - 60.0) < encoding["clean_post_seconds"])
         for start, stop in ((50.0, 50.1), (80.0, 80.1), (100.0, 100.1)):
-            assert np.all((centres + window["width_seconds"] - window["pre_offset_seconds"]
+            assert np.all((centers + window["width_seconds"] - window["pre_offset_seconds"]
                            <= start - encoding["clean_post_seconds"] + 1e-6)
-                          | (centres - window["pre_offset_seconds"] >= stop + encoding["history_pre_seconds"] - 1e-6))
+                          | (centers - window["pre_offset_seconds"] >= stop + encoding["history_pre_seconds"] - 1e-6))
         assert block["feature_names"] == ["f"]
 
     def test_a_usv_without_a_torus_position_is_not_an_onset_row(self, monkeypatch, tmp_path, settings) -> None:

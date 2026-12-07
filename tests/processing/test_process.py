@@ -15,7 +15,7 @@ glob-or-raise lookups and subprocess waiting in os_utils; dotted-path TOML
 overrides and the StringTuple click type; the YAML-1.1-safe metadata dumper;
 the WAV DataLoader; the LED / LSB event detection behind audio-video sync; the
 rotation helpers and skeleton parsing; phidget gathering; the SLEAP cluster
-job list; the sound-source-localization maths and H5 round trips; and the
+job list; the sound-source-localization math and H5 round trips; and the
 Operator's rectify, cluster-split, binary-concatenation, HPSS and Sox-filter
 steps on synthetic data.
 """
@@ -2193,7 +2193,7 @@ def test_to_float_normalizes_int16_to_unit_range():
 
 
 def test_make_xy_grid_shape_and_extents():
-    """The evaluation grid has shape (y, x, 2) and spans the arena centred on zero."""
+    """The evaluation grid has shape (y, x, 2) and spans the arena centered on zero."""
     arena_dims = np.array([800.0, 600.0])
     render_dims = np.array([100, 80])
     grid = make_xy_grid(arena_dims, render_dims)
@@ -2771,6 +2771,8 @@ def _build_split_clusters_layout(
         kilosort4/cluster_info.tsv  (optional)
         kilosort4/spike_clusters.npy
         kilosort4/spike_times.npy
+      <tmp>/Data/20230101_120000/ephys/imec0/
+        20230101_120000_imec0_sync_ch_data.npy        (camera pulse train)
 
     The Kilosort output holds four clusters — good / mua / noise / unsorted —
     so the method's group-routing branches (save + count vs. noise-count vs.
@@ -2814,6 +2816,7 @@ def _build_split_clusters_layout(
             "root_directory":    str(session_root),
             "headstage_sn":      "23240370",
             "session_start_end": se,
+            "file_duration_samples": se[1] - se[0],
             "tracking_start_end": [float("nan"), float("nan")] if tracking_nan else se,
         }
     }
@@ -2837,6 +2840,14 @@ def _build_split_clusters_layout(
         ):
             tsv_lines.append(f"{cid}\t{ch}\t{group}")
         (ks_dir / "cluster_info.tsv").write_text("\n".join(tsv_lines) + "\n")
+
+    # stored synchronization channel of the probe: one camera pulse (4 samples
+    # high) every 200 samples, read by the camera-artifact step of the split
+    (session_root / "ephys" / "imec0").mkdir(parents=True)
+    sync_channel = np.zeros(se[1], dtype=np.int16)
+    for pulse_offset in range(1, 5):
+        sync_channel[pulse_offset::200] = 64
+    np.save(session_root / "ephys" / "imec0" / "20230101_120000_imec0_sync_ch_data.npy", sync_channel)
 
     cluster_data_dir = session_root / "ephys" / "imec0" / "cluster_data"
     return session_root, cluster_data_dir
@@ -3305,7 +3316,7 @@ def test_prepare_data_all_at_once_split_and_sleap_cluster(processing_settings, m
     Description
     -----------
     The "all root directories at once" branch must run the split-clusters and
-    prepare-SLEAP-cluster steps when their booleans are set, initialising the
+    prepare-SLEAP-cluster steps when their booleans are set, initializing the
     Operator / PrepareClusterJob once with the whole root-directory list.
 
     Parameters

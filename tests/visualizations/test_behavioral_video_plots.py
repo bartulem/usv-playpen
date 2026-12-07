@@ -82,7 +82,7 @@ def test_plot_mouse_data_renders_history_polygons_and_nodes():
     Description
     -----------
     `plot_mouse_data` must draw, for each mouse, the movement-history trail,
-    the node-connection skeleton (with the body-edge vs. animal-colour split),
+    the node-connection skeleton (with the body-edge vs. animal-color split),
     the shaded body polygons, and the body nodes — leaving artists on the 3D
     axes and applying the configured axis limits.
 
@@ -155,7 +155,7 @@ def test_plot_spectrogram_renders_with_usv_segments_and_cbar():
     Description
     -----------
     `plot_spectrogram` must render the dB spectrogram via librosa specshow,
-    mark the window centre, overlay the USV segment bars, and (when requested)
+    mark the window center, overlay the USV segment bars, and (when requested)
     attach a colorbar — formatting the bounded time / frequency axes.
 
     Parameters
@@ -216,7 +216,7 @@ def test_plot_spectrogram_honors_spectrogram_cmap():
 
 def test_plot_spectrogram_applies_freq_yticks():
     """``freq_yticks`` (Hz positions, from the ``spectrogram_yticks`` setting) is
-    now applied to the y-axis and labelled in kHz; an empty list leaves the axis
+    now applied to the y-axis and labeled in kHz; an empty list leaves the axis
     tick-free."""
 
     rng = np.random.default_rng(3)
@@ -265,7 +265,7 @@ def test_plot_raster_draws_eventplot_and_area_labels():
     Description
     -----------
     `plot_raster` must lay down the per-unit spike eventplot and render the
-    per-bucket brain-area labels (coloured via the bucket palette) for the
+    per-bucket brain-area labels (colored via the bucket palette) for the
     probe's recorded regions.
 
     Parameters
@@ -313,7 +313,7 @@ def test_plot_behavioral_features_traces(special_features):
     Description
     -----------
     `plot_behavioral_features` must add one trace axes per behavioral feature,
-    colouring self-features by animal and dyadic features by theme, in both the
+    coloring self-features by animal and dyadic features by theme, in both the
     no-accent (`special_features=[]`) and accentuated modes.
 
     Parameters
@@ -411,7 +411,7 @@ def test_plot_arena_corners_mics_full_render():
 
 
 def test_plot_arena_corners_mics_honors_corner_colors():
-    """The four arena-corner colours are supplied from the ``corner_colors``
+    """The four arena-corner colors are supplied from the ``corner_colors``
     settings block rather than hard-coded, so an explicit ``corner_colors`` dict
     must be reflected in the rendered corner scatter facecolors."""
 
@@ -467,13 +467,13 @@ def test_shipped_semantic_palette_blocks_present():
 
 @pytest.mark.filterwarnings("ignore::RuntimeWarning")
 @pytest.mark.filterwarnings("ignore::UserWarning")
-def test_plot_behavioral_features_sei_and_light_theme_colour_branches():
+def test_plot_behavioral_features_sei_and_light_theme_color_branches():
     """
     Description
     -----------
-    Exercise the colour-selection sub-branches `plot_behavioral_features` takes
+    Exercise the color-selection sub-branches `plot_behavioral_features` takes
     that the main test does not: the no-accent path's directional `-sei` dyadic
-    colouring (`<self>-<partner>` -> self colour) and the theme ink
+    coloring (`<self>-<partner>` -> self color) and the theme ink
     (`color_mode_preferences['text_color']`) for plain dyadic features.
 
     Parameters
@@ -523,7 +523,7 @@ def test_plot_behavioral_features_accent_transparent_and_remove_axes():
     Description
     -----------
     With `special_features` set, non-accentuated self / dyadic features must be
-    drawn with the transparent (``...33``) colour variants (the dyadic one is the
+    drawn with the transparent (``...33``) color variants (the dyadic one is the
     theme's `faded_feature_color`), and
     `remove_axes_bool=True` must first remove the placeholder axes that already
     occupy the target slots.

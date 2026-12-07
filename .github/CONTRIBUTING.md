@@ -15,7 +15,7 @@ override everything below:
    `name : type` docstring form — see
    [Writing a function](#writing-a-function-signature--docstring)). These
    conventions describe the _dominant_ repo style for new files and settle ties;
-   the neighbouring code is the tie-breaker.
+   the neighboring code is the tie-breaker.
 2. **Never summarize or compress existing code.** Preserve original docstrings,
    whitespace, and variable names when editing. When asked to change a specific
    block, change only that block.
@@ -184,6 +184,18 @@ is currently off, but **treat build warnings as bugs** — a clean build has non
 
 # Conventions
 
+## Spelling
+
+**American English everywhere** — `behavior`, `color`, `center`, `modeling`,
+`labeled`, `normalize`, `analyze`, `gray`, `artifact`. This holds for every kind
+of text in the repo: code identifiers, settings keys, file names, comments,
+docstrings, user-facing messages, test names, notebooks and the docs. Never
+introduce a British spelling (`behavior`, `color`, `center`, `modeling`,
+`labeled`, `normalize`, `analyze`, `gray`, `artifact`), and convert one when you
+find it. The exceptions are names this repo does not own and must spell as their
+owner does: third-party API names (the matplotlib `Greys` colormap), cited
+titles, and paths that already exist on disk.
+
 ## Python code
 
 - **All imports at the top of the file.** Never place `import` inside a
@@ -241,7 +253,7 @@ ruff's default **line length is 88** and it selects a wide family set
 (`ARG B C4 EM G I ICN NPY PD PGH PIE PL PT PTH RET RUF SIM T20 UP YTT` on top of
 `E`/`F`) — canonical import aliases (`ICN`, e.g. `import numpy as np`), sorted
 imports (`I`), no-`print` (`T20`), pathlib (`PTH`), and so on. Treat the
-`[tool.ruff]` config as the authority rather than memorising the list.
+`[tool.ruff]` config as the authority rather than memorizing the list.
 
 ## Writing a function (signature + docstring)
 
@@ -261,7 +273,7 @@ def pool_group_count_matrices(
     Description
     -----------
     One or more full-prose sentences describing what the function does and any
-    non-obvious behaviour. Cross-reference other callables with
+    non-obvious behavior. Cross-reference other callables with
     :func:`extract_snippet_matrix` and name settings keys / dataframe columns /
     flags in ``double backticks``.
 
@@ -275,7 +287,7 @@ def pool_group_count_matrices(
     Returns
     -------
     pooled_a, pooled_b (tuple[np.ndarray, np.ndarray])
-        What is returned, and any edge-case behaviour (e.g. empty input).
+        What is returned, and any edge-case behavior (e.g. empty input).
     """
 ```
 
@@ -310,9 +322,9 @@ Precise rules:
   cases with plain `TestPascalCase` classes (no `__init__`, no inheritance).
   `_`-prefixed modules/helpers are **not collected** by pytest (e.g.
   `tests/modeling/_synth.py`).
-- **Test docstrings are short** — a one-line _why the behaviour matters_, not
-  the src `Description/Parameters/Returns` block. (Reusable `_`-prefixed helpers
-  and the invariant guards keep the full docstring form.)
+- **Test docstrings are short** — a one-line _why the behavior matters_, not the
+  src `Description/Parameters/Returns` block. (Reusable `_`-prefixed helpers and
+  the invariant guards keep the full docstring form.)
 - **Warnings are errors** (`filterwarnings = ["error"]`). Demote an _expected_
   warning with a **narrow**
   `@pytest.mark.filterwarnings("ignore:<msg>:<Category>")` on the test/class —
@@ -366,7 +378,7 @@ Precise rules:
   cell-local.)
 - Notebooks are normalized by **nbstripout** on commit (outputs stripped). Run
   `pre-commit` before committing a notebook so the CI Format gate stays green.
-- Package notebooks live in `src/usv_playpen/notebooks/` and are catalogued in
+- Package notebooks live in `src/usv_playpen/notebooks/` and are cataloged in
   `docs/Notebooks.rst`; `tests/test_docs_notebooks.py` enforces every notebook
   is referenced, and `tests/test_notebooks_static.py` statically checks that
   every code cell parses and references no undefined name. Keep both green.
@@ -408,11 +420,11 @@ src/usv_playpen/
   cutoffs, percentiles, z-scores, gap/duration bounds, fractions/ratios/scale
   factors/gains/normalization targets, window/hop/bin sizes, fps or
   sampling-rate assumptions, default counts/limits, seeds, filter parameters,
-  file/dir stems, and colour hex values (which route through the palette /
+  file/dir stems, and color hex values (which route through the palette /
   `*_colors` blocks). These belong in a settings block (add a CLI flag if the
   command exposes one), **not** as a magic literal in the code. Genuine
   constants stay in code and should be _derived, not literal_ where possible —
-  dtype ranges as `np.iinfo`/`np.finfo`, maths/physical constants,
+  dtype ranges as `np.iinfo`/`np.finfo`, math/physical constants,
   format/protocol invariants, array-axis indices, and definitional unit
   conversions.
 - **Avoid hard-coding by default; when a literal seems unavoidable, ask first.**
@@ -580,8 +592,7 @@ notebook:
   Python: **no IPython magics** (`%load_ext autoreload`, `%autoreload`) inside a
   code-block — describe them in prose instead.
 - **Gloss every abbreviation at first use** (`periaqueductal gray (PAG)`), then
-  use the short form. **British spelling in prose** (`behavioural`), but keep
-  code identifiers as written (`behavioral`).
+  use the short form.
 - **End the section with a `Source:` link** to the notebook on GitHub.
 
 **Settings keys, CLI flags, experimenter paths:**

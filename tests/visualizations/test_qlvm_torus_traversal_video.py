@@ -189,11 +189,11 @@ def test_make_video_writes_gif(tmp_path, qlvm_category_bundle):
 
 
 @pytest.mark.usefixtures("qlvm_category_bundle")
-def test_make_video_outlines_sit_on_the_bundle_pixel_centres(tmp_path, monkeypatch):
+def test_make_video_outlines_sit_on_the_bundle_pixel_centers(tmp_path, monkeypatch):
     """
     Description
     -----------
-    The category outlines are contoured on the bundle's pixel centres (its ``axis``,
+    The category outlines are contoured on the bundle's pixel centers (its ``axis``,
     (k + 0.5) / res), the grid the heatmap's ``extent=(0, 1, 0, 1)`` places each pixel at;
     contouring on ``linspace(0, 1, res)`` shifted every outline by up to half a pixel.
     """

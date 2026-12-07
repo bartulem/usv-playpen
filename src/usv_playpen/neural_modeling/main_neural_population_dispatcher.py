@@ -12,7 +12,7 @@ Stages (``python -m usv_playpen.neural_modeling.main_neural_population_dispatche
   ``output.between_days_figure``.
 - ``assemble`` -- the day assembly every population decoder reads
   (:func:`neural_population_decoding.assemble_day`): the day's USVs, its members, every member's spike
-  count per USV and both behaviour controls' held-out-day outputs per USV. Written once per day into
+  count per USV and both behavior controls' held-out-day outputs per USV. Written once per day into
   ``output.assembly_directory`` and reused by later stages while the neural-modeling settings hash
   matches. ``assembly.check_units_per_day`` members with result files (``--check-units-per-day``
   overrides it) are compared row by row with what those files store
@@ -480,12 +480,12 @@ def run_probe(output_directory: str, settings: dict, population_settings: dict, 
         tuned = entry["tuned"]
         message_output(f"  {name} ({entry['n_units']} units): torus added by ridge {curve} (* shipped) | tuned "
                        f"{tuned['added']:+.4f} (ridges {tuned['ridges']}) | control over none "
-                       f"{tuned['behaviour_over_no_behaviour']:+.4f}")
+                       f"{tuned['behavior_over_no_behavior']:+.4f}")
         categories = " ".join(f"{l2_reg:g}:{scores['added']:+.4f}" + ("*" if l2_reg == entry["l2_reg"] else "")
                               for l2_reg, scores in entry["multinomial"].items())
         first = next(iter(entry["multinomial"].values()))
         message_output(f"    categories added by ridge {categories} | control over none "
-                       f"{first['behaviour_over_no_behaviour']:+.4f}")
+                       f"{first['behavior_over_no_behavior']:+.4f}")
     rows = probe_rows(rec_date, probe)
     table_path = pathlib.Path(output_directory) / output["ridge_probe_table"].format(rec_date=rec_date)
     pls.DataFrame(rows).write_csv(table_path)

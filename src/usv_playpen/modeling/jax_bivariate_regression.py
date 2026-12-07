@@ -1,14 +1,14 @@
 """
 @author: bartulem
-JAX-based 2-D regression for behaviour-conditioned manifold position prediction.
+JAX-based 2-D regression for behavior-conditioned manifold position prediction.
 
 This module implements a scikit-learn-compatible estimator that maps a
-high-dimensional behavioural-kinematic history `X` onto the 2-D coordinates
+high-dimensional behavioral-kinematic history `X` onto the 2-D coordinates
 `(x, y)` of the acoustic manifold. The target is a deterministic point
 in R^2 rather than a full probability density — we predict *where* a bout
 will land, not *how uncertain* the prediction is.
 
-Modelling choices (and why we replaced the bivariate-Gaussian density):
+Modeling choices (and why we replaced the bivariate-Gaussian density):
 -----------------------------------------------------------------------
 The previous `SmoothBivariateGaussianRegression` learned a linear map
 `X -> (mu_x, mu_y)` alongside three *free-standing* global variance
@@ -34,14 +34,14 @@ Density-weighted Huber regression on the 2-D residual:
              + 0.5 * lam_smooth * sum over the smoothness_derivative_order-th
                                   (1st- or 2nd-order) time-derivatives of W**2
 
-- `w_i` is the inverse-density sample weight (KDE), normalised to unit mean
+- `w_i` is the inverse-density sample weight (KDE), normalized to unit mean
   so the loss scale is invariant to the caller's weighting convention and
-  the regularisation hyper-parameters are decoupled from the weight scale.
-- Huber is preferred over plain MSE so a handful of satellite vocalisations
+  the regularization hyper-parameters are decoupled from the weight scale.
+- Huber is preferred over plain MSE so a handful of satellite vocalizations
   cannot dominate the gradient. The delta parameter is exposed via
   `huber_delta`; setting `huber_delta=np.inf` recovers pure squared loss.
 - L2 constrains absolute weight magnitude; the temporal smoothness term
-  penalises the discrete `smoothness_derivative_order`-th derivative (1st-
+  penalizes the discrete `smoothness_derivative_order`-th derivative (1st-
   or 2nd-order, configurable) of the weights along the time axis, just as
   in the old Gaussian model, so learned kinematic filters remain
   biologically plausible smooth curves.
@@ -57,7 +57,7 @@ This matters for the fairness of comparisons against the baselines:
 `null_model_free` predicts a uniform draw from the training `Y` and the
 candidate target-permuted `null` predicts on the same manifold
 support, so the active model must not be allowed to gain apparent
-accuracy by extrapolating off-manifold and then being penalised by a
+accuracy by extrapolating off-manifold and then being penalized by a
 metric the baselines structurally cannot incur. `predict(snap=False)`
 is retained for diagnostics.
 
@@ -140,19 +140,19 @@ def _bivariate_loss_static(
         `(W, b)` tuple of current model parameters: `W` of shape
         `(n_feats * n_time, 2)` and `b` of shape `(2,)`.
     X : jnp.ndarray
-        Input behavioural history matrix of shape
+        Input behavioral history matrix of shape
         `(n_samples, n_feats * n_time)`.
     Y_true : jnp.ndarray
         True continuous acoustic targets of shape `(n_samples, 2)`.
     weights : jnp.ndarray
-        Inverse-density sample weights of shape `(n_samples,)`, normalised
+        Inverse-density sample weights of shape `(n_samples,)`, normalized
         to unit mean upstream (in `SmoothBivariateRegression.fit`).
     n_feats : int
-        Number of distinct behavioural features; used to reshape `W` into
+        Number of distinct behavioral features; used to reshape `W` into
         `(n_feats, n_time, 2)` so the smoothness penalty runs along the
         time axis only.
     n_time : int
-        Number of time bins per behavioural feature; same reshape purpose
+        Number of time bins per behavioral feature; same reshape purpose
         as `n_feats`.
     lam_smooth : float
         Temporal-smoothness penalty strength (multiplies
@@ -161,7 +161,7 @@ def _bivariate_loss_static(
         L2 (ridge) penalty strength (multiplies `0.5 * ||W||^2`).
     huber_delta : float
         Huber transition point in native manifold distance units: residual
-        norms up to `huber_delta` are penalised quadratically, larger ones
+        norms up to `huber_delta` are penalized quadratically, larger ones
         linearly.
     smoothness_derivative_order : int
         Order of the finite-difference derivative (1 or 2) taken along the
@@ -240,7 +240,7 @@ def _bivariate_train_loop_jit(
     pure-function wrapper, so this is cheap and the resulting Adam
     state pytree is identical to the one constructed externally by
     `fit()` (same shapes / dtypes), which lets the caller pass in a
-    pre-initialised state without breaking JAX's structural typing.
+    pre-initialized state without breaking JAX's structural typing.
 
     Parameters
     ----------
@@ -248,11 +248,11 @@ def _bivariate_train_loop_jit(
         Initial `(W, b)` parameters (`W` of shape `(n_feats * n_time, 2)`,
         `b` of shape `(2,)`).
     opt_state_init : optax.OptState
-        Initial optimiser state built by `fit()` from the same
+        Initial optimizer state built by `fit()` from the same
         clip-by-global-norm + cosine-decayed Adam chain this function
         rebuilds, so the two pytrees are structurally identical.
     X : jnp.ndarray
-        Input behavioural history matrix of shape
+        Input behavioral history matrix of shape
         `(n_samples, n_feats * n_time)`.
     Y : jnp.ndarray
         Target manifold coordinates of shape `(n_samples, 2)`.
@@ -273,10 +273,10 @@ def _bivariate_train_loop_jit(
         parameter change over the last 100 steps (checked every 100 steps)
         falls below it.
     max_iter : int
-        Maximum number of optimisation steps (static JIT argument; also the
+        Maximum number of optimization steps (static JIT argument; also the
         decay length of the cosine schedule).
     n_feats : int
-        Number of behavioural features (static JIT argument).
+        Number of behavioral features (static JIT argument).
     n_time : int
         Number of time bins per feature (static JIT argument).
     smoothness_derivative_order : int
@@ -328,12 +328,12 @@ def _bivariate_train_loop_jit(
         params : tuple
             Current `(W, b)` parameters.
         opt_state : optax.OptState
-            Current optimiser state.
+            Current optimizer state.
 
         Returns
         -------
         params, opt_state : tuple
-            Updated parameters and optimiser state.
+            Updated parameters and optimizer state.
         """
         grads = jax.grad(_bivariate_loss_static)(
             params, X, Y, w,
@@ -366,7 +366,7 @@ def _bivariate_train_loop_jit(
 
     def body_fn(state):
         """
-        While-loop body: take one optimiser step and, every
+        While-loop body: take one optimizer step and, every
         `check_interval` (100) steps, compare the parameters with the last
         checkpoint, flag convergence when the change norm is below `tol`
         and refresh the checkpoint.
@@ -416,14 +416,14 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
 
     This estimator learns a weight matrix `W` of shape
     `(n_features * n_time_bins, 2)` and a bias `b` of shape `(2,)`; predictions
-    are the deterministic manifold coordinates `X @ W + b`. The optimisation
+    are the deterministic manifold coordinates `X @ W + b`. The optimization
     objective is a density-weighted Huber residual loss augmented by L2 and
     a temporal-smoothness penalty on the second time derivative of `W`.
 
     Parameters
     ----------
     n_features : int
-        Number of distinct behavioural features (e.g., speed, distance).
+        Number of distinct behavioral features (e.g., speed, distance).
         Crucial for reshaping the flat coefficient vector back into
         (features, time, 2) so the smoothness penalty is applied along the
         time axis of each feature only.
@@ -431,7 +431,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         Number of time steps per feature. The input `X` must have exactly
         `n_features * n_time_bins` columns.
     lambda_smooth : float, default=1e2
-        Strength of the temporal smoothing penalty. Penalises the squared
+        Strength of the temporal smoothing penalty. Penalizes the squared
         second derivative of the weights across the time axis of each
         (feature, output-coordinate) slice; larger values yield stiffer
         filters.
@@ -446,7 +446,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         families:
           - `1` — squared first-difference penalty
             `sum((w_{t+1} - w_t)^2)`. Zero cost when the filter is flat;
-            any change between adjacent time bins is penalised equally.
+            any change between adjacent time bins is penalized equally.
             Corresponds to a Brownian-motion / Ornstein-Uhlenbeck prior
             and biases the filter toward piecewise-constant / step-like
             shapes. This is the form used in the Paninski/Pillow
@@ -455,7 +455,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
           - `2` — squared second-difference penalty
             `sum((w_{t+1} - 2 w_t + w_{t-1})^2)`. Zero cost when the
             filter is any straight line (constant or with non-zero
-            slope); only curvature is penalised. Corresponds to a
+            slope); only curvature is penalized. Corresponds to a
             thin-plate-spline / smoothing-spline prior and biases the
             filter toward smooth curves. This is the classical GAM /
             `pyGAM`-style smoothness and is typically preferred when
@@ -470,11 +470,11 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         axis holds spline coefficients rather than frames.
     huber_delta : float, default=1.0
         Transition point of the Huber loss in the native manifold distance
-        units. Residuals with `||r||_2 <= huber_delta` are penalised
-        quadratically; larger residuals are penalised linearly. Set to
+        units. Residuals with `||r||_2 <= huber_delta` are penalized
+        quadratically; larger residuals are penalized linearly. Set to
         `np.inf` to recover pure squared-error regression.
     learning_rate : float, default=1e-3
-        Initial step size for the Adam optimiser. It is **cosine-decayed to
+        Initial step size for the Adam optimizer. It is **cosine-decayed to
         zero over `max_iter` steps**; see `grad_clip_norm` for why.
     grad_clip_norm : float, default=1.0
         Global-norm gradient clip applied before Adam consumes the gradient.
@@ -489,21 +489,21 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         penalty over hundreds of lags is a very ill-conditioned quadratic, and a
         fixed step oscillates in those high-curvature directions instead of
         settling. Empirically every non-converged fold in the 100-fold cluster
-        output sat in the heavily regularised corner of the tuning grid
+        output sat in the heavily regularized corner of the tuning grid
         (`lambda_smooth >= 10`, `l2_reg = 1`) while every converged fold sat at
         `lambda_smooth <= 1`. Decaying the step to zero makes convergence
         attainable; clipping bounds the stiff-direction move. The objective is
         convex, so clipping never biases the solution — it only bounds the
         per-step move.
     max_iter : int, default=5000
-        Maximum number of optimisation steps (epochs) allowed before
+        Maximum number of optimization steps (epochs) allowed before
         termination.
     tol : float, default=1e-4
         Convergence tolerance. Training stops when the L2 norm of the
-        parameter change over the last 100 optimiser steps falls below
+        parameter change over the last 100 optimizer steps falls below
         this threshold.
     random_state : int, default=0
-        Seed for the JAX PRNG so weight initialisation is reproducible.
+        Seed for the JAX PRNG so weight initialization is reproducible.
     verbose : bool, default=False
         If True, prints the loss progress periodically during gradient
         descent.
@@ -529,7 +529,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         unit error on a tight manifold axis is not silently treated the same
         as a unit error on a loose one.
     n_iter_ : int
-        Number of optimiser steps actually taken (1-indexed). Equals
+        Number of optimizer steps actually taken (1-indexed). Equals
         `max_iter` when the tolerance check never fired.
     converged_ : bool
         True iff the tolerance check fired before `max_iter`. A
@@ -568,7 +568,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         Parameters
         ----------
         n_features : int, default=1
-            Number of distinct behavioural features (see the class docstring).
+            Number of distinct behavioral features (see the class docstring).
         n_time_bins : int, default=1
             Number of time steps per feature.
         lambda_smooth : float, default=1e2
@@ -588,11 +588,11 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         grad_clip_norm : float, default=1.0
             Global-norm gradient clipping threshold.
         max_iter : int, default=5000
-            Maximum number of optimisation steps.
+            Maximum number of optimization steps.
         tol : float, default=1e-4
             Convergence tolerance on the parameter-change norm over 100 steps.
         random_state : int, default=0
-            Seed of the JAX PRNG used for weight initialisation.
+            Seed of the JAX PRNG used for weight initialization.
         verbose : bool, default=False
             If True, prints loss progress during descent.
         _use_lax_loop : bool, default=False
@@ -633,7 +633,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         self.random_state = random_state
         self.verbose = verbose
         # Manifold-metric configuration. `metric='euclidean'` reproduces
-        # the legacy flat-space behaviour (training loss is plain Huber
+        # the legacy flat-space behavior (training loss is plain Huber
         # on `Y_true - Y_pred`, kdtree is built on `Y_train`, centroid
         # is the arithmetic mean). `metric='torus'` plumbs wrap-aware
         # signed differences through the loss, builds the kdtree on the
@@ -663,9 +663,9 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
     @staticmethod
     def _initialize_params(n_inputs: int, key: Any) -> tuple[jnp.ndarray, jnp.ndarray]:
         """
-        Initialises the linear-transformation weights `W` and bias `b`.
+        Initializes the linear-transformation weights `W` and bias `b`.
 
-        Weights are initialised with Xavier/Glorot normal scaling so the
+        Weights are initialized with Xavier/Glorot normal scaling so the
         variance of the gradients stays stable in the early Adam steps.
         Biases start at zero and are learned alongside the weights.
 
@@ -680,9 +680,9 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         Returns
         -------
         W : jnp.ndarray
-            Initialised weight matrix of shape `(n_inputs, 2)`.
+            Initialized weight matrix of shape `(n_inputs, 2)`.
         b : jnp.ndarray
-            Zero-initialised bias vector of shape `(2,)`.
+            Zero-initialized bias vector of shape `(2,)`.
         """
 
         n_outputs = 2
@@ -708,14 +708,14 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
             period: float,
     ) -> jnp.ndarray:
         """
-        Computes the total optimisation loss: density-weighted Huber + L2 +
+        Computes the total optimization loss: density-weighted Huber + L2 +
         temporal smoothness.
 
         The Huber residual `||r||_2` is computed on the 2-D coordinate
         difference rather than per-axis so the loss treats a 1-unit miss
         along `x` identically to a 1-unit miss along `y`. The inverse-density
-        weights `w_i` (normalised to unit mean by the caller in `fit`) scale
-        every sample's contribution so rare satellite vocalisations receive
+        weights `w_i` (normalized to unit mean by the caller in `fit`) scale
+        every sample's contribution so rare satellite vocalizations receive
         proportionally more gradient pressure than dense-core bouts.
 
         Parameters
@@ -723,20 +723,20 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         params : tuple
             `(W, b)` tuple of current model parameters.
         X : jnp.ndarray
-            Input behavioural history matrix of shape
+            Input behavioral history matrix of shape
             `(n_samples, n_features * n_time)`.
         Y_true : jnp.ndarray
             True continuous acoustic targets of shape `(n_samples, 2)`.
         weights : jnp.ndarray
             Inverse-density sample weights of shape `(n_samples,)` —
-            normalised to unit mean upstream.
+            normalized to unit mean upstream.
         n_feats : int
-            Number of distinct physical behavioural features. Static JIT
+            Number of distinct physical behavioral features. Static JIT
             argument — used to reshape `W` into
             `(n_features, n_time, 2)` so the smoothness penalty is applied
             along the time axis only.
         n_time : int
-            Number of time bins per behavioural feature. Static JIT
+            Number of time bins per behavioral feature. Static JIT
             argument; same reshape purpose as `n_feats`.
         lam_smooth : float
             Temporal-smoothness penalty strength.
@@ -744,8 +744,8 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
             L2 (Ridge) penalty strength.
         huber_delta : float
             Huber transition point in native manifold distance units.
-            Residuals with `||r||_2 <= huber_delta` are penalised
-            quadratically; larger residuals are penalised linearly.
+            Residuals with `||r||_2 <= huber_delta` are penalized
+            quadratically; larger residuals are penalized linearly.
         smoothness_derivative_order : int
             Order of the finite-difference derivative (1 or 2) used to
             build the temporal-smoothness penalty on `W`. Static JIT
@@ -789,7 +789,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         lin = norms - quad
         huber_per_sample = 0.5 * quad ** 2 + huber_delta * lin
 
-        # Apply the inverse-density sample weights. The pipeline normalises
+        # Apply the inverse-density sample weights. The pipeline normalizes
         # `weights` to unit mean before calling fit, so the multiplication
         # rescales the loss landscape without changing its global magnitude.
         weighted_loss = jnp.mean(weights * huber_per_sample)
@@ -797,7 +797,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         # L2 (Ridge) penalty on the linear weights.
         l2_loss = 0.5 * lam_l2 * jnp.sum(W ** 2)
 
-        # Temporal smoothness: penalise the discrete n-th derivative of the
+        # Temporal smoothness: penalize the discrete n-th derivative of the
         # weights along the time axis of each (feature, output-dim) slice.
         # `smoothness_derivative_order=1` = first-difference penalty
         # (Brownian / piecewise-constant prior); `=2` = second-difference
@@ -811,7 +811,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
 
     def fit(self, X: np.ndarray, y: np.ndarray, sample_weight: np.ndarray | None = None) -> SmoothBivariateRegression:
         """
-        Fits the 2-D regression model using JAX/Optax optimisation.
+        Fits the 2-D regression model using JAX/Optax optimization.
 
         Parameters
         ----------
@@ -822,7 +822,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         sample_weight : np.ndarray, optional
             Inverse-density weights of shape `(n_samples,)`. If `None`,
             defaults to uniform weights of 1.0 (standard weighted
-            least-squares without spatial fairness). Normalised to unit mean
+            least-squares without spatial fairness). Normalized to unit mean
             internally so the loss scale stays decoupled from the caller's
             weight convention.
 
@@ -861,7 +861,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         # Guard against a degenerate (all-zero / non-positive-mean) weight
         # vector: dividing by `np.mean + 1e-12` would not raise but would
         # collapse every weight to ~0, so the model would train only on the
-        # L2 + smoothness regularisers with no data signal. Mirror the
+        # L2 + smoothness regularizers with no data signal. Mirror the
         # `circular_mean` / `total_dispersion` convention in `manifold_metric`,
         # which raise on non-positive weight sums.
         if np.mean(sample_weight) <= 0:
@@ -871,9 +871,9 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
             )
             raise ValueError(msg)
 
-        # Normalise to unit mean so the loss magnitude is invariant to the
+        # Normalize to unit mean so the loss magnitude is invariant to the
         # caller's weighting convention (raw KDE densities, counts, or
-        # already-normalised arrays). Keeps `lambda_smooth` / `l2_reg`
+        # already-normalized arrays). Keeps `lambda_smooth` / `l2_reg`
         # decoupled from the absolute scale of `sample_weight`.
         sample_weight = sample_weight / (np.mean(sample_weight) + 1e-12)
 
@@ -885,8 +885,8 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         params = self._initialize_params(n_inputs, rng)
 
         # Must build the SAME optax chain as `_bivariate_train_loop_jit`: the
-        # `opt_state` initialised here is handed to that JIT'd loop, so the two
-        # optimiser pytrees have to be structurally identical (adding the clip
+        # `opt_state` initialized here is handed to that JIT'd loop, so the two
+        # optimizer pytrees have to be structurally identical (adding the clip
         # transform changes the state pytree).
         scheduler = optax.cosine_decay_schedule(
             init_value=self.learning_rate, decay_steps=self.max_iter,
@@ -908,7 +908,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
             params : tuple
                 Current `(W, b)` parameters.
             opt_state : optax.OptState
-                Current optimiser state.
+                Current optimizer state.
             X_batch : jnp.ndarray
                 Design matrix of shape `(n_samples, n_feats * n_time)`.
             Y_batch : jnp.ndarray
@@ -916,14 +916,14 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
             w_batch : jnp.ndarray
                 Unit-mean sample weights of shape `(n_samples,)`.
             n_feats : int
-                Number of behavioural features (static argument).
+                Number of behavioral features (static argument).
             n_time : int
                 Number of time bins per feature (static argument).
 
             Returns
             -------
             params, opt_state : tuple
-                Updated parameters and optimiser state.
+                Updated parameters and optimizer state.
             """
             grads = jax.grad(self._loss_fn)(
                 params, X_batch, Y_batch, w_batch,
@@ -968,7 +968,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
             # `jax.lax.while_loop` defined at module scope. The cache is
             # keyed on shape + the static integers (`n_feats`, `n_time`,
             # `smoothness_derivative_order`); every per-fit scalar
-            # (regularisation strengths, learning rate, tolerance,
+            # (regularization strengths, learning rate, tolerance,
             # iteration cap) is a traced argument. This means a tuner
             # that constructs many short-lived estimators with the same
             # input shapes hits the cached compile for every estimator
@@ -1023,7 +1023,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
             # then falls back to no kdtree. Any other error propagates.
             self._train_kdtree = None
 
-        # Re-normalise the already-unit-mean sample weights to unit sum so
+        # Re-normalize the already-unit-mean sample weights to unit sum so
         # the weighted mean / covariance correspond to the density-weighted
         # empirical distribution of the training manifold.
         # On `metric='torus'` the centroid is the per-axis circular mean
@@ -1047,12 +1047,12 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
 
     def predict(self, X: np.ndarray, snap: bool = True) -> np.ndarray:
         """
-        Predicts the 2-D manifold coordinates of upcoming vocalisations.
+        Predicts the 2-D manifold coordinates of upcoming vocalizations.
 
         Parameters
         ----------
         X : np.ndarray
-            Input behavioural history matrix, shape
+            Input behavioral history matrix, shape
             `(n_samples, n_features * n_time_bins)`.
         snap : bool, default=True
             When True (the default), each raw prediction `X @ W + b` is
@@ -1121,7 +1121,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
           ≈ 1.25` signals heavy-tailed residuals.
         - `euclidean_mae_weighted` : MAE on the Euclidean residual weighted
           by the caller-supplied inverse-density weights so rare satellite
-          vocalisations carry the same influence as dense-core bouts.
+          vocalizations carry the same influence as dense-core bouts.
         - `euclidean_mae_macro` : region-balanced (macro) twin of
           `euclidean_mae` -- the per-region mean distance averaged with equal
           weight per acoustic region (`manifold_metric.macro_region_mean`),
@@ -1153,12 +1153,12 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
           across regions, so a feature that rescues a badly-predicted rare region
           is rewarded. `region_labels` supplies the per-event region; when omitted
           the pooled single-region score is returned (the objective the inner-CV
-          regularisation tuner uses). It replaced distance correlation as the
+          regularization tuner uses). It replaced distance correlation as the
           torus score because dcor is non-negative, has no genuine zero, and is
           (by scale-invariance) flat in the ridge/smoothness strength — so it
           could neither be tuned nor compared to a real chance level. The von
           Mises log-likelihood is signed, has a true zero, and responds to the
-          smoothness penalty, which is why per-fold regularisation tuning is
+          smoothness penalty, which is why per-fold regularization tuning is
           re-enabled on the torus and the reflective-boundary smoothing is now
           selectable. The screen compares it against the **`null`
           (Y-permutation across the training fold)** strategy (a label-destroyed baseline).
@@ -1179,7 +1179,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         Parameters
         ----------
         X : np.ndarray
-            Input behavioural history matrix, shape
+            Input behavioral history matrix, shape
             `(n_samples, n_features * n_time_bins)`.
         Y_true : np.ndarray
             True continuous acoustic targets, shape `(n_samples, 2)`.
@@ -1192,7 +1192,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
             (default) yields the pooled single-region score. Ignored on
             Euclidean.
         min_region_events : int, keyword-only
-            Minimum labelled events a region must contribute to enter the torus
+            Minimum labeled events a region must contribute to enter the torus
             macro average (and the region-balanced `euclidean_mae_macro`).
             Ignored when `region_labels` is `None`. No default: production
             passes `vocal_features.usv_manifold_min_region_events`.
@@ -1299,18 +1299,18 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         mae_x = float(np.mean(np.abs(dx)))
         mae_y = float(np.mean(np.abs(dy)))
 
-        # Pearson inlined as a centred-dot-product / norm-product so we
+        # Pearson inlined as a centered-dot-product / norm-product so we
         # skip scipy's argument validation on every fold. NaN-safe when a
         # fold happens to produce a constant prediction (e.g., an exotic
         # feature with near-zero variance). On torus, per-axis correlation
         # is computed on the raw values (not unwrapped) — small bias near
         # the wrap boundary, but standard pearson/spearman have no
-        # principled circular generalisation that returns a single
+        # principled circular generalization that returns a single
         # comparable scalar; the headline R^2 below is the principled
         # joint-axis figure.
         def _pearson_np(a, b):
             """
-            Pearson correlation as a centred dot product over the norm
+            Pearson correlation as a centered dot product over the norm
             product (no scipy validation).
 
             Parameters
@@ -1367,7 +1367,7 @@ class SmoothBivariateRegression(BaseEstimator, RegressorMixin):
         #     and responds to the smoothness penalty (unlike distance correlation,
         #     which is flat in lambda on the torus). `region_labels` supplies the
         #     per-event acoustic region for the macro average; `None` falls back to
-        #     the pooled score (used by the inner-CV regularisation tuner).
+        #     the pooled score (used by the inner-CV regularization tuner).
         #     `dcor_xy` is NOT computed on the torus (uninformative) -> NaN.
         #   - euclidean: `dcor_xy`, the wrap-aware distance correlation (O(n^2),
         #     subsampled); `vm_logscore` is torus-only -> NaN.

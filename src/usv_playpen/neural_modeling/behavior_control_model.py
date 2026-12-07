@@ -1,6 +1,6 @@
 """
 @author: bartulem
-The nested decoding's behaviour control, fitted once on the whole cohort rather than per unit.
+The nested decoding's behavior control, fitted once on the whole cohort rather than per unit.
 
 A per-unit control (several features over 600 lags) has thousands of columns against a unit's few
 thousand USVs and cannot be estimated, so the control is fitted once on the cohort's USVs and enters
@@ -14,20 +14,20 @@ Two stages share one assembly (:func:`assemble_cohort`):
 
 Every control reads its features z-scored within each session, on that session's own mean and spread
 (each session is assembled alone, and the unit side builds its inputs the same way,
-``assemble_unit_sessions(standardise="per_session")``). The scale follows the grain of the test the
+``assemble_unit_sessions(standardize="per_session")``). The scale follows the grain of the test the
 control serves. The nested tests are within-session throughout: a unit's spike counts enter relative
 to a per-session exposure and the nulls are drawn within a session, so a unit can only add information
-about which vocalization occurs, or whether one begins, within a session. The behaviour it is compared
+about which vocalization occurs, or whether one begins, within a session. The behavior it is compared
 against is therefore expressed relative to its own session as well, and a pooled scale would hand the
-control between-session differences in behavioural level that the unit's side has had removed. A
+control between-session differences in behavioral level that the unit's side has had removed. A
 within-session scale also needs nothing from the training sessions, so a fold is applied to the day it
-held out without carrying a scale to it. This differs by design from the behavioural modelling, which
+held out without carrying a scale to it. This differs by design from the behavioral modeling, which
 pools its scale across sessions because its filters are reported and compared across them, and from a
 unit's own kinematic models, which pool across the unit's sessions and absorb their levels in
 per-session baselines.
 
 Both write an artifact that the per-unit run reads and checks (:func:`load_control_model`) and never
-recomputes. :func:`apply_behaviour_control` swaps a unit's raw behaviour block for the four
+recomputes. :func:`apply_behavior_control` swaps a unit's raw behavior block for the four
 sine/cosine columns of the control's prediction from the fold that did not see the unit's day. Torus
 positions and region labels are read from the ``Data`` tree summaries through ``load_session_usvs``.
 
@@ -39,8 +39,8 @@ held out by recording day, and
 entering each unit as the base-rate-free log-odds of onset against quiet at the unit's own windows
 (:func:`onset_control_log_odds`).
 
-The categorical target has its own control (:func:`fit_category_control_models`): the behavioural
-modelling's multinomial logistic regression (``SmoothMultinomialLogisticRegression`` on the same
+The categorical target has its own control (:func:`fit_category_control_models`): the behavioral
+modeling's multinomial logistic regression (``SmoothMultinomialLogisticRegression`` on the same
 B-spline lag basis, penalties and focal loss as that pipeline, from
 ``nested_vocal_decoding.category_control``), fitted on the same cohort assembly and held out by the
 same recording day. It enters each unit as the base-rate-free category evidence of each USV
@@ -122,11 +122,11 @@ def control_estimator(n_features: int, n_lags: int, settings: dict) -> NestedTor
     Parameters
     ----------
     n_features (int)
-        Behaviour features in the design.
+        Behavior features in the design.
     n_lags (int)
         Columns per feature.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
 
     Returns
     -------
@@ -136,7 +136,7 @@ def control_estimator(n_features: int, n_lags: int, settings: dict) -> NestedTor
 
     nested = nested_settings(settings)
     return NestedTorusRegression(
-        n_behaviour_features=n_features, n_lags=n_lags, n_neural_columns=0,
+        n_behavior_features=n_features, n_lags=n_lags, n_neural_columns=0,
         lambda_smooth=nested["lambda_smooth"], l2_reg=nested["l2_reg"],
         smoothness_derivative_order=nested["smoothness_derivative_order"],
         period=nested["torus_period"], huber_delta=nested["huber_delta"],
@@ -144,13 +144,13 @@ def control_estimator(n_features: int, n_lags: int, settings: dict) -> NestedTor
         random_state=nested["random_state"])
 
 
-def behaviour_history_lags(settings: dict, session_directories: list) -> int:
+def behavior_history_lags(settings: dict, session_directories: list) -> int:
     """
     Description
     -----------
-    History length of the behaviour design, in tracking frames: ``floor(history_pre_seconds * fps)``.
+    History length of the behavior design, in tracking frames: ``floor(history_pre_seconds * fps)``.
 
-    The behaviour control is applied to histories the per-unit side builds at exactly this length
+    The behavior control is applied to histories the per-unit side builds at exactly this length
     (``kinematic_encoding.history_pre_seconds`` at the session's camera rate), so the length is derived
     from the same setting rather than declared a second time. Each session's measured camera rate differs
     slightly (about 150.06-150.11 fps), so the lag count is computed per session, as the unit side does,
@@ -160,7 +160,7 @@ def behaviour_history_lags(settings: dict, session_directories: list) -> int:
     Parameters
     ----------
     settings (dict)
-        The whole neural-modelling settings dict; ``kinematic_encoding.history_pre_seconds`` and
+        The whole neural-modeling settings dict; ``kinematic_encoding.history_pre_seconds`` and
         ``paths.data_root`` are read.
     session_directories (list)
         Full paths of the sessions the control is built from.
@@ -177,7 +177,7 @@ def behaviour_history_lags(settings: dict, session_directories: list) -> int:
     """
 
     if not session_directories:
-        msg = "no session is listed, so the camera rate behind the behaviour history is unknown."
+        msg = "no session is listed, so the camera rate behind the behavior history is unknown."
         raise ValueError(msg)
     data_root = settings["paths"]["data_root"]
     history_seconds = settings["kinematic_encoding"]["history_pre_seconds"]
@@ -202,7 +202,7 @@ def session_vocalization_design(session_directory: str, settings: dict, n_lags: 
     The vocalizations kept are the rows the per-unit analysis scores, so the control is trained on the
     population it is later applied to. Two filters, with the two scopes the unit side uses:
 
-    - the analysed set is ``filter_vocalizations(usv, vocalizations, "analysed")`` restricted to
+    - the analyzed set is ``filter_vocalizations(usv, vocalizations, "analyzed")`` restricted to
       ``vocalizations.vocal_emitter`` (``'self'``, ``'partner'``, or ``'all'`` for no emitter
       filter) -- noise rows are never vocalizations and squeaks are a different vocal type with their
       own coordinates, so neither is a training row;
@@ -220,7 +220,7 @@ def session_vocalization_design(session_directory: str, settings: dict, n_lags: 
     session_directory (str)
         Full path to the session directory.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
     n_lags (int)
         History length in frames.
 
@@ -259,13 +259,13 @@ def session_vocalization_design(session_directory: str, settings: dict, n_lags: 
         raise KeyError(msg)
 
     # The same two scopes the unit side uses: the guard (every emitter) decides intrusion, the
-    # analysed set restricted to the configured emitter is what is trained on.
+    # analyzed set restricted to the configured emitter is what is trained on.
     guard = filter_vocalizations(usv, vocal_settings, "guard")
     all_starts = guard["start"].to_numpy().astype(np.float64)
     all_stops = guard["stop"].to_numpy().astype(np.float64)
-    analysed = filter_vocalizations(usv, vocal_settings, "analysed")
+    analyzed = filter_vocalizations(usv, vocal_settings, "analyzed")
     focal_names = emitter_names(track_names, recorded, vocal_settings["vocal_emitter"])
-    focal = analysed.filter(analysed["emitter"].is_in(focal_names)) if focal_names else analysed
+    focal = analyzed.filter(analyzed["emitter"].is_in(focal_names)) if focal_names else analyzed
     if focal.height < minimum:
         return {"session_id": session_id, "reason": f"{focal.height} emitter vocalizations"}
 
@@ -308,7 +308,7 @@ def assemble_cohort(session_directories: list, settings: dict, n_lags: int,
     session_directories (list)
         Full paths to the session directories.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
     n_lags (int)
         History length in frames.
     n_workers (int)
@@ -381,7 +381,7 @@ def held_out_by_day(design: np.ndarray, positions: np.ndarray, regions: np.ndarr
     Parameters
     ----------
     design (np.ndarray)
-        ``(n, n_features * n_lags)`` behaviour histories.
+        ``(n, n_features * n_lags)`` behavior histories.
     positions (np.ndarray)
         ``(n, 2)`` true torus positions.
     regions (np.ndarray)
@@ -389,7 +389,7 @@ def held_out_by_day(design: np.ndarray, positions: np.ndarray, regions: np.ndarr
     days (np.ndarray)
         Recording day per USV.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
     n_lags (int)
         History length in frames.
 
@@ -427,7 +427,7 @@ def pooled_macro(predicted: np.ndarray, positions: np.ndarray, regions: np.ndarr
     regions (np.ndarray)
         Acoustic region label per USV.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
 
     Returns
     -------
@@ -486,7 +486,7 @@ def fit_control_models(cohort: dict, feature_names: list, settings: dict, n_lags
     feature_names (list)
         The control's features, a subset of the cohort's canonical feature list.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
     n_lags (int)
         History length in frames.
 
@@ -494,7 +494,7 @@ def fit_control_models(cohort: dict, feature_names: list, settings: dict, n_lags
     -------
     artifact (dict)
         ``target`` (``"manifold"``), ``features``, ``n_lags``, ``coefficients`` (day to
-        ``{coef, intercept}``), ``held_out_score``, ``no_behaviour_score``, per-day scores, counts and
+        ``{coef, intercept}``), ``held_out_score``, ``no_behavior_score``, per-day scores, counts and
         ``settings_sha256``.
     """
 
@@ -515,24 +515,24 @@ def fit_control_models(cohort: dict, feature_names: list, settings: dict, n_lags
                                        "intercept": model.intercept_.copy()}
 
     blank = np.zeros_like(design[:, :n_lags])
-    no_behaviour = held_out_by_day(blank, positions, regions, days, settings, n_lags)
+    no_behavior = held_out_by_day(blank, positions, regions, days, settings, n_lags)
     for held_out in np.unique(days):
         rows = np.flatnonzero(days == held_out)
         per_day[str(held_out)] = {
             "n_vocalizations": int(rows.size),
-            "behaviour": pooled_macro(predicted[rows], positions[rows], regions[rows], settings),
-            "no_behaviour": pooled_macro(no_behaviour[rows], positions[rows], regions[rows],
+            "behavior": pooled_macro(predicted[rows], positions[rows], regions[rows], settings),
+            "no_behavior": pooled_macro(no_behavior[rows], positions[rows], regions[rows],
                                          settings)}
 
     return {"target": "manifold", "features": list(feature_names), "n_lags": int(n_lags),
             "coefficients": coefficients,
             "held_out_score": pooled_macro(predicted, positions, regions, settings),
-            "no_behaviour_score": pooled_macro(no_behaviour, positions, regions, settings),
+            "no_behavior_score": pooled_macro(no_behavior, positions, regions, settings),
             "per_day": per_day, "n_vocalizations": int(positions.shape[0]),
             "session_ids": list(cohort["session_ids"]), "skipped": dict(cohort["skipped"]),
             # every held-out row, so the control's calibration and its per-region and per-session scores can be
             # audited without refitting
-            "held_out_predictions": {"predicted_positions": predicted, "no_behaviour": no_behaviour,
+            "held_out_predictions": {"predicted_positions": predicted, "no_behavior": no_behavior,
                                      "positions": positions, "regions": regions, "days": days,
                                      "sessions": cohort_sessions(cohort, days)},
             "settings_sha256": compute_settings_sha256(settings), "provenance": build_provenance(settings)}
@@ -646,7 +646,7 @@ def load_control_model(settings: dict, target: str) -> dict:
     Parameters
     ----------
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
     target (str)
         ``"manifold"``, ``"multinomial"`` or ``"onset"``.
 
@@ -659,21 +659,21 @@ def load_control_model(settings: dict, target: str) -> dict:
 
     check_control_target(target)
     path = pathlib.Path(configure_path(
-        settings["paths"]["behaviour_control_model_path"][target]))
+        settings["paths"]["behavior_control_model_path"][target]))
     if not path.exists():
-        msg = (f"behaviour control model not found at {path}; fit it once with the behaviour-control "
+        msg = (f"behavior control model not found at {path}; fit it once with the behavior-control "
                f"dispatcher before running the nested decoding.")
         raise FileNotFoundError(msg)
     with path.open("rb") as handle:
         artifact = upgrade_legacy_counts(pickle.load(handle))
 
     if artifact["target"] != target:
-        msg = (f"behaviour control target mismatch: {path.name} is a {artifact['target']!r} control, but "
+        msg = (f"behavior control target mismatch: {path.name} is a {artifact['target']!r} control, but "
                f"it was asked for as the {target!r} control.")
         raise ValueError(msg)
     frozen = list(settings["nested_vocal_decoding"]["reduced_model_features"][target])
     if list(artifact["features"]) != frozen:
-        msg = (f"behaviour control drift: {path.name} was fitted on {list(artifact['features'])}, but "
+        msg = (f"behavior control drift: {path.name} was fitted on {list(artifact['features'])}, but "
                f"settings freeze {frozen}. Refit the control or update the settings deliberately.")
         raise ValueError(msg)
     return artifact
@@ -695,7 +695,7 @@ def control_predictions(artifact: dict, held_out_day: str, design: np.ndarray,
     design (np.ndarray)
         ``(n, n_features * n_lags)`` histories for the unit's USVs, in the artifact's feature order.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
 
     Returns
     -------
@@ -704,7 +704,7 @@ def control_predictions(artifact: dict, held_out_day: str, design: np.ndarray,
     """
 
     if held_out_day not in artifact["coefficients"]:
-        msg = (f"the behaviour control carries no fold for day {held_out_day}; it was fitted over "
+        msg = (f"the behavior control carries no fold for day {held_out_day}; it was fitted over "
                f"{sorted(artifact['coefficients'])}. A unit's own day must be held out.")
         raise KeyError(msg)
     fold = artifact["coefficients"][held_out_day]
@@ -801,7 +801,7 @@ def select_control_features(cohort: dict, settings: dict, n_lags: int, n_workers
     cohort (dict)
         From :func:`assemble_cohort`.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
     n_lags (int)
         History length in frames.
     n_workers (int)
@@ -814,7 +814,7 @@ def select_control_features(cohort: dict, settings: dict, n_lags: int, n_workers
     Returns
     -------
     selection (dict)
-        ``selected_features``, ``per_step``, ``rejected``, ``pooled_score``, ``no_behaviour_score``,
+        ``selected_features``, ``per_step``, ``rejected``, ``pooled_score``, ``no_behavior_score``,
         ``external_reference``, counts and ``settings_sha256``.
     """
 
@@ -827,17 +827,17 @@ def select_control_features(cohort: dict, settings: dict, n_lags: int, n_workers
         return _score_candidate((shared[0], columns, *shared[1:], len(names), (*names,)))
 
     blank = np.zeros_like(cohort["design"][:, :n_lags])
-    no_behaviour = held_out_by_day(blank, positions, regions, days, settings, n_lags)
-    incumbent = np.asarray([pooled_macro(no_behaviour[days == day], positions[days == day],
+    no_behavior = held_out_by_day(blank, positions, regions, days, settings, n_lags)
+    incumbent = np.asarray([pooled_macro(no_behavior[days == day], positions[days == day],
                                          regions[days == day], settings)
                             for day in np.unique(days)])
-    no_behaviour_score = pooled_macro(no_behaviour, positions, regions, settings)
+    no_behavior_score = pooled_macro(no_behavior, positions, regions, settings)
 
     selected: list = []
     remaining = list(canonical)
     per_step: list = []
     rejected = None
-    pooled_score = no_behaviour_score
+    pooled_score = no_behavior_score
     while remaining:
         tasks = [(design_path, feature_columns(canonical, [*selected, name], n_lags), positions,
                   regions, days, settings, n_lags, len(selected) + 1, (*selected, name))
@@ -863,7 +863,7 @@ def select_control_features(cohort: dict, settings: dict, n_lags: int, n_workers
         reference = {"features": list(external_reference), "pooled": reference_pooled}
 
     return {"selected_features": selected, "per_step": per_step, "rejected": rejected,
-            "pooled_score": pooled_score, "no_behaviour_score": no_behaviour_score,
+            "pooled_score": pooled_score, "no_behavior_score": no_behavior_score,
             "external_reference": reference, "days": sorted({str(day) for day in days}),
             "n_vocalizations": int(positions.shape[0]), "session_ids": list(cohort["session_ids"]),
             "skipped": dict(cohort["skipped"]), "settings_sha256": compute_settings_sha256(settings)}
@@ -872,48 +872,48 @@ def select_control_features(cohort: dict, settings: dict, n_lags: int, n_workers
 EMBEDDING_COLUMNS = ("control.cos1", "control.sin1", "control.cos2", "control.sin2")
 
 
-def apply_behaviour_control(design: dict, artifact: dict, held_out_day: str,
+def apply_behavior_control(design: dict, artifact: dict, held_out_day: str,
                             settings: dict) -> tuple:
     """
     Description
     -----------
-    Replace a unit's raw behaviour block with the cohort control's prediction, and return the lag count
+    Replace a unit's raw behavior block with the cohort control's prediction, and return the lag count
     the result must be scored at.
 
-    The nesting is unchanged (reduced is behaviour, full is behaviour plus the neuron's column); only
+    The nesting is unchanged (reduced is behavior, full is behavior plus the neuron's column); only
     the representation changes, to the four sine/cosine columns of the predicted position, so only four
-    behaviour coefficients are estimated on the unit. The lag count (always 1) is returned
+    behavior coefficients are estimated on the unit. The lag count (always 1) is returned
     with the design because every scorer derives the design's shape from ``n_lags``.
 
     Parameters
     ----------
     design (dict)
-        From ``nested_design``, its behaviour block carrying the control's features at full lag.
+        From ``nested_design``, its behavior block carrying the control's features at full lag.
     artifact (dict)
         From :func:`load_control_model`.
     held_out_day (str)
         The unit's recording date as the eight-character day key; its fold must not have seen it.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
 
     Returns
     -------
     controlled, n_lags (tuple)
-        The design with its behaviour block replaced, and the lag count to score it at (always 1).
+        The design with its behavior block replaced, and the lag count to score it at (always 1).
     """
 
     expected = len(artifact["features"]) * artifact["n_lags"]
-    if design["behaviour"].shape[1] != expected:
-        msg = (f"the unit's behaviour block has {design['behaviour'].shape[1]} columns but the control "
+    if design["behavior"].shape[1] != expected:
+        msg = (f"the unit's behavior block has {design['behavior'].shape[1]} columns but the control "
                f"was fitted on {len(artifact['features'])} features x {artifact['n_lags']} lags = "
                f"{expected}. The block must be built from the control's own features.")
         raise ValueError(msg)
 
-    predicted = control_predictions(artifact, held_out_day, design["behaviour"], settings)
+    predicted = control_predictions(artifact, held_out_day, design["behavior"], settings)
     controlled = dict(design)
-    controlled["behaviour"] = torus_embedding(predicted)
+    controlled["behavior"] = torus_embedding(predicted)
     controlled["feature_names"] = list(EMBEDDING_COLUMNS)
-    controlled["behaviour_control"] = {"features": list(artifact["features"]),
+    controlled["behavior_control"] = {"features": list(artifact["features"]),
                                        "held_out_day": held_out_day,
                                        "predicted_positions": predicted,
                                        "settings_sha256": artifact["settings_sha256"]}
@@ -926,7 +926,7 @@ def category_control_basis(settings: dict, n_lags: int) -> tuple[np.ndarray, dic
     -----------
     The categorical control's lag basis and the penalty settings its fit uses.
 
-    Resolved by the behavioural modelling's own ``resolve_temporal_basis`` from
+    Resolved by the behavioral modeling's own ``resolve_temporal_basis`` from
     ``nested_vocal_decoding.category_control``, a copy of that pipeline's multinomial settings block,
     so the control is the same model the categorical feature selection scored: each feature's history
     is projected onto the same B-splines with the same lag-varying ridge.
@@ -934,7 +934,7 @@ def category_control_basis(settings: dict, n_lags: int) -> tuple[np.ndarray, dic
     Parameters
     ----------
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
     n_lags (int)
         History length in frames.
 
@@ -949,7 +949,7 @@ def category_control_basis(settings: dict, n_lags: int) -> tuple[np.ndarray, dic
     basis, block = resolve_temporal_basis(settings["nested_vocal_decoding"]["category_control"], int(n_lags))
     if basis is None:
         msg = ("nested_vocal_decoding.category_control.temporal_basis.type must be 'bspline'; the "
-               "categorical control is the behavioural modelling's spline-basis model.")
+               "categorical control is the behavioral modeling's spline-basis model.")
         raise ValueError(msg)
     return basis, block
 
@@ -959,7 +959,7 @@ def project_category_design(design: np.ndarray, n_features: int, basis: np.ndarr
     Description
     -----------
     Project a feature-major lagged design onto the categorical control's basis, feature by feature,
-    in the column order the behavioural modelling uses.
+    in the column order the behavioral modeling uses.
 
     Parameters
     ----------
@@ -989,12 +989,12 @@ def category_control_estimator(n_features: int, basis: np.ndarray, block: dict,
     """
     Description
     -----------
-    An unfitted categorical control, configured as the behavioural modelling's multinomial fit.
+    An unfitted categorical control, configured as the behavioral modeling's multinomial fit.
 
     Parameters
     ----------
     n_features (int)
-        Number of behaviour features.
+        Number of behavior features.
     basis (np.ndarray)
         The projection basis; its column count is the number of coefficients per feature.
     block (dict)
@@ -1048,7 +1048,7 @@ def macro_one_versus_rest_auc(probabilities: np.ndarray, labels: np.ndarray,
     """
     Description
     -----------
-    Mean over categories of the one-versus-rest AUROC, the behavioural modelling's selection metric.
+    Mean over categories of the one-versus-rest AUROC, the behavioral modeling's selection metric.
 
     Parameters
     ----------
@@ -1090,18 +1090,18 @@ def fit_category_control_models(cohort: dict, feature_names: list, settings: dic
     -----------
     Fit the categorical control once per held-out recording day and return the artifact payload.
 
-    The estimator is the behavioural modelling's multinomial logistic regression on the B-spline lag
+    The estimator is the behavioral modeling's multinomial logistic regression on the B-spline lag
     basis (:func:`category_control_estimator`), fitted on every day but the held-out one. Only each
     fold's ``coef_``, ``intercept_``, ``log_priors_``, ``class_weights_``, ``effective_log_priors_`` and
     ``classes_`` are kept, since those are all a prediction needs.
 
     Two held-out scores are reported, per day and pooled, neither of which the per-unit statistic
-    uses: the macro one-versus-rest AUROC of the base-rate-free probabilities (the behavioural
-    modelling's metric, chance 0.5), and the mean log-probability of the true category under the
+    uses: the macro one-versus-rest AUROC of the base-rate-free probabilities (the behavioral
+    modeling's metric, chance 0.5), and the mean log-probability of the true category under the
     fitted probabilities minus that under the training days' category frequencies (nats per USV,
     zero for a control that knows nothing). The model is fitted with a focal loss, so its
     probabilities are not calibrated and the second score is only indicative; the per-unit prior
-    tunes its own concentration (``neural_category_decoding.category_behaviour_tilts``).
+    tunes its own concentration (``neural_category_decoding.category_behavior_tilts``).
 
     Parameters
     ----------
@@ -1110,7 +1110,7 @@ def fit_category_control_models(cohort: dict, feature_names: list, settings: dic
     feature_names (list)
         The control's features, a subset of the cohort's canonical feature list.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
     n_lags (int)
         History length in frames.
 
@@ -1228,7 +1228,7 @@ def category_control_evidence(artifact: dict, held_out_day: str, design: np.ndar
 
     ``predict_proba(balanced=True)`` removes the prior the fit absorbed from the logits (the training
     category frequencies as weighted by the class weights, ``effective_log_priors_``), so the result
-    carries the behaviour's evidence about the category and not the cohort's category frequencies;
+    carries the behavior's evidence about the category and not the cohort's category frequencies;
     the per-unit prior supplies its own frequencies.
 
     Parameters
@@ -1240,7 +1240,7 @@ def category_control_evidence(artifact: dict, held_out_day: str, design: np.ndar
     design (np.ndarray)
         ``(n, n_features * n_lags)`` histories for the unit's USVs, in the artifact's feature order.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
 
     Returns
     -------
@@ -1252,13 +1252,13 @@ def category_control_evidence(artifact: dict, held_out_day: str, design: np.ndar
         msg = f"category_control_evidence needs a multinomial control; got {artifact['target']!r}."
         raise ValueError(msg)
     if held_out_day not in artifact["coefficients"]:
-        msg = (f"the behaviour control carries no fold for day {held_out_day}; it was fitted over "
+        msg = (f"the behavior control carries no fold for day {held_out_day}; it was fitted over "
                f"{sorted(artifact['coefficients'])}. A unit's own day must be held out.")
         raise KeyError(msg)
     n_features = len(artifact["features"])
     expected = n_features * artifact["n_lags"]
     if design.shape[1] != expected:
-        msg = (f"the unit's behaviour block has {design.shape[1]} columns but the control was fitted on "
+        msg = (f"the unit's behavior block has {design.shape[1]} columns but the control was fitted on "
                f"{n_features} features x {artifact['n_lags']} lags = {expected}.")
         raise ValueError(msg)
     basis, block = category_control_basis(settings, artifact["n_lags"])
@@ -1284,8 +1284,8 @@ def session_onset_design(session_directory: str, settings: dict, n_lags: int) ->
     ``history_pre_seconds`` and ``clean_post_seconds``), capped per session at
     ``vocal_decoding.max_quiet_tiles_per_session`` by a draw seeded with ``inference.shuffle_seed``.
     A USV's history ends at the frame before its onset (``onset_history_anchor_frames``); a tile's
-    history ends at the frame before ``tile_edge + pre_offset_seconds``, the tile's centre, so every
-    window's history ends at its centre, positive or tile, and the classes differ only in the USV at
+    history ends at the frame before ``tile_edge + pre_offset_seconds``, the tile's center, so every
+    window's history ends at its center, positive or tile, and the classes differ only in the USV at
     the end. Rows whose history runs off the start of the session are dropped.
 
     Parameters
@@ -1293,7 +1293,7 @@ def session_onset_design(session_directory: str, settings: dict, n_lags: int) ->
     session_directory (str)
         Full path to the session directory.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
     n_lags (int)
         History length in frames.
 
@@ -1323,9 +1323,9 @@ def session_onset_design(session_directory: str, settings: dict, n_lags: int) ->
     guard = filter_vocalizations(usv, vocal_settings, "guard")
     all_starts = guard["start"].to_numpy().astype(np.float64)
     all_stops = guard["stop"].to_numpy().astype(np.float64)
-    analysed = filter_vocalizations(usv, vocal_settings, "analysed")
+    analyzed = filter_vocalizations(usv, vocal_settings, "analyzed")
     focal_names = emitter_names(track_names, recorded, vocal_settings["vocal_emitter"])
-    focal = analysed.filter(analysed["emitter"].is_in(focal_names)) if focal_names else analysed
+    focal = analyzed.filter(analyzed["emitter"].is_in(focal_names)) if focal_names else analyzed
     if focal.height < minimum:
         return {"session_id": session_id, "reason": f"{focal.height} emitter vocalizations"}
     starts = focal["start"].to_numpy().astype(np.float64)
@@ -1400,7 +1400,7 @@ def assemble_onset_cohort(session_directories: list, settings: dict, n_lags: int
     session_directories (list)
         Full paths to the session directories.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
     n_lags (int)
         History length in frames.
     n_workers (int)
@@ -1451,13 +1451,13 @@ def onset_control_basis(settings: dict, n_lags: int) -> tuple[np.ndarray, dict]:
     """
     Description
     -----------
-    The onset control's B-spline lag basis and effective penalty block, resolved by the behavioural
-    modelling's ``resolve_temporal_basis`` from ``nested_vocal_decoding.onset_control``.
+    The onset control's B-spline lag basis and effective penalty block, resolved by the behavioral
+    modeling's ``resolve_temporal_basis`` from ``nested_vocal_decoding.onset_control``.
 
     Parameters
     ----------
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
     n_lags (int)
         History length in frames.
 
@@ -1489,7 +1489,7 @@ def onset_control_estimator(n_features: int, basis: np.ndarray, block: dict,
     Parameters
     ----------
     n_features (int)
-        Number of behaviour features.
+        Number of behavior features.
     basis (np.ndarray)
         The projection basis; its column count is the number of coefficients per feature.
     block (dict)
@@ -1559,7 +1559,7 @@ def fit_onset_control_models(cohort: dict, feature_names: list, settings: dict, 
     day and pooled, neither of which the per-unit statistic uses: the AUROC of the base-rate-free
     onset probability (chance 0.5) and the class-balanced log-score gain over the equal prior
     (:func:`balanced_log_score_gain`). The per-unit prior tunes its own concentration on the control's
-    log-odds (``neural_vocal_occurrence.onset_behaviour_tilts``), so neither score is a calibration.
+    log-odds (``neural_vocal_occurrence.onset_behavior_tilts``), so neither score is a calibration.
 
     Parameters
     ----------
@@ -1568,7 +1568,7 @@ def fit_onset_control_models(cohort: dict, feature_names: list, settings: dict, 
     feature_names (list)
         The control's features, a subset of the cohort's canonical feature list.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
     n_lags (int)
         History length in frames.
 
@@ -1643,7 +1643,7 @@ def onset_control_log_odds(artifact: dict, held_out_day: str, design: np.ndarray
     ``predict_proba(balanced=True)`` removes the prior the fit absorbed from the logits (the training
     class frequencies as weighted by the class weights, ``effective_log_priors_``; under the softened
     inverse-frequency weights that is half the log USV-to-tile ratio, not all of it), so the log-odds
-    carry the behaviour's evidence and not the cohort's USV-to-tile ratio; the per-unit test supplies
+    carry the behavior's evidence and not the cohort's USV-to-tile ratio; the per-unit test supplies
     its own equal prior and tunes how strongly the evidence tilts it.
 
     Parameters
@@ -1655,7 +1655,7 @@ def onset_control_log_odds(artifact: dict, held_out_day: str, design: np.ndarray
     design (np.ndarray)
         ``(n, n_features * n_lags)`` histories for the unit's windows, in the artifact's feature order.
     settings (dict)
-        The whole neural-modelling settings dict.
+        The whole neural-modeling settings dict.
 
     Returns
     -------
@@ -1674,13 +1674,13 @@ def onset_control_log_odds(artifact: dict, held_out_day: str, design: np.ndarray
         msg = f"onset_control_log_odds needs an onset control; got {artifact['target']!r}."
         raise ValueError(msg)
     if held_out_day not in artifact["coefficients"]:
-        msg = (f"the behaviour control carries no fold for day {held_out_day}; it was fitted over "
+        msg = (f"the behavior control carries no fold for day {held_out_day}; it was fitted over "
                f"{sorted(artifact['coefficients'])}. A unit's own day must be held out.")
         raise KeyError(msg)
     n_features = len(artifact["features"])
     expected = n_features * artifact["n_lags"]
     if design.shape[1] != expected:
-        msg = (f"the unit's behaviour block has {design.shape[1]} columns but the control was fitted on "
+        msg = (f"the unit's behavior block has {design.shape[1]} columns but the control was fitted on "
                f"{n_features} features x {artifact['n_lags']} lags = {expected}.")
         raise ValueError(msg)
     basis, block = onset_control_basis(settings, artifact["n_lags"])

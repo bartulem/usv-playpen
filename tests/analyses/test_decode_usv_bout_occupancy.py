@@ -2,7 +2,7 @@
 @author: bartulem
 Test the vocal-bout occupancy decoder and the bout-onset statistics.
 
-Coverage: IBI bout grouping and its minimum-USV rule; the labelling, whose single-USV-bin
+Coverage: IBI bout grouping and its minimum-USV rule; the labeling, whose single-USV-bin
 rule and kept-time floor are where a regression would hide; raw counting and the common-lag
 shift; the class-balance guard; the bout-onset descriptors against a hand-built spike train;
 the decoding figure's refusal to draw when its assumptions do not hold; the session driver
@@ -38,7 +38,7 @@ from usv_playpen.analyses.decode_usv_bout_occupancy import (
     count_matrix,
     flatten_spans,
     free_intervals,
-    nearest_neighbour,
+    nearest_neighbor,
 )
 from usv_playpen.visualizations.make_neuronal_decoding_figures import (
     NeuronalDecodingFigureMaker,
@@ -56,7 +56,7 @@ def test_ibi_threshold_matches_the_respiratory_component() -> None:
         ibi_bout_threshold("unscored", 2.58, 0)
 
 
-def test_bout_grouping_splits_on_the_threshold_and_honours_the_minimum() -> None:
+def test_bout_grouping_splits_on_the_threshold_and_honors_the_minimum() -> None:
     """A gap at or above the threshold ends a bout; runs under the minimum are not bouts."""
     starts = np.array([0.0, 0.2, 0.4, 5.0, 5.2])
     stops = starts + 0.1
@@ -102,7 +102,7 @@ def test_free_intervals_returns_only_uncovered_time() -> None:
     assert free_intervals(0.12, 0.18, starts, stops) == []
 
 
-def test_labelling_drops_single_usv_bins_and_respects_the_kept_floor() -> None:
+def test_labeling_drops_single_usv_bins_and_respects_the_kept_floor() -> None:
     """A bin holding one isolated USV is neither a positive nor a negative."""
     starts = np.array([0.0, 0.2, 0.4, 20.0])
     stops = starts + 0.1
@@ -253,11 +253,11 @@ def test_a_null_draw_is_the_mean_of_runs_on_one_shared_shift(mocker) -> None:
     assert subsets == [3] * 4
 
 
-def test_nearest_neighbour_refuses_a_fold_with_one_class() -> None:
+def test_nearest_neighbor_refuses_a_fold_with_one_class() -> None:
     """A training fold missing a class cannot be balanced, and says so."""
     train = np.array([[1.0, 2.0], [1.1, 2.1]])
     with pytest.raises(ValueError, match="no training examples of one class"):
-        nearest_neighbour(train, np.array([1, 1]), train, np.random.default_rng(0))
+        nearest_neighbor(train, np.array([1, 1]), train, np.random.default_rng(0))
 
 
 def test_weighted_response_is_continuous_and_bounded_by_the_count() -> None:
@@ -297,7 +297,7 @@ def test_bout_onset_statistics_recover_a_built_in_onset_response() -> None:
 
 
 def test_blend_fades_toward_the_page_without_an_alpha_channel() -> None:
-    """Full weight returns the colour, zero weight returns the page."""
+    """Full weight returns the color, zero weight returns the page."""
     assert blend("#677470", 1.0, "#ffffff") == "#677470"
     assert blend("#677470", 0.0, "#ffffff") == "#ffffff"
     assert blend("#000000", 0.5, "#ffffff") == "#808080"
@@ -338,9 +338,9 @@ def test_decoding_figure_pools_catalog_acronyms_onto_palette_buckets(
         message_output=lambda *_: None,
     )
     palette = maker.visualizations_parameter_dict["brain_area_colors"]
-    assert maker._area_colour("CENT2") == palette["CENT"]
-    assert maker._area_colour("PAG") == palette["PAG"]
-    assert maker._area_colour("Su3") == palette["other"]
+    assert maker._area_color("CENT2") == palette["CENT"]
+    assert maker._area_color("PAG") == palette["PAG"]
+    assert maker._area_color("Su3") == palette["other"]
 
 
 def test_decoding_figure_draws_and_summarizes_decoded_sessions(tmp_path: pathlib.Path) -> None:
@@ -671,7 +671,7 @@ def test_session_driver_judges_silence_against_every_vocalization(
     assert counts["partner_squeak"] == counts["plain"]
 
 
-def test_session_driver_honours_requested_brain_areas(tmp_path: pathlib.Path,
+def test_session_driver_honors_requested_brain_areas(tmp_path: pathlib.Path,
                                                       monkeypatch: pytest.MonkeyPatch) -> None:
     """
     Description
@@ -870,15 +870,15 @@ def test_decoding_figure_rejects_bad_construction_and_unknown_buckets(
     -----------
     The figure maker refuses a stray constructor keyword with `TypeError`, and an area whose
     display bucket the palette does not carry raises `KeyError` naming the bucket instead of
-    falling back to an arbitrary colour.
+    falling back to an arbitrary color.
     """
 
     with pytest.raises(TypeError, match="'out_dir'"):
         NeuronalDecodingFigureMaker(decoding_directory=str(tmp_path), out_dir=str(tmp_path))
     maker = _decoding_maker(tmp_path, brain_area_colors={"PAG": "#677470"})
-    assert maker._area_colour("PAG") == "#677470"
+    assert maker._area_color("PAG") == "#677470"
     with pytest.raises(KeyError, match="does not carry"):
-        maker._area_colour("MRN")
+        maker._area_color("MRN")
 
 
 def test_decoding_figure_refuses_curves_and_panels_without_shared_rungs(
@@ -931,7 +931,7 @@ def test_decoding_figure_opacity_spans_every_session_of_a_repeated_mouse(
     -----------
     Two focal sessions of one mouse each keep their own USV count in the opacity range. Keying
     the counts by mouse kept only the last session per mouse, so the first session's count fell
-    below the range, its weight went negative and the blended colour was not a valid hex string.
+    below the range, its weight went negative and the blended color was not a valid hex string.
     """
 
     session_a, session_b, session_c = "20250101_000000", "20250102_000000", "20250103_000000"

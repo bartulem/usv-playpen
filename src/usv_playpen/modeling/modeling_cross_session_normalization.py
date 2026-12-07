@@ -35,9 +35,9 @@ def zscore_different_sessions_together(data_dict: dict,
        function is indistinguishable from `|x|` to sub-percent
        accuracy; near `x = 0` it rounds the V-shaped corner of
        `|x|` into a smooth bowl with finite curvature `1/ε`. This
-       branch exists specifically because pygam's penalised B-spline
+       branch exists specifically because pygam's penalized B-spline
        fit (with the second-difference smoothness penalty) cannot
-       reconcile a hard corner in the modelled relationship with
+       reconcile a hard corner in the modeled relationship with
        its smoothness assumption when the data is also concentrated
        at that corner — IRLS conditioning collapses, the
        weighted-normal-equations system becomes near-singular, and
@@ -116,7 +116,7 @@ def zscore_different_sessions_together(data_dict: dict,
         are computed from; every session is then z-scored with them. A
         modeling extraction passes its DEVELOPMENT sessions, so the
         reserved held-out sessions never shape the scale the models are
-        fit and scored on. None pools every session (the behaviour when no
+        fit and scored on. None pools every session (the behavior when no
         sessions are held out). A listed session absent from `data_dict`
         raises.
 

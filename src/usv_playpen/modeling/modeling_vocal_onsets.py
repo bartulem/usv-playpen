@@ -1,6 +1,6 @@
 """
 @author: bartulem
-Module for modeling vocal event boundaries from behavioural history.
+Module for modeling vocal event boundaries from behavioral history.
 
 This module provides the core pipeline for classifying a binary vocal event
 from the 3D-extracted kinematic history that precedes it. Which event is the
@@ -96,14 +96,14 @@ from .modeling_utils import (
 
 class VocalOnsetModelingPipeline(FeatureZoo):
     """
-    End-to-end pipeline for modeling a vocal event boundary from behavioural kinematics.
+    End-to-end pipeline for modeling a vocal event boundary from behavioral kinematics.
 
     The event is a bout onset, a single-USV onset, the vocal state at a grid time,
     or a bout offset, per ``model_params.model_target_vocal_type``; the class is
-    named for the first of these, which it modelled before the others existed.
+    named for the first of these, which it modeled before the others existed.
     The pipeline has three responsibilities:
 
-    1. **Data preparation**: ingests raw behavioural time-series (polars DataFrames
+    1. **Data preparation**: ingests raw behavioral time-series (polars DataFrames
        produced by the upstream extraction), detects vocal bouts via mixture-model-driven
        inter-bout-interval thresholds, assembles per-session history windows
        around the positive and negative event timestamps (onset vs silent tile,
@@ -123,7 +123,7 @@ class VocalOnsetModelingPipeline(FeatureZoo):
        chance-corrected (MCC), and optimizer diagnostic fields per split.
 
     Subclasses (e.g. `BoutParameterPipeline`) reuse the extraction / splitting
-    infrastructure and override the per-feature modelling methods to handle
+    infrastructure and override the per-feature modeling methods to handle
     continuous regression targets instead of classification.
     """
 
@@ -403,7 +403,7 @@ class VocalOnsetModelingPipeline(FeatureZoo):
         # `abs_features` (plain `|x|` fold) is for features whose
         # signed distribution is spread out across the range — the
         # kink at zero introduced by `|x|` carries little data mass
-        # and pygam's penalised B-spline fits cleanly. The
+        # and pygam's penalized B-spline fits cleanly. The
         # `smooth_abs_features` dict (settings-driven) is for
         # features whose signed distribution is sharply peaked at
         # zero (e.g. `ego_yaw`, `back_yaw`); those need
@@ -438,7 +438,7 @@ class VocalOnsetModelingPipeline(FeatureZoo):
         # Optional single-category onset target (e.g. qlvm_category 3;
         # squeaks are targeted with onset_target_classes instead). The category COLUMN is the existing
         # `usv_category_column_name`; only the integer index lives in
-        # `onset_target_category`. Category filtering is honoured in
+        # `onset_target_category`. Category filtering is honored in
         # 'individual' mode only (see `find_onset_epochs`): in 'bout_onset'/'state'
         # mode the setting is ignored and the run pools all USVs as before, so
         # warn the user that their category choice has no effect there.
@@ -956,7 +956,7 @@ class VocalOnsetModelingPipeline(FeatureZoo):
             with arrays for:
             - `filter_shapes` : reconstructed temporal filters across splits.
             - `coefs_projected` : raw weights in the basis space.
-            - `optimal_C` : regularisation strength selected by `LogisticRegressionCV`.
+            - `optimal_C` : regularization strength selected by `LogisticRegressionCV`.
             - `auc` : threshold-free ranking quality (binary ROC-AUC);
               imbalance-robust but blind to calibration.
             - `score` : balanced accuracy (mean per-class recall).

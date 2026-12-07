@@ -132,7 +132,7 @@ class Analyst:
         # even when an exception type OUTSIDE the per-directory `except` tuple
         # (e.g. KeyboardInterrupt, a settings KeyError raised by the pre-loop
         # IVI/playback steps, or any other unexpected error) propagates out of
-        # the analysis body. `failed_directories` is initialised before the
+        # the analysis body. `failed_directories` is initialized before the
         # `try` so the `finally` can report status regardless of where the run
         # stopped.
         failed_directories = []
@@ -410,7 +410,7 @@ def generate_beh_features_cli(ctx, root_directory, **kwargs) -> None:
 @click.option('--cv-n-folds', 'cv_n_folds', type=int, default=None, required=False, help='Number of K-fold splits used by cross-validated log-likelihood.')
 @click.option('--cv-n-init', 'cv_n_init', type=int, default=None, required=False, help='Number of EM restarts per fold during cross-validation.')
 @click.option('--mixture-model-n-init', 'mixture_model_n_init', type=int, default=None, required=False, help='Number of EM restarts per in-sample mixture-model fit.')
-@click.option('--mixture-model-reg-covar', 'mixture_model_reg_covar', type=float, default=None, required=False, help='Regularisation added to mixture-model covariances (sklearn reg_covar).')
+@click.option('--mixture-model-reg-covar', 'mixture_model_reg_covar', type=float, default=None, required=False, help='Regularization added to mixture-model covariances (sklearn reg_covar).')
 @click.option('--tau', 'tau', type=float, default=None, required=False, help='Posterior threshold for the LEFT component when computing inter-component decision boundaries; 0.5 = standard Bayes boundary.')
 @click.option('--figures-directory', 'figures_directory', type=click.Path(file_okay=False, dir_okay=True), default=None, required=False, help='Directory where the inter-USV interval notebook saves figures (used by downstream plotting; not consumed by the analysis CLI itself).')
 @click.option('--model-class', 'model_class', type=click.Choice(['gauss', 't', 'ig'], case_sensitive=False), default=None, required=False, help='Mixture model class: "gauss" (log-Gaussian mixture, classical), "t" (Student-t mixture in log-space; heavy-tailed components absorb the long-pause tail), or "ig" (inverse-Gaussian mixture in linear time; first-passage-time family for waiting times).')

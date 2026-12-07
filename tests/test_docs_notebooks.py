@@ -29,7 +29,7 @@ def _shipped_notebooks() -> list[str]:
     Description
     -----------
     Collect the file names of every notebook artifact under
-    ``notebooks/`` that should be catalogued: all Jupyter notebooks
+    ``notebooks/`` that should be cataloged: all Jupyter notebooks
     (``*.ipynb``) plus any top-level marimo / script app (``*.py`` that is not a
     dunder module such as ``__init__.py``).
 

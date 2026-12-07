@@ -704,7 +704,7 @@ def test_production_store_refuses_inconsistent_sessions_together(tmp_path, mocke
 
 def test_production_store_refuses_a_category_from_another_bundle(tmp_path, mocker, production_corpus):
     """A qlvm_category that differs from the bundle's category of the USV's pixel
-    (the summary was labelled with another bundle) is refused."""
+    (the summary was labeled with another bundle) is refused."""
     roots = production_corpus
     summary_path = roots[0] / "audio" / f"{SESSIONS[0]}_usv_summary.csv"
     pls.read_csv(summary_path).with_columns(qlvm_category=pls.Series([4, None, None, None, 2, None])).write_csv(summary_path)

@@ -122,7 +122,7 @@ def _collect_category_windows(times: np.ndarray,
     times : np.ndarray
         Event timestamps in seconds, shape `(n_events,)`.
     column_data : np.ndarray
-        The 1-D behavioural trace sampled at `sampling_rate`.
+        The 1-D behavioral trace sampled at `sampling_rate`.
     sampling_rate : float
         Frames per second of `column_data`.
     history_frames : int
@@ -147,18 +147,18 @@ def _collect_category_windows(times: np.ndarray,
 
 class VocalCategoryModelingPipeline(FeatureZoo):
     """
-    End-to-end pipeline for one-vs-rest USV-category modelling from behavioural kinematics.
+    End-to-end pipeline for one-vs-rest USV-category modeling from behavioral kinematics.
 
     The pipeline has three responsibilities:
 
-    1. **Data preparation**: loads behavioural time-series and USV category
+    1. **Data preparation**: loads behavioral time-series and USV category
        assignments, separates the `target_category` bouts from the pooled
        "other" bouts, injects vocal-syntax predictors (with identity guards
        to prevent trivial self-prediction), applies cross-session z-scoring,
        and serializes the resulting `{feature: {session: {target_feature_arr,
        other_feature_arr}}}` dictionary to disk.
     2. **Cross-validation splitting**: the `create_category_splits` generator
-       implements two split strategies ('session' and 'mixed'), both honouring
+       implements two split strategies ('session' and 'mixed'), both honoring
        the canonical "balanced train / natural-rate test" invariant — training
        is down-sampled to 50/50 so gradient updates see both classes, while the
        test fold preserves the natural base rate so reported metrics reflect
@@ -1022,7 +1022,7 @@ class VocalCategoryModelingPipeline(FeatureZoo):
                         y_pred = lr_actual.predict(X_te_p)
 
                         # Sklearn exposes `n_iter_` per class / per C-grid cell;
-                        # summarize as the max across folds of the regularisation
+                        # summarize as the max across folds of the regularization
                         # CV grid so a non-converged fit is always visible.
                         try:
                             fold_n_iter = float(np.max(lr_actual.n_iter_))
@@ -1191,7 +1191,7 @@ class VocalCategoryModelingPipeline(FeatureZoo):
                 Returns
                 -------
                 rec : dict
-                    The NaN-initialised held-out record.
+                    The NaN-initialized held-out record.
                 """
                 rec = dict.fromkeys(metrics, np.nan)
                 rec['confusion_matrix'] = np.full((2, 2), np.nan)

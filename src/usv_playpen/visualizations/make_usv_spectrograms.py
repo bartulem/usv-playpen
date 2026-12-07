@@ -956,7 +956,7 @@ class USVSpectrogramPlotter:
         Render a prebuilt stitched canvas onto ``ax`` as a linear `[0, 1]`
         normalized-amplitude image spanning ``[start_time_sec, end_time_sec]`` by
         the cropped frequency range, with kHz y-labels at the limits and
-        (optionally) a right-side `[0, 1]` colorbar labelled "Normalized
+        (optionally) a right-side `[0, 1]` colorbar labeled "Normalized
         amplitude". The axes facecolor is set black so inter-USV gaps read as
         black (the image covers the data area, so this only affects any uncovered
         margin).
@@ -1131,8 +1131,8 @@ class USVSpectrogramPlotter:
         when ``draw_boundaries`` is True -- the black boundaries of its category
         ``label_grid`` (R-1..R-k, the partition the summaries' ``qlvm_category``
         was assigned from). The boundaries are a uniform-thickness
-        neighbour-difference mask, NOT ``ax.contour`` on the label field: contour
-        stacks several iso-lines wherever neighbouring region labels differ by
+        neighbor-difference mask, NOT ``ax.contour`` on the label field: contour
+        stacks several iso-lines wherever neighboring region labels differ by
         more than one, which renders as uneven line thickness. A conditional map
         (``qlvm_duration``, ``qlvm_entropy``, ``qlvm_bandwidth``,
         ``qlvm_loudness``) places the vocalizations elsewhere, so the bundle's
@@ -1168,7 +1168,7 @@ class USVSpectrogramPlotter:
             )
             if draw_boundaries:
                 labels = bundle["label_grid"]
-                # A pixel is a boundary iff it differs from any 4-neighbour -> a single
+                # A pixel is a boundary iff it differs from any 4-neighbor -> a single
                 # uniform-thickness line everywhere, regardless of label difference.
                 boundary = np.zeros(labels.shape, dtype=bool)
                 boundary[:-1, :] |= labels[:-1, :] != labels[1:, :]
@@ -1680,7 +1680,7 @@ def plot_usv_property_histograms(
     """
     Description
     -----------
-    Render a row of five histograms summarising per-USV properties
+    Render a row of five histograms summarizing per-USV properties
     pooled across every session listed in ``sessions_txt_path``. The
     properties shown, in panel order, are: ``duration``,
     ``mean_amplitude``, ``mean_freq_hz``, ``freq_bandwidth_hz``,
@@ -1729,7 +1729,7 @@ def plot_usv_property_histograms(
         report per-session discovery / load issues without raising.
     visualizations_parameter_dict (dict)
         The visualizations settings (``visualizations_settings.json``). The
-        figure DPI is ``figures.dpi``; the figure size, bin count, colours and
+        figure DPI is ``figures.dpi``; the figure size, bin count, colors and
         bandwidth-peak rule come from ``usv_property_figures.histograms``.
 
     Returns
@@ -2025,7 +2025,7 @@ def plot_session_type_usv_counts(
     visualizations_parameter_dict (dict)
         The visualizations settings (``visualizations_settings.json``). The
         figure DPI is ``figures.dpi``; the figure size and the male-female bar
-        colour come from ``usv_property_figures.session_type_counts`` and the
+        color come from ``usv_property_figures.session_type_counts`` and the
         lone-male / female-female bars take ``male_colors[0]`` /
         ``female_colors[0]``.
 
@@ -2185,7 +2185,7 @@ def _resolve_session_emitter_sexes(session_root: str) -> dict[str, str]:
     ``subject_id`` matches the track name). The slot a track occupies is never
     used, so a female-female session maps both emitters to ``'female'`` and a
     male-male session both to ``'male'``; this mapping drives the male / female /
-    unassigned colouring downstream (``emitter_sex_expression``).
+    unassigned coloring downstream (``emitter_sex_expression``).
 
     Parameters
     ----------
@@ -2271,9 +2271,9 @@ def plot_session_usv_timeline(
         rectangle in axes-data units; the y-axis is hidden so it mainly sets
         the strip's visual thickness) and ``rectangle_linewidth`` (outline
         width in points) come from ``usv_property_figures.timeline``. The
-        rectangle colours are ``male_colors[0]`` / ``female_colors[0]`` for an
+        rectangle colors are ``male_colors[0]`` / ``female_colors[0]`` for an
         emitter the session metadata records as male / female and
-        ``unassigned_colors[0]`` (a neutral grey) otherwise.
+        ``unassigned_colors[0]`` (a neutral gray) otherwise.
 
     Returns
     -------
@@ -2981,11 +2981,11 @@ def _pick_spiral_with_grid(
         ``(res_y, res_x)`` category label grid (the category bundle's
         ``label_grid`` on the regular map). ``None`` disables the filter.
     xx, yy (np.ndarray | None)
-        ``(res_x,)`` and ``(res_y,)`` evenly spaced pixel-centre
+        ``(res_x,)`` and ``(res_y,)`` evenly spaced pixel-center
         coordinates of ``labels_grid`` columns and rows respectively.
-        A spiral position is looked up in the pixel whose centre is
+        A spiral position is looked up in the pixel whose center is
         nearest to it (the pixel whose extent holds it), and a
-        position more than half a pixel outside the outermost centres
+        position more than half a pixel outside the outermost centers
         is outside the grid.
     cluster_label (int)
         Integer label of THIS category in ``labels_grid``.
@@ -3060,8 +3060,8 @@ def _pick_spiral_with_grid(
         gy_span = (gy_hi - gy_lo) or 1.0
         lookup_x = xs_d % 1.0 if periodic else xs_d
         lookup_y = ys_d % 1.0 if periodic else ys_d
-        # xx / yy are pixel CENTRES, so a position belongs to the pixel
-        # whose centre is nearest: round, not truncate (truncation put a
+        # xx / yy are pixel CENTERS, so a position belongs to the pixel
+        # whose center is nearest: round, not truncate (truncation put a
         # position in the pixel to its left about half the time).
         px = np.rint((lookup_x - gx_lo) / gx_span * (res_x - 1)).astype(int)
         py = np.rint((lookup_y - gy_lo) / gy_span * (res_y - 1)).astype(int)
@@ -3141,7 +3141,7 @@ def _torus_circular_mean(pts: np.ndarray) -> np.ndarray:
 
     Returns
     -------
-    centre (np.ndarray)
+    center (np.ndarray)
         ``(2,)`` circular mean in ``[0, 1)``.
     """
 
@@ -3159,7 +3159,7 @@ def _medoid_xy(
     -----------
     Robust cluster center: Weiszfeld's geometric median of ``pts``
     snapped to the nearest actual data point. The geometric median is
-    the L1 analogue of the mean and is robust to elongated /
+    the L1 analog of the mean and is robust to elongated /
     asymmetric clusters where the arithmetic centroid would fall in
     low-density space. ``pts`` is a ``(M, 2)`` array of in-category
     embedding coordinates; the returned ``(x, y)`` always coincides
@@ -3257,7 +3257,7 @@ def _pick_category_samples(
         wrapped displacements from the category's circular mean
         (``_torus_circular_mean``), so the centroid, the distances and
         the bounding box are those of the torus and a category that
-        straddles a seam is not centred in the middle of the map.
+        straddles a seam is not centered in the middle of the map.
         ``False`` (default) uses the coordinates as given.
 
     Returns
@@ -3423,7 +3423,7 @@ def plot_embedding_with_category_thumbnails(
     """
     Description
     -----------
-    Render a static two-panel figure summarising one of the per-USV
+    Render a static two-panel figure summarizing one of the per-USV
     embedding maps:
 
     Every figure knob is keyword-only and has no default: the cohort driver
@@ -3465,15 +3465,15 @@ def plot_embedding_with_category_thumbnails(
         One of ``os_utils.QLVM_MAPS`` - selects which QLVM map to plot
         (``"qlvm"`` the regular model; ``"qlvm_duration"``, ``"qlvm_entropy"``,
         ``"qlvm_bandwidth"`` and ``"qlvm_loudness"`` the conditional ones): its coordinates ``<qlvm_map>1/2``. The vocalizations are
-        coloured and grouped by ``qlvm_category`` on EVERY map
+        colored and grouped by ``qlvm_category`` on EVERY map
         (``os_utils.QLVM_CATEGORY_COLUMN``; the categories are defined on the
-        regular map and label the vocalization). The category boundaries and centres
+        regular map and label the vocalization). The category boundaries and centers
         come from the category bundle (``os_utils.load_qlvm_category_bundle``)
         and are drawn on the regular map only; on a conditional map there are
-        no boundaries (the colours show each vocalization's category), the spiral
-        sampler walks without a boundary filter, and the centres are the
+        no boundaries (the colors show each vocalization's category), the spiral
+        sampler walks without a boundary filter, and the centers are the
         per-category circular means of that map's vocalizations. Every map is a
-        periodic unit torus, so centres, spiral radii and pick distances are
+        periodic unit torus, so centers, spiral radii and pick distances are
         computed with wrapped displacements (``_torus_circular_mean``,
         ``_pick_spiral_with_grid`` / ``_pick_category_samples`` with
         ``periodic=True``), and the spiral overlay breaks at the seams.
@@ -3491,14 +3491,14 @@ def plot_embedding_with_category_thumbnails(
     sampling_method (str)
         How each category's ``n_samples_per_category`` USVs are picked:
         ``"random"``, ``"spiral"`` (a spiral walk out from the category's
-        centre, see ``cluster_centers_*`` below) or any method
+        center, see ``cluster_centers_*`` below) or any method
         ``_pick_category_samples`` accepts.
     cluster_centers_xy (dict | None)
-        Explicit ``{label: (x, y)}`` cluster centres in the map's
-        coordinates; highest priority of the centre sources.
+        Explicit ``{label: (x, y)}`` cluster centers in the map's
+        coordinates; highest priority of the center sources.
     cluster_centers_json_path (str | None)
         A QLVM provenance JSON whose ``cluster_centers`` list (row ``i``
-        = label ``i + 1``) gives the centres; second priority. Without
+        = label ``i + 1``) gives the centers; second priority. Without
         either, the regular map takes the category bundle's label
         positions (``centers``, row ``i`` = category ``i + 1``; every
         pooled ``qlvm_category`` must lie in ``1..k``, otherwise
@@ -3511,12 +3511,12 @@ def plot_embedding_with_category_thumbnails(
         When not None, draw the spiral overlay for this single category
         label only; ``None`` draws every category's spiral.
     spiral_color (str)
-        Hex colour of the spiral overlay line.
+        Hex color of the spiral overlay line.
     spiral_linewidth (float)
         Line width (points) of the spiral overlay.
     spiral_radius_scale (float)
         Per-category spiral radius as a fraction of the largest distance
-        from the category centre to one of its points (larger / more
+        from the category center to one of its points (larger / more
         spread categories get larger spirals); used only when
         ``spiral_radius_abs`` is None. A category with no points falls
         back to a radius of 0.1.
@@ -3524,7 +3524,7 @@ def plot_embedding_with_category_thumbnails(
         Fixed spiral radius in embedding-space units, applied identically
         to every category; overrides ``spiral_radius_scale`` when not None.
     spiral_n_turns (int)
-        Number of revolutions each spiral makes from its centre to its
+        Number of revolutions each spiral makes from its center to its
         radius.
     spiral_random_phase (bool)
         If ``True``, every spiral is rotated by a random angular offset
@@ -3545,7 +3545,7 @@ def plot_embedding_with_category_thumbnails(
         taken from ``cluster_centers_xy`` / ``cluster_centers_json_path``
         when supplied, else the category bundle on the regular map
         (same priority chain as the spiral overlay); on a conditional
-        map without explicit centres, the per-category circular mean
+        map without explicit centers, the per-category circular mean
         (on the torus) of the displayed scatter points.
     cluster_id_fontsize (float)
         Font size used for the cluster-ID labels when
@@ -3576,7 +3576,7 @@ def plot_embedding_with_category_thumbnails(
         slot, and shorter USVs sit centered with symmetric
         zero borders proportional to ``1 - dur / max_dur``.
         ``False`` keeps the ``aspect="auto"``
-        behaviour, which stretches every spectrogram horizontally
+        behavior, which stretches every spectrogram horizontally
         to fill its slot. Underlying spec data is identical in
         both cases -- the array is already cropped to the per-USV
         original time-bin count via the ``durations`` field;
@@ -3607,7 +3607,7 @@ def plot_embedding_with_category_thumbnails(
         (``embedding_thumbnails.scatter_point_size`` /
         ``scatter_point_alpha``).
     continuous_color_percentiles (tuple[float, float])
-        Lower / upper percentiles of the finite values used as the colour
+        Lower / upper percentiles of the finite values used as the color
         limits of the duration and bandwidth auxiliary maps
         (``embedding_thumbnails.continuous_color_percentiles``).
     pooled_df (pls.DataFrame | None)
@@ -3636,7 +3636,7 @@ def plot_embedding_with_category_thumbnails(
 
     # Defensive: callers often forget the trailing comma when passing
     # a single excluded category (``(6)`` is the int ``6``, not a
-    # one-tuple). Accept int or any iterable and normalise to a tuple.
+    # one-tuple). Accept int or any iterable and normalize to a tuple.
     if mask_excluded_categories is None:
         mask_excluded_categories = ()
     elif isinstance(mask_excluded_categories, int):
@@ -3660,7 +3660,7 @@ def plot_embedding_with_category_thumbnails(
     if not on_category_map:
         message_output(
             f"{qlvm_map}: the QLVM categories are defined on the {QLVM_CATEGORY_MAP} map, so this map's vocalizations are "
-            f"coloured by their {cat_col} with no category boundaries, and category centres are the vocalizations' means."
+            f"colored by their {cat_col} with no category boundaries, and category centers are the vocalizations' means."
         )
 
     if pooled_df is None:
@@ -3739,7 +3739,7 @@ def plot_embedding_with_category_thumbnails(
         for i, c in enumerate(centers_arr):
             cluster_centers_resolved[i + 1] = (float(c[0]), float(c[1]))
 
-    # Downsample for the scatter visualisation BEFORE picks so the
+    # Downsample for the scatter visualization BEFORE picks so the
     # boundary grid (computed on the displayed point set) is ready
     # for the spiral filter.
     scatter_df = df_clean
@@ -3762,7 +3762,7 @@ def plot_embedding_with_category_thumbnails(
 
     # Category boundaries: the category bundle's label grid on the regular map
     # (the partition the summaries' qlvm_category was assigned from; xx / yy are
-    # its pixel centres, rows indexed by y); none on a conditional map, whose
+    # its pixel centers, rows indexed by y); none on a conditional map, whose
     # vocalizations the grid does not describe. The spiral sampler uses the same grid.
     boundary_xx = boundary_yy = boundary_labels = None
     if category_bundle is not None:
@@ -3797,8 +3797,8 @@ def plot_embedding_with_category_thumbnails(
             # neighborhood of the cluster center instead of covering
             # the full cluster footprint.
             # Every QLVM map is a periodic unit torus, so the fallback
-            # centre is the circular mean and distances are wrapped (a
-            # category straddling a seam would otherwise be centred in
+            # center is the circular mean and distances are wrapped (a
+            # category straddling a seam would otherwise be centered in
             # the middle of the map, where it has no USVs).
             if int(cat) in cluster_centers_resolved:
                 sp_cx, sp_cy = cluster_centers_resolved[int(cat)]
@@ -3938,34 +3938,34 @@ def plot_embedding_with_category_thumbnails(
                     zorder=10,
                 )
 
-    # Overlay the integer cluster ID at the centre of each category
-    # so the scatter doubles as a legend. Centres come from the
+    # Overlay the integer cluster ID at the center of each category
+    # so the scatter doubles as a legend. Centers come from the
     # already-resolved ``cluster_centers_resolved`` map (caller-
     # supplied xy / json, else the category bundle on the regular map);
-    # on a conditional map without explicit centres they are the
+    # on a conditional map without explicit centers they are the
     # per-category circular means (the map is a torus) of the points
     # plotted on its scatter.
     if annotate_cluster_ids:
         if cluster_centers_resolved:
-            cluster_id_centres = {
+            cluster_id_centers = {
                 int(cat_id): (float(cx), float(cy))
                 for cat_id, (cx, cy) in cluster_centers_resolved.items()
                 if int(cat_id) in {int(c) for c in categories}
             }
         else:
-            cluster_id_centres = {}
+            cluster_id_centers = {}
             for cat in categories:
                 cat_mask = cat_all == cat
                 if not np.any(cat_mask):
                     continue
-                circular_centre = _torus_circular_mean(
+                circular_center = _torus_circular_mean(
                     np.column_stack([x_all[cat_mask], y_all[cat_mask]])
                 )
-                cluster_id_centres[int(cat)] = (
-                    float(circular_centre[0]),
-                    float(circular_centre[1]),
+                cluster_id_centers[int(cat)] = (
+                    float(circular_center[0]),
+                    float(circular_center[1]),
                 )
-        for cat_id, (cx, cy) in cluster_id_centres.items():
+        for cat_id, (cx, cy) in cluster_id_centers.items():
             ax_scatter.text(
                 cx, cy, str(int(cat_id)),
                 fontsize=cluster_id_fontsize, fontweight="bold",
@@ -4041,8 +4041,8 @@ def plot_embedding_with_category_thumbnails(
         """
         Description
         -----------
-        Scatter the displayed points on ``ax`` coloured by a continuous value
-        with the project sequential colormap. The colour limits are the
+        Scatter the displayed points on ``ax`` colored by a continuous value
+        with the project sequential colormap. The color limits are the
         ``continuous_color_percentiles`` (2nd and 98th as shipped) of the
         finite values (widened by 1.0 when they
         coincide); points are drawn in ascending value order so the high
@@ -4059,7 +4059,7 @@ def plot_embedding_with_category_thumbnails(
             bandwidths in kHz.
         label_template (str)
             x-label format string with ``{lo}`` and ``{hi}`` placeholders,
-            filled with the colour limits.
+            filled with the color limits.
 
         Returns
         -------
@@ -4399,10 +4399,10 @@ def render_embedding_thumbnails_for_cohort(
         message_output=log,
     )
 
-    # The category boundaries and the cluster-ID / spiral centres come from the
+    # The category boundaries and the cluster-ID / spiral centers come from the
     # category bundle (os_utils.QLVM_CATEGORY_BUNDLE_DIRECTORY) inside
     # plot_embedding_with_category_thumbnails, on the regular map only; a
-    # conditional map shows its vocalizations coloured by qlvm_category without boundaries.
+    # conditional map shows its vocalizations colored by qlvm_category without boundaries.
     qlvm_map = visualizations_parameter_dict["shared_resources"]["qlvm_map"]
 
     # Pooled-embeddings cache resolved by convention from the spectrograms dir
@@ -4424,8 +4424,8 @@ def render_embedding_thumbnails_for_cohort(
     output_path = str(out_dir / f"{stem}.{fig_format}")
 
     # JSON object keys are always strings ({"1": "#RRGGBB", ...}) while the pooled
-    # qlvm_category values are ints, so key the settings' explicit colours by int;
-    # otherwise every scatter colour lookup would raise a KeyError.
+    # qlvm_category values are ints, so key the settings' explicit colors by int;
+    # otherwise every scatter color lookup would raise a KeyError.
     category_colors = cfg["category_colors"]
     if category_colors is not None:
         category_colors = {int(category): color for category, color in category_colors.items()}

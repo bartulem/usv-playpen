@@ -71,6 +71,7 @@ Process
                           [--min-spikes INTEGER] [--kilosort-version TEXT]
                           [--remove-duplicate-spikes | --no-remove-duplicate-spikes]
                           [--censored-period-ms FLOAT]
+                          [--exclude-artifact-clusters | --no-exclude-artifact-clusters]
 
     required arguments:
       --root-directories    A comma-separated string of session root directory paths.
@@ -82,6 +83,8 @@ Process
       --remove-duplicate-spikes / --no-remove-duplicate-spikes
                             Drop near-coincident duplicate spikes (e.g. from Phy merges) per unit.
       --censored-period-ms  Censored period (in ms) for duplicate-spike removal.
+      --exclude-artifact-clusters / --no-exclude-artifact-clusters
+                            Do not export clusters made mostly of camera-pulse artifacts.
 
 ``concatenate-video-files``
 ``concatenate-video-files`` is the command-line interface for concatenating video files.
@@ -534,7 +537,7 @@ Process
       --consensus-remerge-min-agreeing-channels
                             Consensus re-merge: fire only when at least this many channels remain once dissenters are set aside.
       --consensus-remerge-max-depth
-                            Consensus re-merge: how many times a corrected interval may itself be re-examined; 0 reproduces the single-pass behaviour.
+                            Consensus re-merge: how many times a corrected interval may itself be re-examined; 0 reproduces the single-pass behavior.
       --consensus-remerge-min-gap-s
                             Consensus re-merge: narrowest gap (s) a cut may sit in; below the segmenter's own --segment-fillgap the gap was manufactured by the union, not found in the audio.
       --consensus-remerge-rescue-dissenting-channels
@@ -564,11 +567,11 @@ Process
       --noise-histogram-figure-size
                             Width and height (in) of the noise-rejection figure, e.g. --noise-histogram-figure-size 24 4.
       --noise-histogram-face-color
-                            Hex fill colour of the noise-rejection histograms.
+                            Hex fill color of the noise-rejection histograms.
       --noise-histogram-edge-color
-                            Hex edge colour of the noise-rejection histograms.
+                            Hex edge color of the noise-rejection histograms.
       --noise-histogram-cutoff-line-color
-                            Hex colour of the cutoff lines in the noise-rejection figure.
+                            Hex color of the cutoff lines in the noise-rejection figure.
 
 ``detect-usv-noise``
 ``detect-usv-noise`` flags the USV segments of a session that hold no vocalization at all and merges two columns into ``usv_summary.csv``: ``noise`` (true / false in every row; true excludes the segment) and ``noise_probability`` (the ensemble's probability in every row, so an analysis can separate confident noise from the uncertain band, or re-threshold, without re-running). The decision comes from the model bundle, not from an option: ``noise`` is true for confident noise and for the uncertain band (``noise_probability`` >= 0.14), whose confident decisions reach a held-out precision of 0.944 and recall of 0.955 (0.9% of segments uncertain; see *Produce noise labels* in :doc:`Process`). The step prints these numbers on every run.
@@ -645,9 +648,9 @@ The step needs the ``noise`` column, and removes the columns of earlier encoding
       --batch-size          Segments per forward pass at the typical window length; a batch is budgeted at batch-size x 128 frame slots, so one long window never inflates it.
 
 ``train-usv-squeak-model``
-``train-usv-squeak-model`` trains the ``detect-usv-squeaks`` ensemble (one member per seed) on the labelling tool's files and writes a bundle ``detect-usv-squeaks`` loads unchanged. A label set is a labels CSV (``panel_id``, ``label`` -- 0 usv, 1 squeak, 2 overlap, 3 unsure -- and ``squeak_extents_s``, the labelled spans as JSON) with its sample CSV (``panel_id``, ``session_dir``, ``row_index``, ``start``, ``stop``); a label override is a review CSV in the labels format whose panels replace those of the named set. Unsure answers are dropped; each segment's ``chs_count`` is read from its session's summary row (which must still start where the sample says).
+``train-usv-squeak-model`` trains the ``detect-usv-squeaks`` ensemble (one member per seed) on the labeling tool's files and writes a bundle ``detect-usv-squeaks`` loads unchanged. A label set is a labels CSV (``panel_id``, ``label`` -- 0 usv, 1 squeak, 2 overlap, 3 unsure -- and ``squeak_extents_s``, the labeled spans as JSON) with its sample CSV (``panel_id``, ``session_dir``, ``row_index``, ``start``, ``stop``); a label override is a review CSV in the labels format whose panels replace those of the named set. Unsure answers are dropped; each segment's ``chs_count`` is read from its session's summary row (which must still start where the sample says).
 
-Every input is rebuilt by the same function ``detect-usv-squeaks`` scores with; each member's trunk starts from a noise-model member (``--pretrained``, the shipped setting) and is trained with the noise model's recipe on the joint class + frame loss. The extent threshold is not tuned here: ``--span-threshold`` (0.6, chosen on session-grouped cross-fitted predictions outside the package) is written into the bundle as given. The labelled spans (several per segment where marked) are the squeak head's training targets; the one-extent envelope rule is applied at inference only. The shipped settings list the two labelling rounds and the review override of the production bundle. An existing bundle path is refused. GPU recommended (see *Vocal-class model* in :doc:`Process`).
+Every input is rebuilt by the same function ``detect-usv-squeaks`` scores with; each member's trunk starts from a noise-model member (``--pretrained``, the shipped setting) and is trained with the noise model's recipe on the joint class + frame loss. The extent threshold is not tuned here: ``--span-threshold`` (0.6, chosen on session-grouped cross-fitted predictions outside the package) is written into the bundle as given. The labeled spans (several per segment where marked) are the squeak head's training targets; the one-extent envelope rule is applied at inference only. The shipped settings list the two labeling rounds and the review override of the production bundle. An existing bundle path is refused. GPU recommended (see *Vocal-class model* in :doc:`Process`).
 
 .. code-block:: text
 
@@ -668,7 +671,7 @@ Every input is rebuilt by the same function ``detect-usv-squeaks`` scores with; 
 
     optional arguments:
       -h, --help            Show this help message and exit.
-      --label-set           NAME LABELS_CSV SAMPLE_CSV of one label set (labelling-tool labels and their sample); repeat per set (replaces the label_sets setting).
+      --label-set           NAME LABELS_CSV SAMPLE_CSV of one label set (labeling-tool labels and their sample); repeat per set (replaces the label_sets setting).
       --label-override      NAME OVERRIDE_CSV: a review CSV (labels format) whose panels replace those of label set NAME; repeat per file (replaces the label_overrides setting).
       --pretrained / --no-pretrained
                             Initialize every member's trunk from the noise ensemble (detect_usv_noise.noise_model_path).
@@ -689,7 +692,7 @@ Every input is rebuilt by the same function ``detect-usv-squeaks`` scores with; 
 ``infer-qlvm-squeak-latents``
 ``infer-qlvm-squeak-latents`` places every segment of a session with ``squeak`` true (pure squeaks and segments holding both) that is not noise on the torus of one squeak QLVM cell (the production ``train-qlvm`` cell ``qlvm/qlvm_squeak``, trained as ``squeaks/cell/stretch_nofloor``, or an old-layout ``qlvm_models_latest/phase3_BBVs_qlvm/<cell>``) and merges two float columns into ``usv_summary.csv``: ``qlvm_squeak1`` / ``qlvm_squeak2``, the torus coordinates in ``[0, 1)`` (null on every other row; no cluster labels).
 
-Each segment's input is the cells' sonic spectrogram (3-30 kHz, absolute dB) cropped to the frames inside its squeak extent ``squeak_start`` .. ``squeak_end`` plus two frames either side, min-max normalized per crop and written into a 128-frame frame, then time-stretched to fill it or centred in it (and floored, when the cell has a floor) exactly as the cell's training set was built: a ``train-qlvm`` cell's ``training_contract.json`` names its ``time_stretch``, ``floor`` and ``masking_type`` (checked: an unmasked cell is required), and the phase 3 cells take centred, unfloored crops; the audio is read over the segment widened to hold the envelope and its context, because a squeak often runs past its segment.
+Each segment's input is the cells' sonic spectrogram (3-30 kHz, absolute dB) cropped to the frames inside its squeak extent ``squeak_start`` .. ``squeak_end`` plus two frames either side, min-max normalized per crop and written into a 128-frame frame, then time-stretched to fill it or centered in it (and floored, when the cell has a floor) exactly as the cell's training set was built: a ``train-qlvm`` cell's ``training_contract.json`` names its ``time_stretch``, ``floor`` and ``masking_type`` (checked: an unmasked cell is required), and the phase 3 cells take centered, unfloored crops; the audio is read over the segment widened to hold the envelope and its context, because a squeak often runs past its segment.
 
 A segment with several squeaks is embedded once, over its one extent (their envelope). Crops narrower than 8 frames (a one-frame fallback extent always is) or wider than 128 frames get nulls. The cell is the ``infer_qlvm_squeak_latents.model_cell_directory`` setting; left empty (the shipped value), it is filled with the production cell ``/mnt/falkner/Bartul/spectrograms/qlvm/qlvm_squeak`` (``os_utils.QLVM_SQUEAK_PACKAGE_ROOT`` / ``QLVM_SQUEAK_PRODUCTION_CELL``) whenever ``spectrograms_root`` is set, and ``--model-cell-directory`` names another. Run it after ``detect-usv-noise`` and ``detect-usv-squeaks``. A GPU speeds it up but is not required.
 
@@ -900,7 +903,7 @@ Consumers resolve the newest ``spectrograms_*.h5`` (a production, v3 or older ``
       --spectrograms-root   Output directory the consolidated store is written to (the spectrograms_root setting when not given).
 
 ``build-squeak-spectrogram-store``
-``build-squeak-spectrogram-store`` writes the squeak spectrogram store the embedding explorer's *Squeaks* map reads: for every row with ``squeak`` true (pure squeaks and segments holding both) that is not noise, of every given session (so the explorer's squeak-class filter needs no rebuild), a 2-125 kHz spectrogram on log-spaced frequency bins, rebuilt from the broadband memmap ``audio/broadband_filtered`` over the segment widened to hold its squeak envelope (a squeak often runs past its segment) with the sonic front end's STFT (Blackman-Harris, ``nperseg`` 2048, hop 512, centred; metadata-excluded channels dropped, variance-weighted channel average, absolute dB), placed in a fixed window of ``--window-frames`` frames (a longer audio window keeps the display window centred on its squeak) and quantized to uint8 over ``[--db-floor, --db-ceil]``.
+``build-squeak-spectrogram-store`` writes the squeak spectrogram store the embedding explorer's *Squeaks* map reads: for every row with ``squeak`` true (pure squeaks and segments holding both) that is not noise, of every given session (so the explorer's squeak-class filter needs no rebuild), a 2-125 kHz spectrogram on log-spaced frequency bins, rebuilt from the broadband memmap ``audio/broadband_filtered`` over the segment widened to hold its squeak envelope (a squeak often runs past its segment) with the sonic front end's STFT (Blackman-Harris, ``nperseg`` 2048, hop 512, centered; metadata-excluded channels dropped, variance-weighted channel average, absolute dB), placed in a fixed window of ``--window-frames`` frames (a longer audio window keeps the display window centered on its squeak) and quantized to uint8 over ``[--db-floor, --db-ceil]``.
 
 Sessions come from ``--root-directories`` and/or ``--session-lists`` and are processed in ``--n-workers`` parallel processes; a failing session is reported and left out. The store is written atomically to ``spectrograms_root`` as ``squeak_spectrograms_<F>logbins_<S>sessions_<N>squeaks_<timestamp>.h5``; the explorer resolves the newest one automatically. The full layout is in *Process* (*The squeak spectrogram store*).
 
@@ -1005,7 +1008,7 @@ Every session's spectrogram H5 is fingerprinted as it is read: its SHA-256, row 
 
 Each is read over the segment widened to hold the envelope plus its context and cropped to the frames inside the envelope plus ``--context-frames`` either side, crops narrower than ``--min-trimmed-frames`` (or wider than 128 frames) are dropped, and the crop width sets its duration stratum (``--duration-bin-edges``). ``--per-session-bin-cap`` keeps at most that many squeaks of one session in one stratum (0: no cap), and ``--n-total`` squeaks are then drawn uniformly (``--draw-mode natural``) or equally across strata (``uniform``); ``--full-dataset`` takes every squeak instead.
 
-The sonic spectrograms are rebuilt from the session audio exactly as ``infer-qlvm-squeak-latents`` builds them, each crop is min-max normalized (``--crop-normalization per_crop``) and centred in a 128 x 128 frame. ``--crop-window full_length`` (default) crops from the whole segment, the rule ``infer-qlvm-squeak-latents`` embeds with; ``first_128_frames`` cuts every segment to its first 128 frames and drops squeaks still going at frame 127 (the phase 3 sets). Sessions are taken in sorted order. The defaults are those of the production ``natural_session_N11000`` cell's set, except the crop window and the channel exclusion.
+The sonic spectrograms are rebuilt from the session audio exactly as ``infer-qlvm-squeak-latents`` builds them, each crop is min-max normalized (``--crop-normalization per_crop``) and centered in a 128 x 128 frame. ``--crop-window full_length`` (default) crops from the whole segment, the rule ``infer-qlvm-squeak-latents`` embeds with; ``first_128_frames`` cuts every segment to its first 128 frames and drops squeaks still going at frame 127 (the phase 3 sets). Sessions are taken in sorted order. The defaults are those of the production ``natural_session_N11000`` cell's set, except the crop window and the channel exclusion.
 
 .. code-block:: text
 
@@ -1159,7 +1162,7 @@ For each model, a session of the package's corpus takes the package's own coordi
 ``build-qlvm-categories``
 ``build-qlvm-categories`` builds the content-ridge categories of a QLVM torus from a corpus of embedded USVs and writes them as a category directory. Its corpus is the rows of ``--properties-file`` (a ``.npz`` such as a ``build-qlvm-training-set`` split, or a ``.parquet`` / ``.csv``, with ``spec_id``, ``session_id`` and the ``properties`` columns, by default ``mask_count``, ``durations``, ``freq_bandwidth_hz``, ``spectral_entropy``, ``mean_freq_hz`` and ``loudness_db``), each placed by its ``x`` / ``y`` in ``--positions-file`` (joined on ``spec_id``).
 
-Every property becomes its rank over all USVs; each rank's Gaussian kernel average (``field_sigma`` 8 px) on a periodic ``grid_resolution`` 200 x 200 grid is a content field; the content change is the root sum of squares of the fields' periodic central differences at ``change_span`` 8 px over x, y and the properties; a marker watershed of it on a 3 x 3 tiling (markers: local minima over an 11 px window after a 1.5 px blur) gives basins whose boundaries run along its ridges; neighbouring basins are joined, a region under ``size_floor`` (5 % of the USVs) first (smallest first, to the neighbour across its lowest mean ridge), then the pair across the lowest mean ridge, down to ``n_categories`` (4).
+Every property becomes its rank over all USVs; each rank's Gaussian kernel average (``field_sigma`` 8 px) on a periodic ``grid_resolution`` 200 x 200 grid is a content field; the content change is the root sum of squares of the fields' periodic central differences at ``change_span`` 8 px over x, y and the properties; a marker watershed of it on a 3 x 3 tiling (markers: local minima over an 11 px window after a 1.5 px blur) gives basins whose boundaries run along its ridges; neighboring basins are joined, a region under ``size_floor`` (5 % of the USVs) first (smallest first, to the neighbor across its lowest mean ridge), then the pair across the lowest mean ridge, down to ``n_categories`` (4).
 
 ``n_bootstraps`` (200) session resamples (seed ``bootstrap_seed`` + i; USVs weighted by their session's draw count) rebuild the categories, each is matched to the full-data categories by pixel overlap (Hungarian assignment), and every pixel takes the majority category with its ``agreement`` (the winning share of the votes). Categories are ``R-1`` ... ``R-k`` in the order ``category_order`` gives (each category's size rank, 1 = most USVs; empty: by USV count), described by ``category_descriptions``.
 
@@ -1390,7 +1393,7 @@ The output directory is not a CLI option: it is ``naturalistic_usv_repository_di
 The repository is not selected by an explicit file path: ``context_label`` picks the sex subdirectory + context, and the newest matching build in ``<naturalistic_usv_repository_dir>/<sex>/`` is used. ``playback_seed`` (for a reproducible stimulus) is the one parameter without a command-line flag — set it in the ``create_naturalistic_usv_playback_wav`` block of *analyses_settings.json*.
 
 ``generate-usv-interval-distributions``
-``generate-usv-interval-distributions`` is the command-line interface for computing inter-USV interval distributions across one or more session-list text files and modelling them. It runs the same code as the ``inter_usv_interval_analyses.ipynb`` compute cell and writes the same archive.
+``generate-usv-interval-distributions`` is the command-line interface for computing inter-USV interval distributions across one or more session-list text files and modeling them. It runs the same code as the ``inter_usv_interval_analyses.ipynb`` compute cell and writes the same archive.
 
 **Pools and pairing.** The analysis works on the pools declared in ``interval_pools`` (JSON only): each names an emitter sex, a vocal class (``usv`` or ``squeak``), an adjacency rule (``filtered`` or ``strict``) and whether it is fitted. Each animal's sex is read from the ``Subjects`` block of the session's ``*_metadata.yaml``, not from its track slot, and a session whose metadata does not record an animal's sex raises. Intervals are measured only between two consecutive vocalizations of the *same* animal, so a pool holds every animal of its sex in a session -- one in courtship, both in a female-female session -- without ever pairing the two. Each session-list text file contains one session root directory per line; paths are run through ``configure_path`` so Mac/Linux/Windows entries resolve correctly on the host platform. ``--session-list`` may be passed multiple times to merge multiple cohorts.
 
@@ -1493,7 +1496,7 @@ The options below override the JSON for the extraction and the unconstrained swe
                                   75% -> 70% -> 65% and p 0.0090 -> 0.0080 ->
                                   0.0070, at 38 and 57 minutes for a SINGLE pair.
                                   A high failure rate is not necessarily an
-                                  optimiser problem: it also arises when the
+                                  optimizer problem: it also arises when the
                                   larger K is simply not identifiable on the data.
       --bootstrap-lrt-n-jobs      Number of parallel workers for the bootstrap
                                   replicates and the serial-dependence resamples
@@ -1559,6 +1562,40 @@ The options below override the JSON for the extraction and the unconstrained swe
                                              into ``behavioral_metadata`` of each cluster pkl.
       --smoothing-sd                         Standard deviation (in bins) of the Gaussian smoothing
                                              applied to ratemaps and shuffle distributions; ``0`` disables.
+
+``compute-spike-cross-correlations``
+``compute-spike-cross-correlations`` is the command-line interface for computing spike-time cross-correlograms between all pairs of units of one recording day and testing them for putative monosynaptic coupling (see the *Compute spike cross-correlations* section of :doc:`Analyze` for the method and for every setting). It has no GUI counterpart. One invocation covers one recording day, so a cohort is run as one job per day.
+
+.. code-block:: text
+
+    usage: compute-spike-cross-correlations [-h] --session-root DIRECTORY... --output-directory DIRECTORY
+                                            [--catalog-path TEXT] [--min-spikes INTEGER]
+                                            [--require-somatic | --no-require-somatic]
+                                            [--max-sync-spike-2 FLOAT] [--fdr-q FLOAT] [--n-draws INTEGER]
+
+    required arguments:
+      --session-root                         Session root directory; give it once per session of the
+                                             recording day (all sessions that were sorted together).
+      --output-directory                     Directory the pair table, correlograms and summary are
+                                             written to; created if missing.
+
+    optional arguments:
+      -h, --help                             Show this help message and exit.
+      --catalog-path                         Path to the unit catalog CSV.
+      --min-spikes                           Minimum number of spikes over the day for a unit to enter.
+      --require-somatic / --no-require-somatic
+                                             Keep only units the catalog marks as somatic.
+      --max-sync-spike-2                     Drop units whose catalog sync_spike_2 is at or above this value.
+      --fdr-q                                False-discovery rate of the Benjamini-Hochberg procedure.
+      --n-draws                              Number of interval-jitter draws per coupled directed pair.
+
+Every option that is given overrides its key in the ``spike_cross_correlations`` block of *analyses_settings.json* for that run; the settings without an option (the curation labels, the brain areas, the bin width and the test thresholds) are changed in that file. For example, for a day of two sessions:
+
+.. code-block:: bash
+
+    compute-spike-cross-correlations --session-root /mnt/falkner/Bartul/Data/20250101_120000 \
+                                     --session-root /mnt/falkner/Bartul/Data/20250101_130000 \
+                                     --output-directory /mnt/falkner/Bartul/EPHYS/spike_cross_correlations
 
 Visualize
 ---------
@@ -1763,7 +1800,7 @@ Neuropixels
     optional arguments:
       -h, --help          Show this help message and exit.
       --meta-file         Path to the SpikeGLX *.ap.meta file. When given, runs headlessly (no GUI).
-      --output-format     Output artefact format (headless mode; default: kilosort_mat).
+      --output-format     Output artifact format (headless mode; default: kilosort_mat).
       --plot              After a headless conversion, show the probe-layout plot interactively.
       --save-plot         After a headless conversion, write the probe-layout plot to this path.
 

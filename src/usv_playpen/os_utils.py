@@ -518,7 +518,7 @@ QLVM_DECODER_MAPS = (*QLVM_MAPS, QLVM_SQUEAK_MAP)
 # `category_nomenclature.json` (names, descriptions, USV counts and shares, label
 # positions), `category_usv_labels.csv` and `build_config.json` (the settings and
 # inputs of the build). It is the ONE source of category geometry: every consumer
-# that draws category boundaries, places category centres or reads region arrays
+# that draws category boundaries, places category centers or reads region arrays
 # (the neuronal tuning watersheds, the sequence figure, the embedding thumbnails and
 # explorer, the torus-traversal video, the manifold filter atlas, the category
 # embedding panel) loads it through `load_qlvm_category_bundle`, and
@@ -536,7 +536,7 @@ QLVM_CATEGORY_USV_LABELS_NAME = "category_usv_labels.csv"
 QLVM_CATEGORY_BUILD_CONFIG_NAME = "build_config.json"
 
 # The QLVM map the category bundle is defined on: the regular map. Its grid is a
-# partition of THAT torus only, so it draws boundaries / centres on the regular map
+# partition of THAT torus only, so it draws boundaries / centers on the regular map
 # alone; a conditional map (qlvm_duration, qlvm_entropy, qlvm_bandwidth,
 # qlvm_loudness) places the same USVs elsewhere, so
 # a figure of a conditional map draws no category boundaries and shows each USV's
@@ -697,7 +697,7 @@ def read_qlvm_category_bundle(category_directory: str | pathlib.Path) -> dict:
         * ``density`` (``(res, res)`` float64) -- the smoothed corpus USV count
           per pixel (the regular map's density landscape);
         * ``resolution`` (int);
-        * ``axis`` (``(res,)`` float64) -- the pixel centres ``(i + 0.5) / res``,
+        * ``axis`` (``(res,)`` float64) -- the pixel centers ``(i + 0.5) / res``,
           the ``X`` / ``Y`` of a contour over the grid;
         * ``centers`` (``(k, 2)`` float64) -- each category's label position
           ``(label_x, label_y)`` (the pixel farthest from its boundary on the
@@ -963,7 +963,7 @@ def find_base_path() -> str | None:
     Returns
     -------
     base_path (str | None)
-        The falkner mount root for the host OS, or ``None`` on an unrecognised
+        The falkner mount root for the host OS, or ``None`` on an unrecognized
         platform (callers must handle the ``None`` case before using the value).
     """
 
@@ -1025,7 +1025,7 @@ def configure_path(pa: str) -> str:
     the resolved lab-share table (falkner, murthy, ...).
 
     Only the leading mount root is rewritten; the remainder of the path is kept
-    verbatim apart from normalising the path separator to the target OS
+    verbatim apart from normalizing the path separator to the target OS
     (``\\`` on Windows, ``/`` elsewhere). A root must be followed by a path
     separator (or be the whole string) to match, so:
 
@@ -1045,7 +1045,7 @@ def configure_path(pa: str) -> str:
     -------
     pa (str)
         OS-converted path, or the original string if no known share root
-        matched or the host OS is unrecognised. On the compute cluster (detected
+        matched or the host OS is unrecognized. On the compute cluster (detected
         by the cluster mount's presence, see ``_on_cluster``) the cluster form
         (``/mnt/cup/labs/<lab>/...``) is returned instead, via ``to_cluster_path``.
     """
@@ -1292,7 +1292,7 @@ def to_cluster_path(pa: str) -> str:
     Matching is anchored on a full mount root followed by a separator (or the
     whole string), so embedded look-alike substrings are never corrupted
     (the previous Linux ``.replace('mnt', 'mnt/cup/labs')`` mangled any inner
-    ``mnt`` token). Separators in the remainder are normalised to ``/`` because
+    ``mnt`` token). Separators in the remainder are normalized to ``/`` because
     the cluster is Linux.
 
     Parameters
@@ -1300,23 +1300,23 @@ def to_cluster_path(pa: str) -> str:
     pa (str)
         Original path in any host-OS form for a known CUP share. A path that
         does not begin with a known share root is returned with its separators
-        normalised to ``/`` but otherwise unchanged.
+        normalized to ``/`` but otherwise unchanged.
 
     Returns
     -------
     pa (str)
         Cluster-form path (``/mnt/cup/labs/<lab>/...``), or the separator-
-        normalised original if no known share root matched.
+        normalized original if no known share root matched.
     """
 
-    normalised = pa.replace("\\", "/")
+    normalized = pa.replace("\\", "/")
     for share in _host_lab_shares()[0]:
         cluster_root = share["cluster"]
         for src_key in _OS_KEYS.values():
             root = share[src_key].replace("\\", "/")
-            if normalised == root or (normalised.startswith(root) and normalised[len(root):len(root) + 1] == "/"):
-                return f"{cluster_root}{normalised[len(root):]}"
-    return normalised
+            if normalized == root or (normalized.startswith(root) and normalized[len(root):len(root) + 1] == "/"):
+                return f"{cluster_root}{normalized[len(root):]}"
+    return normalized
 
 
 @contextlib.contextmanager
@@ -2582,7 +2582,7 @@ def newest_match_or_raise(
 #   <dir>/squeak_spectrograms_*.h5            2-125 kHz log-frequency squeak spectrogram store
 #   <dir>/embeddings/pooled_embeddings_production.parquet  pooled cohort embeddings cache
 #                                             (POOLED_EMBEDDINGS_CACHE_NAME)
-# The QLVM category geometry (label grid, density, centres) is not under it: it is
+# The QLVM category geometry (label grid, density, centers) is not under it: it is
 # the category bundle, QLVM_CATEGORY_BUNDLE_DIRECTORY (load_qlvm_category_bundle).
 def resolve_consolidated_h5_path(spectrograms_dir: str) -> str:
     """

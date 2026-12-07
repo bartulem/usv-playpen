@@ -11,7 +11,7 @@ sessions by name, no gating decisions), and that vocal gating's on/off switch re
 and skips an untuned unit without loading its kinematics.
 
 Each analysis step is also run end to end IN PROCESS: ``spawn_pool`` is replaced by a pool that installs
-the worker state through ``initialise_worker`` and maps the chunk functions in this process, the
+the worker state through ``initialize_worker`` and maps the chunk functions in this process, the
 kinematic and JAX-fitted pieces are replaced by recording stubs, and the tests assert the settings values
 each null receives, that the null equals the package's serial null, and the section written to the unit
 file. ``run_vocal``'s ordering and p-value hand-off and the command line (``dispatch`` / ``main``) are
@@ -43,7 +43,7 @@ with warnings.catch_warnings():
         write_unit_section,
     )
     from usv_playpen.neural_modeling.neural_category_decoding import (
-        category_behaviour_tilts,
+        category_behavior_tilts,
         category_codes,
         category_context,
         category_gain,
@@ -51,7 +51,7 @@ with warnings.catch_warnings():
     )
     from usv_playpen.neural_modeling.neural_nested_decoding import (
         VOCAL_TARGETS,
-        behaviour_priors,
+        behavior_priors,
         nested_settings,
         posterior_nested_gain,
     )
@@ -67,7 +67,7 @@ with warnings.catch_warnings():
         counts_in_windows,
         nested_onset_statistic,
         occurrence_context,
-        onset_behaviour_tilts,
+        onset_behavior_tilts,
         vocal_occurrence_jitter_null,
     )
 
@@ -148,7 +148,7 @@ class TestParallelNullsAreExact:
 
 
 class TestTheWrittenSections:
-    """The written sections name held-out sessions, carry the behaviour control's identity, and store no
+    """The written sections name held-out sessions, carry the behavior control's identity, and store no
     gating decisions."""
 
     def test_vocal_gating_writes_statistics_and_p_values_but_no_decisions(self, tmp_path):
@@ -293,7 +293,7 @@ class TestTheGatingSwitch:
             vocal.check_tuning_threshold_is_reachable(0.01, {"vocal_occurrence": 99})
 
     def test_an_unknown_step_is_refused(self, tmp_path):
-        """An unrecognised step name must raise ``ValueError`` ("unknown vocal step") rather than be skipped,
+        """An unrecognized step name must raise ``ValueError`` ("unknown vocal step") rather than be skipped,
         so a typo cannot silently run nothing."""
         with pytest.raises(ValueError, match="unknown vocal step"):
             vocal.run_vocal(UNIT, _settings(), "unused", str(tmp_path), 1, steps=("not_an_analysis",),
@@ -353,7 +353,7 @@ class _InlinePool:
     Description
     -----------
     An in-process stand-in for the spawned worker pool: entering it installs the worker state through
-    the dispatcher's own ``initialise_worker``, and ``map`` runs the chunk function in this process, so
+    the dispatcher's own ``initialize_worker``, and ``map`` runs the chunk function in this process, so
     the chunk functions are exercised (and measured) exactly as a worker would run them.
 
     Parameters
@@ -394,7 +394,7 @@ class _InlinePool:
         pool (_InlinePool)
             This pool.
         """
-        vocal.initialise_worker(self.state)
+        vocal.initialize_worker(self.state)
         return self
 
     def __exit__(self, *_exc_info) -> None:
@@ -586,7 +586,7 @@ class TestWorkerPlumbing:
         """
         Description
         -----------
-        A reused worker must not keep a previous null's inputs: ``initialise_worker`` clears the module
+        A reused worker must not keep a previous null's inputs: ``initialize_worker`` clears the module
         state before installing the new one.
 
         Parameters
@@ -599,7 +599,7 @@ class TestWorkerPlumbing:
         None
         """
         monkeypatch.setattr(vocal, "_WORKER", {"stale": 1})
-        vocal.initialise_worker({"seed": 4})
+        vocal.initialize_worker({"seed": 4})
         assert vocal._WORKER == {"seed": 4}
 
     def test_draws_are_handed_out_as_contiguous_global_ranges_that_continue(
@@ -956,7 +956,7 @@ class TestTheAnalysisSteps:
             "region_labels": np.tile(np.arange(6.0), kept.size // 6 + 1)[: kept.size],
             "per_session": {s: {"n_dropped_short_history": 0} for s in events["session_ids"]},
         }
-        controlled = {**design, "behaviour_control": control_block}
+        controlled = {**design, "behavior_control": control_block}
         regression = {
             "added": 0.004,
             "reduced": -3.70,
@@ -970,10 +970,10 @@ class TestTheAnalysisSteps:
         calls = collections.defaultdict(list)
         stubs = {
             "load_control_model": {"artifact": True},
-            "apply_behaviour_control": (controlled, 1),
+            "apply_behavior_control": (controlled, 1),
             "reduced_predictions": reduced,
             "nested_scores": regression,
-            "no_behaviour_predictions": np.ones((kept.size, 2)),
+            "no_behavior_predictions": np.ones((kept.size, 2)),
             "pooled_macro_score": -3.74,
         }
         for name, result in stubs.items():
@@ -985,7 +985,7 @@ class TestTheAnalysisSteps:
 
         nested = nested_settings(settings)
         assert calls["load_control_model"][0][0] == (settings, "manifold")
-        assert calls["apply_behaviour_control"][0][0][1:] == (
+        assert calls["apply_behavior_control"][0][0][1:] == (
             {"artifact": True},
             "20250101",
             settings,
@@ -1005,7 +1005,7 @@ class TestTheAnalysisSteps:
             decoding,
             settings["vocalizations"]["torus_period"],
         )
-        kappas, priors = behaviour_priors(
+        kappas, priors = behavior_priors(
             folds, control_block["predicted_positions"], positions, nested
         )
         serial = [
@@ -1025,15 +1025,15 @@ class TestTheAnalysisSteps:
         np.testing.assert_array_equal(payload["null"], serial)
         assert payload["n_permutations"] == 4
         assert payload["n_events"] == kept.size
-        assert payload["point_regression"]["no_behaviour"] == -3.74
+        assert payload["point_regression"]["no_behavior"] == -3.74
         assert payload["point_regression"][
-            "behaviour_over_no_behaviour"
+            "behavior_over_no_behavior"
         ] == pytest.approx(-3.70 + 3.74)
         assert payload["point_regression"]["per_fold"][0]["held_out_session"] == "sC"
         assert {fold["held_out_session"] for fold in payload["per_fold"]} == set(
             events["session_ids"]
         )
-        assert payload["behaviour_control"] == {
+        assert payload["behavior_control"] == {
             "features": ["head-head", "self.speed"],
             "held_out_day": "20250101",
             "settings_sha256": "abc123",
@@ -1079,7 +1079,7 @@ class TestTheAnalysisSteps:
         classes = np.concatenate([values[::-1], [99.0]])
         generator = np.random.default_rng(5)
         evidence = generator.dirichlet(np.ones(classes.size), kept.size)
-        design = {"behaviour": np.zeros((kept.size, 3)), "session_index": events["session_index"][kept],
+        design = {"behavior": np.zeros((kept.size, 3)), "session_index": events["session_index"][kept],
                   "recording_index": events["recording_index"][kept],
                   "kept": kept, "positions": events["positions"][kept],
                   "per_session": {s: {"n_dropped_short_history": 0} for s in events["session_ids"]}}
@@ -1090,25 +1090,25 @@ class TestTheAnalysisSteps:
                  "category_control_evidence": evidence}
         for name, result in stubs.items():
             monkeypatch.setattr(vocal, name, _recording_stub(calls, name, result))
-        for name in ("apply_behaviour_control", "nested_scores", "reduced_predictions"):
+        for name in ("apply_behavior_control", "nested_scores", "reduced_predictions"):
             monkeypatch.setattr(vocal, name, _recording_stub(calls, name, None))
 
         payload = vocal.run_category_nested_decoding(UNIT, events, design, settings, str(tmp_path), 2, _quiet)
 
         assert calls["load_control_model"][0][0] == (settings, "multinomial")
         assert calls["category_control_evidence"][0][0][1] == "20250101"
-        assert not any(name in calls for name in ("apply_behaviour_control", "nested_scores",
+        assert not any(name in calls for name in ("apply_behavior_control", "nested_scores",
                                                   "reduced_predictions"))
-        codes, labelled, unit_values = category_codes(labels)
+        codes, labeled, unit_values = category_codes(labels)
         columns = [list(classes).index(v) for v in unit_values]
-        log_evidence = np.log(evidence[labelled][:, columns])
-        counts = np.asarray(events["counts"], dtype=np.float64)[kept][labelled]
-        session_index = events["session_index"][kept][labelled]
+        log_evidence = np.log(evidence[labeled][:, columns])
+        counts = np.asarray(events["counts"], dtype=np.float64)[kept][labeled]
+        session_index = events["session_index"][kept][labeled]
         decoding = settings["vocal_decoding"]
-        folds = category_context(codes, session_index, np.asarray(events["vocalization_start"])[kept][labelled],
+        folds = category_context(codes, session_index, np.asarray(events["vocalization_start"])[kept][labeled],
                                  int(settings["cohort"]["single_session_blocks"]))
-        kappas, tilts = category_behaviour_tilts(
-            folds, codes, log_evidence, settings["nested_vocal_decoding"]["behaviour_prior"]["kappa_grid"])
+        kappas, tilts = category_behavior_tilts(
+            folds, codes, log_evidence, settings["nested_vocal_decoding"]["behavior_prior"]["kappa_grid"])
         observed = category_nested_gain(counts, codes, folds, decoding, tilts, kappas)
         serial = [category_nested_gain(counts, codes, folds, decoding, tilts, kappas,
                                        within_session_permutation(session_index,
@@ -1117,12 +1117,12 @@ class TestTheAnalysisSteps:
         assert spawned[0][0] == 2
         assert payload["target"] == "multinomial"
         assert payload["added"] == pytest.approx(observed["added"])
-        assert payload["behaviour_over_no_behaviour"] == pytest.approx(observed["behaviour_over_no_behaviour"])
+        assert payload["behavior_over_no_behavior"] == pytest.approx(observed["behavior_over_no_behavior"])
         np.testing.assert_array_equal(payload["null"], serial)
         assert payload["kappas"] == kappas
         assert payload["categories"] == unit_values.tolist()
         assert "point_regression" not in payload
-        assert payload["behaviour_control"] == {"features": ["allo_yaw-head"], "held_out_day": "20250101",
+        assert payload["behavior_control"] == {"features": ["allo_yaw-head"], "held_out_day": "20250101",
                                                 "settings_sha256": "abc123"}
         stored = read_unit_artifact(str(tmp_path), UNIT["unit_uid"])
         assert stored["nested_vocal_decoding_multinomial"]["added"] == payload["added"]
@@ -1167,15 +1167,15 @@ class TestTheAnalysisSteps:
         assert calls["assemble_unit_sessions"][0][0][1:5] == (
             "/data", settings["kinematic_features"], encoding["history_pre_seconds"],
             encoding["clean_post_seconds"])
-        # The controls were fitted on per-session z-scores, so their inputs are standardised the same way.
-        assert calls["assemble_unit_sessions"][0][1] == {"standardise": "per_session"}
+        # The controls were fitted on per-session z-scores, so their inputs are standardized the same way.
+        assert calls["assemble_unit_sessions"][0][1] == {"standardize": "per_session"}
         floor = nested_settings(settings)["sigma_floor"]
         assert [call[0][2:] for call in calls["nested_design"]] == [
             (features[target], 40, floor) for target in VOCAL_TARGETS]
         assert calls["run_manifold_nested_decoding"][0][0][1] is events
         assert calls["run_manifold_nested_decoding"][0][0][2] == {"features": ["head-head"]}
         assert calls["run_category_nested_decoding"][0][0][2] == {"features": ["allo_yaw-head", "other.speed"]}
-        # The onset design is built once at every occurrence window's centre, on the onset control's
+        # The onset design is built once at every occurrence window's center, on the onset control's
         # features, and handed to the onset step with the data root.
         assert calls["onset_nested_design"][0][0][2:] == (
             features["onset"], 40, settings["vocalizations"]["spike_window"]["pre_offset_seconds"])
@@ -2090,7 +2090,7 @@ class TestTheOnsetNestedStep:
         spawned = _inline_pools(monkeypatch)
         windows = events["occurrence_windows"]
         kept = np.arange(3, windows["counts"].size)
-        design = {"behaviour": np.zeros((kept.size, 3)), "kept": kept, "counts": windows["counts"][kept],
+        design = {"behavior": np.zeros((kept.size, 3)), "kept": kept, "counts": windows["counts"][kept],
                   "labels": windows["labels"][kept], "session_index": windows["session_index"][kept],
                   "recording_index": windows["recording_index"][kept],
                   "edges": windows["edges"][kept], "feature_names": ["head-head"],
@@ -2107,13 +2107,13 @@ class TestTheOnsetNestedStep:
         payload = vocal.run_onset_nested_decoding(UNIT, events, design, settings, "/data", str(tmp_path), 2, _quiet)
         assert calls["load_control_model"][0][0] == (settings, "onset")
         assert calls["onset_control_log_odds"][0][0][1] == "20250101"
-        assert calls["onset_control_log_odds"][0][0][2] is design["behaviour"]
+        assert calls["onset_control_log_odds"][0][0][2] is design["behavior"]
         axis = settings["vocal_decoding"]["vocal_occurrence"]
         crossfit = settings["kinematic_encoding"]["calibration"]["n_blocks"]
         folds = occurrence_context(design["labels"], design["session_index"], design["edges"],
                                    settings["cohort"]["single_session_blocks"])
-        kappas, priors = onset_behaviour_tilts(folds, design["labels"], log_odds,
-                                               settings["nested_vocal_decoding"]["behaviour_prior"]["kappa_grid"])
+        kappas, priors = onset_behavior_tilts(folds, design["labels"], log_odds,
+                                               settings["nested_vocal_decoding"]["behavior_prior"]["kappa_grid"])
         observed = nested_onset_statistic(design["counts"], design["labels"], design["recording_index"],
                                           design["edges"], folds, axis, crossfit, priors, kappas)
         n_workers, state = spawned[0]
@@ -2129,15 +2129,15 @@ class TestTheOnsetNestedStep:
         assert payload["null_jitter_block_seconds"] == 3.0
         assert payload["target"] == "onset"
         assert payload["added"] == pytest.approx(observed["added"])
-        assert payload["behaviour_over_no_behaviour"] == pytest.approx(observed["behaviour_over_no_behaviour"])
-        assert payload["behaviour_over_no_behaviour"] > 0.0
+        assert payload["behavior_over_no_behavior"] == pytest.approx(observed["behavior_over_no_behavior"])
+        assert payload["behavior_over_no_behavior"] > 0.0
         assert payload["kappas"] == kappas
         np.testing.assert_allclose(payload["null"], serial)
         assert payload["n_shuffles"] == 4
         assert payload["n_vocal_windows"] + payload["n_quiet_windows"] == kept.size
         assert payload["n_dropped_short_history"] == 3
         assert payload["per_fold"][0]["held_out_session"] in events["session_ids"]
-        assert payload["behaviour_control"] == {"features": ["head-head"], "held_out_day": "20250101",
+        assert payload["behavior_control"] == {"features": ["head-head"], "held_out_day": "20250101",
                                                 "settings_sha256": "abc123"}
         stored = read_unit_artifact(str(tmp_path), UNIT["unit_uid"])
         assert stored["nested_vocal_decoding_onset"]["added"] == payload["added"]

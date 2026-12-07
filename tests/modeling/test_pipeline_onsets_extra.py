@@ -957,7 +957,7 @@ class TestExtractionGuards:
         onsets are the positives, the saved input pickle's filename and
         ``analysis_tag`` carry ``_squeak`` (so a squeak-onset run never shares an
         artifact name with a USV-onset run), and ``analysis_specific`` records the
-        target classes. Every synthetic vocalization is relabelled a squeak, so the
+        target classes. Every synthetic vocalization is relabeled a squeak, so the
         squeak target keeps every onset and both sessions survive. The predictor is
         the partner's squeak trace (``vocal_predictor_classes=[['squeak']]``), which
         lands as the feature ``other.squeak_rate``, with the class lists recorded

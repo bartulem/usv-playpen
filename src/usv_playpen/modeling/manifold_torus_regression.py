@@ -3,8 +3,8 @@
 Closed-form sin-cos embedding regression for the TORUS manifold.
 
 The coordinate-output :class:`SmoothBivariateRegression` predicts the 2-D
-manifold coordinate directly (``X @ W + b``) and optimises a wrap-aware Huber
-loss with gradient descent. That model is structurally blind to behaviour ->
+manifold coordinate directly (``X @ W + b``) and optimizes a wrap-aware Huber
+loss with gradient descent. That model is structurally blind to behavior ->
 position relationships that *wind* around the torus: the wrap-aware loss is
 non-convex, so descent from the flat init cannot climb to a wound solution and
 the model returns a held-out R^2 that is indistinguishable from "no signal"
@@ -15,7 +15,7 @@ This estimator fixes that for ``metric='torus'`` by predicting the **4-D torus
 embedding** ``[cos(2*pi*x), sin(2*pi*x), cos(2*pi*y), sin(2*pi*y)]`` instead of
 the raw coordinate. The embedding is a smooth, periodic target with no wrap
 discontinuity, so any winding becomes an ordinary smooth function and the fit
-is a **convex generalised ridge** (L2 + temporal-smoothness penalty) solved in
+is a **convex generalized ridge** (L2 + temporal-smoothness penalty) solved in
 **closed form** -- which also eliminates the convergence pathology and the
 L2-grid-ceiling sensitivity of the iterative coordinate model. Predictions are
 decoded back to ``(x, y)`` with ``atan2`` so every downstream metric (the
@@ -50,11 +50,11 @@ class SmoothTorusManifoldRegression(SmoothBivariateRegression):
     """
     Description
     -----------
-    Generalised-ridge regression from a behavioural-history design matrix to
+    Generalized-ridge regression from a behavioral-history design matrix to
     the 4-D torus embedding of the manifold position, with a closed-form
     solve, decoded back to 2-D coordinates. A drop-in replacement for
     :class:`SmoothBivariateRegression` whenever ``metric='torus'``; it accepts
-    the identical constructor signature (the iterative-optimiser arguments
+    the identical constructor signature (the iterative-optimizer arguments
     ``huber_delta`` / ``learning_rate`` / ``max_iter`` / ``tol`` /
     ``_use_lax_loop`` are accepted for API compatibility but unused, since the
     objective is convex and solved exactly).
@@ -108,7 +108,7 @@ class SmoothTorusManifoldRegression(SmoothBivariateRegression):
         """
         Description
         -----------
-        Decode a (generally un-normalised) 4-D embedding prediction back to
+        Decode a (generally un-normalized) 4-D embedding prediction back to
         2-D torus coordinates in ``[0, period)`` via ``atan2`` per axis. The
         magnitude of each ``(cos, sin)`` pair is irrelevant to ``atan2``, so
         the unconstrained linear prediction needs no projection onto the unit
@@ -143,11 +143,11 @@ class SmoothTorusManifoldRegression(SmoothBivariateRegression):
 
         Boundary handling (order 2): the plain interior second-difference
         operator ``np.diff(np.eye(p), n=2)`` has only ``p - 2`` rows and leaves
-        the first and last time bins' curvature unpenalised, so the filter edges
+        the first and last time bins' curvature unpenalized, so the filter edges
         float free and force compensating wiggle in the middle — capping how hard
         the smoothness penalty can flatten the filter. This method uses
         **reflective (Neumann) boundary conditions**: a first-difference (slope)
-        row is prepended and appended, penalising the edge slope as if the filter
+        row is prepended and appended, penalizing the edge slope as if the filter
         were mirrored at each boundary (``w_{-1}=w_0``, ``w_p=w_{p-1}``). The
         operator becomes ``(p, p)`` and a larger ``lambda_smooth`` can now flatten
         the whole filter, edges included, without the ends blowing up. This is a
@@ -171,7 +171,7 @@ class SmoothTorusManifoldRegression(SmoothBivariateRegression):
         order = int(self.smoothness_derivative_order)
         d_k = np.diff(np.eye(p), n=order, axis=0)   # interior operator, (p - order, p)
         if order == 2 and p >= 2 and self.smoothness_reflective_edges:
-            # Reflective (Neumann) edge rows: penalise the filter SLOPE at each
+            # Reflective (Neumann) edge rows: penalize the filter SLOPE at each
             # end (first difference). Mirroring the filter at the boundary makes
             # the edge second difference equal the edge slope, so this is the
             # natural extension of the interior 2nd-difference to the endpoints.
@@ -193,7 +193,7 @@ class SmoothTorusManifoldRegression(SmoothBivariateRegression):
         """
         Description
         -----------
-        Fit the closed-form generalised ridge from ``X`` to the 4-D torus
+        Fit the closed-form generalized ridge from ``X`` to the 4-D torus
         embedding of ``y``. The objective is the inverse-density-weighted
         squared error on the embedding plus an L2 penalty and the
         temporal-smoothness penalty:
@@ -229,7 +229,7 @@ class SmoothTorusManifoldRegression(SmoothBivariateRegression):
             ``(n_samples, 2)`` torus coordinates in ``[0, period)``.
         sample_weight (np.ndarray, optional)
             ``(n_samples,)`` inverse-density weights; defaults to uniform.
-            Normalised to unit mean internally (matching the coordinate model),
+            Normalized to unit mean internally (matching the coordinate model),
             and the data term is additionally divided by the effective sample
             count, so ``l2_reg`` / ``lambda_smooth`` are decoupled from BOTH the
             weight scale AND the number of samples.
@@ -266,7 +266,7 @@ class SmoothTorusManifoldRegression(SmoothBivariateRegression):
             sample_weight = check_array(sample_weight, ensure_2d=False)
         sample_weight = sample_weight / (np.mean(sample_weight) + 1e-12)
 
-        # Closed-form weighted generalised ridge to the embedding target.
+        # Closed-form weighted generalized ridge to the embedding target.
         emb = self._encode(y)
         w = np.asarray(sample_weight, dtype=np.float64)
         x_d = np.asarray(X, dtype=np.float64)
@@ -278,7 +278,7 @@ class SmoothTorusManifoldRegression(SmoothBivariateRegression):
 
         penalty_s = self._smoothness_penalty()
         x_cw = x_c * w[:, None]
-        # Normalise the data term to a weighted MEAN (divide the summed
+        # Normalize the data term to a weighted MEAN (divide the summed
         # cross-products by the effective sample count `w_sum`), so `l2_reg` and
         # `lambda_smooth` are PER-OBSERVATION and independent of the number of
         # events. This matches the euclidean JAX bivariate loss (`jnp.mean`), the
@@ -313,7 +313,7 @@ class SmoothTorusManifoldRegression(SmoothBivariateRegression):
         # torus coordinate in ``[0, period)``, so that projection is
         # unnecessary -- and, for the weak-signal regime this model exists to
         # detect, snapping a near-centroid prediction to discrete observed
-        # points only adds discretisation scatter and can flip a real positive
+        # points only adds discretization scatter and can flip a real positive
         # ``r2_spatial`` to negative. ``_train_kdtree = None`` makes the
         # inherited :meth:`evaluate_metrics` operate on the raw decoded
         # coordinates (its ``snap`` branch is skipped); the overridden
@@ -372,7 +372,7 @@ def resolve_manifold_regressor_cls(metric: str) -> type:
     requested metric geometry. On ``metric='torus'`` the wound-blind
     coordinate model :class:`SmoothBivariateRegression` is replaced by the
     convex closed-form :class:`SmoothTorusManifoldRegression`, which predicts
-    the 4-D sin-cos torus embedding and therefore recovers behaviour ->
+    the 4-D sin-cos torus embedding and therefore recovers behavior ->
     position relationships that *wind* around the torus (the coordinate model
     returns false nulls on those -- see this module's docstring). For every
     other metric (``'euclidean'``, i.e. flat manifolds) the unchanged
@@ -380,7 +380,7 @@ def resolve_manifold_regressor_cls(metric: str) -> type:
 
     Both classes expose an identical constructor signature, so the caller can
     instantiate the returned class with exactly the same keyword arguments; the
-    iterative-optimiser arguments (``huber_delta`` / ``learning_rate`` /
+    iterative-optimizer arguments (``huber_delta`` / ``learning_rate`` /
     ``max_iter`` / ``tol`` / ``_use_lax_loop``) are accepted-but-unused by the
     torus estimator, whose objective is convex and solved in closed form.
 

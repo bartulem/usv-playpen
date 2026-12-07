@@ -13,7 +13,7 @@ Coverage: the masking / grid-balancing helpers, the output-head gates, the
 shipped ``cnn_continuous`` block, and end-to-end ("maximal") architecture
 coverage -- deterministic parameter
 init, a forward pass on both the euclidean (2-output) and torus sin/cos
-(4-output) heads, batch-norm normalisation, the warmup-cosine schedule,
+(4-output) heads, batch-norm normalization, the warmup-cosine schedule,
 and a short gradient-descent smoke that must drive an MSE loss down on a
 small synthetic batch — all reproducible from a fixed PRNG key.
 """
@@ -200,7 +200,7 @@ class TestOutputHeadGates:
         assert _use_sin_cos_torus_output(hp) is expected
 
     def test_invalid_encoding_raises_on_torus(self):
-        """An unrecognised encoding on the torus path is rejected."""
+        """An unrecognized encoding on the torus path is rejected."""
 
         with pytest.raises(ValueError, match="cnn_torus_output_encoding must be 'sin_cos' or 'raw'"):
             _use_sin_cos_torus_output({'manifold_metric': 'torus',
@@ -270,9 +270,9 @@ def test_shipped_cnn_continuous_has_block_channels_and_warmup_fraction():
 
 
 class TestBatchNorm1d:
-    """``_batch_norm_1d``: per-channel normalisation and its EMA running statistics."""
+    """``_batch_norm_1d``: per-channel normalization and its EMA running statistics."""
 
-    def test_training_normalises_per_channel(self):
+    def test_training_normalizes_per_channel(self):
         """In training mode with gamma=1/beta=0 the output is per-channel
         (axes 0 and 2) zero-mean, unit-variance."""
 
@@ -312,7 +312,7 @@ class TestCnnArchitecture:
         """
         Description
         -----------
-        Initialise CNN parameters and state from the shipped hyperparameters.
+        Initialize CNN parameters and state from the shipped hyperparameters.
 
         Parameters
         ----------
@@ -323,16 +323,16 @@ class TestCnnArchitecture:
         time_steps (int)
             Length of the input history window.
         seed (int)
-            Seed of the ``jax.random.PRNGKey`` used for initialisation.
+            Seed of the ``jax.random.PRNGKey`` used for initialization.
 
         Returns
         -------
         hp (HashableDict)
             The hyperparameter block used.
         params (dict)
-            Initialised network parameters.
+            Initialized network parameters.
         state (dict)
-            Initialised batch-norm running statistics.
+            Initialized batch-norm running statistics.
         """
         hp = _load_cnn_hp(metric=metric)
         params, state = init_cnn_params_and_state(
@@ -340,7 +340,7 @@ class TestCnnArchitecture:
         return hp, params, state
 
     def test_init_is_deterministic_for_same_key(self):
-        """Initialising twice from the same key yields bitwise-identical
+        """Initializing twice from the same key yields bitwise-identical
         weights."""
 
         _, p1, _ = self._init(seed=42)
@@ -403,7 +403,7 @@ class TestCnnArchitecture:
 class TestInceptionKeyBudget:
     """The inception block's PRNG-key budget guard in ``init_cnn_params_and_state``."""
 
-    def test_too_many_inception_kernels_raises_and_the_largest_legal_count_initialises(self):
+    def test_too_many_inception_kernels_raises_and_the_largest_legal_count_initializes(self):
         """
         Description
         -----------
@@ -411,7 +411,7 @@ class TestInceptionKeyBudget:
         depthwise keys start at offset 40 and are followed by the pointwise
         and shortcut keys, which must stay clear of the two dense-head keys
         (indices 58 and 59). With 16 kernels the shortcut key is index 57,
-        the largest legal layout: initialisation succeeds and every kernel
+        the largest legal layout: initialization succeeds and every kernel
         gets its own depthwise weight of the right width. With 17 kernels
         the shortcut key would be index 58, so a ``ValueError`` naming the
         kernel count and the colliding key range is raised.

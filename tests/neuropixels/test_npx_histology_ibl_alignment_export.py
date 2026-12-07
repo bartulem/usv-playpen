@@ -60,7 +60,7 @@ def test_ccf_bregma_maps_to_origin():
     Description
     -----------
     The Allen CCF bregma landmark, expressed in CCF apdvml voxel-origin
-    micrometres, must map to the origin of IBL mlapdv-space (bregma is
+    micrometers, must map to the origin of IBL mlapdv-space (bregma is
     by construction at ``[0, 0, 0]`` mlapdv). Verifies the column
     permutation, translation and axis flips all line up.
     """
@@ -135,7 +135,7 @@ def test_parse_imro_table_snsgeommap_colon_format():
     Description
     -----------
     The SpikeGLX ``snsGeomMap`` field uses colon-delimited 4-tuples
-    inside each parenthesised group; the parser should pick ``:`` as
+    inside each parenthesized group; the parser should pick ``:`` as
     the delimiter and return the four integer fields per row.
     """
     raw = "(0,0)(0:27:0:1)(0:59:0:1)"
@@ -148,7 +148,7 @@ def test_parse_imro_table_empty_string_returns_empty_list():
     Description
     -----------
     A falsy ``data_string`` short-circuits before the regex pass and
-    returns an empty list — the documented behaviour of the parser.
+    returns an empty list — the documented behavior of the parser.
     """
     assert parse_imro_table("") == []
 
@@ -242,7 +242,7 @@ def _bare_exporter(**attrs):
     Returns
     -------
     IBLAlignmentExporter
-        An uninitialised instance carrying only ``attrs``.
+        An uninitialized instance carrying only ``attrs``.
     """
 
     exporter = object.__new__(IBLAlignmentExporter)
@@ -339,7 +339,7 @@ def test_build_cluster_template_map_counts_pairs_and_flags_empty():
     """
     Description
     -----------
-    The vectorised cluster→template map counts spikes per
+    The vectorized cluster→template map counts spikes per
     (cluster, template) pair and reports clusters that received no
     spikes. With clusters ``[0,0,0,0,1]`` and templates ``[0,0,0,1,1]``
     over 3 clusters: cluster 0 → {0:3, 1:1}, cluster 1 → {1:1}, and
@@ -504,7 +504,7 @@ def test_remap_channel_ids_to_raw_relabels_per_shank(tmp_path):
     Description
     -----------
     Multi-shank per-shank JSONs keyed by GUI per-shank indices
-    (``channel_0..m-1``) are relabelled to raw channel ids drawn from
+    (``channel_0..m-1``) are relabeled to raw channel ids drawn from
     the IMRO table, walking channels per shank. ``origin`` is carried
     through.
     """
@@ -813,7 +813,7 @@ def mock_allen_atlas(iblatlas_module):
     A mocked :class:`iblatlas.atlas.AllenAtlas` instantiated with
     ``mock=True`` so no NRRD volumes are downloaded. The
     ``BrainCoordinates`` affine — which is the only part of
-    ``AllenAtlas`` that :meth:`ccf2xyz` consults — is fully initialised
+    ``AllenAtlas`` that :meth:`ccf2xyz` consults — is fully initialized
     in mock mode, so the cross-checks below exercise the same affine
     that runs in production usage of ``iblatlas``.
     """

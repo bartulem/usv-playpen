@@ -4,7 +4,7 @@ Tests for visualizations/make_vocal_pose_figures.py.
 
 Coverage:
 - the trail fade (decay, floor, taper to nothing at the trail's end)
-- colour helpers (hex round trip, blending toward a ground colour)
+- color helpers (hex round trip, blending toward a ground color)
 - the male-side camera rule and the peak-microphone channel mapping
 - the candidate-window finder on a synthetic session (male-only windows pass,
   windows touching a female vocalization, a noise detection or a cut vocalization do not)
@@ -81,7 +81,7 @@ def _close_figures():
     plt.close("all")
 
 
-def _mouse_pose(centre_xy: np.ndarray, heading: float, scale: float = 1.0) -> np.ndarray:
+def _mouse_pose(center_xy: np.ndarray, heading: float, scale: float = 1.0) -> np.ndarray:
     """
     Description
     -----------
@@ -89,8 +89,8 @@ def _mouse_pose(centre_xy: np.ndarray, heading: float, scale: float = 1.0) -> np
 
     Parameters
     ----------
-    centre_xy (np.ndarray)
-        Body centre on the floor (m).
+    center_xy (np.ndarray)
+        Body center on the floor (m).
     heading (float)
         Direction the nose points (radians).
     scale (float)
@@ -114,7 +114,7 @@ def _mouse_pose(centre_xy: np.ndarray, heading: float, scale: float = 1.0) -> np
     pose = np.zeros((len(_NODES), 3))
     for index, name in enumerate(_NODES):
         along, across, height = layout[name]
-        pose[index, :2] = centre_xy + scale * (along * forward + across * left)
+        pose[index, :2] = center_xy + scale * (along * forward + across * left)
         pose[index, 2] = scale * height
     return pose
 
@@ -126,7 +126,7 @@ def _write_session(root: pathlib.Path) -> pathlib.Path:
     Write a synthetic session in the on-disk shape the module reads: the mouse points3d .h5 (two
     animals, 15 nodes, 30 fps, 12 s, experimental code of a male-female courtship pair), a USV summary
     (male USVs at 3-5 s, a female squeak at 7 s, a noise detection at 8 s, male USVs again at 9-11 s),
-    one microphone's video-cropped wav with a tone burst at each vocalization, and a behavioural-features
+    one microphone's video-cropped wav with a tone burst at each vocalization, and a behavioral-features
     csv (one row per frame) whose egocentric columns hold ``frame + feature index`` for the male and
     the negative of that for the female, and whose dyadic columns, in the male-female order only,
     hold ``frame`` scaled by the feature's rank.
@@ -149,9 +149,9 @@ def _write_session(root: pathlib.Path) -> pathlib.Path:
     times = np.arange(n_frames) / _FPS
     tracks = np.zeros((n_frames, 2, len(_NODES), 3))
     for frame, t in enumerate(times):
-        female_centre = np.array([0.02 * t, 0.0])
-        tracks[frame, 1] = _mouse_pose(female_centre, 0.0)
-        tracks[frame, 0] = _mouse_pose(female_centre + np.array([-0.02, -0.03]), 0.0)
+        female_center = np.array([0.02 * t, 0.0])
+        tracks[frame, 1] = _mouse_pose(female_center, 0.0)
+        tracks[frame, 0] = _mouse_pose(female_center + np.array([-0.02, -0.03]), 0.0)
     with h5py.File(session / "video" / "20240101120000" / "20240101120000_points3d_translated_rotated_metric.h5", "w") as h5_file:
         h5_file.create_dataset("tracks", data=tracks)
         h5_file.create_dataset("track_names", data=np.array([b"100_1", b"200_2"]))
@@ -246,15 +246,15 @@ class TestTrailStrength:
 
 
 class TestColorHelpers:
-    """Hex colours in, hex colours out, blended toward whatever the trail fades into."""
+    """Hex colors in, hex colors out, blended toward whatever the trail fades into."""
 
     def test_hex_round_trip(self):
-        """A hex colour survives a trip through RGB."""
+        """A hex color survives a trip through RGB."""
 
         assert rgb_to_hex(hex_to_rgb("#9AC0CD")) == "#9AC0CD"
 
     def test_blend_endpoints(self):
-        """Strength 1 keeps the colour, 0 gives the ground colour, and the middle sits between."""
+        """Strength 1 keeps the color, 0 gives the ground color, and the middle sits between."""
 
         assert blend_colors("#FF6347", "#FFFFFF", 1.0) == "#FF6347"
         assert blend_colors("#FF6347", "#FFFFFF", 0.0) == "#FFFFFF"
@@ -349,7 +349,7 @@ class TestOnSyntheticSession:
         assert b"<svg" in paths["svg"].read_bytes()[:400]
 
     def test_still_with_fixed_camera_and_no_key(self, tmp_path):
-        """A numeric azimuth, no colour key, no alignment, no scale mark and no trace panel are honoured."""
+        """A numeric azimuth, no color key, no alignment, no scale mark and no trace panel are honored."""
 
         session = _write_session(tmp_path)
         settings = _settings(tmp_path / "figures")
@@ -364,7 +364,7 @@ class TestOnSyntheticSession:
         assert "svg" not in paths
 
     def test_feature_traces_span_the_frame_and_keep_each_side(self, tmp_path):
-        """The loader centres every trace on the frame, reads each animal's own egocentric columns and resolves a side's dyadic feature from the one animal order the file holds."""
+        """The loader centers every trace on the frame, reads each animal's own egocentric columns and resolves a side's dyadic feature from the one animal order the file holds."""
 
         session = _write_session(tmp_path)
         settings = _settings(tmp_path / "figures")

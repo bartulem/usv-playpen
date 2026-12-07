@@ -58,7 +58,7 @@ def _linear_freqs() -> np.ndarray:
     """
     Description
     -----------
-    Centre frequencies of the squeak front end's linear STFT bins.
+    Center frequencies of the squeak front end's linear STFT bins.
 
     Parameters
     ----------
@@ -128,18 +128,18 @@ def _build_session(tmp_path: pathlib.Path, excluded_channels: list[str] | None =
 
 
 def test_log_frequency_bins_are_geometric():
-    """Edges are geometric from min to max frequency and centres are the geometric means of the edges."""
-    edges, centres = store.log_frequency_bins(2000.0, 128000.0, 6)
+    """Edges are geometric from min to max frequency and centers are the geometric means of the edges."""
+    edges, centers = store.log_frequency_bins(2000.0, 128000.0, 6)
     np.testing.assert_allclose(edges, [2000, 4000, 8000, 16000, 32000, 64000, 128000])
-    np.testing.assert_allclose(centres, np.sqrt(edges[:-1] * edges[1:]))
+    np.testing.assert_allclose(centers, np.sqrt(edges[:-1] * edges[1:]))
     with pytest.raises(ValueError, match="min_freq < max_freq"):
         store.log_frequency_bins(5000.0, 2000.0, 8)
 
 
 def test_log_frequency_weights_average_inside_and_interpolate_below_the_spacing():
-    """Rows sum to 1; a wide log bin averages the linear bins inside it; a narrow one interpolates at its centre."""
+    """Rows sum to 1; a wide log bin averages the linear bins inside it; a narrow one interpolates at its center."""
     freqs = _linear_freqs()
-    edges, centres = store.log_frequency_bins(2000.0, 125000.0, 128)
+    edges, centers = store.log_frequency_bins(2000.0, 125000.0, 128)
     weights = store.log_frequency_weights(freqs, edges)
     assert weights.shape == (128, freqs.size)
     np.testing.assert_allclose(weights.sum(axis=1), 1.0)
@@ -154,8 +154,8 @@ def test_log_frequency_weights_average_inside_and_interpolate_below_the_spacing(
     assert np.count_nonzero(first) == 2
     left, right = np.flatnonzero(first)
     assert right == left + 1
-    assert freqs[left] <= centres[0] <= freqs[right]
-    np.testing.assert_allclose(first[left] * freqs[left] + first[right] * freqs[right], centres[0])
+    assert freqs[left] <= centers[0] <= freqs[right]
+    np.testing.assert_allclose(first[left] * freqs[left] + first[right] * freqs[right], centers[0])
 
     linear_power = freqs.copy()
     mapped = weights @ linear_power
@@ -203,7 +203,7 @@ def test_quantization_round_trip_and_clipping():
 
 
 def test_display_window_first():
-    """A segment that fits starts at 0; a longer one is centred on its crop and clipped to the segment."""
+    """A segment that fits starts at 0; a longer one is centered on its crop and clipped to the segment."""
     assert store.display_window_first(50, 10, 20, 64) == 0
     assert store.display_window_first(300, None, None, 64) == 0
     assert store.display_window_first(300, 140, 160, 64) == 118
@@ -212,7 +212,7 @@ def test_display_window_first():
 
 
 def test_builder_writes_the_squeak_rows_of_every_session(tmp_path):
-    """The store holds the squeak and both rows that are not noise, their frames, the centred long window,
+    """The store holds the squeak and both rows that are not noise, their frames, the centered long window,
     the audio window starts and the attrs."""
     root = _build_session(tmp_path, excluded_channels=["s_ch02"])
     output = tmp_path / "spectrograms"
@@ -237,8 +237,8 @@ def test_builder_writes_the_squeak_rows_of_every_session(tmp_path):
         assert h5.attrs["db_floor"] == -100.0
         assert h5.attrs["db_ceil"] == 60.0
         assert h5.attrs["n_squeaks"] == 3
-        edges, centres = store.log_frequency_bins(2000.0, 125000.0, 64)
-        np.testing.assert_allclose(h5["frequency_bins"][:], centres)
+        edges, centers = store.log_frequency_bins(2000.0, 125000.0, 64)
+        np.testing.assert_allclose(h5["frequency_bins"][:], centers)
         np.testing.assert_allclose(h5["frequency_bin_edges"][:], edges)
         group = h5[f"spectrogram/{SESSION_ID}"]
         np.testing.assert_array_equal(group["row_index"][:], [0, 1, 4])

@@ -13,8 +13,8 @@ fatigue (overall and per category), USV duration against spatial behavior,
 estrous-stage USV metrics, spatial (polar KDE) vocalization distributions,
 the category prevalence with the regular QLVM map (its category boundaries
 from the category bundle, ``os_utils.load_qlvm_category_bundle``), and the
-per-session squeak timing heatmap. Every colour is a hex string; the sex
-colours come from the ``male_colors`` / ``female_colors`` /
+per-session squeak timing heatmap. Every color is a hex string; the sex
+colors come from the ``male_colors`` / ``female_colors`` /
 ``unassigned_colors`` palette of ``visualizations_settings.json``.
 """
 
@@ -77,7 +77,7 @@ _VIZ_FIGURES = _VIZ_SETTINGS["figures"]
 _GLOBAL_CMAP = _VIZ_FIGURES["sequential_cmap"]
 
 # Per-figure knobs of this module (figure sizes, per-panel inches of the grid
-# figures, polar-KDE grid / contour counts, the density colour-cap percentile,
+# figures, polar-KDE grid / contour counts, the density color-cap percentile,
 # colorbar tick count, distance-KDE bandwidth, ANOVA / Tukey level), read from
 # the `usv_summary_figures` block of `visualizations_settings.json`.
 _SUMMARY_FIGURES = _VIZ_SETTINGS["usv_summary_figures"]
@@ -354,7 +354,7 @@ def build_master_usv_dataframe(
 
     The returned 'background_df' has one row per video frame for sessions that
     have a behavioral features file, and provides the spatial occupancy baseline
-    required for occupancy-normalised polar KDE plots.
+    required for occupancy-normalized polar KDE plots.
 
     Parameters
     ----------
@@ -1930,7 +1930,7 @@ def plot_estrous_ratio_scatter(
         # when the y-axis is logarithmic. Per-session ratios are right-
         # skewed and unbounded above, so the arithmetic mean is biased
         # upward by sessions with very small denominators; the eye reads
-        # the cloud's centre on a log axis, which corresponds to the
+        # the cloud's center on a log axis, which corresponds to the
         # geometric mean. Restrict to strictly positive values, since
         # log10 is undefined elsewhere.
         pos_values = values[values > 0]
@@ -2183,8 +2183,8 @@ def plot_estrous_stage_pie_chart(
     )
 
     # Add center circle for donut effect
-    centre_circle = plt.Circle((0, 0), 0.70, fc='#FFFFFF')
-    ax.add_artist(centre_circle)
+    center_circle = plt.Circle((0, 0), 0.70, fc='#FFFFFF')
+    ax.add_artist(center_circle)
 
     ax.axis('equal')
     fig.tight_layout()
@@ -2298,7 +2298,7 @@ def plot_category_prevalence_and_embedding(
 
     # Build a custom "white-base" gradient by taking the project-wide
     # default colormap (`figures.sequential_cmap`) and pre-pending a smooth ramp
-    # from white into its low-end colours.
+    # from white into its low-end colors.
     base_cmap = plt.get_cmap(_GLOBAL_CMAP)
     cmap_colors = base_cmap(np.linspace(0, 1, 256))
     white = np.array([1, 1, 1, 1])
@@ -2770,7 +2770,7 @@ def plot_category_estrous_ratio_grid(
 
                 # Geometric mean and log-space SEM (the y-axis is log10,
                 # so the arithmetic mean is dominated by low-denominator
-                # outliers and does not represent the visual centre of
+                # outliers and does not represent the visual center of
                 # the cloud).
                 log_vals = np.log10(ratios)
                 log_mean = float(np.mean(log_vals))
@@ -3023,14 +3023,14 @@ def plot_estrous_category_kde_grid(
     """
     Description
     -----------
-    Generates a 2D facet grid of occupancy-normalised half-circle polar KDE plots
+    Generates a 2D facet grid of occupancy-normalized half-circle polar KDE plots
     showing spatial vocalization likelihood broken down simultaneously by USV
     acoustic category and female estrous stage.
 
     Rows correspond to USV categories (sorted numerically) and columns correspond
     to estrous stages in the order supplied by 'valid_stages'. Each subplot uses
     the same shared background occupancy KDE (computed once from 'bg_pls') and a
-    unified colour scale (98th percentile of all valid normalised densities) so
+    unified color scale (98th percentile of all valid normalized densities) so
     that intensity is directly comparable across the entire grid.
 
     Subplots with fewer USVs than 'threshold' display "N/A" instead of a KDE to
@@ -3061,8 +3061,8 @@ def plot_estrous_category_kde_grid(
         Maximum radial distance (cm) to include in the KDE and plot axes.
     occupancy_threshold (float)
         Relative fraction of the background KDE peak below which occupancy is
-        considered too low to normalise (e.g., 0.01 = 1 % of peak). Cells below
-        this threshold are masked to zero to prevent division-by-noise artefacts.
+        considered too low to normalize (e.g., 0.01 = 1 % of peak). Cells below
+        this threshold are masked to zero to prevent division-by-noise artifacts.
     colormap (mcolors.Colormap | str)
         Matplotlib colormap for the filled contours.
     threshold (int)
@@ -3138,7 +3138,7 @@ def plot_estrous_category_kde_grid(
     dens_bg = kde_bg(mesh.reshape(2, -1)).reshape(n_grid, n_grid)
     occ_mask = dens_bg > (dens_bg.max() * occupancy_threshold)
 
-    # Pre-compute all (category, stage) normalised densities
+    # Pre-compute all (category, stage) normalized densities
     cell_densities: dict[tuple, np.ndarray | None] = {}
     n_points: dict[tuple, int] = {}
     all_norm_values: list[float] = []
@@ -3196,7 +3196,7 @@ def plot_estrous_category_kde_grid(
         subplot_kw={'projection': 'polar'}
     )
 
-    # Normalise axes to 2D array regardless of grid shape
+    # Normalize axes to 2D array regardless of grid shape
     if n_cats == 1 and n_stages == 1:
         axes = np.array([[axes]])
     elif n_cats == 1:
@@ -3274,7 +3274,7 @@ def plot_session_squeak_time_heatmap(
 
     The share is estimated continuously in time rather than in bins, the way a kernel-smoothed
     firing rate replaces a binned histogram: every segment contributes a Gaussian of width
-    ``kernel_sigma_s`` centred on its start, and on a grid of step ``grid_step_s`` over
+    ``kernel_sigma_s`` centered on its start, and on a grid of step ``grid_step_s`` over
     ``[0, session_length_s)`` the squeak share is
 
         share(t) = sum_i K(t - t_i) * squeak_i / sum_i K(t - t_i),
@@ -3287,20 +3287,20 @@ def plot_session_squeak_time_heatmap(
     as empty rather than as "vocalizing, but no squeak", which would understate how much of
     what the animals do say is squeaks.
 
-    Each condition block is drawn with its own colour ramp (``create_colormap``), from a faint
-    tint of the condition's colour at 0 % (``zero_tint`` of the colour mixed into white) to the
-    condition's colour itself at ``vmax_percent``, so every block reads in its legend colour.
+    Each condition block is drawn with its own color ramp (``create_colormap``), from a faint
+    tint of the condition's color at 0 % (``zero_tint`` of the color mixed into white) to the
+    condition's color itself at ``vmax_percent``, so every block reads in its legend color.
     The ramp does not start at pure white, so 0 % ("vocalizing, but no squeak") stays
     distinguishable from a silent stretch (``nodata_color``, white). A
-    colour with an alpha channel (8-digit hex) is first composited onto white, so a translucent
-    legend colour gives the matching opaque ramp. The key on the left is a neutral
-    ramp built the same way in grey -- from the same tint to a grey as light as the drawn
-    condition colours on average -- standing in for every block's ramp.
+    color with an alpha channel (8-digit hex) is first composited onto white, so a translucent
+    legend color gives the matching opaque ramp. The key on the left is a neutral
+    ramp built the same way in gray -- from the same tint to a gray as light as the drawn
+    condition colors on average -- standing in for every block's ramp.
 
     Rows are grouped by condition, in the order of ``condition_session_lists``, and sorted
     within a condition by the session's overall squeak rate, which the right-hand bars show.
-    A strip between the heatmap and the bars colours each row by its condition, the legend sits
-    in the rate panel, and a short colour bar sits at the top left. Every session with at least
+    A strip between the heatmap and the bars colors each row by its condition, the legend sits
+    in the rate panel, and a short color bar sits at the top left. Every session with at least
     ``min_session_segments`` (non-noise) segments is drawn, including sessions with no squeak at
     all, which appear as pale rows with a zero-length bar; the legend counts the rows drawn per
     condition, and ``stats_dict`` reports how many sessions fell below the segment minimum and
@@ -3324,20 +3324,20 @@ def plot_session_squeak_time_heatmap(
     grid_step_s (float)
         Step of the time grid the share is evaluated on, in seconds.
     min_vocal_density (float)
-        Kernel-summed vocal density (unnormalised Gaussian weights, 1 at a segment's own start)
+        Kernel-summed vocal density (unnormalized Gaussian weights, 1 at a segment's own start)
         below which the share is left blank.
     session_length_s (float)
         Session length drawn on the time axis, in seconds; later segments are clipped.
     min_session_segments (int)
         Sessions with fewer (non-noise) segments than this are dropped.
     vmax_percent (float)
-        Top of the colour scale, in percent; below 100 the colour bar is drawn with an arrow,
+        Top of the color scale, in percent; below 100 the color bar is drawn with an arrow,
         so values above it are shown as saturated rather than silently flattened.
     zero_tint (float)
-        Share of each condition's colour in the ramp's 0 % end (0 = white, 1 = the full
-        colour); must be above 0 so 0 % differs from ``nodata_color``.
+        Share of each condition's color in the ramp's 0 % end (0 = white, 1 = the full
+        color); must be above 0 so 0 % differs from ``nodata_color``.
     nodata_color (str)
-        Hex colour where no vocalization is near (white, ``#FFFFFF``, draws it as empty).
+        Hex color where no vocalization is near (white, ``#FFFFFF``, draws it as empty).
     squeak_class (str)
         Which vocal classes count as squeaks: ``"squeak"``, ``"overlap"`` or ``"squeak+overlap"``
         (``os_utils.SQUEAK_CLASS_SELECTIONS``); default ``"squeak+overlap"``. A summary without
@@ -3348,7 +3348,7 @@ def plot_session_squeak_time_heatmap(
     fig (plt.Figure)
         The matplotlib Figure object.
     axes (tuple)
-        ``(ax_colorbar, ax_heatmap, ax_strip, ax_rate)``: the colour bar (an inset in the
+        ``(ax_colorbar, ax_heatmap, ax_strip, ax_rate)``: the color bar (an inset in the
         top of the left-hand column) and then the three panels, left to right.
     stats_dict (dict)
         ``'sessions'``: a polars DataFrame with one row per session read (session_id,
@@ -3445,8 +3445,8 @@ def plot_session_squeak_time_heatmap(
 
     row_conditions = drawn['condition'].to_list()
     shown_conditions = [c for c in condition_session_lists if c in set(row_conditions)]
-    # Left to right: colour-bar column, heatmap, condition strip, session rate -- the strip sits
-    # between the heatmap and the bars it colours, and the colour bar reads before the cells it keys.
+    # Left to right: color-bar column, heatmap, condition strip, session rate -- the strip sits
+    # between the heatmap and the bars it colors, and the color bar reads before the cells it keys.
     fig, (ax_colorbar_column, ax_heat, ax_strip, ax_rate) = plt.subplots(
         1, 4, figsize=tuple(_SUMMARY_FIGURES["figsizes"]["session_squeak_time_heatmap"]), gridspec_kw={'width_ratios': [0.08, 1.7, 0.10, 1.0]},
         layout='constrained')
@@ -3457,29 +3457,29 @@ def plot_session_squeak_time_heatmap(
                     cmap=strip_cmap, vmin=-0.5, vmax=len(condition_session_lists) - 0.5)
     ax_strip.set(xticks=[], yticks=[])
 
-    # One ramp per condition block: a faint tint of the condition's colour at 0 % to the colour
+    # One ramp per condition block: a faint tint of the condition's color at 0 % to the color
     # itself at vmax. create_colormap runs from ``cm_end`` (index 0) to ``cm_start`` (top) in
-    # 0-255 RGB; luminance equalisation is off so the condition colour is kept exactly.
+    # 0-255 RGB; luminance equalization is off so the condition color is kept exactly.
     def tinted_ramp(name: str, full: np.ndarray) -> mcolors.ListedColormap:
         """
         Description
         -----------
-        The zero_tint-of-``full`` (0 %) to ``full`` (vmax) ramp for one colour, in RGB 0-1.
-        The 0 % end is ``zero_tint * full + (1 - zero_tint)`` (the colour blended toward
+        The zero_tint-of-``full`` (0 %) to ``full`` (vmax) ramp for one color, in RGB 0-1.
+        The 0 % end is ``zero_tint * full + (1 - zero_tint)`` (the color blended toward
         white by the enclosing ``zero_tint``), built with ``create_colormap`` at 255 steps
-        with luminance equalisation off so the condition colour is kept exactly.
+        with luminance equalization off so the condition color is kept exactly.
 
         Parameters
         ----------
         name (str)
             Name given to the colormap (``cm_name``).
         full (np.ndarray)
-            ``(3,)`` RGB colour in 0-1 at the vmax end of the ramp.
+            ``(3,)`` RGB color in 0-1 at the vmax end of the ramp.
 
         Returns
         -------
         cmap (mcolors.ListedColormap)
-            The sequential tint-to-colour colormap.
+            The sequential tint-to-color colormap.
         """
         tint = zero_tint * full + (1.0 - zero_tint)
         return create_colormap(input_parameter_dict={
@@ -3505,17 +3505,17 @@ def plot_session_squeak_time_heatmap(
                            extent=(0, session_length_s / 60.0, row, block_start), interpolation='nearest')
             block_start = row
     ax_heat.set(xlim=(0, session_length_s / 60.0), ylim=(n_drawn, 0))
-    # The key stands in for every block's ramp, so it is the same ramp in grey: its top is the
-    # mean relative luminance (Rec. 709 weights) of the drawn condition colours, and its bottom
+    # The key stands in for every block's ramp, so it is the same ramp in gray: its top is the
+    # mean relative luminance (Rec. 709 weights) of the drawn condition colors, and its bottom
     # the same zero_tint, so its light and dark ends look like every block's without the hue.
     key_level = float(np.mean([np.dot(full, [0.2126, 0.7152, 0.0722]) for full in full_colors]))
     key = plt.cm.ScalarMappable(norm=mcolors.Normalize(vmin=0.0, vmax=vmax_percent),
                                 cmap=tinted_ramp('squeak_key', np.full(3, key_level)))
-    # A short, thin colour bar in the top quarter of its column, tick labels without tick marks.
+    # A short, thin color bar in the top quarter of its column, tick labels without tick marks.
     # The overflow arrow only when the scale is capped below 100 %, where a value can exceed it.
     ax_colorbar_column.set_axis_off()
     ax_colorbar = ax_colorbar_column.inset_axes((0.2, 0.68, 0.6, 0.32))
-    # Two lines: on one line the label outruns the short colour bar and is clipped at the figure edge.
+    # Two lines: on one line the label outruns the short color bar and is clipped at the figure edge.
     colorbar = fig.colorbar(key, cax=ax_colorbar, label=f"% of nearby vocalizations\nthat are {squeak_class_label}",
                             extend='max' if vmax_percent < 100.0 else 'neither')
     colorbar.ax.yaxis.set_ticks_position('left')

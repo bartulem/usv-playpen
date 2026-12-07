@@ -5,13 +5,13 @@ Unit tests for
 JAX/Optax smooth multinomial logistic classifier used for the vocal-
 category analyses.
 
-Coverage: end-to-end ("maximal") -- weight/bias initialisation (the bias
+Coverage: end-to-end ("maximal") -- weight/bias initialization (the bias
 is seeded from the empirical log-priors so the untrained softmax matches
 the class marginal), then a full fit / predict / predict_proba cycle on a
 small, well-separated 3-class synthetic problem where the model must reach
 high accuracy. Reproducibility is pinned via ``random_state`` and the
 constructor / fit validation paths are exercised. Further branches: the
-balanced (prior-neutralised) prediction, the class-weighting and binary
+balanced (prior-neutralized) prediction, the class-weighting and binary
 expansion paths, verbose / convergence reporting, the fused ``lax`` loop, the
 reflective order-2 smoothness boundary, and the focal-modulator clamp at
 float32 saturation.
@@ -47,7 +47,7 @@ def _make_separable_3class(n_per_class=80, n_inputs=4, seed=0):
     """
     Description
     -----------
-    Synthesise a well-separated, balanced 3-class problem so a correct
+    Synthesize a well-separated, balanced 3-class problem so a correct
     classifier reaches near-perfect training accuracy.
 
     Parameters
@@ -55,7 +55,7 @@ def _make_separable_3class(n_per_class=80, n_inputs=4, seed=0):
     n_per_class (int)
         Samples per class.
     n_inputs (int)
-        Width of the design matrix (the class centres use the first three
+        Width of the design matrix (the class centers use the first three
         columns, so it must be 4 here).
     seed (int)
         Seed for the NumPy default-RNG.
@@ -69,13 +69,13 @@ def _make_separable_3class(n_per_class=80, n_inputs=4, seed=0):
     """
 
     rng = np.random.default_rng(seed)
-    centres = np.array([
+    centers = np.array([
         [4.0, 0.0, 0.0, 0.0],
         [0.0, 4.0, 0.0, 0.0],
         [0.0, 0.0, 4.0, 0.0],
     ])
     X_chunks, y_chunks = [], []
-    for cls, c in enumerate(centres):
+    for cls, c in enumerate(centers):
         X_chunks.append(rng.normal(c, 0.4, size=(n_per_class, n_inputs)))
         y_chunks.append(np.full(n_per_class, cls))
     X = np.concatenate(X_chunks, axis=0).astype(np.float64)
@@ -114,7 +114,7 @@ def _make_imbalanced_3class(counts=(120, 60, 20), n_inputs=4, seed=2):
     """
     Description
     -----------
-    Synthesise an imbalanced, well-separated 3-class problem.
+    Synthesize an imbalanced, well-separated 3-class problem.
 
     The class counts are deliberately uneven so the default (non-uniform)
     softened inverse-frequency class-weighting branch in ``fit`` is
@@ -139,14 +139,14 @@ def _make_imbalanced_3class(counts=(120, 60, 20), n_inputs=4, seed=2):
     """
 
     rng = np.random.default_rng(seed)
-    centres = np.array([
+    centers = np.array([
         [4.0, 0.0, 0.0, 0.0],
         [0.0, 4.0, 0.0, 0.0],
         [0.0, 0.0, 4.0, 0.0],
     ])
     X_chunks, y_chunks = [], []
     for cls, n in enumerate(counts):
-        X_chunks.append(rng.normal(centres[cls], 0.4, size=(n, n_inputs)))
+        X_chunks.append(rng.normal(centers[cls], 0.4, size=(n, n_inputs)))
         y_chunks.append(np.full(n, cls))
     X = np.concatenate(X_chunks, axis=0).astype(np.float64)
     y = np.concatenate(y_chunks, axis=0)
@@ -157,7 +157,7 @@ def _make_binary(n_per_class=80, n_inputs=4, seed=3):
     """
     Description
     -----------
-    Synthesise a well-separated 2-class problem.
+    Synthesize a well-separated 2-class problem.
 
     A binary target makes ``LabelBinarizer`` emit a single column, which
     triggers the ``Y_onehot = np.hstack([1 - Y_onehot, Y_onehot])``
@@ -181,12 +181,12 @@ def _make_binary(n_per_class=80, n_inputs=4, seed=3):
     """
 
     rng = np.random.default_rng(seed)
-    centres = np.array([
+    centers = np.array([
         [4.0, 0.0, 0.0, 0.0],
         [0.0, 4.0, 0.0, 0.0],
     ])
     X_chunks, y_chunks = [], []
-    for cls, c in enumerate(centres):
+    for cls, c in enumerate(centers):
         X_chunks.append(rng.normal(c, 0.4, size=(n_per_class, n_inputs)))
         y_chunks.append(np.full(n_per_class, cls))
     X = np.concatenate(X_chunks, axis=0).astype(np.float64)
@@ -198,7 +198,7 @@ class TestInitParams:
     """``_initialize_params``: weight shape and the log-prior bias seed."""
 
     def test_bias_equals_log_priors_and_weight_shape(self):
-        """The bias is initialised verbatim from the supplied log-priors,
+        """The bias is initialized verbatim from the supplied log-priors,
         and the weight matrix is ``(n_inputs, n_classes)``."""
 
         log_priors = jnp.log(jnp.array([0.2, 0.3, 0.5]))
@@ -320,7 +320,7 @@ class TestBalancedPrediction:
         np.testing.assert_allclose(
             proba_bal.sum(axis=1), np.ones(X.shape[0]), atol=1e-6,
         )
-        # On an imbalanced fit the prior-neutralised probabilities differ
+        # On an imbalanced fit the prior-neutralized probabilities differ
         # from the raw ones (the log-prior subtraction is non-trivial).
         assert not np.allclose(proba_bal, proba_raw)
 
@@ -335,8 +335,8 @@ class TestBalancedPrediction:
         preds = model.predict(X, balanced=True)
         assert set(np.unique(preds)).issubset({0, 1, 2})
 
-    def test_balanced_log_odds_are_centred_under_class_weights(self):
-        """A class-weighted fit on pure-noise features gives balanced log-odds centred on zero.
+    def test_balanced_log_odds_are_centered_under_class_weights(self):
+        """A class-weighted fit on pure-noise features gives balanced log-odds centered on zero.
 
         The softened inverse-frequency weights make the intercept absorb only half the log class ratio,
         so subtracting the plain class frequencies would leave a constant tilt of half the log ratio
@@ -470,7 +470,7 @@ class TestLaxLoopPath:
 class TestSmoothnessBoundary:
     """The order-2 temporal-smoothness penalty uses reflective (Neumann)
     boundary conditions: in addition to the interior second-differences it
-    penalises the filter's edge SLOPE at each end (as if the filter were
+    penalizes the filter's edge SLOPE at each end (as if the filter were
     mirrored beyond the window). This constrains the endpoints exactly like the
     interior and removes the open-boundary edge blow-up, mirroring
     ``SmoothTorusManifoldRegression._smoothness_penalty``.
@@ -502,7 +502,7 @@ class TestSmoothnessBoundary:
         n_time (int)
             Number of time bins per feature (``W`` is reshaped along this axis).
         lam_smooth (float)
-            Smoothness regularisation strength.
+            Smoothness regularization strength.
         class_weights (np.ndarray)
             Per-class weights of shape ``(n_classes,)`` applied to the penalty.
         order (int)
@@ -530,7 +530,7 @@ class TestSmoothnessBoundary:
         loss_0 = float(_multinomial_loss_static((jnp.zeros_like(W_j), b_j), *args))
         return loss_w - loss_0
 
-    def test_order2_penalises_edge_slopes(self):
+    def test_order2_penalizes_edge_slopes(self):
         """For order 2 the isolated smoothness penalty equals the reflective
         operator's value -- interior second-differences PLUS the two edge
         slopes -- and strictly exceeds the interior-only (open-boundary) value,

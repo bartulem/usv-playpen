@@ -49,8 +49,8 @@ from scipy.stats import spearmanr
 from usv_playpen.analyses.compute_behavioral_features import FeatureZoo
 from usv_playpen.modeling.load_input_files import load_behavioral_feature_data
 from usv_playpen.modeling.modeling_metadata import compute_settings_sha256
-from usv_playpen.neural_modeling.behaviour_control_model import (
-    apply_behaviour_control,
+from usv_playpen.neural_modeling.behavior_control_model import (
+    apply_behavior_control,
     category_control_evidence,
     load_control_model,
 )
@@ -65,7 +65,7 @@ from usv_playpen.neural_modeling.main_neural_encoding_dispatcher import (
     read_fold_artifact,
 )
 from usv_playpen.neural_modeling.neural_category_decoding import (
-    category_behaviour_tilts,
+    category_behavior_tilts,
     category_codes,
     category_context,
     category_posterior,
@@ -82,7 +82,7 @@ from usv_playpen.neural_modeling.neural_design_assembly import (
     vocal_span_frames,
 )
 from usv_playpen.neural_modeling.neural_nested_decoding import (
-    behaviour_priors,
+    behavior_priors,
     nested_design,
     nested_settings,
     reduced_model_features,
@@ -181,7 +181,7 @@ with (SETTINGS_DIRECTORY / "visualizations_settings.json").open() as _visual:
     _VISUAL_SETTINGS = json.load(_visual)
 MALE_COLOR = _VISUAL_SETTINGS["male_colors"][0]
 UNASSIGNED_COLOR = _VISUAL_SETTINGS["unassigned_colors"][0]
-# One colour per acoustic category, in category order (category 1 first), from the QLVM figures.
+# One color per acoustic category, in category order (category 1 first), from the QLVM figures.
 CATEGORY_COLORS = _VISUAL_SETTINGS["qlvm_figures"]["category_colors"]
 # One marker per session wherever sessions are told apart by symbol, in the order of the unit's sessions.
 SESSION_MARKERS = ["o", "s", "^", "D", "v", "P"]
@@ -194,7 +194,7 @@ CATEGORY_REBUILD_TOLERANCE = 1e-9
 CONFUSION_GROWTH = 1.32
 # Space between the page title and the first row of panels, in inches.
 TITLE_CLEARANCE_INCHES = 0.7
-# One title size for every panel in the figure, so no panel reads as more important than its neighbours.
+# One title size for every panel in the figure, so no panel reads as more important than its neighbors.
 PANEL_TITLE_SIZE = 7
 # The width of the TWO-feature figure (2.6 in per column: two filters, the model's tuning, two tunings).
 # Every panel on every unit keeps the size it has at this width; a unit with more features gets a wider
@@ -271,7 +271,7 @@ def gridspec_widths(total: float, ratios: list, wspace: float) -> tuple[list, fl
     widths (list)
         One width per panel, in the units of ``total``.
     gap (float)
-        The space between neighbouring panels, in the same units.
+        The space between neighboring panels, in the same units.
     """
 
     n = len(ratios)
@@ -365,7 +365,7 @@ def feature_color(feature_name: str) -> str:
     """
     Description
     -----------
-    The self / partner / dyadic colour of a kinematic feature, matching the behavioural selection figures.
+    The self / partner / dyadic color of a kinematic feature, matching the behavioral selection figures.
 
     Parameters
     ----------
@@ -375,7 +375,7 @@ def feature_color(feature_name: str) -> str:
     Returns
     -------
     color (str)
-        Hex colour.
+        Hex color.
     """
 
     if feature_name.startswith("self."):
@@ -717,7 +717,7 @@ def crossfitted_probability(eta: np.ndarray, labels: np.ndarray, group: np.ndarr
     Description
     -----------
     Per-frame spike probability of a frozen predictor, calibrated the way the tested statistic calibrates
-    it: per-group intercepts and one shared scale on the standardised predictor, fitted for every
+    it: per-group intercepts and one shared scale on the standardized predictor, fitted for every
     contiguous block on the OTHER blocks of all groups.
 
     Parameters
@@ -858,7 +858,7 @@ def masked_smooth(values: np.ndarray, mask: np.ndarray, sigma_frames: float) -> 
     """
     Description
     -----------
-    Gaussian smoothing restricted to the frames in ``mask`` (normalised convolution), NaN elsewhere, so a
+    Gaussian smoothing restricted to the frames in ``mask`` (normalized convolution), NaN elsewhere, so a
     trace never borrows from frames outside its class (quiet from vocal, one bout window from the gap
     before it).
 
@@ -890,7 +890,7 @@ def overlap_metrics(predicted: np.ndarray, observed: np.ndarray) -> dict:
     -----------
     How closely two rate traces lie on top of each other: bias (mean predicted minus observed, Hz), the slope
     of observed on predicted (1 when the swings match), Pearson r, and Lin's concordance -- 1 only when the
-    lines coincide, penalised for offset and scale as well as scatter.
+    lines coincide, penalized for offset and scale as well as scatter.
 
     Parameters
     ----------
@@ -962,7 +962,7 @@ def overlap_with_null(spikes: np.ndarray, frames: np.ndarray, probability: np.nd
     Description
     -----------
     :func:`overlap_metrics` on one session's class frames at one smoothing, with the concordance's
-    circular-shift null (the WHOLE spike train shifted, then relabelled at the class's frames).
+    circular-shift null (the WHOLE spike train shifted, then relabeled at the class's frames).
 
     Parameters
     ----------
@@ -1125,7 +1125,7 @@ def session_trace_data(unit_uid: str, paths: FigurePaths, identity: dict, settin
     saw the session. Frames are split into three classes -- quiet anchors, the transfer's bout-window frames,
     and every other frame with a full history -- and each class is calibrated the way the tested statistics
     calibrate a frozen model (``kinematic_encoding.calibration``): its own baseline and scale on the
-    standardised predictor, cross-fitted on the class's other contiguous blocks. The level therefore follows
+    standardized predictor, cross-fitted on the class's other contiguous blocks. The level therefore follows
     the regime (the unit fires several times faster inside bouts), while the moment-to-moment modulation is
     the kinematic filter's alone. Cached beside the figures.
 
@@ -1198,8 +1198,8 @@ def session_trace_data(unit_uid: str, paths: FigurePaths, identity: dict, settin
                                                         np.zeros(rows.size, dtype=np.int64), n_blocks, steps)
         vocal = np.zeros(n_frames, dtype=bool)
         vocal[vocal_frames] = True
-        # Vocalizations no animal was credited with, over the same analysed set the focal ones come from.
-        table = filter_vocalizations(load_session_usvs(str(paths.data_root), session_id), vocalization, "analysed")
+        # Vocalizations no animal was credited with, over the same analyzed set the focal ones come from.
+        table = filter_vocalizations(load_session_usvs(str(paths.data_root), session_id), vocalization, "analyzed")
         unassigned_table = table.filter(table["emitter"].is_null())
         unassigned = np.zeros(n_frames, dtype=bool)
         if unassigned_table.height:
@@ -1280,7 +1280,7 @@ def best_windows(observed: np.ndarray, predicted: np.ndarray, has: np.ndarray, f
     -----------
     The ``count`` non-overlapping ``RATE_INSET_SECONDS`` windows with the highest concordance, among windows
     that are fully predicted and whose observed rate actually varies (window SD at or above the median) --
-    the best periods, by rule, labelled as such on the figure. The median window's concordance is returned
+    the best periods, by rule, labeled as such on the figure. The median window's concordance is returned
     beside them for the table, so best and typical can be compared.
 
     Parameters
@@ -1480,7 +1480,7 @@ def tuning_curve(predictor: np.ndarray, outputs: dict, edges: np.ndarray, rng) -
     Spike rate in bins of a predictor relative to the session-mean expectation, with a block-bootstrap SE.
 
     Each frame's expectation is its session's mean spike rate in this regime, so a bin's value is observed
-    spikes over expected spikes -- the binned analogue of the transfer's per-session intercepts. The bootstrap
+    spikes over expected spikes -- the binned analog of the transfer's per-session intercepts. The bootstrap
     resamples contiguous history-length blocks within each session, since adjacent frames share almost all of
     their history and are not independent.
 
@@ -1627,19 +1627,19 @@ def lighten(hex_color: str, factor: float) -> str:
     """
     Description
     -----------
-    Blend a hex colour toward white, as the behavioural selection figures do for the carried-over base.
+    Blend a hex color toward white, as the behavioral selection figures do for the carried-over base.
 
     Parameters
     ----------
     hex_color (str)
-        Colour to lighten.
+        Color to lighten.
     factor (float)
         Fraction of the way to white, 0 to 1.
 
     Returns
     -------
     color (str)
-        Lightened hex colour.
+        Lightened hex color.
     """
 
     digits = hex_color.lstrip("#")
@@ -1651,12 +1651,12 @@ def relative_luminance(hex_color: str) -> float:
     """
     Description
     -----------
-    Perceived brightness of a hex colour, 0 (black) to 1 (white), to choose legible text on a bar.
+    Perceived brightness of a hex color, 0 (black) to 1 (white), to choose legible text on a bar.
 
     Parameters
     ----------
     hex_color (str)
-        Colour.
+        Color.
 
     Returns
     -------
@@ -1705,7 +1705,7 @@ def freest_corner(curves: list, width: float, height: float) -> list:
     Chosen ONCE for every panel rather than per panel, so the insets line up across a row. Per-panel
     choice looks arbitrary when two filters leave different corners free, and worse when they tie and an
     incidental ordering decides -- which is exactly what put one of the calibration unit's insets on the
-    opposite side from its neighbour.
+    opposite side from its neighbor.
 
     The upper right is the default and is kept unless the curves genuinely crowd it, rather than merely
     occupy it more than some other corner: a filter that only grazes it there still leaves it readable.
@@ -1767,7 +1767,7 @@ def draw_fold_selection_grid(axis, encoding: dict, rejected_style: bool, max_row
         The pickle's ``kinematic_encoding`` section.
     rejected_style (bool)
         True when no fold selected anything, so each fold's entry is its best SCREENED feature: drawn in
-        the same grey the rejected step carries, since it is a rejection, not a selection.
+        the same gray the rejected step carries, since it is a rejection, not a selection.
     max_rows (int)
         Most rows to draw; the least often selected are dropped and reported in the title.
 
@@ -1831,7 +1831,7 @@ def draw_screen_bars(axis, encoding: dict, fold_index: int) -> None:
     path -- but it does have nineteen single-feature fits, and their spread is what says whether the screen
     rejected a near miss or found nothing at all. Also drawn for a unit whose fold DID pass a feature that
     then failed the held-out test, since that unit has no validated model either; the title says how many
-    passed the fold's screen. All grey and italic.
+    passed the fold's screen. All gray and italic.
 
     Parameters
     ----------
@@ -1878,7 +1878,7 @@ def draw_selection(axis, forward_path: list, fold_scores: dict, title: str | Non
     worst and best validation session), and the step's gain. A range rather than a confidence interval,
     because there are only 2-5 inner folds: a t-based 99% interval over two folds spans several units of D2,
     and a normal-approximation one claims coverage it does not have. The number of inner folds is in the
-    title. A rejected final step is drawn in grey below the accepted ones, its text italic and marked ``ns``.
+    title. A rejected final step is drawn in gray below the accepted ones, its text italic and marked ``ns``.
 
     Parameters
     ----------
@@ -2068,7 +2068,7 @@ def draw_score(axis, fold_scores: list, tested_score: float, null: np.ndarray, p
     title (str)
         Panel title.
     color (str)
-        Bar colour.
+        Bar color.
 
     Returns
     -------
@@ -2123,7 +2123,7 @@ def gating_proximity_data(unit_uid: str, paths: FigurePaths, identity: dict, set
 
     Model-free throughout: a USV's rate is the spikes in ``[start, stop]`` over its own duration, counted
     from spike TIMES rather than binned frames, and a quiet frame's rate is its 0/1 label. Distance is read
-    from the raw (unscaled) behavioural features, so the axis is in centimetres rather than SDs, and is
+    from the raw (unscaled) behavioral features, so the axis is in centimeters rather than SDs, and is
     taken at each USV's onset frame.
 
     Distance comes in two rulers, both kept, because they are not interchangeable and each answers to
@@ -2263,20 +2263,20 @@ def draw_gating_verdict(axis, gating: dict) -> None:
     Every feature's own effect on firing beside its interaction with vocalizing, sorted by the interaction.
 
     This is the comparison the sub-analysis exists to make: do a feature and vocalizing combine by ADDING
-    or by MULTIPLYING? Both bars are INCREMENTS in one nested chain -- the grey is what vocalizing adds
-    with the feature already in the model, the coloured is what their product adds with both main effects
+    or by MULTIPLYING? Both bars are INCREMENTS in one nested chain -- the gray is what vocalizing adds
+    with the feature already in the model, the colored is what their product adds with both main effects
     already in -- so they are the same kind of quantity and the picture is the comparison. A unit that
-    simply fires to USVs has a long grey bar and a stub beside it; a unit whose vocal response is gated
-    by the feature has a product term that rivals the plain vocal response, and the coloured bar
-    overtakes the grey one. Red marks exactly that, which is the sub-analysis's verdict, met by ONE
+    simply fires to USVs has a long gray bar and a stub beside it; a unit whose vocal response is gated
+    by the feature has a product term that rivals the plain vocal response, and the colored bar
+    overtakes the gray one. Red marks exactly that, which is the sub-analysis's verdict, met by ONE
     feature of nineteen on the calibration unit.
 
     Drawn as the two whole MODELS instead -- additive against multiplicative, each over an intercept --
-    the picture would be a different comparison from the colour: the multiplicative model contains the
-    additive one, so it can never be shorter, and the gap between them is the coloured bar here while the
-    grey one would not appear at all.
+    the picture would be a different comparison from the color: the multiplicative model contains the
+    additive one, so it can never be shorter, and the gap between them is the colored bar here while the
+    gray one would not appear at all.
 
-    Coloured by that comparison rather than by the interaction's p-value, because at this many scored
+    Colored by that comparison rather than by the interaction's p-value, because at this many scored
     rows the null is tight enough that twelve of nineteen features carry a significantly non-zero
     interaction, one of them worth a fortieth of its vocal response: significance says the product term
     is not nothing, not that the response is multiplicative.
@@ -2352,18 +2352,18 @@ def draw_gate(axis, data: dict, ruler: str) -> None:
     edges = quantile_distance_bins(data, ruler)
     usv_bin = np.clip(np.digitize(distance, edges[1:-1]), 0, edges.size - 2)
     quiet_bin = np.clip(np.digitize(data["quiet_distance"][ruler], edges[1:-1]), 0, edges.size - 2)
-    centres, during, quiet = [], [], []
+    centers, during, quiet = [], [], []
     for index in range(edges.size - 1):
         USVs = usv_bin == index
         frames = quiet_bin == index
-        centres.append(np.median(distance[USVs]) if np.any(USVs) else np.nan)
+        centers.append(np.median(distance[USVs]) if np.any(USVs) else np.nan)
         during.append(data["usv_rate"][USVs].mean() if np.any(USVs) else np.nan)
         quiet.append(data["quiet_label"][frames].mean() * data["fps"] if np.any(frames) else np.nan)
     correlation = spearmanr(distance, data["usv_rate"])
 
-    axis.plot(centres, during, color=VOCAL_COLOR, linewidth=1.2, marker="o", markersize=3,
+    axis.plot(centers, during, color=VOCAL_COLOR, linewidth=1.2, marker="o", markersize=3,
               label="during USVs")
-    axis.plot(centres, quiet, color=QUIET_COLOR, linewidth=1.2, marker="s", markersize=3, linestyle="--",
+    axis.plot(centers, quiet, color=QUIET_COLOR, linewidth=1.2, marker="s", markersize=3, linestyle="--",
               label="quiet")
     axis.set_xlabel("partner distance (cm)")
     axis.set_ylabel("firing rate (sp/s)")
@@ -2419,7 +2419,7 @@ def draw_gate_heatmap(axis, data: dict, ruler: str) -> None:
     -----------
     During-USV firing over distance and acoustic category, as a heatmap.
 
-    Banding by column rather than by row is the statement: distance organises the response and category
+    Banding by column rather than by row is the statement: distance organizes the response and category
     does not.
 
     Parameters
@@ -2450,7 +2450,7 @@ def draw_gate_heatmap(axis, data: dict, ruler: str) -> None:
             if np.any(cell):
                 grid[row, column] = data["usv_rate"][cell].mean()
     # A cell with no USV of that category at that distance is drawn as zero rather than as missing. It
-    # only ever happens far out, where every populated cell is zero anyway, so a gap in the colour there
+    # only ever happens far out, where every populated cell is zero anyway, so a gap in the color there
     # says less than it costs in attention.
     #
     # Columns are EQUAL WIDTH and the axis is categorical, ticked with each bin's median distance. The bins
@@ -2459,7 +2459,7 @@ def draw_gate_heatmap(axis, data: dict, ruler: str) -> None:
     # linear axis would stretch the narrow near bins across the panel and read as firing at a distance.
     #
     # Shaded smoothly ALONG each row and never across rows: distance is ordered, so interpolating between
-    # neighbouring distance bins says something, while the acoustic categories are nominal and blending
+    # neighboring distance bins says something, while the acoustic categories are nominal and blending
     # category 3 into category 4 would invent a gradient between labels that have no order.
     filled = np.nan_to_num(grid, nan=0.0)
     columns = np.arange(filled.shape[1])
@@ -2528,10 +2528,10 @@ def draw_occurrence_tuning(axis, occurrence: dict, windows: dict, session_ids: l
     -----------
     How often a window is vocal at each spike count, one line per session.
 
-    This is what the occurrence test measures, drawn rather than summarised: the statistic is a logistic of
+    This is what the occurrence test measures, drawn rather than summarized: the statistic is a logistic of
     the vocal/quiet label on the window's spike count, so plotting the observed vocal fraction against that
     count shows the same relationship the fitted slope reports. Quiet windows are the claim-1 quiet tiles,
-    laid at the analysed window's own width.
+    laid at the analyzed window's own width.
 
     ONE POINT PER COUNT, not per quantile bin. The count is a small integer -- zero holds 71% of the
     windows on the calibration unit -- so equal-count bins collapse the whole rise into three points, with
@@ -2581,7 +2581,7 @@ def draw_occurrence_tuning(axis, occurrence: dict, windows: dict, session_ids: l
                       markersize=2.5, capsize=0, linestyle=styles[slot % len(styles)],
                       label=session_id.split("_")[-1])
     # The share of windows that are vocal at all: where every point would sit if the count said nothing.
-    # It moves with `max_quiet_tiles_per_session`, so it is labelled as the mix rather than left to read
+    # It moves with `max_quiet_tiles_per_session`, so it is labeled as the mix rather than left to read
     # as a property of the recording -- the slope and the AUROC, which the test reports, do not move.
     chance = float(labels.mean())
     axis.axhline(chance, color=REFERENCE_COLOR, linewidth=0.6, linestyle=":")
@@ -2716,7 +2716,7 @@ def category_label_points(positions: np.ndarray, labels: np.ndarray, categories:
     Description
     -----------
     Where to write each category's number on the torus scatter: the grid point inside the category's own
-    local-majority region that maximises its local USV count times its margin over the next category, so
+    local-majority region that maximizes its local USV count times its margin over the next category, so
     the number sits where the category is both dense and clearly ahead.
 
     Each grid point carries every category's share of the wrapped-Gaussian-weighted count of this unit's
@@ -2729,7 +2729,7 @@ def category_label_points(positions: np.ndarray, labels: np.ndarray, categories:
     Parameters
     ----------
     positions (np.ndarray)
-        ``(n, 2)`` torus positions of the labelled USVs.
+        ``(n, 2)`` torus positions of the labeled USVs.
     labels (np.ndarray)
         ``(n,)`` category label per USV.
     categories (list)
@@ -2771,7 +2771,7 @@ def draw_category_scatter(axis, positions: np.ndarray, labels: np.ndarray, categ
     """
     Description
     -----------
-    Every USV at its torus position, coloured by its USV category, with the category borders drawn in
+    Every USV at its torus position, colored by its USV category, with the category borders drawn in
     thin black and each category numbered: where the categories the decoder works with sit on the
     manifold the torus panels are drawn on.
 
@@ -2796,7 +2796,7 @@ def draw_category_scatter(axis, positions: np.ndarray, labels: np.ndarray, categ
     positions (np.ndarray)
         ``(n, 2)`` torus positions of the unit's USVs.
     labels (np.ndarray)
-        ``(n,)`` category label per USV, NaN where unlabelled.
+        ``(n,)`` category label per USV, NaN where unlabeled.
     categories (list)
         The categories the decoder used, as stored in the section.
     settings (dict)
@@ -2925,9 +2925,9 @@ def draw_category_confusion(axis, confusion: dict) -> None:
     categories the neuron confuses a USV with (positive) or rules out (negative). With one spike count per
     USV the decoder can only order categories by rate, so categories with similar rates share a sign
     pattern. The cell value log(posterior / prior) equals log p(count | category) - log p(count), a
-    log-likelihood ratio, hence the colour-bar label. The colour range is this unit's own peak rounded up,
+    log-likelihood ratio, hence the color-bar label. The color range is this unit's own peak rounded up,
     as on the gain maps. Tick labels carry
-    the category colours, the key for the scatter beside it.
+    the category colors, the key for the scatter beside it.
 
     Parameters
     ----------
@@ -2963,7 +2963,7 @@ def draw_category_confusion(axis, confusion: dict) -> None:
     for spine in axis.spines.values():
         spine.set_visible(False)
     # The matrix is limited by its column's width, so it is grown into the gaps beside it, and the
-    # colour bar sits underneath as an inset rather than taking space from the matrix.
+    # color bar sits underneath as an inset rather than taking space from the matrix.
     box = axis.get_position()
     grow = CONFUSION_GROWTH
     axis.set_position([box.x0 - 0.5 * (grow - 1.0) * box.width, box.y0 - 0.5 * (grow - 1.0) * box.height,
@@ -3020,13 +3020,13 @@ def nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict, setting
     Description
     -----------
     What the nested row needs per USV and per fold that the artifact does not store, rebuilt and cached:
-    the USV positions the maps are drawn on, and the behaviour prior's own gain at every USV.
+    the USV positions the maps are drawn on, and the behavior prior's own gain at every USV.
 
     Everything TESTED is read from the section. What is rebuilt here is the event assembly, the cohort
-    control's prediction for each USV and the behaviour prior built from it -- the same USVs the
+    control's prediction for each USV and the behavior prior built from it -- the same USVs the
     dispatcher makes, in the same order, so the per-USV arrays line up with the section's
     ``per_event_gain`` row for row. Two things are checked rather than assumed: the rebuilt
-    concentrations must equal the stored ``kappas`` fold for fold, and the rebuilt behaviour rung is
+    concentrations must equal the stored ``kappas`` fold for fold, and the rebuilt behavior rung is
     printed beside the stored one by the caller.
 
     Parameters
@@ -3043,9 +3043,9 @@ def nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict, setting
     Returns
     -------
     data (dict)
-        ``positions`` ``(n, 2)``; ``session_index`` ``(n,)``; ``session_ids``; ``behaviour_gain``
-        ``(n,)`` -- the log behaviour prior at the truth minus the log occupancy prior there, NaN where
-        the truth falls in a masked cell; ``per_fold_behaviour_over`` and ``per_fold_held_out_session``,
+        ``positions`` ``(n, 2)``; ``session_index`` ``(n,)``; ``session_ids``; ``behavior_gain``
+        ``(n,)`` -- the log behavior prior at the truth minus the log occupancy prior there, NaN where
+        the truth falls in a masked cell; ``per_fold_behavior_over`` and ``per_fold_held_out_session``,
         one entry per held-out session in fold order; ``kappas`` per fold.
     """
 
@@ -3063,11 +3063,11 @@ def nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict, setting
     per_session = assemble_unit_sessions(identity, str(paths.data_root), settings["kinematic_features"],
                                          kinematic["history_pre_seconds"], kinematic["clean_post_seconds"],
                                          vocalization["clean_against"],
-                                         vocalization, standardise="per_session")
+                                         vocalization, standardize="per_session")
     fps = float(per_session[identity["courtship_sessions"][0]]["fps"])
     design = nested_design(events, per_session, reduced_model_features(settings, "manifold"),
                            int(np.floor(kinematic["history_pre_seconds"] * fps)), nested["sigma_floor"])
-    design, _n_lags = apply_behaviour_control(design, load_control_model(settings, "manifold"),
+    design, _n_lags = apply_behavior_control(design, load_control_model(settings, "manifold"),
                                               str(identity["rec_date"]), settings)
     del per_session
     positions = np.asarray(design["positions"], dtype=np.float64)
@@ -3077,21 +3077,21 @@ def nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict, setting
                              np.asarray(events["vocalization_start"])[design["kept"]],
                              int(settings["cohort"]["single_session_blocks"]),
                              np.asarray(design["recording_index"]))
-    kappas, priors = behaviour_priors(folds, design["behaviour_control"]["predicted_positions"],
+    kappas, priors = behavior_priors(folds, design["behavior_control"]["predicted_positions"],
                                       positions, nested)
     session_ids = list(events["session_ids"])
-    behaviour_gain = np.full(positions.shape[0], np.nan)
-    per_fold_behaviour_over, per_fold_held_out = [], []
+    behavior_gain = np.full(positions.shape[0], np.nan)
+    per_fold_behavior_over, per_fold_held_out = [], []
     for fold, prior in zip(folds, priors, strict=True):
         rows = np.asarray(fold["test_rows"])
         cells = np.asarray(fold["truth_cell"])[rows]
         value = np.asarray(prior)[rows, cells] - np.asarray(fold["log_prior"])[cells]
         value[~np.asarray(fold["mask"])[cells]] = np.nan
-        behaviour_gain[rows] = value
-        per_fold_behaviour_over.append(float(finite_mean(value)))
+        behavior_gain[rows] = value
+        per_fold_behavior_over.append(float(finite_mean(value)))
         per_fold_held_out.append(session_ids[int(session_index[rows[0]])])
     data = {"positions": positions, "session_index": session_index, "session_ids": session_ids,
-            "behaviour_gain": behaviour_gain, "per_fold_behaviour_over": per_fold_behaviour_over,
+            "behavior_gain": behavior_gain, "per_fold_behavior_over": per_fold_behavior_over,
             "per_fold_held_out_session": per_fold_held_out, "kappas": [float(k) for k in kappas]}
     paths.cache_directory.mkdir(parents=True, exist_ok=True)
     with cache_path.open("wb") as cache_file:
@@ -3104,13 +3104,13 @@ def category_nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict
     Description
     -----------
     The categorical counterpart of :func:`nested_event_data`: per scored USV, its torus position and the
-    behaviour prior's own gain, rebuilt and cached.
+    behavior prior's own gain, rebuilt and cached.
 
     The steps are the dispatcher's ``run_category_nested_decoding`` in the same order -- event assembly,
     the design on the categorical control's features, the held-out day's base-rate-free category
     probabilities, the unit's category codes, the folds and the tuned tilts -- so the per-USV arrays line
-    up row for row with the section's ``per_event_gain``. The behaviour gain at a USV is the log of the
-    behaviour-tilted category prior at its true category minus the log of the fold's training category
+    up row for row with the section's ``per_event_gain``. The behavior gain at a USV is the log of the
+    behavior-tilted category prior at its true category minus the log of the fold's training category
     frequency there: the ladder's first step, per USV. Positions are carried only so the gains can be
     drawn on the same torus as the position target's; the category decoder never sees them.
 
@@ -3129,7 +3129,7 @@ def category_nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict
     -------
     data (dict)
         As :func:`nested_event_data`: ``positions``, ``session_index``, ``session_ids``,
-        ``behaviour_gain``, ``per_fold_behaviour_over``, ``per_fold_held_out_session`` and ``kappas``.
+        ``behavior_gain``, ``per_fold_behavior_over``, ``per_fold_held_out_session`` and ``kappas``.
     """
 
     cache_path = paths.cache_directory / f"{unit_uid}_nested_events_multinomial.pkl"
@@ -3146,26 +3146,26 @@ def category_nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict
     per_session = assemble_unit_sessions(identity, str(paths.data_root), settings["kinematic_features"],
                                          kinematic["history_pre_seconds"], kinematic["clean_post_seconds"],
                                          vocalization["clean_against"], vocalization,
-                                         standardise="per_session")
+                                         standardize="per_session")
     fps = float(per_session[identity["courtship_sessions"][0]]["fps"])
     design = nested_design(events, per_session, reduced_model_features(settings, "multinomial"),
                            int(np.floor(kinematic["history_pre_seconds"] * fps)), nested["sigma_floor"])
     del per_session
     control = load_control_model(settings, "multinomial")
-    evidence = category_control_evidence(control, str(identity["rec_date"]), design["behaviour"], settings)
-    codes, labelled, values = category_codes(np.asarray(events["category_labels"])[design["kept"]])
+    evidence = category_control_evidence(control, str(identity["rec_date"]), design["behavior"], settings)
+    codes, labeled, values = category_codes(np.asarray(events["category_labels"])[design["kept"]])
     classes = [float(c) for c in np.asarray(control["classes"])]
     columns = [classes.index(float(v)) for v in values]
-    log_evidence = np.log(np.maximum(evidence[labelled][:, columns], 1e-300))
-    session_index = np.asarray(design["session_index"])[labelled]
-    times = np.asarray(events["vocalization_start"])[design["kept"]][labelled]
+    log_evidence = np.log(np.maximum(evidence[labeled][:, columns], 1e-300))
+    session_index = np.asarray(design["session_index"])[labeled]
+    times = np.asarray(events["vocalization_start"])[design["kept"]][labeled]
     folds = category_context(codes, session_index, times, int(settings["cohort"]["single_session_blocks"]),
-                             np.asarray(design["recording_index"])[labelled])
-    kappas, tilts = category_behaviour_tilts(folds, codes, log_evidence, nested["behaviour_prior"]["kappa_grid"])
+                             np.asarray(design["recording_index"])[labeled])
+    kappas, tilts = category_behavior_tilts(folds, codes, log_evidence, nested["behavior_prior"]["kappa_grid"])
     surface = settings["vocal_decoding"]["category_surface"]
     session_ids = list(events["session_ids"])
-    behaviour_gain = np.full(codes.size, np.nan)
-    per_fold_behaviour_over, per_fold_held_out, kept_kappas = [], [], []
+    behavior_gain = np.full(codes.size, np.nan)
+    per_fold_behavior_over, per_fold_held_out, kept_kappas = [], [], []
     for fold, tilt, kappa in zip(folds, tilts, kappas, strict=True):
         # The same skip the decoder applies, so the folds line up with the section's per-fold entries.
         if (fold["train_rows"].size < surface["min_train_events"]
@@ -3175,13 +3175,13 @@ def category_nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict
         truth = codes[rows]
         prior = tilted_category_prior(fold["prior"], np.asarray(tilt)[rows])
         value = np.log(prior[np.arange(truth.size), truth]) - np.log(fold["prior"][truth])
-        behaviour_gain[rows] = value
-        per_fold_behaviour_over.append(float(np.mean(value)))
+        behavior_gain[rows] = value
+        per_fold_behavior_over.append(float(np.mean(value)))
         per_fold_held_out.append(session_ids[int(session_index[rows[0]])])
         kept_kappas.append(float(kappa))
-    data = {"positions": np.asarray(design["positions"], dtype=np.float64)[labelled],
-            "session_index": session_index, "session_ids": session_ids, "behaviour_gain": behaviour_gain,
-            "per_fold_behaviour_over": per_fold_behaviour_over, "per_fold_held_out_session": per_fold_held_out,
+    data = {"positions": np.asarray(design["positions"], dtype=np.float64)[labeled],
+            "session_index": session_index, "session_ids": session_ids, "behavior_gain": behavior_gain,
+            "per_fold_behavior_over": per_fold_behavior_over, "per_fold_held_out_session": per_fold_held_out,
             "kappas": kept_kappas}
     paths.cache_directory.mkdir(parents=True, exist_ok=True)
     with cache_path.open("wb") as cache_file:
@@ -3198,7 +3198,7 @@ def check_nested_rebuild(unit_uid: str, nested: dict, rebuilt: dict) -> None:
     The maps and the ladder's per-fold dots come from arrays rebuilt here, not from the artifact, so
     the rebuild has to be shown to be the run's own: the tuned concentration per fold must match
     ``kappas`` exactly (it is a grid argmax, so any drift in the design or the control flips it to a
-    different grid point rather than moving it slightly), and the rebuilt behaviour rung must match
+    different grid point rather than moving it slightly), and the rebuilt behavior rung must match
     the stored one to rounding.
 
     Parameters
@@ -3223,12 +3223,12 @@ def check_nested_rebuild(unit_uid: str, nested: dict, rebuilt: dict) -> None:
         msg = (f"{unit_uid}: rebuilt {rebuilt['positions'].shape[0]} events, the section stores "
                f"{np.asarray(nested['per_event_gain']).size}")
         raise ValueError(msg)
-    rebuilt_rung = float(finite_mean(rebuilt["behaviour_gain"]))
-    difference = abs(rebuilt_rung - float(nested["behaviour_over_no_behaviour"]))
-    print(f"  {unit_uid}: behaviour rung rebuilt {rebuilt_rung:+.5f} vs stored "
-          f"{nested['behaviour_over_no_behaviour']:+.5f} (|diff| {difference:.1e})")
+    rebuilt_rung = float(finite_mean(rebuilt["behavior_gain"]))
+    difference = abs(rebuilt_rung - float(nested["behavior_over_no_behavior"]))
+    print(f"  {unit_uid}: behavior rung rebuilt {rebuilt_rung:+.5f} vs stored "
+          f"{nested['behavior_over_no_behavior']:+.5f} (|diff| {difference:.1e})")
     if difference > 1e-6:
-        msg = f"{unit_uid}: the rebuilt behaviour rung does not reproduce the stored one"
+        msg = f"{unit_uid}: the rebuilt behavior rung does not reproduce the stored one"
         raise ValueError(msg)
 
 
@@ -3236,18 +3236,18 @@ def draw_nested_ladder(axis, nested: dict, rebuilt: dict, title: str = "Predicti
     """
     Description
     -----------
-    What each model knows about where a USV sits on the acoustic manifold: nothing, behaviour, behaviour
+    What each model knows about where a USV sits on the acoustic manifold: nothing, behavior, behavior
     and the neuron.
 
-    The claim this row makes is that the neuron BEATS THE BEHAVIOUR MODEL, conditional on that model
+    The claim this row makes is that the neuron BEATS THE BEHAVIOR MODEL, conditional on that model
     predicting better than chance, and the ladder shows both halves at once. The first step is the
     condition and the second is the test. It is not a claim that the neuron carries something beyond
-    behaviour: a unit reading out a behaviour the model happens to lack would climb the same step, and
-    separating the two needs a null that holds spike-to-behaviour and behaviour-to-USV while breaking
+    behavior: a unit reading out a behavior the model happens to lack would climb the same step, and
+    separating the two needs a null that holds spike-to-behavior and behavior-to-USV while breaking
     only spike-to-USV, which cannot be had without another model.
 
     The currency is the POSTERIOR form's: the log density at the true position, in nats per USV, under
-    the occupancy prior (first rung, the reference at zero), under the behaviour prior -- occupancy
+    the occupancy prior (first rung, the reference at zero), under the behavior prior -- occupancy
     tilted by a von Mises at the cohort control's prediction, its concentration tuned by inner LOSO so
     it can never fall below the occupancy prior beyond tuning noise -- and under the neuron's posterior
     on top of that prior. The last step is the tested ``added``. Identity's gain is the same quantity
@@ -3261,7 +3261,7 @@ def draw_nested_ladder(axis, nested: dict, rebuilt: dict, title: str = "Predicti
     nested (dict)
         The pickle's ``nested_vocal_decoding_<target>`` section.
     rebuilt (dict)
-        From :func:`nested_event_data`, for the per-fold behaviour rung.
+        From :func:`nested_event_data`, for the per-fold behavior rung.
 
     Returns
     -------
@@ -3272,8 +3272,8 @@ def draw_nested_ladder(axis, nested: dict, rebuilt: dict, title: str = "Predicti
     # removed after the fact. Every rung is a paired difference at the same USVs, so the per-fold dots
     # are the spread of the thing the panel is about and nothing else.
     rungs = [("no behavior", 0.0, REJECTED_COLOR),
-             ("behavior", float(nested["behaviour_over_no_behaviour"]), ADDITIVE_COLOR),
-             ("+ neuron", float(nested["full_over_no_behaviour"]), QUIET_COLOR)]
+             ("behavior", float(nested["behavior_over_no_behavior"]), ADDITIVE_COLOR),
+             ("+ neuron", float(nested["full_over_no_behavior"]), QUIET_COLOR)]
     positions = np.arange(len(rungs))
     axis.axhline(0.0, color=REFERENCE_COLOR, linewidth=0.6, linestyle=":", zorder=0)
     axis.plot(positions, [score for _name, score, _color in rungs], color=REFERENCE_COLOR,
@@ -3281,10 +3281,10 @@ def draw_nested_ladder(axis, nested: dict, rebuilt: dict, title: str = "Predicti
 
     # Per-FOLD values as the dots, the convention the identity panel already uses: each dot is one
     # held-out session's own mean, the filled marker is the pooled value over every USV. A fold's
-    # "+ neuron" value is its behaviour rung plus its own added score, both means over the same USVs.
-    behaviour_dots = np.asarray(rebuilt["per_fold_behaviour_over"], dtype=np.float64)
+    # "+ neuron" value is its behavior rung plus its own added score, both means over the same USVs.
+    behavior_dots = np.asarray(rebuilt["per_fold_behavior_over"], dtype=np.float64)
     added_dots = np.asarray([fold["added"] for fold in nested["per_fold"]], dtype=np.float64)
-    spreads = [np.zeros(behaviour_dots.size), behaviour_dots, behaviour_dots + added_dots]
+    spreads = [np.zeros(behavior_dots.size), behavior_dots, behavior_dots + added_dots]
     for position, (_name, score, color) in zip(positions, rungs, strict=True):
         if position > 0:
             axis.plot([position, position], [spreads[position].min(), spreads[position].max()],
@@ -3299,7 +3299,7 @@ def draw_nested_ladder(axis, nested: dict, rebuilt: dict, title: str = "Predicti
     lows = [min(0.0, float(spread.min())) for spread in spreads]
     highs = [max(0.0, float(spread.max())) for spread in spreads]
     baseline = min(lows)
-    for start_index, value in enumerate([nested["behaviour_over_no_behaviour"], nested["added"]]):
+    for start_index, value in enumerate([nested["behavior_over_no_behavior"], nested["added"]]):
         axis.annotate(f"Δ {value:+.3f}", xy=(start_index + 1, baseline), xytext=(0, -7),
                       textcoords="offset points", fontsize=5, color=TEXT_COLOR, ha="center", va="top")
     axis.text(0.03, 0.97, "κ " + " / ".join(f"{k:g}" for k in nested["kappas"]),
@@ -3321,11 +3321,11 @@ def draw_nested_ladder(axis, nested: dict, rebuilt: dict, title: str = "Predicti
 # not resolution, and it reads as patchiness a viewer will try to interpret.
 ERROR_SIGMA = 0.05
 ERROR_MIN_EFFECTIVE_USVS = 10.0
-# The gain panels follow the behavioural torus filter atlas: the shared diverging colormap of the
+# The gain panels follow the behavioral torus filter atlas: the shared diverging colormap of the
 # visualization settings on main, and a symmetric limit set by EACH panel's own peak rounded up to one
 # significant figure. A fixed +/-0.1 clipped 12-64% of every rendered field (peaks 0.19-0.66 nats per
 # USV across the four example units), so panels are scaled to themselves and are not comparable across
-# units by colour -- read the colour-bar ends.
+# units by color -- read the color-bar ends.
 GAIN_DIVERGING_CMAP = "BrBG_r"
 # How many points the error fields are DRAWN at -- not their resolution, which is ERROR_SIGMA. Kept
 # separate from the tuning surface's own grid so the two can be compared at different display grids;
@@ -3365,11 +3365,11 @@ def grid_image(values: np.ndarray, grid_n: int) -> np.ndarray:
     return np.asarray(values).reshape(grid_n, grid_n).T
 
 
-def grid_centres(grid_n: int) -> np.ndarray:
+def grid_centers(grid_n: int) -> np.ndarray:
     """
     Description
     -----------
-    Cell-centre coordinates of the display grid along one dimension, matching ``torus_grid``, for
+    Cell-center coordinates of the display grid along one dimension, matching ``torus_grid``, for
     ``contour``. ``np.linspace(0, 1, grid_n)`` would place each contour half a cell off the image.
 
     Parameters
@@ -3379,8 +3379,8 @@ def grid_centres(grid_n: int) -> np.ndarray:
 
     Returns
     -------
-    centres (np.ndarray)
-        ``(grid_n,)`` centres in [0, 1).
+    centers (np.ndarray)
+        ``(grid_n,)`` centers in [0, 1).
     """
 
     return (np.arange(grid_n) + 0.5) / grid_n
@@ -3465,7 +3465,7 @@ def one_significant_figure_ceiling(value: float) -> float:
     Description
     -----------
     ``value`` rounded UP to one significant figure (0.0023 -> 0.003, 0.657 -> 0.7), the rule the torus
-    filter atlas uses for its shared colour limit, so the peak always sits inside the scale.
+    filter atlas uses for its shared color limit, so the peak always sits inside the scale.
 
     Parameters
     ----------
@@ -3501,17 +3501,17 @@ def draw_manifold_field(axis, field: np.ndarray, colormap: str, label: str, titl
     colormap (str)
         Matplotlib colormap name.
     label (str)
-        Colour-bar label.
+        Color-bar label.
     title (str)
         Panel title.
     symmetric (bool)
-        Centre the scale on zero, so the sign reads off the colour.
+        Center the scale on zero, so the sign reads off the color.
     signal_share (float)
         The fraction of the field's spatial variance that shuffling does not reproduce, printed in the
         corner, or None for a panel that is not an estimate of anything (the USV density is not).
     show_y_label (bool)
         Only the leftmost of the three manifold panels carries it; on the others it collided with the
-        neighbour's colour bar, and all three share one acoustic dimension anyway.
+        neighbor's color bar, and all three share one acoustic dimension anyway.
 
     Returns
     -------
@@ -3520,7 +3520,7 @@ def draw_manifold_field(axis, field: np.ndarray, colormap: str, label: str, titl
 
     # ROBUST limits, not the extremes. Scaling to max|value| let a handful of cells at the mask edge
     # set the whole range and squash the body of the map toward white -- MEASURED at 2.4x and 5.0x the
-    # 95th percentile, which is why one field looked unrecognisable between two bandwidths whose
+    # 95th percentile, which is why one field looked unrecognizable between two bandwidths whose
     # contents correlate at r = +0.90. The outermost 2% is clipped, without drawing caps for it.
     finite = field[np.isfinite(field)]
     limits = {}
@@ -3583,10 +3583,10 @@ def draw_usv_density(axis, positions: np.ndarray, settings: dict) -> None:
     grid, _cell = torus_grid(ERROR_DISPLAY_POINTS, settings["vocalizations"]["torus_period"])
     occupancy = torus_occupancy(np.asarray(positions), grid, surface_settings["kde_bandwidth"], settings["vocalizations"]["torus_period"])
     field = grid_image(occupancy, ERROR_DISPLAY_POINTS)
-    # A short colour-bar label: the long one ran vertically almost into the next panel, and the title
+    # A short color-bar label: the long one ran vertically almost into the next panel, and the title
     # plus this docstring already say the weighting is the tuning surface's own KDE occupancy.
     draw_manifold_field(axis, field, SEQUENTIAL_CMAP, "USVs", "USV density", symmetric=False)
-    axis.contour(grid_centres(ERROR_DISPLAY_POINTS), grid_centres(ERROR_DISPLAY_POINTS), field,
+    axis.contour(grid_centers(ERROR_DISPLAY_POINTS), grid_centers(ERROR_DISPLAY_POINTS), field,
                  levels=[surface_settings["decode_grid_min_occupancy"]], colors=["#FFFFFF"],
                  linewidths=0.7)
 
@@ -3598,14 +3598,14 @@ def draw_gain_map(axis, positions: np.ndarray, values: np.ndarray, title: str, s
     Where on the acoustic manifold a model's per-USV gain lands, smoothed, in the tested currency.
 
     The maps used to be drawn in flat torus DISTANCE while the claim was scored in LIKELIHOOD, and on
-    cl0401 the two disagreed in sign about whether behaviour helped at all -- the von Mises score fits a
+    cl0401 the two disagreed in sign about whether behavior helped at all -- the von Mises score fits a
     concentration and saturates, so nailing some USVs outweighs missing others, and mean distance does
     the reverse. The posterior form settles it: its statistic is already a per-USV log-density gain, so
     the map is the DECOMPOSITION of the tested number over the manifold rather than a companion to it.
-    The field's mean over the scored USVs is the ladder's step; the colour says where it comes from.
+    The field's mean over the scored USVs is the ladder's step; the color says where it comes from.
 
     Two things the panel is NOT. It is not a map of the tuning surface -- a region where the neuron
-    adds nothing can be one where it fires a lot, if behaviour already predicted those USVs -- and it
+    adds nothing can be one where it fires a lot, if behavior already predicted those USVs -- and it
     is not an estimate of significance anywhere: the signal share in the corner says how much of its
     spatial variance shuffling the per-USV values fails to reproduce, which is a test of spatial
     autocorrelation read through the panel's own kernel, nothing more.
@@ -3640,14 +3640,14 @@ def draw_nested_row(figure, cell, unit_uid: str, paths: FigurePaths, identity: d
     """
     Description
     -----------
-    The behaviour-comparison row: what the behaviour model knows about a USV's position, and what the
+    The behavior-comparison row: what the behavior model knows about a USV's position, and what the
     neuron adds to it.
 
     Its own row rather than two more panels beside the vocal ones, because it asks a different question of
     a different model -- the vocal row asks what the NEURON alone carries, this one what it carries that a
-    behaviour model does not. Five panels: the ladder, the tested added score against its null, the USV
-    density, and the two gain landscapes -- the behaviour model's over no behaviour (the ladder's first
-    step over the manifold) and the neuron's over the behaviour model (its second, the tested one).
+    behavior model does not. Five panels: the ladder, the tested added score against its null, the USV
+    density, and the two gain landscapes -- the behavior model's over no behavior (the ladder's first
+    step over the manifold) and the neuron's over the behavior model (its second, the tested one).
 
     Only a POSTERIOR section reaches this function (see ``nested_section``); the per-USV arrays the
     maps and the ladder's dots need are rebuilt by :func:`nested_event_data` and checked against the
@@ -3700,18 +3700,18 @@ def draw_nested_row(figure, cell, unit_uid: str, paths: FigurePaths, identity: d
 
     draw_usv_density(figure.add_subplot(columns[2]), rebuilt["positions"], settings)
     suffix = "" if target == "manifold" else " (category)"
-    draw_gain_map(figure.add_subplot(columns[3]), rebuilt["positions"], rebuilt["behaviour_gain"],
+    draw_gain_map(figure.add_subplot(columns[3]), rebuilt["positions"], rebuilt["behavior_gain"],
                   f"Behavior model gain landscape{suffix}", settings)
     draw_gain_map(figure.add_subplot(columns[4]), rebuilt["positions"],
                   np.asarray(nested["per_event_gain"], dtype=np.float64),
                   f"Neuron-added gain landscape{suffix}", settings)
 
 
-def onset_per_fold_behaviour_over(nested_onset: dict, session_ids: list) -> np.ndarray:
+def onset_per_fold_behavior_over(nested_onset: dict, session_ids: list) -> np.ndarray:
     """
     Description
     -----------
-    The onset behaviour rung per held-out session, read from the stored per-window values: the
+    The onset behavior rung per held-out session, read from the stored per-window values: the
     class-balanced mean (USV windows and quiet windows weighted equally) of what the onset control's prior
     alone scored over the equal prior, on the windows of each fold's held-out session.
 
@@ -3731,11 +3731,11 @@ def onset_per_fold_behaviour_over(nested_onset: dict, session_ids: list) -> np.n
     windows = nested_onset["windows"]
     labels = np.asarray(windows["labels"], dtype=np.float64)
     slots = np.asarray(windows["session_index"])
-    behaviour = np.asarray(nested_onset["per_window_behaviour_over"], dtype=np.float64)
+    behavior = np.asarray(nested_onset["per_window_behavior_over"], dtype=np.float64)
     values = []
     for fold in nested_onset["per_fold"]:
-        rows = (slots == session_ids.index(str(fold["held_out_session"]))) & np.isfinite(behaviour)
-        class_means = [behaviour[rows & (labels > 0.5)], behaviour[rows & (labels < 0.5)]]
+        rows = (slots == session_ids.index(str(fold["held_out_session"]))) & np.isfinite(behavior)
+        class_means = [behavior[rows & (labels > 0.5)], behavior[rows & (labels < 0.5)]]
         values.append(float(np.mean([part.mean() for part in class_means])) if all(part.size for part in class_means)
                       else float("nan"))
     return np.asarray(values, dtype=np.float64)
@@ -3769,7 +3769,7 @@ def draw_onset_nested_row(figure, cell, nested_onset: dict, occurrence: dict) ->
 
     widths, gap = gridspec_widths(REFERENCE_FIGURE_WIDTH * subplot_span(), [1.0, 0.7, 0.8], 0.5)
     columns = row_cells(cell, widths, [gap] * 2, figure.get_figwidth() * subplot_span())
-    rebuilt = {"per_fold_behaviour_over": onset_per_fold_behaviour_over(nested_onset,
+    rebuilt = {"per_fold_behavior_over": onset_per_fold_behavior_over(nested_onset,
                                                                         list(occurrence["session_ids"]))}
     ladder_axis = figure.add_subplot(columns[0])
     draw_nested_ladder(ladder_axis, nested_onset, rebuilt, "Predicting USV onset")
@@ -3891,7 +3891,7 @@ def draw_category_identity_row(figure, cell, unit_uid: str, identity_section: di
     Three panels in the slots the torus identity panels occupy above -- the firing rate per category in
     place of the torus tuning map, the per-USV gain, and the score against the permutation null -- so each
     panel sits under its torus counterpart. Occurrence does not depend on the target and is drawn once,
-    in the row above; its two slots here carry the USVs on the torus coloured by category, with the
+    in the row above; its two slots here carry the USVs on the torus colored by category, with the
     category borders, and the held-out category confusion matrix.
 
     Parameters
@@ -4052,7 +4052,7 @@ def model_figure(unit_uid: str, paths: FigurePaths, region: str, identity: dict,
                    if untuned or not encoding["no_model_per_fold"][k]]
     quiet_null = np.asarray(encoding["quiet_null"])
     # A best-screened-only unit has no model: its tested p-values are 1.0 and NaN, and the panels show the
-    # descriptive fit's own p-values instead, labelled as not a test.
+    # descriptive fit's own p-values instead, labeled as not a test.
     described = screened_only(encoding) and "best_screened_quiet_p" in encoding
     quiet_p, quiet_floor = ((encoding["best_screened_quiet_p"], encoding["best_screened_quiet_at_floor"])
                             if described else (encoding["quiet_p"], encoding["quiet_at_floor"]))
@@ -4296,14 +4296,14 @@ def nested_section(unit: dict, unit_uid: str, target: str) -> dict:
     The nested decoding's section when it is the POSTERIOR statistic, or nothing.
 
     The row draws only a section written by the posterior form -- identity's Bayes decoder with the
-    cohort behaviour control entering as the prior -- which is recognisable by the ``point_regression``
+    cohort behavior control entering as the prior -- which is recognizable by the ``point_regression``
     descriptor it carries beside the tested numbers. Two older shapes exist on disk and neither is
-    drawn: a section without ``behaviour_control`` predates the 2026-09-22 cohort control and its added
+    drawn: a section without ``behavior_control`` predates the 2026-09-22 cohort control and its added
     score is void; a section with the control but WITHOUT ``point_regression`` is the point-regression
     form that scored cl0401 at -0.012 on the new map, an instrument that cannot represent region-grain
     tuning. A unit whose section is in either shape has not been re-run yet, and the row is skipped
     rather than drawn from a superseded statistic. There is no sidecar fallback any more: the
-    ``frozen_behaviour_model`` recomputations are old-map numbers and must not be reachable from here.
+    ``frozen_behavior_model`` recomputations are old-map numbers and must not be reachable from here.
 
     Parameters
     ----------
@@ -4322,9 +4322,9 @@ def nested_section(unit: dict, unit_uid: str, target: str) -> dict:
 
     name = target_section("nested_vocal_decoding", target)
     section = unit[name] if name in unit else None
-    # The categorical arm has no point-regression descriptor; its posterior form is recognised by the
+    # The categorical arm has no point-regression descriptor; its posterior form is recognized by the
     # control it carries.
-    if (section is not None and "behaviour_control" in section
+    if (section is not None and "behavior_control" in section
             and (target == "multinomial" or "point_regression" in section)):
         return section
     print(f"  the {target} nested row is SKIPPED for {unit_uid}: its section is not the posterior statistic "
@@ -4366,9 +4366,9 @@ def condition_style(condition: str) -> tuple[str, bool]:
     """
     Description
     -----------
-    How a partner condition is drawn: the colour of the visualization settings'
+    How a partner condition is drawn: the color of the visualization settings'
     ``session_condition_styles`` entry whose key the condition label contains, and whether the marker is
-    hollow (an entry whose colour carries an alpha channel, the settings' way of marking the muted
+    hollow (an entry whose color carries an alpha channel, the settings' way of marking the muted
     variant of a condition).
 
     Parameters
@@ -4379,7 +4379,7 @@ def condition_style(condition: str) -> tuple[str, bool]:
     Returns
     -------
     color (str)
-        A six-digit hex colour.
+        A six-digit hex color.
     hollow (bool)
         Whether to draw the marker hollow.
     """
@@ -4429,7 +4429,7 @@ def repertoire_similarity_figure(similarities: dict, days: dict, between: dict, 
     yardstick (median and interquartile range) and the between-day scale (the median divergence between
     whole days, one dashed line on every strip).
 
-    Each map is scaled to its own maximum, since the densities are normalised and the maps are read for
+    Each map is scaled to its own maximum, since the densities are normalized and the maps are read for
     where the mass sits, not how high it is. The map title carries the session, its partner condition,
     its USV count, its divergence with the yardstick's median in brackets, and the share of its USVs the
     pool's mask would exclude.
@@ -4519,7 +4519,7 @@ def repertoire_similarity_figure(similarities: dict, days: dict, between: dict, 
             strip.spines[side].set_visible(False)
         if row == len(rec_dates) - 1:
             strip.set_xlabel("JS divergence of torus occupancy, session vs the day's other sessions (nats)\n"
-                             "grey: pool-subsample yardstick (IQR, median tick) \u00b7 dashed: median between days",
+                             "gray: pool-subsample yardstick (IQR, median tick) \u00b7 dashed: median between days",
                              fontsize=text_size, color=TEXT_COLOR)
         else:
             strip.set_xticklabels([])
@@ -4657,7 +4657,7 @@ def plot_neural_modeling_units(results_directory: str, output_directory: str, da
             # The onset row reads only stored values, so it needs a section that ran and stored them.
             onset = unit["nested_vocal_decoding_onset"] if "nested_vocal_decoding_onset" in unit else None
             if (onset is not None and ("ran" not in onset or bool(onset["ran"]))
-                    and "per_window_behaviour_over" in onset):
+                    and "per_window_behavior_over" in onset):
                 vocal["nested_onset"] = onset
         if not encoding["no_model"] or screened_only(encoding):
             figure = model_figure(unit_uid, paths, region, unit["identity"], encoding, settings, gating, vocal)

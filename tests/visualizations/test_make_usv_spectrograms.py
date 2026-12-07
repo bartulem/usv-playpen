@@ -145,7 +145,7 @@ def _thumbnails(**overrides):
 def test_session_type_and_timeline_colors_derive_from_settings():
     """The session-type and USV-timeline helpers take their figure knobs from the
     `usv_property_figures` block, their DPI from `figures.dpi` and their sex /
-    unassigned colours from the `male_colors` / `female_colors` /
+    unassigned colors from the `male_colors` / `female_colors` /
     `unassigned_colors` palette blocks of the shipped settings."""
 
     block = _SHIPPED_VIZ_SETTINGS["usv_property_figures"]
@@ -791,7 +791,7 @@ def test_save_figure_auto_opens_only_when_enabled_and_gui(tmp_path, mocker):
 
 
 def test_save_figure_explicit_save_dir(tmp_path):
-    """An explicit save_dir is honoured."""
+    """An explicit save_dir is honored."""
     out = tmp_path / "out"
     plotter = USVSpectrogramPlotter(
         root_directory=str(tmp_path),
@@ -1709,7 +1709,7 @@ def test_pick_spiral_with_grid_reads_the_pixel_a_position_falls_in():
     Description
     -----------
     The label-grid filter reads the pixel whose extent holds each spiral position. The grid
-    axes are pixel centres ((k + 0.5) / res), so truncating (x - xx[0]) / step put a position
+    axes are pixel centers ((k + 0.5) / res), so truncating (x - xx[0]) / step put a position
     in the pixel to its left about half the time: on a 32-pixel grid split at column 8
     (x = 0.25), a category-2 path never reached x in [0.25, 0.266) and a category-1 path ran
     past 0.25.
@@ -1758,11 +1758,11 @@ def test_pick_spiral_with_grid_periodic_snaps_across_the_seam():
     assert np.all((ys[finite] >= 0.0) & (ys[finite] < 1.0))
 
 
-def test_pick_category_samples_periodic_nearest_uses_the_circular_centre():
+def test_pick_category_samples_periodic_nearest_uses_the_circular_center():
     """
     Description
     -----------
-    A category straddling the x seam of the unit torus has its centre at the seam, not at the
+    A category straddling the x seam of the unit torus has its center at the seam, not at the
     arithmetic mean x = 0.5: with ``periodic=True`` the nearest picks are the USVs closest to the
     seam; without it they are the ones closest to x = 0.5.
     """
@@ -1783,8 +1783,8 @@ def _synthetic_category_bundle(qlvm_category_bundle):
     Description
     -----------
     Every test of this module reads the synthetic QLVM category bundle (four
-    quadrant categories, label positions at the quadrant centres) instead of the
-    production bundle, so the category boundaries / centres / density they draw are
+    quadrant categories, label positions at the quadrant centers) instead of the
+    production bundle, so the category boundaries / centers / density they draw are
     known and the tests run without the lab share.
 
     Parameters
@@ -1868,8 +1868,8 @@ def test_plot_umap_thumbnails_random(tmp_path):
 
 @pytest.mark.filterwarnings("ignore:This figure includes Axes that are not compatible with tight_layout:UserWarning")
 @pytest.mark.filterwarnings("ignore:Glyph .* missing from font:UserWarning")
-def test_plot_umap_thumbnails_conditional_map_colours_by_qlvm_category(tmp_path):
-    """qlvm_map='qlvm_duration' groups and colours its USVs by the regular map's
+def test_plot_umap_thumbnails_conditional_map_colors_by_qlvm_category(tmp_path):
+    """qlvm_map='qlvm_duration' groups and colors its USVs by the regular map's
     qlvm_category (the only category column) and draws no category boundaries (the
     bundle partitions the regular map's torus only), saying so; the category-ID labels
     sit at the USVs' means on that map, not at the bundle's label positions."""
@@ -1902,11 +1902,11 @@ def test_plot_umap_thumbnails_conditional_map_colours_by_qlvm_category(tmp_path)
 
 @pytest.mark.filterwarnings("ignore:This figure includes Axes that are not compatible with tight_layout:UserWarning")
 @pytest.mark.filterwarnings("ignore:Glyph .* missing from font:UserWarning")
-def test_plot_umap_thumbnails_conditional_map_centres_wrap_around_the_torus(tmp_path):
+def test_plot_umap_thumbnails_conditional_map_centers_wrap_around_the_torus(tmp_path):
     """
     Description
     -----------
-    A category whose USVs straddle the x seam of a conditional map's torus is labelled at the
+    A category whose USVs straddle the x seam of a conditional map's torus is labeled at the
     seam (circular mean), next to its USVs, not at the arithmetic mean x = 0.5 where it has none,
     and its spiral picks are its USVs nearest the seam.
     """
@@ -1963,7 +1963,7 @@ def test_plot_umap_thumbnails_spiral_unstretched(tmp_path):
 @pytest.mark.filterwarnings("ignore:Glyph .* missing from font:UserWarning")
 def test_plot_umap_thumbnails_explicit_centers(tmp_path):
     """A caller-supplied cluster-center dict drives the spiral origin and
-    explicit category colors are honoured."""
+    explicit category colors are honored."""
     pooled = _make_pooled_df("sessC", n_per_cat=5)
     h5_path = tmp_path / "store.h5"
     _write_consolidated_h5(h5_path, "sessC", n_usvs=10, n_freq=16, n_time=18)
@@ -2032,7 +2032,7 @@ def test_plot_umap_thumbnails_bundle_centers_and_boundaries(tmp_path):
 
 
 def test_plot_umap_thumbnails_bundle_label_mismatch_raises():
-    """A pooled qlvm_category outside the bundle's 1..k means the summaries were labelled
+    """A pooled qlvm_category outside the bundle's 1..k means the summaries were labeled
     with another partition than the bundle drawn: raise."""
     pooled = _make_pooled_df().with_columns(pls.lit(7).alias("qlvm_category"))
     with pytest.raises(ValueError, match="different partitions"):
@@ -2672,8 +2672,8 @@ def test_render_embedding_thumbnails_for_cohort_pools_and_dispatches(tmp_path, m
     assert captured["annotate_cluster_ids"] is True
     assert captured["scatter_point_size"] == 4.0
     assert captured["scatter_point_alpha"] == 0.5
-    # boundaries and centres come from the category bundle inside the figure, so
-    # neither a k-NN knob nor a centres path is forwarded
+    # boundaries and centers come from the category bundle inside the figure, so
+    # neither a k-NN knob nor a centers path is forwarded
     assert not any(key.startswith("knn_") for key in captured)
     assert "cluster_centers_npz_path" not in captured
     # the pooled-embeddings cache is resolved by convention under spectrograms_dir
@@ -2687,7 +2687,7 @@ def test_render_embedding_thumbnails_for_cohort_pools_and_dispatches(tmp_path, m
     # named by the map alone (no label-column part)
     assert re.fullmatch(r"embedding_thumbnails_qlvm_duration_\d{8}_\d{6}\.png", out_name)
 
-    # explicit category colours come from JSON, whose object keys are strings; the
+    # explicit category colors come from JSON, whose object keys are strings; the
     # driver keys them by the int qlvm_category so the figure's lookups match
     viz["embedding_thumbnails"]["category_colors"] = {"1": "#112233", "2": "#445566"}
     render_embedding_thumbnails_for_cohort(viz, message_output=lambda *_a, **_kw: None)
@@ -2717,9 +2717,9 @@ def test_explorer_map_dropdown_uses_the_gui_display_names(default_qlvm_map):
     ("qlvm_map", "boundaries_enabled", "squeak_class_enabled"),
     [("qlvm", True, False), ("qlvm_duration", False, False), ("qlvm_squeak", False, True)],
 )
-def test_explorer_greys_out_controls_that_do_not_apply_to_the_map(qlvm_map, boundaries_enabled, squeak_class_enabled):
+def test_explorer_grays_out_controls_that_do_not_apply_to_the_map(qlvm_map, boundaries_enabled, squeak_class_enabled):
     """Boundaries is enabled only on the map the category bundle is defined on and Squeak
-    class only on the squeaks map; a greyed-out Boundaries shows "none" whatever the
+    class only on the squeaks map; a grayed-out Boundaries shows "none" whatever the
     remembered choice, while the remembered choices come back where they apply."""
 
     def control(value: object) -> types.SimpleNamespace:
@@ -2818,8 +2818,8 @@ def test_explorer_squeak_map_class_filter(squeak_class, expected_rows):
 
 
 @pytest.mark.parametrize("qlvm_map", ["qlvm", "qlvm_duration"])
-def test_explorer_colours_by_qlvm_category_and_draws_bundle_boundaries_on_the_regular_map(qlvm_map):
-    """Every USV map colours by the USVs' qlvm_category (conditional maps included);
+def test_explorer_colors_by_qlvm_category_and_draws_bundle_boundaries_on_the_regular_map(qlvm_map):
+    """Every USV map colors by the USVs' qlvm_category (conditional maps included);
     the boundaries are the category bundle's grid on the regular map only: there they
     add the haloed boundary layers, on a conditional map none are drawn and the chart
     title says the categories are defined on the regular map."""

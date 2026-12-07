@@ -377,7 +377,7 @@ def test_gui_sequence_exclude_squeaks_round_trips(qtbot, monkeypatch, tmp_path):
 
 def test_gui_sequence_boundaries_toggle_follows_qlvm_map(qtbot, monkeypatch, tmp_path):
     """The sequence figure's Draw embedding boundaries toggle (combo + label) is enabled
-    only while the regular map is selected in the shared QLVM map box: it greys out for
+    only while the regular map is selected in the shared QLVM map box: it grays out for
     every conditional map, comes back for the regular map, and is set right at build."""
     monkeypatch.chdir(tmp_path)
     win = _make_main_window(qtbot)
@@ -396,7 +396,7 @@ def test_gui_sequence_boundaries_toggle_follows_qlvm_map(qtbot, monkeypatch, tmp
 
 def test_gui_sequence_boundaries_disabled_at_build_for_conditional_map(qtbot, monkeypatch, tmp_path):
     """A window built while the settings name a conditional map opens with the
-    boundaries toggle already greyed out."""
+    boundaries toggle already grayed out."""
     monkeypatch.chdir(tmp_path)
     win = _make_main_window(qtbot)
     win.visualizations_input_dict["shared_resources"]["qlvm_map"] = "qlvm_duration"

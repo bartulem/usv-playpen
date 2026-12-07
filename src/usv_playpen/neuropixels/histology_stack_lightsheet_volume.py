@@ -7,7 +7,7 @@ downstream histology / atlas-registration workflows.
 LaVision file-naming conventions assumed
 ----------------------------------------
 Two filename layouts written by the LaVision Inspector software are
-recognised:
+recognized:
 
 * New convention:
   ``{HH-MM-SS}_{user}_{cageID}_lv_{dv|vd}_{n}_UltraII_C0{0|1}_xyz-Table Z{####}.ome.tif``
@@ -196,7 +196,7 @@ def stack_lightsheet_volume(
         iterable of more than one value. Parent directories are
         created if they do not already exist.
     wavelength_nm (int | Iterable[int])
-        Fluorescence channel wavelength(s) in nanometres. Each value
+        Fluorescence channel wavelength(s) in nanometers. Each value
         must be one of ``488`` (autofluorescence channel ``C00``) or
         ``561`` (excitation channel ``C01``). Defaults to
         ``(488, 561)``, which processes both channels.

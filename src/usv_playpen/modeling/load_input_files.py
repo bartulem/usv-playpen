@@ -479,7 +479,7 @@ def read_usv_summary_table(csv_path: str | Path, csv_sep: str) -> pls.DataFrame:
     Every column's type is inferred from ALL rows (``infer_schema_length=None``):
     with the default 100-row inference a column empty in the first 100 rows (e.g.
     ``qlvm_category`` or ``mask_number`` of a session that opens with noise or
-    unlabelled rows) is read as String, and the category filters
+    unlabeled rows) is read as String, and the category filters
     (``pls.col(category_column) == k``) and mask sums then fail. ``usv_id`` stays
     a zero-padded string.
 
@@ -826,7 +826,7 @@ def _build_binary_occupancy(event_starts: np.ndarray,
     :func:`_generate_vocal_trace` optionally smooths, factored out so a caller
     that needs *both* the binary and the smoothed trace for the same event set
     can build the occupancy once and reuse it (see :func:`_smooth_occupancy`)
-    rather than rasterising the same timestamps twice.
+    rather than rasterizing the same timestamps twice.
 
     Parameters
     ----------
@@ -903,7 +903,7 @@ def _generate_vocal_trace(event_starts: np.ndarray,
 
     This function handles the conversion of start/stop times into a binary
     occupancy array and optionally applies Gaussian smoothing. The binary
-    rasterisation and the smoothing are factored into
+    rasterization and the smoothing are factored into
     :func:`_build_binary_occupancy` and :func:`_smooth_occupancy`; callers that
     need both the binary and the smoothed trace for the same event set should
     call those two helpers directly so the occupancy is built only once.
@@ -1458,7 +1458,7 @@ def find_onset_epochs(root_directories: list | None = None,
                 # mouse's USVs *and* uncategorized USVs in the future-window
                 # check. The previous version only counted the predictor
                 # mouse's USVs, which let partner / uncategorized
-                # vocalisations leak into the No-Bout class.
+                # vocalizations leak into the No-Bout class.
                 all_usv_starts = usv_start_mouse_and_uncategorized
 
                 # Keep each clean onset only if zero USVs (any source) fall in

@@ -691,14 +691,22 @@ template-peak shank, with IBL anatomy looked up by physical electrode
 position rather than by raw channel index. Pass ``overwrite=True`` to
 recompute a session already in the catalog.
 
-The *phy*-peak-centred channel sparsity is implemented in
+The *phy*-peak-centered channel sparsity is implemented in
 ``spikeinterface_helpers``,
 alongside the somatic / non-somatic single-channel classifier — a waveform
 peak/trough shape rule (after Deligkaris et al. 2016) that flags a unit
 non-somatic when a large, narrow positive peak precedes the main trough, and
 records the peak/trough sizes, widths and ratios it rests on as catalog
-columns. ``run`` writes the global ``EPHYS/unit_catalog.csv`` and a per-probe
-``channel_order_per_shank.json``.
+columns. The classifier is run on each unit's Kilosort-derived cluster waveform
+(``clusters.waveforms.npy``, written by the alignment export next to
+``channel_locations.json``), not on the average of the raw recording: a
+channel's baseline differs between the concatenated sessions by an amount
+comparable to a spike trough, so the raw average does not rest at zero, whereas
+the Kilosort waveforms come from high-pass-filtered data. The alignment export
+therefore has to be run on the curated sorting before the quality metrics, and
+again after any re-curation; a cluster-waveform file that does not match the
+current sorting is refused. ``run`` writes the global ``EPHYS/unit_catalog.csv``
+and a per-probe ``channel_order_per_shank.json``.
 
 .. parsed-literal::
 
@@ -850,7 +858,7 @@ The metrics tunables live in the ``npx_spike_quality_metrics`` block of
 .. _npx-spike-quality-metrics-num-channels-sparsity:
 
 ``num_channels_sparsity``
-   Channels per unit in the *phy*-peak-centred sparsity.
+   Channels per unit in the *phy*-peak-centered sparsity.
 
    :Options: a positive integer number of channels
    :Default: ``7``
@@ -1032,9 +1040,9 @@ Every unit becomes one row of ``unit_catalog.csv``. Its columns, by group:
 
 * **isolation_distance** — Mahalanobis isolation distance of the unit's cluster.
 * **l_ratio** — L-ratio (cluster contamination).
-* **d_prime** — linear-discriminant separation from neighbouring units.
+* **d_prime** — linear-discriminant separation from neighboring units.
 * **silhouette** — silhouette score (cluster separation).
-* **nn_hit_rate** / **nn_miss_rate** — nearest-neighbour hit / miss rates.
+* **nn_hit_rate** / **nn_miss_rate** — nearest-neighbor hit / miss rates.
 
 The rate/refractory/presence/contamination, amplitude and isolation metrics come from
 *SpikeInterface* (``compute_quality_metrics`` and the template metrics); the ``somatic``

@@ -292,8 +292,8 @@ def test_check_categories_match_bundle_names_the_disagreeing_sessions():
         qf.check_categories_match_bundle(usvs.drop("qlvm_category"), grid)
 
 
-def test_read_thumbnail_applies_the_mask_union_and_centres_the_usv(tmp_path):
-    """The thumbnail is the spectrogram's valid slice times the union of the USV's masks, centred in the window."""
+def test_read_thumbnail_applies_the_mask_union_and_centers_the_usv(tmp_path):
+    """The thumbnail is the spectrogram's valid slice times the union of the USV's masks, centered in the window."""
     h5_path = tmp_path / "20250101_120000_spectrograms.h5"
     specs = np.zeros((1, 8, 16), dtype=np.float32)
     specs[0, :, :6] = 1.0
@@ -388,8 +388,9 @@ def test_figure_sample_reads_images_and_reuses_its_cache(tmp_path, monkeypatch):
     assert np.array_equal(again["row_index"], sample["row_index"])
 
 
-# On the small synthetic sample UMAP's spectral initialisation can fail on some platforms (macOS CI);
-# UMAP then falls back to a random initialisation, which is fine for a render test.
+# On the small synthetic sample UMAP's spectral initialization can fail on some platforms (macOS CI);
+# UMAP then falls back to a random initialization, which is fine for a render test.
+# The filter quotes UMAP's own message, which is spelled "initialisation"; it must stay as UMAP writes it.
 @pytest.mark.filterwarnings("ignore:Spectral initialisation failed:UserWarning")
 def test_three_figures_render_on_synthetic_sessions(tmp_path, monkeypatch):
     """The overview, the quality figure (stubbed decoder geometry) and the category figure render, and the
@@ -406,7 +407,7 @@ def test_three_figures_render_on_synthetic_sessions(tmp_path, monkeypatch):
     assert table.height == 2 * cfg["overview"]["n_examples"]
 
     class Geometry:
-        """Stub geodesic context: an 8 x 8 pixel-centre grid with random pullback and density matrices."""
+        """Stub geodesic context: an 8 x 8 pixel-center grid with random pullback and density matrices."""
 
         grid = np.stack(np.meshgrid((np.arange(8) + 0.5) / 8, (np.arange(8) + 0.5) / 8), axis=-1).reshape(-1, 2)
         pullback_matrix = np.random.default_rng(2).random((64, 64))
@@ -466,11 +467,11 @@ def _quality_inputs(n_seeds: int, fidelity_high: float) -> tuple[dict, dict]:
     return {"properties": rng.random((n, len(columns)))}, metrics
 
 
-def test_plot_qlvm_quality_refuses_more_trainings_than_seed_colours():
+def test_plot_qlvm_quality_refuses_more_trainings_than_seed_colors():
     """
     Description
     -----------
-    Panel (c) has one colour per training; with more trainings than colours the extra ones were
+    Panel (c) has one color per training; with more trainings than colors the extra ones were
     silently left out of the panel. The plotter now raises, naming the limit.
     """
 

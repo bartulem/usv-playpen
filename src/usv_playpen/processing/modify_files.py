@@ -38,6 +38,7 @@ from imgstore import new_for_filename
 from scipy import signal
 from scipy.io import wavfile
 from scipy.ndimage import median_filter
+from scipy.stats import binom
 from spikeinterface.curation.curation_tools import find_duplicated_spikes
 from tqdm import tqdm
 
@@ -117,7 +118,7 @@ def design_broadband_highpass(sampling_rate: int,
     -6.02 dB at 2 kHz, -154.6 dB at 1.5 kHz, -0.31 dB at 2.25 kHz, 0.00 dB from
     2.5 kHz).
 
-    The filter is applied centred (zero delay), so the output sample ``n`` lines
+    The filter is applied centered (zero delay), so the output sample ``n`` lines
     up with the input sample ``n``.
 
     Parameters
@@ -125,7 +126,7 @@ def design_broadband_highpass(sampling_rate: int,
     sampling_rate (int)
         Audio sampling rate (Hz).
     cutoff_hz (float)
-        -6 dB point of the high-pass (Hz); the transition band is centred on it.
+        -6 dB point of the high-pass (Hz); the transition band is centered on it.
     transition_width_hz (float)
         Width of the transition band (Hz), from the stopband edge
         ``cutoff_hz - transition_width_hz / 2`` to the passband edge
@@ -143,7 +144,7 @@ def design_broadband_highpass(sampling_rate: int,
 
     numtaps, kaiser_beta = signal.kaiserord(stopband_attenuation_db, transition_width_hz / (sampling_rate / 2))
     # a high-pass FIR must have an odd number of taps (a type-I filter); this
-    # also gives an integer group delay, so the output can be centred exactly
+    # also gives an integer group delay, so the output can be centered exactly
     numtaps = int(numtaps) | 1
     taps = signal.firwin(numtaps, cutoff_hz, window=("kaiser", kaiser_beta), pass_zero=False, fs=sampling_rate)
     return taps, float(kaiser_beta)
@@ -290,7 +291,7 @@ def estimate_line_noise(wav_path: str | pathlib.Path,
     Finds the narrow line-noise tones of one channel. For every search band
     ``[lo, hi]`` the channel is read in ``n_windows`` windows of ``window_s``
     seconds spread evenly over the recording; each window is demodulated at the
-    band centre and decimated to ~1 kHz (block means of ``sampling_rate // 1000``
+    band center and decimated to ~1 kHz (block means of ``sampling_rate // 1000``
     samples, flat to within 0.04 dB over +-50 Hz), Hann-windowed and Fourier
     transformed with 8x zero padding, and the power spectra of the windows are
     averaged (frequency grid ``1 / (8 window_s)`` Hz, resolution ``~2 / window_s``
@@ -359,8 +360,8 @@ def estimate_line_noise(wav_path: str | pathlib.Path,
             sound_file.seek(int(window_start))
             window = sound_file.read(window_length, dtype="int16").astype(np.float64)
             for band_index, (low_hz, high_hz) in enumerate(search_bands_hz):
-                centre_hz = 0.5 * (low_hz + high_hz)
-                decimated = block_mean_phasors(window, centre_hz, sampling_rate, int(window_start), decimation)
+                center_hz = 0.5 * (low_hz + high_hz)
+                decimated = block_mean_phasors(window, center_hz, sampling_rate, int(window_start), decimation)
                 spectrum = np.fft.fftshift(np.fft.fft(decimated * hann, n=n_fft))
                 spectra[band_index] += np.abs(spectrum) ** 2
     main_lobe_hz = 2.0 * decimated_rate / n_decimated
@@ -369,9 +370,9 @@ def estimate_line_noise(wav_path: str | pathlib.Path,
     floor_bins = max(3, round(floor_window_hz / bin_hz) | 1)
     tones = []
     for band_index, (low_hz, high_hz) in enumerate(search_bands_hz):
-        centre_hz = 0.5 * (low_hz + high_hz)
+        center_hz = 0.5 * (low_hz + high_hz)
         power = spectra[band_index] / len(window_starts)
-        in_band = np.flatnonzero((frequency_offsets >= low_hz - centre_hz) & (frequency_offsets <= high_hz - centre_hz))
+        in_band = np.flatnonzero((frequency_offsets >= low_hz - center_hz) & (frequency_offsets <= high_hz - center_hz))
         context_low = max(0, int(in_band[0]) - floor_bins)
         context_high = min(n_fft, int(in_band[-1]) + floor_bins + 1)
         floor = median_filter(power[context_low:context_high], size=floor_bins, mode='nearest')[in_band - context_low]
@@ -387,7 +388,7 @@ def estimate_line_noise(wav_path: str | pathlib.Path,
                 continue
             if any(abs(peak - candidate['bin']) < separation_bins for candidate in candidates):
                 continue
-            frequency_hz = centre_hz + frequency_offsets[peak]
+            frequency_hz = center_hz + frequency_offsets[peak]
             if 0 < peak < n_fft - 1 and np.all(power[peak - 1:peak + 2] > 0):
                 left, middle, right = np.log(power[peak - 1:peak + 2])
                 curvature = left - 2 * middle + right
@@ -420,9 +421,9 @@ class _BroadbandChannelStream:
     with a running median over ``2 * half_window + 1`` blocks (real and imaginary
     parts separately, the window truncated at the recording edges; the median
     ignores short transients such as a vocalization crossing the tone frequency),
-    interpolates the smoothed complex envelope linearly between block centres
+    interpolates the smoothed complex envelope linearly between block centers
     and subtracts the tone ``2 Re(envelope(n) exp(i w n))``. The cleaned signal is
-    then convolved with the centred high-pass FIR (zero padding beyond the
+    then convolved with the centered high-pass FIR (zero padding beyond the
     recording edges) and rounded to int16 (round half to even, clipped, no
     dither). Because the block grid, the median windows and the FIR are all
     defined on absolute sample indices, the output does not depend on the chunk
@@ -446,7 +447,7 @@ class _BroadbandChannelStream:
         sampling_rate (int)
             Audio sampling rate (Hz).
         taps (np.ndarray)
-            Odd-length high-pass FIR, applied centred.
+            Odd-length high-pass FIR, applied centered.
         tone_frequencies_hz (list of float)
             Frequencies (Hz) of the tones to subtract (may be empty).
         block_length (int)
@@ -470,7 +471,7 @@ class _BroadbandChannelStream:
         self.n_blocks = -(-n_samples // block_length)
         block_starts = block_length * np.arange(self.n_blocks, dtype=np.float64)
         block_lengths = np.minimum(block_starts + block_length, n_samples) - block_starts
-        self.block_centres = block_starts + (block_lengths - 1) / 2
+        self.block_centers = block_starts + (block_lengths - 1) / 2
         self.raw_phasors = [np.zeros(self.n_blocks, dtype=np.complex128) for _ in self.tone_frequencies_hz]
         self.blocks_done = 0
         self.buffer = np.zeros(0, dtype=np.int16)
@@ -593,10 +594,10 @@ class _BroadbandChannelStream:
         segment = self.buffer[need_low - self.buffer_start:need_high - self.buffer_start].astype(np.float64)
         if self.tone_frequencies_hz:
             sample_index = np.arange(need_low, need_high, dtype=np.float64)
-            centres = self.block_centres[first_block:last_block + 1]
+            centers = self.block_centers[first_block:last_block + 1]
             for tone_index, frequency_hz in enumerate(self.tone_frequencies_hz):
                 envelope = self.smoothed_phasors(tone_index, first_block, last_block)
-                envelope_at_samples = np.interp(sample_index, centres, envelope.real) + 1j * np.interp(sample_index, centres, envelope.imag)
+                envelope_at_samples = np.interp(sample_index, centers, envelope.real) + 1j * np.interp(sample_index, centers, envelope.imag)
                 carrier = unit_phasor(frequency_hz, self.sampling_rate, need_low, need_high - need_low, sign=1)
                 segment -= 2.0 * (envelope_at_samples * carrier).real
 
@@ -697,7 +698,7 @@ def estimate_low_band_variance(wav_paths: list[pathlib.Path],
     and the steps built on it) add this to a window's broadband variance when
     they weight the channels, which reproduces the full-band variance weights
     their models were trained with (full-band variance = low band + high band,
-    and the high band is the broadband audio). Measured on 1,118 labelled
+    and the high band is the broadband audio). Measured on 1,118 labeled
     segments of 294 sessions: the reconstructed weights match the full-band
     ones at Spearman 0.997 and the noise model keeps its precision and recall
     (scores r 0.984 with the wav input, about 2 more real vocalizations lost per 10,000
@@ -814,7 +815,7 @@ def broadband_output_settings(settings: dict) -> dict:
     The subset of the broadband settings that decides the written output
     (``BROADBAND_OUTPUT_SETTINGS``, plus the high-pass cutoff as
     ``highpass_cutoff_hz``, the upper edge of ``filter_freq_bounds``, see
-    :func:`broadband_highpass_cutoff`), JSON-normalised (tuples become lists) so
+    :func:`broadband_highpass_cutoff`), JSON-normalized (tuples become lists) so
     it compares equal to the copy stored in ``line_noise.json``. The cutoff is
     recorded as one number under ``highpass_cutoff_hz`` because that is the
     form every report written so far holds, so a report stays current as long
@@ -900,6 +901,195 @@ def validate_broadband_output(root_directory: str | pathlib.Path, settings: dict
     except (KeyError, TypeError) as report_error:
         return False, f"malformed {BROADBAND_REPORT_NAME}: missing {report_error}"
     return True, "complete and current"
+
+
+def camera_locked_spike_statistics(spike_samples: np.ndarray,
+                                   pulse_samples: np.ndarray,
+                                   window_first_sample: int,
+                                   window_last_sample: int) -> dict:
+    """
+    Description
+    -----------
+    Measures how strongly the spikes of one cluster in one session are locked to
+    the camera pulses the probe recorded.
+
+    Every spike is given a camera frame (the last pulse at or before it) and a
+    phase (its distance from that pulse in samples). The artifact window is the
+    range of phases ``window_first_sample`` to ``window_last_sample``, the
+    samples right after a pulse where the pulse edges leak into the recording. A
+    cluster that is not locked puts a spike in the window with probability
+    (window length / pulse period), so the number of window spikes is compared
+    with that chance rate by a one-sided binomial test, and the number of window
+    spikes beyond the chance count estimates how many events of the cluster are
+    electrical rather than neuronal. The estimate is a count: it does not say
+    which spikes those are.
+
+    Parameters
+    ----------
+    spike_samples (np.ndarray)
+        Spike times of one cluster in one session, in samples from the start of
+        that session's recording.
+    pulse_samples (np.ndarray)
+        Camera pulse times on the same probe and in the same samples: the last
+        sample before each rise of the synchronization channel, ascending.
+    window_first_sample (int)
+        First phase of the artifact window, in samples after the pulse.
+    window_last_sample (int)
+        Last phase of the artifact window, in samples after the pulse.
+
+    Returns
+    -------
+    statistics (dict)
+        ``n_spikes`` (all spikes), ``n_framed`` (spikes that follow a pulse by
+        less than one pulse period), ``n_window`` (spikes in the artifact
+        window), ``chance`` (window length / pulse period), ``binomial_p``
+        (probability of at least ``n_window`` window spikes among ``n_framed``
+        at the chance rate; 1.0 without framed spikes or with fewer than two
+        pulses) and ``n_artifact_estimated`` (window spikes beyond the chance
+        count, not below 0).
+    """
+
+    spike_samples = np.asarray(spike_samples, dtype=np.int64)
+    pulse_samples = np.asarray(pulse_samples, dtype=np.int64)
+
+    if pulse_samples.shape[0] < 2 or spike_samples.shape[0] == 0:
+        return {'n_spikes': int(spike_samples.shape[0]), 'n_framed': 0, 'n_window': 0,
+                'chance': float('nan'), 'binomial_p': 1.0, 'n_artifact_estimated': 0.0}
+
+    pulse_period = float(np.median(np.diff(pulse_samples)))
+    chance = (window_last_sample - window_first_sample + 1) / pulse_period
+
+    frame = np.searchsorted(pulse_samples, spike_samples, side='right') - 1
+    has_frame = frame >= 0
+    phase = np.where(has_frame, spike_samples - pulse_samples[np.clip(frame, 0, None)], -1)
+    n_framed = int((has_frame & (phase < pulse_period)).sum())
+    n_window = int((has_frame & (phase >= window_first_sample) & (phase <= window_last_sample)).sum())
+
+    return {'n_spikes': int(spike_samples.shape[0]), 'n_framed': n_framed, 'n_window': n_window,
+            'chance': float(chance),
+            'binomial_p': float(binom.sf(n_window - 1, n_framed, chance)) if n_framed > 0 else 1.0,
+            'n_artifact_estimated': float(max(n_window - chance * n_framed, 0.0))}
+
+
+def validate_session_boundaries(binary_files_info: dict,
+                                changepoints_file: pathlib.Path,
+                                n_sorted_samples: int | None = None) -> None:
+    """
+    Description
+    -----------
+    Checks that a changepoints file describes one complete concatenation
+    before spikes are split by it. Every session must have a session start
+    and end and a recording length, the length must equal end minus start,
+    and the sessions, ordered by their start, must follow one another from
+    sample zero without a gap or an overlap. When the last spike sample of
+    the sort is given, it must lie before the end of the last session.
+
+    A file that fails describes something other than the concatenated
+    recording that was sorted: a session that was synchronized but never
+    concatenated, an entry left over from an earlier concatenation, or a
+    sort of a recording with more sessions than are listed. Splitting by
+    such a file would assign spikes to the wrong session without any error.
+
+    Parameters
+    ----------
+    binary_files_info (dict)
+        Content of the changepoints file: one entry per session, with
+        ``session_start_end`` and ``file_duration_samples``.
+    changepoints_file (pathlib.Path)
+        Path of the changepoints file, named in the error message.
+    n_sorted_samples (int / None)
+        Largest spike sample of the sort plus one; None skips that check.
+
+    Returns
+    -------
+    None
+    """
+
+    for session_key, session_info in binary_files_info.items():
+        boundaries = [*session_info['session_start_end'], session_info['file_duration_samples']]
+        if any(value is None or np.isnan(value) for value in boundaries):
+            msg = (f"{changepoints_file}: session '{session_key}' has no session start/end or recording length "
+                   f"(session_start_end {session_info['session_start_end']}, file_duration_samples "
+                   f"{session_info['file_duration_samples']}); it was not part of the concatenation. Re-run the concatenation "
+                   f"with every session of the recording day.")
+            raise ValueError(msg)
+        if int(boundaries[1]) - int(boundaries[0]) != int(boundaries[2]):
+            msg = (f"{changepoints_file}: session '{session_key}' spans samples {boundaries[0]} to {boundaries[1]} "
+                   f"but its recording has {boundaries[2]} samples. Re-run the concatenation.")
+            raise ValueError(msg)
+
+    expected_start = 0
+    for session_key in sorted(binary_files_info, key=lambda key: binary_files_info[key]['session_start_end'][0]):
+        session_start, session_end = binary_files_info[session_key]['session_start_end']
+        if int(session_start) != expected_start:
+            msg = (f"{changepoints_file}: session '{session_key}' starts at sample {session_start}, but the sessions before it "
+                   f"end at sample {expected_start}; the listed sessions do not make up one concatenated recording. "
+                   f"Re-run the concatenation with every session of the recording day.")
+            raise ValueError(msg)
+        expected_start = int(session_end)
+
+    if n_sorted_samples is not None and n_sorted_samples > expected_start:
+        msg = (f"{changepoints_file}: the sort holds spikes up to sample {n_sorted_samples - 1}, but the listed sessions end at "
+               f"sample {expected_start}; the sorted recording holds more than the listed sessions.")
+        raise ValueError(msg)
+
+
+def decide_camera_artifacts(records: list[dict],
+                            gate_alpha: float,
+                            noise_excess_fraction: float) -> None:
+    """
+    Description
+    -----------
+    Decides, for all clusters and sessions of one recording day together, which
+    cluster-sessions carry camera-locked events and which clusters are not
+    exported at all.
+
+    A cluster-session passes the gate when its binomial p-value is below
+    ``gate_alpha`` divided by the number of cluster-sessions tested that day
+    (Bonferroni correction over every probe, cluster and session with at least
+    one spike). The camera-locked excess of a cluster is the share of its
+    spikes, pooled over the day's sessions, that sit in the artifact window
+    beyond the share expected by chance. A cluster that passes the gate in at
+    least one session and whose excess is above ``noise_excess_fraction`` is
+    labeled as noise; every other cluster is kept with all of its spikes.
+
+    Parameters
+    ----------
+    records (list[dict])
+        One record per tested cluster-session with the keys ``probe``,
+        ``cluster_id``, ``n_spikes``, ``n_framed``, ``n_window``, ``chance``
+        and ``binomial_p``. The keys ``gated`` (bool), ``excess_fraction``
+        (float) and ``camera_noise`` (bool) are added to every record in place.
+    gate_alpha (float)
+        Family-wise error rate of the gate over the recording day.
+    noise_excess_fraction (float)
+        Camera-locked excess above which a gated cluster is labeled as noise.
+
+    Returns
+    -------
+    None
+    """
+
+    tested_records = [record for record in records if record['n_spikes'] > 0]
+    gate_threshold = gate_alpha / len(tested_records) if tested_records else 0.0
+
+    window_totals = {}
+    for record in records:
+        record['gated'] = bool(record['n_spikes'] > 0 and record['binomial_p'] < gate_threshold)
+        unit_key = (record['probe'], record['cluster_id'])
+        if unit_key not in window_totals:
+            window_totals[unit_key] = {'n_framed': 0, 'n_window': 0, 'n_expected': 0.0, 'gated': False}
+        if record['n_framed'] > 0:
+            window_totals[unit_key]['n_framed'] += record['n_framed']
+            window_totals[unit_key]['n_window'] += record['n_window']
+            window_totals[unit_key]['n_expected'] += record['chance'] * record['n_framed']
+        window_totals[unit_key]['gated'] = window_totals[unit_key]['gated'] or record['gated']
+
+    for record in records:
+        totals = window_totals[(record['probe'], record['cluster_id'])]
+        record['excess_fraction'] = (float((totals['n_window'] - totals['n_expected']) / totals['n_framed'])
+                                     if totals['n_framed'] > 0 else 0.0)
+        record['camera_noise'] = bool(totals['gated'] and record['excess_fraction'] > noise_excess_fraction)
 
 
 class Operator:
@@ -989,6 +1179,23 @@ class Operator:
         and split spikes from all probes into sessions based on the
         inputs in the changepoints JSON file.
 
+        When ``camera_artifact.exclude_artifact_clusters`` is on, clusters made
+        of camera-pulse artifacts are handled before the spike files are
+        written. The camera pulses are read from one bit
+        (``camera_artifact.sync_bit_position``) of each session's stored
+        synchronization channel. Each cluster is tested in each session for an
+        excess of spikes in the samples right after a camera pulse (see
+        ``camera_locked_spike_statistics``) and the tests are corrected over all
+        probes, clusters and sessions of the recording day (see
+        ``decide_camera_artifacts``). A cluster made mostly of camera-locked
+        events is not exported at all, and its spike files from an earlier
+        export are deleted. No spike is removed from any other cluster: the
+        excess says how many events of a cluster are electrical, not which ones.
+        The Kilosort output is not modified. A report with one row per cluster
+        and session (``camera_artifact_report_<date>_<probe>.csv``), including
+        the estimated number of artifact events, is written next to the
+        changepoints JSON file of each probe.
+
         Parameters
         ----------
 
@@ -1012,8 +1219,17 @@ class Operator:
         remove_duplicate_spikes = bool(self.input_parameter_dict['get_spike_times']['remove_duplicate_spikes'])
         duplicate_censored_period_ms = float(self.input_parameter_dict['get_spike_times']['duplicate_censored_period_ms'])
 
+        # optional exclusion of clusters made of camera-pulse artifacts (the pulse
+        # edges leak into the recording and are sorted as spikes); the decision is
+        # made for all probes and sessions of a recording day together, so each
+        # day's clusters are collected first and written afterwards
+        camera_settings = self.input_parameter_dict['get_spike_times']['camera_artifact']
+        exclude_artifact_clusters = bool(camera_settings['exclude_artifact_clusters'])
+
         for one_root_dir in self.root_directory:
             _ephys_base = ephys_base_for_data_root(one_root_dir) / pathlib.Path(one_root_dir).name.split('_')[0]
+            probe_exports = []
+            camera_records = []
             for ephys_dir in sorted(_ephys_base.parent.glob(f"{_ephys_base.name}_imec*")):
 
                 probe_id = re.search(r'imec\d', ephys_dir.name).group()
@@ -1021,23 +1237,27 @@ class Operator:
                 self.message_output(f"Working on getting spike times from clusters in: {ephys_dir}, started at {datetime.now()}.")
 
                 # load the changepoint .json file
-                with pathlib.Path(first_match_or_raise(
-                        root=ephys_dir,
-                        pattern='changepoints_info_*.json',
-                        label="ephys changepoints_info JSON",
-                    )).open(
-                ) as binary_info_input_file:
+                changepoints_file = pathlib.Path(first_match_or_raise(
+                    root=ephys_dir,
+                    pattern='changepoints_info_*.json',
+                    label="ephys changepoints_info JSON",
+                ))
+                with changepoints_file.open() as binary_info_input_file:
                     binary_files_info = json.load(binary_info_input_file)
 
                     for session_key in binary_files_info:
                         binary_files_info[session_key]['root_directory'] = configure_path(pa=binary_files_info[session_key]['root_directory'])
+
+                # the changepoints file must describe one complete concatenation
+                # (checked against the sort's last spike further below)
+                validate_session_boundaries(binary_files_info=binary_files_info, changepoints_file=changepoints_file)
 
                 # get info about session start
                 se_dict = {}
                 esr_dict = {}
                 frame_least_dict = {}
                 root_dict = {}
-                unit_count_dict = {'noise': 0, 'unsorted': 0}
+                unit_count_dict = {'noise': 0, 'unsorted': 0, 'camera_noise': 0}
                 for session_key in binary_files_info:
 
                     unit_count_dict[session_key] = {'good': 0, 'mua': 0}
@@ -1073,6 +1293,9 @@ class Operator:
                 phy_curation_bool = (ks_dir / 'cluster_info.tsv').is_file()
                 spike_clusters = np.load(ks_dir / 'spike_clusters.npy')
                 spike_times = np.load(ks_dir / 'spike_times.npy')
+                if spike_times.size:
+                    validate_session_boundaries(binary_files_info=binary_files_info, changepoints_file=changepoints_file,
+                                                n_sorted_samples=int(spike_times.max()) + 1)
 
                 if phy_curation_bool:
                     cluster_info = pls.read_csv(source=str(ks_dir / 'cluster_info.tsv'),
@@ -1082,6 +1305,24 @@ class Operator:
                     continue
 
                 smart_wait(app_context_bool=self.app_context_bool, seconds=1)
+
+                # camera pulses of every session on this probe (the last low sample before
+                # each rise of the camera signal), in samples from the start of that
+                # session's recording; the stored synchronization channel is the SpikeGLX
+                # status word, in which the camera signal is one bit and other bits are
+                # hardware error flags, so the camera bit is read alone and a flag that
+                # is held high or flickers is not counted as a pulse
+                pulse_dict = {}
+                if exclude_artifact_clusters:
+                    for session_key in binary_files_info:
+                        sync_channel = np.load(first_match_or_raise(
+                            root=pathlib.Path(root_dict[session_key]) / 'ephys' / probe_id,
+                            pattern='*_sync_ch_data.npy',
+                            recursive=False,
+                            label=f"synchronization channel file of {probe_id} for session '{session_key}'",
+                        ), mmap_mode='r')
+                        camera_signal = (np.asarray(sync_channel) >> int(camera_settings['sync_bit_position'])) & 1
+                        pulse_dict[session_key] = np.flatnonzero(camera_signal[1:] > camera_signal[:-1]).astype(np.int64)
 
                 # Group spike indices by cluster id in a single argsort pass instead
                 # of re-scanning the whole spike_clusters array (millions of spikes)
@@ -1100,6 +1341,7 @@ class Operator:
                     for ci in range(unique_cluster_ids.shape[0])
                 }
 
+                cluster_exports = []
                 for idx in tqdm(range(cluster_info.shape[0])):
                     if cluster_info[idx, 'group'] in ('good', 'mua'):
 
@@ -1119,32 +1361,115 @@ class Operator:
                                                                        method="keep_first_iterative")
                             spike_events = np.delete(spike_events, duplicate_indices)
 
-                        # filter spikes for each session
-                        for session_key in binary_files_info:
-                            session_spikes_sec = ((spike_events[(spike_events >= se_dict[session_key][0]) & (spike_events < se_dict[session_key][1])] - se_dict[session_key][0]) /
-                                                  float(calibrated_sr_config['CalibratedHeadStages'][binary_files_info[session_key]['headstage_sn']]))
+                        cluster_exports.append({'cluster_id': cluster_id_val,
+                                                'ch': cluster_info[idx, 'ch'],
+                                                'group': cluster_info[idx, 'group'],
+                                                'spike_events': spike_events})
 
-                            session_spikes_fps = np.round(session_spikes_sec * esr_dict[session_key])
-                            # clamp any frame index at or beyond the least total frame count to the last valid frame,
-                            # so row 1 of session_spikes never indexes out of bounds into an array of length frame_least
-                            session_spikes_fps[session_spikes_fps >= frame_least_dict[session_key]] = frame_least_dict[session_key]-1
-
-                            session_spikes = np.vstack((session_spikes_sec, session_spikes_fps))
-
-                            # save spiking data
-                            if session_spikes_sec.shape[0] > self.input_parameter_dict['get_spike_times']['min_spike_num']:
-                                cluster_id = f"{probe_id}_cl{cluster_info[idx, 'cluster_id']:04d}_ch{cluster_info[idx, 'ch']:03d}_{cluster_info[idx, 'group']}"
-                                cluster_file = pathlib.Path(root_dict[session_key]) / 'ephys' / probe_id / 'cluster_data' / f"{cluster_id}.npy"
-                                with atomic_output_path(cluster_file) as tmp_cluster_file, pathlib.Path(tmp_cluster_file).open('wb') as cluster_output_file:
-                                    np.save(file=cluster_output_file, arr=session_spikes)
-
-                                unit_count_dict[session_key][cluster_info[idx, 'group']] += 1
+                        # measure how strongly this cluster is locked to the camera
+                        # pulses in every session (on the spikes that are exported)
+                        if exclude_artifact_clusters:
+                            for session_key in binary_files_info:
+                                session_events = spike_events[(spike_events >= se_dict[session_key][0]) & (spike_events < se_dict[session_key][1])]
+                                camera_statistics = camera_locked_spike_statistics(
+                                    spike_samples=session_events - binary_files_info[session_key]['session_start_end'][0],
+                                    pulse_samples=pulse_dict[session_key],
+                                    window_first_sample=int(camera_settings['window_first_sample']),
+                                    window_last_sample=int(camera_settings['window_last_sample']),
+                                )
+                                camera_records.append({'probe': probe_id,
+                                                       'session': session_key,
+                                                       'cluster_id': cluster_id_val,
+                                                       'group': cluster_info[idx, 'group'],
+                                                       'n_spikes': camera_statistics['n_spikes'],
+                                                       'n_framed': camera_statistics['n_framed'],
+                                                       'n_window': camera_statistics['n_window'],
+                                                       'chance': camera_statistics['chance'],
+                                                       'binomial_p': camera_statistics['binomial_p'],
+                                                       'n_artifact_estimated': camera_statistics['n_artifact_estimated'],
+                                                       'exported': False})
 
                     elif cluster_info[idx, 'group'] == 'noise':
                         unit_count_dict['noise'] += 1
 
                     else:
                         unit_count_dict['unsorted'] += 1
+
+                probe_exports.append({'ephys_dir': ephys_dir,
+                                      'probe_id': probe_id,
+                                      'binary_files_info': binary_files_info,
+                                      'se_dict': se_dict,
+                                      'esr_dict': esr_dict,
+                                      'frame_least_dict': frame_least_dict,
+                                      'root_dict': root_dict,
+                                      'unit_count_dict': unit_count_dict,
+                                      'cluster_exports': cluster_exports})
+
+            # gate and noise decisions over all probes, clusters and sessions of the day
+            if exclude_artifact_clusters:
+                decide_camera_artifacts(records=camera_records,
+                                        gate_alpha=float(camera_settings['gate_alpha']),
+                                        noise_excess_fraction=float(camera_settings['noise_excess_fraction']))
+            camera_decisions = {(record['probe'], record['cluster_id'], record['session']): record for record in camera_records}
+
+            for probe_export in probe_exports:
+                ephys_dir = probe_export['ephys_dir']
+                probe_id = probe_export['probe_id']
+                binary_files_info = probe_export['binary_files_info']
+                se_dict = probe_export['se_dict']
+                esr_dict = probe_export['esr_dict']
+                frame_least_dict = probe_export['frame_least_dict']
+                root_dict = probe_export['root_dict']
+                unit_count_dict = probe_export['unit_count_dict']
+
+                for cluster_export in probe_export['cluster_exports']:
+                    spike_events = cluster_export['spike_events']
+                    cluster_id = f"{probe_id}_cl{cluster_export['cluster_id']:04d}_ch{cluster_export['ch']:03d}_{cluster_export['group']}"
+
+                    if exclude_artifact_clusters and camera_decisions[(probe_id, cluster_export['cluster_id'], next(iter(binary_files_info)))]['camera_noise']:
+                        unit_count_dict['camera_noise'] += 1
+
+                    # filter spikes for each session
+                    for session_key in binary_files_info:
+                        session_events = spike_events[(spike_events >= se_dict[session_key][0]) & (spike_events < se_dict[session_key][1])]
+                        cluster_file = pathlib.Path(root_dict[session_key]) / 'ephys' / probe_id / 'cluster_data' / f"{cluster_id}.npy"
+
+                        if exclude_artifact_clusters:
+                            camera_decision = camera_decisions[(probe_id, cluster_export['cluster_id'], session_key)]
+
+                            # a cluster made mostly of camera-locked events is not exported,
+                            # and a spike file left by an earlier export is removed
+                            if camera_decision['camera_noise']:
+                                cluster_file.unlink(missing_ok=True)
+                                continue
+
+                        session_spikes_sec = ((session_events - se_dict[session_key][0]) /
+                                              float(calibrated_sr_config['CalibratedHeadStages'][binary_files_info[session_key]['headstage_sn']]))
+
+                        session_spikes_fps = np.round(session_spikes_sec * esr_dict[session_key])
+                        # clamp any frame index at or beyond the least total frame count to the last valid frame,
+                        # so row 1 of session_spikes never indexes out of bounds into an array of length frame_least
+                        session_spikes_fps[session_spikes_fps >= frame_least_dict[session_key]] = frame_least_dict[session_key]-1
+
+                        session_spikes = np.vstack((session_spikes_sec, session_spikes_fps))
+
+                        # save spiking data
+                        if session_spikes_sec.shape[0] > self.input_parameter_dict['get_spike_times']['min_spike_num']:
+                            with atomic_output_path(cluster_file) as tmp_cluster_file, pathlib.Path(tmp_cluster_file).open('wb') as cluster_output_file:
+                                np.save(file=cluster_output_file, arr=session_spikes)
+
+                            unit_count_dict[session_key][cluster_export['group']] += 1
+                            if exclude_artifact_clusters:
+                                camera_decision['exported'] = True
+
+                # per-probe report of what the camera-artifact step measured and did
+                if exclude_artifact_clusters:
+                    probe_records = [record for record in camera_records if record['probe'] == probe_id]
+                    with atomic_output_path(ephys_dir / f"camera_artifact_report_{ephys_dir.name}.csv") as tmp_report_file:
+                        pls.DataFrame(probe_records).write_csv(tmp_report_file)
+                    self.message_output(f"For {ephys_dir}, {unit_count_dict['camera_noise']} clusters were not exported as camera-artifact noise, and "
+                                        f"{len({record['cluster_id'] for record in probe_records if record['gated'] and not record['camera_noise']})} "
+                                        f"exported clusters carry camera-locked events (see the camera artifact report).")
 
                 self.message_output(f"For {ephys_dir}, there were {unit_count_dict['noise']} noise clusters and {unit_count_dict['unsorted']} unsorted clusters.")
                 for session_key in binary_files_info:
@@ -1222,12 +1547,20 @@ class Operator:
                         # session's .meta. `.bin` is always the final suffix here,
                         # so swapping it for `.meta` is exact.
                         one_meta = one_file.with_name(one_file.name[:-len(".bin")] + ".meta") if one_file.name.endswith(".bin") else one_file.with_suffix(".meta")
+                        # A recording without a .meta of its own name is refused, not
+                        # skipped: skipping it would concatenate the day without that
+                        # session and shift every later session's boundaries.
+                        if one_file.is_file() and not one_meta.is_file():
+                            other_meta_files = sorted(path.name for path in ephys_probe_dir.glob("*.meta"))
+                            msg = (f"{one_file} has no .meta of the same name ({one_meta.name}); .meta files in that folder: "
+                                   f"{other_meta_files if other_meta_files else 'none'}. Rename or restore the .meta before concatenating.")
+                            raise FileNotFoundError(msg)
                         if one_file.is_file() and one_meta.is_file():
                             if template_meta_file is None:
                                 template_meta_file = one_meta
 
                             # parse metadata file for channel and headstage information.
-                            # Initialise every parsed variable up front so a .meta
+                            # Initialize every parsed variable up front so a .meta
                             # missing one of these keys fails loudly below instead
                             # of silently reusing the previous file's value.
                             total_num_channels = None
@@ -1848,7 +2181,7 @@ class Operator:
                        'sampling_rate': sampling_rate, 'n_samples': n_samples, 'n_channels': n_channels, 'bytes': output_bytes,
                        'column_order': 'sorted source wav names'},
             'sources': [{'column': column, 'file': path.name, 'bytes': path.stat().st_size} for column, path in enumerate(wav_paths)],
-            'filter': {'type': 'linear-phase Kaiser-windowed sinc FIR high-pass (scipy.signal.kaiserord + firwin), applied centred (zero delay)',
+            'filter': {'type': 'linear-phase Kaiser-windowed sinc FIR high-pass (scipy.signal.kaiserord + firwin), applied centered (zero delay)',
                        'equivalent_of': f"sox sinc -t {settings['transition_width_hz']:g} {broadband_highpass_cutoff(settings):g}",
                        'cutoff_hz': broadband_highpass_cutoff(settings),
                        'transition_width_hz': settings['transition_width_hz'],
@@ -1861,7 +2194,7 @@ class Operator:
                        'response_db': highpass_response_db(taps, sampling_rate, BROADBAND_RESPONSE_PROBES_HZ)},
             'line_noise': {'method': ('per channel: tone frequency and height from the averaged zero-padded spectrum of '
                                       f"{settings['line_noise_estimation_windows']} windows of {settings['line_noise_estimation_window_s']} s "
-                                      'demodulated at each search-band centre, whitened by its running median over '
+                                      'demodulated at each search-band center, whitened by its running median over '
                                       f"{settings['line_noise_floor_window_hz']} Hz, up to {settings['line_noise_max_tones_per_band']} peaks per band "
                                       f"at least {settings['line_noise_min_separation_hz']} Hz apart; a kept tone is subtracted as 2 Re(a(n) exp(i w n)) with a(n) the "
                                       f"{settings['line_noise_block_s']} s block complex demodulation, running median over "
@@ -2219,7 +2552,7 @@ def read_broadband_session_list(sessions_file: str | None = None,
     Builds the list of session roots for a broadband backfill, from either a
     plain sessions file (one session root per line; blank lines and lines
     starting with '#' are ignored) or a session table with ``dir`` and ``tag``
-    columns (e.g. ``noise_labelling/session_usv_counts.csv``), keeping the rows
+    columns (e.g. ``noise_labeling/session_usv_counts.csv``), keeping the rows
     whose ``tag`` equals ``tag``. Paths are passed through ``configure_path`` so
     the same list works on every OS. Order is preserved; duplicates are dropped.
 

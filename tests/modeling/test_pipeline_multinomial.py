@@ -749,9 +749,9 @@ class TestMultinomialSplitters:
     def test_log_spaced_grid_shapes_and_degenerate_case(self):
         """
         ``_log_spaced_grid_multinomial`` returns a sorted, log-spaced grid of
-        length ``2 * decades_each_side + 1`` centred on the supplied value, and
+        length ``2 * decades_each_side + 1`` centered on the supplied value, and
         collapses to the single fixed value when ``decades_each_side == 0``.
-        Invalid (negative half-width / non-positive centre) inputs raise.
+        Invalid (negative half-width / non-positive center) inputs raise.
         """
 
         grid = _log_spaced_grid_multinomial(center=1.0, decades_each_side=3)
@@ -1588,7 +1588,7 @@ class TestMultinomialTunerBranches:
                 regressor_cls=SmoothMultinomialLogisticRegression, ece_n_bins=10
             )
 
-    def test_degenerate_fold_returns_grid_centre_and_empty_audit(self):
+    def test_degenerate_fold_returns_grid_center_and_empty_audit(self):
         """
         When the training fold is too small to inner-split (fewer than
         ``inner_cv_folds * 2`` rows) or carries a single class, the tuner
@@ -1683,7 +1683,7 @@ class TestMultinomialTunerBranches:
     @pytest.mark.filterwarnings("ignore::RuntimeWarning")
     @pytest.mark.filterwarnings("ignore::UserWarning")
     @pytest.mark.filterwarnings("ignore::DeprecationWarning")
-    def test_all_nan_grid_falls_back_to_grid_centre(self):
+    def test_all_nan_grid_falls_back_to_grid_center(self):
         """
         When every inner fit raises (monkeypatched estimator), every
         ``(lambda_smooth, l2_reg)`` pair scores NaN, the per-fold exception
@@ -1839,7 +1839,7 @@ class TestMultinomialPipelineInit:
 class TestMultinomialRunnerExtraBranches:
     """
     The ``MultinomialModelRunner`` paths the strong-signal tri-strategy test
-    leaves cold: the balance-train + in-loop regularisation-tuning fold path
+    leaves cold: the balance-train + in-loop regularization-tuning fold path
     (with the cross-fold hyperparameter summary), the feature-not-found
     guard, and the binning passthrough on a multi-feature pickle.
     """
@@ -1850,12 +1850,12 @@ class TestMultinomialRunnerExtraBranches:
     def test_balanced_train_with_inner_tuning(self, tmp_path):
         """
         With ``balance_train_bool=True`` and ``tune_regularization_bool=True``
-        each modelled fold (a) down-samples the training fold to equal
+        each modeled fold (a) down-samples the training fold to equal
         per-class counts and switches the JAX fit to ``focal_gamma=0`` with
-        uniform class weights, and (b) runs the inner-CV regularisation tuner
+        uniform class weights, and (b) runs the inner-CV regularization tuner
         before the outer fit. The cross-fold hyperparameter-selection summary
         then runs over the ``actual`` / ``null`` strategies. Asserts every
-        modelled fold records a tuned flag and a finite selected
+        modeled fold records a tuned flag and a finite selected
         ``lambda_smooth``, and that ``null_model_free`` keeps its NaN
         placeholder (it has no model to tune).
         """
@@ -2297,7 +2297,7 @@ class TestMultinomialReleaseGuards:
         -----------
         With a reserved held-out session, inner-CV tuning switched on and a
         B-spline temporal basis, the held-out refit of the 'actual' and
-        'null' strategies must (i) tune its regularisation on the full
+        'null' strategies must (i) tune its regularization on the full
         development set (``hyperparams_tuned`` is True, the selected
         smoothness is a value of the tuning grid and the grid audit is
         populated) and (ii) store both the raw spline coefficients and the
@@ -2358,7 +2358,7 @@ class TestMultinomialReleaseGuards:
 
 
 class TestSessionsWithoutEvents:
-    """A session whose target mouse has no categorised USV is dropped before the held-out draw
+    """A session whose target mouse has no categorized USV is dropped before the held-out draw
     and the normalization, and recorded in the metadata."""
 
     @pytest.mark.filterwarnings("ignore:Bitwise inversion:DeprecationWarning")

@@ -9,7 +9,7 @@ fit_mixture_model_sweep, bootstrap_lrt, write_ivi_h5) so the orchestration can b
 exercised end-to-end against synthetic disk fixtures.
 
 Coverage: settings validation and the skip branches of the save step; the archive
-written with and without the mixture-model sweep (session-labelled LRT inputs, the
+written with and without the mixture-model sweep (session-labeled LRT inputs, the
 step-up selector); interval pools (fitted vs described-only, per-pool filters); the
 tied peak ladder and serial-dependence fits run on fitted pools only; the ladder's
 warm-started nulls; per-session interval computation (overlap segments excluded,
@@ -39,7 +39,7 @@ from usv_playpen.analyses._usv_io import (
 )
 from usv_playpen.analyses.compute_inter_usv_interval_distributions import (
     InterUSVIntervalCalculator,
-    build_em_initialisation,
+    build_em_initialization,
     compute_session_usv_intervals,
     fit_mixture_model_sweep,
     fit_serial_dependence,
@@ -52,7 +52,7 @@ from usv_playpen.yaml_utils import extract_animal_sexes as yaml_extract_animal_s
 # The EM starting-point heuristics the analysis builds from the shipped interval settings,
 # passed to the fit functions exactly as the analysis passes them.
 with (Path(iui_mod.__file__).parent.parent / "_parameter_settings" / "analyses_settings.json").open() as _settings_file:
-    _EM_INIT = build_em_initialisation(json.load(_settings_file)["compute_inter_usv_interval_distributions"])
+    _EM_INIT = build_em_initialization(json.load(_settings_file)["compute_inter_usv_interval_distributions"])
 
 
 def test_polars_h5_roundtrip_nullable_int_and_bool(tmp_path):
@@ -905,7 +905,7 @@ def _write_metadata(root: Path, subjects: list[dict]) -> None:
     (root / f"{root.name}_metadata.yaml").write_text("\n".join(lines) + "\n")
 
 
-def test_extract_animal_sexes_reads_and_normalises(tmp_path):
+def test_extract_animal_sexes_reads_and_normalizes(tmp_path):
     """Sexes come from the metadata's Subjects block, with padding stripped from the track
     names and the recorded value lower-cased."""
 
@@ -1085,7 +1085,7 @@ def test_compute_session_usv_intervals_chains_break_at_another_animals_vocalizat
     """The male's intervals carry a chain id that changes wherever his run is broken: his
     intervals 1->2 and 2->3 share vocalization 2 (one chain), the female's USV between his
     vocalizations 3 and 4 records no male interval and starts a new chain for 4->5, and a
-    zero interval (5 -> 5 again) is dropped and breaks the chain too. Only neighbours within
+    zero interval (5 -> 5 again) is dropped and breaks the chain too. Only neighbors within
     a chain pair."""
 
     _patch_session_identity(monkeypatch)

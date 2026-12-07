@@ -3,10 +3,10 @@
 
 GLM-HMM over latent vocal states.
 
-A hidden Markov model whose per-state emission is a behaviour -> vocalization
-GLM: each latent state owns its own mapping from the behavioural history window
+A hidden Markov model whose per-state emission is a behavior -> vocalization
+GLM: each latent state owns its own mapping from the behavioral history window
 ``X`` to the vocalization it accompanies, so the states are distinct
-"behaviour-to-vocalization rules" the animal switches between over a vocal
+"behavior-to-vocalization rules" the animal switches between over a vocal
 bout. The Markov chain over states is stationary (a single ``K x K``
 transition matrix); the GLM lives in the emissions, following the classic
 Ashwood/Pillow GLM-HMM factorization.
@@ -126,7 +126,7 @@ def _kmeans_init_responsibilities(y_all: np.ndarray, n_states: int, seed: int, n
     seed (int)
         Deterministic k-means seed (varied per EM restart).
     n_init (int)
-        Number of k-means initialisations, the best (lowest inertia) of which is kept
+        Number of k-means initializations, the best (lowest inertia) of which is kept
         (``glm_hmm.init_kmeans_n_init``).
 
     Returns
@@ -145,7 +145,7 @@ def _kmeans_init_responsibilities(y_all: np.ndarray, n_states: int, seed: int, n
     # matrix (hundreds of gigabytes) and the process dies to the OOM killer with no
     # traceback, because every sample is its own "class". The test is written as
     # "floating is continuous" rather than "integer is categorical" so that a label
-    # array of strings or objects keeps its original, working behaviour.
+    # array of strings or objects keeps its original, working behavior.
     if y_arr.ndim == 1 and y_arr.dtype.kind in 'fc':
         features = y_arr.astype(np.float64)[:, None]
     elif y_arr.ndim == 1:
@@ -191,7 +191,7 @@ class _BaseEmission:
     Description
     -----------
     Abstract per-state emission for the GLM-HMM. A concrete emission maps the
-    behavioural design matrix ``X`` and the observed vocalization ``y`` to a
+    behavioral design matrix ``X`` and the observed vocalization ``y`` to a
     per-sample log-density, and refits itself under per-sample responsibilities.
 
     Subclasses must implement :meth:`fit`, :meth:`log_density` and the
@@ -215,7 +215,7 @@ class _BaseEmission:
         Parameters
         ----------
         X (np.ndarray)
-            ``(n, d)`` behavioural design matrix (pooled over all sequences).
+            ``(n, d)`` behavioral design matrix (pooled over all sequences).
         y (np.ndarray)
             Observed targets aligned to the rows of ``X``.
         sample_weight (np.ndarray)
@@ -238,7 +238,7 @@ class _BaseEmission:
         Parameters
         ----------
         X (np.ndarray)
-            ``(n, d)`` behavioural design matrix.
+            ``(n, d)`` behavioral design matrix.
         y (np.ndarray)
             Observed targets aligned to the rows of ``X``.
 
@@ -277,7 +277,7 @@ class GaussianEmission(_BaseEmission):
     Each state is a Gaussian ``N(mean, diag(var))`` over the observed target, so
     states differ purely in where (and how tightly) their vocalizations sit. This
     is the reference emission for validating the HMM machinery and a simple
-    (non-GLM) baseline; it does not use the behavioural design matrix.
+    (non-GLM) baseline; it does not use the behavioral design matrix.
 
     Parameters
     ----------
@@ -326,7 +326,7 @@ class GaussianEmission(_BaseEmission):
         Parameters
         ----------
         X (np.ndarray)
-            Behavioural design matrix; unused (this emission is independent of ``X``)
+            Behavioral design matrix; unused (this emission is independent of ``X``)
             and kept only for the shared emission interface.
         y (np.ndarray)
             ``(n, d)`` observed targets.
@@ -347,8 +347,8 @@ class GaussianEmission(_BaseEmission):
             w = np.ones(y.shape[0], dtype=np.float64)
             total = float(w.sum())
         self.mean_ = (w[:, None] * y).sum(axis=0) / total
-        centred = y - self.mean_[None, :]
-        self.var_ = np.maximum((w[:, None] * centred ** 2).sum(axis=0) / total, self.min_var)
+        centered = y - self.mean_[None, :]
+        self.var_ = np.maximum((w[:, None] * centered ** 2).sum(axis=0) / total, self.min_var)
         return self
 
     def log_density(self, X: np.ndarray, y: np.ndarray) -> np.ndarray:  # noqa: ARG002  shared emission interface; X is unused by this emission
@@ -360,7 +360,7 @@ class GaussianEmission(_BaseEmission):
         Parameters
         ----------
         X (np.ndarray)
-            Behavioural design matrix; unused (kept for the shared emission interface).
+            Behavioral design matrix; unused (kept for the shared emission interface).
         y (np.ndarray)
             ``(n, d)`` observed targets.
 
@@ -370,9 +370,9 @@ class GaussianEmission(_BaseEmission):
             ``(n,)`` log-density, summed over the ``d`` independent target dimensions.
         """
         y = np.asarray(y, dtype=np.float64)
-        centred = y - self.mean_[None, :]
+        centered = y - self.mean_[None, :]
         return (-0.5 * (np.log(2.0 * np.pi * self.var_)[None, :]
-                        + centred ** 2 / self.var_[None, :]).sum(axis=1))
+                        + centered ** 2 / self.var_[None, :]).sum(axis=1))
 
     @property
     def n_params(self) -> int:
@@ -397,9 +397,9 @@ class ManifoldEmission(_BaseEmission):
     """
     Description
     -----------
-    Per-state behaviour -> acoustic-manifold-position emission: a smooth
+    Per-state behavior -> acoustic-manifold-position emission: a smooth
     regression (torus or euclidean, via :func:`resolve_manifold_regressor_cls`)
-    predicts the 2-D manifold coordinate from the behavioural history window, and
+    predicts the 2-D manifold coordinate from the behavioral history window, and
     the observation density is a product von Mises around that prediction with a
     state-specific concentration ``kappa`` fit on the state's
     responsibility-weighted residuals. This reuses the Project-2 selection
@@ -455,7 +455,7 @@ class ManifoldEmission(_BaseEmission):
         Parameters
         ----------
         X (np.ndarray)
-            ``(n, d)`` behavioural design matrix.
+            ``(n, d)`` behavioral design matrix.
         y (np.ndarray)
             ``(n, 2)`` observed manifold coordinates.
         sample_weight (np.ndarray)
@@ -487,7 +487,7 @@ class ManifoldEmission(_BaseEmission):
         Parameters
         ----------
         X (np.ndarray)
-            ``(n, d)`` behavioural design matrix.
+            ``(n, d)`` behavioral design matrix.
         y (np.ndarray)
             ``(n, 2)`` observed manifold coordinates.
 
@@ -529,9 +529,9 @@ class MultinomialEmission(_BaseEmission):
     """
     Description
     -----------
-    Per-state behaviour -> USV-category emission: a smooth multinomial logistic
+    Per-state behavior -> USV-category emission: a smooth multinomial logistic
     regression (:class:`SmoothMultinomialLogisticRegression`) predicts the
-    categorical vocalization label from the behavioural history window, and the
+    categorical vocalization label from the behavioral history window, and the
     observation density is the predicted probability of the observed class. Each
     latent state owns its own classifier, refit in the M-step with the per-event
     state responsibilities as ``sample_weight`` (soft EM) and
@@ -601,7 +601,7 @@ class MultinomialEmission(_BaseEmission):
         Parameters
         ----------
         X (np.ndarray)
-            ``(n, d)`` behavioural design matrix.
+            ``(n, d)`` behavioral design matrix.
         y (np.ndarray)
             ``(n,)`` categorical vocalization labels.
         sample_weight (np.ndarray)
@@ -626,7 +626,7 @@ class MultinomialEmission(_BaseEmission):
         Parameters
         ----------
         X (np.ndarray)
-            ``(n, d)`` behavioural design matrix.
+            ``(n, d)`` behavioral design matrix.
         y (np.ndarray)
             ``(n,)`` observed labels. Without ``class_labels`` each must be one of the
             classifier's ``classes_`` (a ``KeyError`` is raised otherwise); with it,
@@ -710,9 +710,9 @@ class GLMHMM:
     -----------
     Hidden Markov model with per-state GLM emissions, fit by Baum-Welch EM.
 
-    The latent state indexes a per-state emission (a behaviour -> vocalization
+    The latent state indexes a per-state emission (a behavior -> vocalization
     rule); the state evolves as a stationary first-order Markov chain. Fitting
-    maximises the marginal likelihood of the observation sequences by EM: the
+    maximizes the marginal likelihood of the observation sequences by EM: the
     E-step runs forward-backward to get per-sample state responsibilities and
     per-transition responsibilities; the M-step updates the initial-state vector,
     the transition matrix, and each state's emission via a
@@ -741,7 +741,7 @@ class GLMHMM:
         counts in the M-step, so an unvisited transition keeps a small mass and
         the chain stays ergodic.
     random_state (int)
-        Seed for the restart / initialisation randomness.
+        Seed for the restart / initialization randomness.
     verbose (bool)
         Print per-iteration log-likelihood when True.
 
@@ -758,7 +758,7 @@ class GLMHMM:
         """
         Description
         -----------
-        Store the model configuration, validate the transition mode, and initialise
+        Store the model configuration, validate the transition mode, and initialize
         the fitted attributes (``log_pi_``, ``log_A_``, ``transition_glms_``,
         ``emissions_``, ``log_likelihood_``, ``n_iter_``, ``converged_``) to ``None``.
 
@@ -787,7 +787,7 @@ class GLMHMM:
             classifier; required (``ValueError`` otherwise) when
             ``transition_mode='input_driven'``, ignored in ``'static'`` mode.
         kmeans_n_init (int)
-            Number of k-means initialisations behind the structured initial
+            Number of k-means initializations behind the structured initial
             responsibilities of every restart; no default -- the production caller
             passes ``glm_hmm.init_kmeans_n_init``.
         initial_self_transition (float)
@@ -795,7 +795,7 @@ class GLMHMM:
             mass ``1 - initial_self_transition`` is split evenly over the other states.
             No default -- the production caller passes ``glm_hmm.init_self_transition``.
         random_state (int)
-            Seed for the restart / initialisation randomness; defaults to 0.
+            Seed for the restart / initialization randomness; defaults to 0.
         verbose (bool)
             Print per-iteration log-likelihood when True; defaults to False.
 
@@ -818,7 +818,7 @@ class GLMHMM:
         # Transition dynamics. ``'static'`` (default) keeps the classic stationary
         # ``K x K`` matrix ``log_A_``. ``'input_driven'`` makes the transition into
         # each timestep a per-"from"-state multinomial-logistic GLM of the same
-        # behavioural design row ``X`` that drives the emissions (Calhoun/Pillow/Murthy
+        # behavioral design row ``X`` that drives the emissions (Calhoun/Pillow/Murthy
         # input-driven transitions): ``P(z_t = j | z_{t-1} = i, x_t)``. In that mode
         # ``transition_factory`` is a zero-argument callable returning a fresh
         # per-"from"-state classifier (e.g. ``lambda: SmoothMultinomialLogisticRegression(...)``),
@@ -963,7 +963,7 @@ class GLMHMM:
         Parameters
         ----------
         X (np.ndarray)
-            ``(T, d)`` behavioural design for the sequence.
+            ``(T, d)`` behavioral design for the sequence.
         y (np.ndarray)
             The sequence's observed targets.
 
@@ -996,7 +996,7 @@ class GLMHMM:
         Parameters
         ----------
         X_seq (np.ndarray)
-            ``(T, d)`` behavioural design for the sequence.
+            ``(T, d)`` behavioral design for the sequence.
 
         Returns
         -------
@@ -1025,7 +1025,7 @@ class GLMHMM:
         Description
         -----------
         Input-driven transition M-step: refit each "from-state" transition GLM to
-        maximise the responsibility-weighted expected transition log-likelihood
+        maximize the responsibility-weighted expected transition log-likelihood
         ``sum_t sum_j xi[t, i, j] * log P(z=j | x_t)``. Each soft target ``xi[:, i, :]``
         is fit via the estimator's per-sample ``sample_weight`` channel using the
         standard soft-label expansion: every landing covariate row is repeated once
@@ -1062,7 +1062,7 @@ class GLMHMM:
         """
         Description
         -----------
-        One EM restart: initialise the parameters and emissions from ``rng``,
+        One EM restart: initialize the parameters and emissions from ``rng``,
         then alternate E- and M-steps until the total log-likelihood converges or
         ``n_em_iters`` is reached.
 
@@ -1097,7 +1097,7 @@ class GLMHMM:
             emissions.append(self.emission_factory().fit(X_all, y_all, resp0[:, k]))
         self.emissions_ = emissions
         # Mild, non-degenerate initial chain: near-uniform initial state, a
-        # self-transition-favouring transition matrix (states persist over a bout).
+        # self-transition-favoring transition matrix (states persist over a bout).
         self.log_pi_ = np.log(np.full(self.n_states, 1.0 / self.n_states))
         stay = self.initial_self_transition
         A0 = np.full((self.n_states, self.n_states), (1.0 - stay) / max(self.n_states - 1, 1))
@@ -1222,7 +1222,7 @@ class GLMHMM:
         ----------
         sequences (list)
             List of ``(X, y)`` tuples, one per session, with rows in temporal
-            (USV-onset) order. ``X`` is ``(T, d)`` behavioural history; ``y`` is
+            (USV-onset) order. ``X`` is ``(T, d)`` behavioral history; ``y`` is
             the observed vocalization (``(T, 2)`` manifold position, or ``(T,)``
             for a categorical target).
 
@@ -1262,7 +1262,7 @@ class GLMHMM:
         Description
         -----------
         Total marginal log-likelihood of ``sequences`` under the fitted model
-        (the forward pass' normaliser, summed over sequences). Used to score a
+        (the forward pass' normalizer, summed over sequences). Used to score a
         held-out session set for state-count selection.
 
         Parameters
@@ -1296,7 +1296,7 @@ class GLMHMM:
         Parameters
         ----------
         X (np.ndarray)
-            ``(T, d)`` behavioural history for the sequence.
+            ``(T, d)`` behavioral history for the sequence.
         y (np.ndarray)
             The sequence's observed vocalizations.
 
@@ -1391,7 +1391,7 @@ def _np_log_softmax(a: np.ndarray, axis: int) -> np.ndarray:
     a (np.ndarray)
         Input array of logits.
     axis (int)
-        Axis over which to normalise.
+        Axis over which to normalize.
 
     Returns
     -------
@@ -1421,7 +1421,7 @@ def _id_seq_loglik(params: dict, X: jax.Array, y: jax.Array,
         Parameters ``log_pi`` ``(K,)``, ``W_emit`` ``(K, D, C - 1)``, ``b_emit``
         ``(K, C - 1)``, ``W_trans`` ``(K, D, K)``, ``b_trans`` ``(K, K)``.
     X (jax.Array)
-        ``(T, D)`` padded behavioural design for the sequence.
+        ``(T, D)`` padded behavioral design for the sequence.
     y (jax.Array)
         ``(T,)`` padded categorical emissions.
     mask (jax.Array)
@@ -1523,7 +1523,7 @@ def _id_first_diff(W: jax.Array, n_features: int, n_time: int) -> jax.Array:
     W (jax.Array)
         ``(K, n_features * n_time, out)`` filter weights.
     n_features (int)
-        Number of behavioural cues (feature-major blocks).
+        Number of behavioral cues (feature-major blocks).
     n_time (int)
         Number of temporal taps per cue.
 
@@ -1544,7 +1544,7 @@ def _id_objective(params: dict, Xp: jax.Array, yp: jax.Array, mask: jax.Array,
     """
     Description
     -----------
-    Regularised training objective (minimised): the per-bin-mean negative forward
+    Regularized training objective (minimized): the per-bin-mean negative forward
     marginal log-likelihood plus ``r`` times the summed first-difference smoothness of
     the emission and transition filters (see :func:`_id_first_diff`).
 
@@ -1559,14 +1559,14 @@ def _id_objective(params: dict, Xp: jax.Array, yp: jax.Array, mask: jax.Array,
     r (jax.Array)
         First-difference smoothness coefficient.
     n_features (int)
-        Number of behavioural cues.
+        Number of behavioral cues.
     n_time (int)
         Number of temporal taps per cue.
 
     Returns
     -------
     value (jax.Array)
-        Scalar regularised objective.
+        Scalar regularized objective.
     """
     data = -_id_batch_loglik(params, Xp, yp, mask) / n_bins
     smooth = (_id_first_diff(params['W_emit'], n_features, n_time)
@@ -1581,7 +1581,7 @@ def _id_run_lbfgs(init: dict, Xp: jax.Array, yp: jax.Array, mask: jax.Array,
     """
     Description
     -----------
-    Full-batch L-BFGS (optax, with a zoom line search) on the regularised objective
+    Full-batch L-BFGS (optax, with a zoom line search) on the regularized objective
     :func:`_id_objective`, running the whole ``n_steps``-iteration solve as a single
     ``lax.scan`` so it compiles to one GPU kernel.
 
@@ -1598,7 +1598,7 @@ def _id_run_lbfgs(init: dict, Xp: jax.Array, yp: jax.Array, mask: jax.Array,
     r (jax.Array)
         First-difference smoothness coefficient.
     n_features (int)
-        Number of behavioural cues (static; used in the smoothness reshape).
+        Number of behavioral cues (static; used in the smoothness reshape).
     n_time (int)
         Number of temporal taps per cue (static; used in the smoothness reshape).
 
@@ -1611,7 +1611,7 @@ def _id_run_lbfgs(init: dict, Xp: jax.Array, yp: jax.Array, mask: jax.Array,
         """
         Description
         -----------
-        Closure over the batch and hyperparameters: the regularised objective
+        Closure over the batch and hyperparameters: the regularized objective
         :func:`_id_objective` as a function of the parameters alone, as optax requires.
 
         Parameters
@@ -1622,7 +1622,7 @@ def _id_run_lbfgs(init: dict, Xp: jax.Array, yp: jax.Array, mask: jax.Array,
         Returns
         -------
         value (jax.Array)
-            Scalar regularised objective.
+            Scalar regularized objective.
         """
         return _id_objective(p, Xp, yp, mask, n_bins, r, n_features, n_time)
 
@@ -1634,7 +1634,7 @@ def _id_run_lbfgs(init: dict, Xp: jax.Array, yp: jax.Array, mask: jax.Array,
         Description
         -----------
         One L-BFGS iteration of the ``lax.scan``: evaluate the objective value and
-        gradient (reusing the line-search cache in the optimiser state), compute the
+        gradient (reusing the line-search cache in the optimizer state), compute the
         optax L-BFGS update with the zoom line search, and apply it.
 
         Parameters
@@ -1666,13 +1666,13 @@ class InputDrivenGLMHMM:
     Description
     -----------
     GLM-HMM with INPUT-DRIVEN transitions and a reference-coded multinomial emission,
-    fit by DIRECT maximisation of the regularised marginal log-likelihood (not EM).
+    fit by DIRECT maximization of the regularized marginal log-likelihood (not EM).
 
     This is the production home of the Calhoun/Pillow/Murthy-faithful engine validated
     on the Coen-2014 fly data (peak-at-K / drop-after, where the EM-based
     :class:`GLMHMM` collapses to a single state on weakly-identified categorical data).
     Both the emission and the transition into each timestep are per-state
-    multinomial-logistic GLMs of the same behavioural design row ``X``:
+    multinomial-logistic GLMs of the same behavioral design row ``X``:
 
     * Emission: ``P(y_t = c | z_t = k, x_t)`` with class 0 the fixed zero baseline
       (``num_classes - 1`` free filters per state).
@@ -1680,9 +1680,9 @@ class InputDrivenGLMHMM:
       pinned to 0 (self is the reference).
 
     All parameters (initial-state logits, emission filters + biases, transition filters
-    + biases) are optimised jointly against the exact forward marginal log-likelihood
+    + biases) are optimized jointly against the exact forward marginal log-likelihood
     via optax L-BFGS with a zoom line search, under a first-difference, sum-scaled
-    (K-scaling) temporal smoothness penalty on the filters -- the regularisation form
+    (K-scaling) temporal smoothness penalty on the filters -- the regularization form
     the paper found best. Fitting jointly (rather than by alternating EM) is what keeps
     the states from collapsing. The forward pass is a JAX ``lax.scan`` vmapped over
     padded sequences, so it runs as one GPU kernel.
@@ -1692,7 +1692,7 @@ class InputDrivenGLMHMM:
     n_states (int)
         Number of latent states ``K``.
     n_features (int)
-        Number of behavioural cues ``U`` (feature-major design blocks).
+        Number of behavioral cues ``U`` (feature-major design blocks).
     n_time_bins (int)
         Number of temporal taps ``L`` per cue; the design width is ``U * L``.
     n_classes (int)
@@ -1705,7 +1705,7 @@ class InputDrivenGLMHMM:
     n_lbfgs (int)
         L-BFGS iterations per restart.
     random_state (int)
-        Base seed for the structured random-sign filter initialisation.
+        Base seed for the structured random-sign filter initialization.
     verbose (bool)
         Print per-restart diagnostics when True.
 
@@ -1721,7 +1721,7 @@ class InputDrivenGLMHMM:
         """
         Description
         -----------
-        Store the model configuration (cast to the documented types) and initialise
+        Store the model configuration (cast to the documented types) and initialize
         the fitted attributes ``params_`` and ``log_likelihood_`` to ``None``.
 
         Parameters
@@ -1729,7 +1729,7 @@ class InputDrivenGLMHMM:
         n_states (int)
             Number of latent states ``K``.
         n_features (int)
-            Number of behavioural cues ``U``.
+            Number of behavioral cues ``U``.
         n_time_bins (int)
             Number of temporal taps ``L`` per cue.
         n_classes (int)
@@ -1744,11 +1744,11 @@ class InputDrivenGLMHMM:
             L-BFGS iterations per restart; no default -- the production caller
             passes ``glm_hmm.n_lbfgs``.
         init_bias_sd (float)
-            Standard deviation of the normal draw initialising the transition biases
+            Standard deviation of the normal draw initializing the transition biases
             (and, for the categorical emission, the emission biases) of every restart;
             no default -- the production caller passes ``glm_hmm.init_bias_sd``.
         random_state (int)
-            Base seed for the filter initialisation; no default -- the production
+            Base seed for the filter initialization; no default -- the production
             caller passes ``model_validation.random_seed``.
         verbose (bool)
             Print per-restart diagnostics when True; defaults to False.
@@ -1776,7 +1776,7 @@ class InputDrivenGLMHMM:
         -----------
         Structured random-sign decaying-exponential filter init (Calhoun-style): each
         per-cue filter block is ``exp(-arange(L) / L)`` times a random sign in
-        ``{-1, 0, +1}``, which breaks state symmetry so the joint optimiser can pull
+        ``{-1, 0, +1}``, which breaks state symmetry so the joint optimizer can pull
         the states apart. Reference-coded shapes: ``W_emit`` has ``C - 1`` free
         emission classes, ``W_trans`` is ``K x D x K`` (self logit pinned in the loss).
 
@@ -1801,7 +1801,7 @@ class InputDrivenGLMHMM:
             Description
             -----------
             Build one structured random-sign filter block: for every leading index and every
-            behavioural cue, a random sign drawn from ``{-1, 0, +1}`` (a uniform draw on
+            behavioral cue, a random sign drawn from ``{-1, 0, +1}`` (a uniform draw on
             ``[-1, 1]`` rounded to the nearest integer) multiplies the decaying exponential
             ``exp(-arange(L) / L)`` over the ``L`` temporal taps, and the cue blocks are
             flattened feature-major into the design width ``U * L``. Draws from the enclosing
@@ -1893,7 +1893,7 @@ class InputDrivenGLMHMM:
         """
         Description
         -----------
-        Fit by direct marginal-likelihood maximisation with random restarts, keeping
+        Fit by direct marginal-likelihood maximization with random restarts, keeping
         the restart with the best forward log-likelihood on ``held_out_sequences``
         (or on the training sequences themselves when no held-out set is given).
 
@@ -1901,7 +1901,7 @@ class InputDrivenGLMHMM:
         ----------
         sequences (list)
             List of ``(X, y)`` tuples (rows in temporal order); ``X`` is
-            ``(T, n_features * n_time_bins)`` feature-major behavioural history and
+            ``(T, n_features * n_time_bins)`` feature-major behavioral history and
             ``y`` is the ``(T,)`` categorical emission (integers ``0..C-1``).
         held_out_sequences (list)
             Optional validation sequences used to select the best restart (Calhoun's
@@ -1972,7 +1972,7 @@ class InputDrivenGLMHMM:
         Parameters
         ----------
         X (np.ndarray)
-            ``(T, n_features * n_time_bins)`` behavioural design.
+            ``(T, n_features * n_time_bins)`` behavioral design.
         y (np.ndarray)
             The sequence's observed categorical emissions.
 
@@ -2038,7 +2038,7 @@ class InputDrivenGLMHMM:
         Description
         -----------
         Number of FREE parameters (for BIC), not the number of entries in
-        ``params_``: ``log_pi`` is normalised (``K - 1`` free of ``K``); the
+        ``params_``: ``log_pi`` is normalized (``K - 1`` free of ``K``); the
         emissions are already reference-coded (class 0 fixed at zero), so
         ``W_emit`` / ``b_emit`` give ``K * (C - 1) * (D + 1)``; the self-transition
         logit is pinned to 0, so the diagonals of ``W_trans`` / ``b_trans`` carry no
@@ -2145,7 +2145,7 @@ def _idm_seq_loglik(params: dict, X: jax.Array, y: jax.Array, w: jax.Array,
         ``log_pi`` ``(K,)``, ``W_emit`` ``(K, D, 2)``, ``b_emit`` ``(K, 2)``,
         ``log_kappa`` ``(K,)``, ``W_trans`` ``(K, D, K)``, ``b_trans`` ``(K, K)``.
     X (jax.Array)
-        ``(T, D)`` padded behavioural design.
+        ``(T, D)`` padded behavioral design.
     y (jax.Array)
         ``(T, 2)`` padded torus positions in ``[0, period)``.
     w (jax.Array)
@@ -2264,7 +2264,7 @@ def _idm_objective(params: dict, Xp: jax.Array, yp: jax.Array, wp: jax.Array,
     r (jax.Array)
         First-difference smoothness coefficient.
     n_features (int)
-        Number of behavioural cues.
+        Number of behavioral cues.
     n_time (int)
         Number of temporal taps per cue.
     period (jax.Array)
@@ -2273,7 +2273,7 @@ def _idm_objective(params: dict, Xp: jax.Array, yp: jax.Array, wp: jax.Array,
     Returns
     -------
     value (jax.Array)
-        Scalar regularised objective (smoothness on ``W_emit`` and ``W_trans``).
+        Scalar regularized objective (smoothness on ``W_emit`` and ``W_trans``).
     """
     data = -_idm_batch_loglik(params, Xp, yp, wp, mask, period) / n_bins
     smooth = (_id_first_diff(params['W_emit'], n_features, n_time)
@@ -2294,7 +2294,7 @@ def _idm_run_lbfgs(init: dict, Xp: jax.Array, yp: jax.Array, wp: jax.Array, mask
     ----------
     init (dict)
         Initial parameters (see :func:`_idm_seq_loglik`), ``log_kappa`` included and
-        optimised freely.
+        optimized freely.
     Xp, yp, wp, mask (jax.Array)
         Padded design, torus targets, per-event weights and real-step mask.
     n_steps (int)
@@ -2304,7 +2304,7 @@ def _idm_run_lbfgs(init: dict, Xp: jax.Array, yp: jax.Array, wp: jax.Array, mask
     r (jax.Array)
         First-difference smoothness coefficient.
     n_features (int)
-        Number of behavioural cues (static).
+        Number of behavioral cues (static).
     n_time (int)
         Number of temporal taps per cue (static).
     period (jax.Array)
@@ -2330,7 +2330,7 @@ def _idm_run_lbfgs(init: dict, Xp: jax.Array, yp: jax.Array, wp: jax.Array, mask
         Returns
         -------
         value (jax.Array)
-            Scalar regularised objective.
+            Scalar regularized objective.
         """
         return _idm_objective(p, Xp, yp, wp, mask, n_bins, r, n_features, n_time, period)
 
@@ -2342,7 +2342,7 @@ def _idm_run_lbfgs(init: dict, Xp: jax.Array, yp: jax.Array, wp: jax.Array, mask
         Description
         -----------
         One L-BFGS iteration of the ``lax.scan``: evaluate the objective value and
-        gradient (reusing the line-search cache in the optimiser state), compute the
+        gradient (reusing the line-search cache in the optimizer state), compute the
         optax L-BFGS update with the zoom line search, and apply it.
 
         Parameters
@@ -2379,8 +2379,8 @@ def _idm_objective_fixed_kappa(params_wo: dict, log_kappa: jax.Array, Xp: jax.Ar
     The manifold objective (:func:`_idm_objective`) with the per-axis concentration
     ``log_kappa`` HELD FIXED -- i.e. only the angular regressors (``W_emit``,
     ``b_emit``) and the transition filters (``W_trans``, ``b_trans``, ``log_pi``) are
-    exposed to the optimiser. This is the L-BFGS half of the alternating global-kappa
-    fit: freely co-optimising ``log_kappa`` with ``W_emit`` lets kappa slide to 0 (a
+    exposed to the optimizer. This is the L-BFGS half of the alternating global-kappa
+    fit: freely co-optimizing ``log_kappa`` with ``W_emit`` lets kappa slide to 0 (a
     flat, near-uniform attractor) before the regressor develops, so the states never
     learn a mapping; freezing kappa keeps the emission gradient on ``W_emit`` sharp
     while the concentration is re-estimated by MLE between rounds (see
@@ -2389,7 +2389,7 @@ def _idm_objective_fixed_kappa(params_wo: dict, log_kappa: jax.Array, Xp: jax.Ar
     Parameters
     ----------
     params_wo (dict)
-        The optimised parameters WITHOUT ``log_kappa`` (``log_pi``, ``W_emit``,
+        The optimized parameters WITHOUT ``log_kappa`` (``log_pi``, ``W_emit``,
         ``b_emit``, ``W_trans``, ``b_trans``).
     log_kappa (jax.Array)
         ``(K,)`` frozen log-concentration merged back into the emission for scoring.
@@ -2397,11 +2397,11 @@ def _idm_objective_fixed_kappa(params_wo: dict, log_kappa: jax.Array, Xp: jax.Ar
         Padded design ``(S, Tmax, D)``, torus targets ``(S, Tmax, 2)``, per-event
         weights ``(S, Tmax)``, real-step mask.
     n_bins (jax.Array)
-        Total real events (per-bin-mean normaliser of the negative log-likelihood).
+        Total real events (per-bin-mean normalizer of the negative log-likelihood).
     r (jax.Array)
         Smoothness weight on the SUM first-difference filter penalty.
     n_features (int)
-        Number of base behavioural features (static; the filter block width).
+        Number of base behavioral features (static; the filter block width).
     n_time (int)
         History taps per feature (static).
     period (jax.Array)
@@ -2429,8 +2429,8 @@ def _idm_run_lbfgs_fixed_kappa(init_wo: dict, log_kappa: jax.Array, Xp: jax.Arra
     -----------
     Full-batch L-BFGS on :func:`_idm_objective_fixed_kappa` (the frozen-``log_kappa``
     manifold objective); the whole solve runs inside one ``lax.scan``. Mirrors
-    :func:`_idm_run_lbfgs` but optimises only ``init_wo`` (the parameters excluding
-    ``log_kappa``), returning the optimised sub-dict and the per-step objective trace.
+    :func:`_idm_run_lbfgs` but optimizes only ``init_wo`` (the parameters excluding
+    ``log_kappa``), returning the optimized sub-dict and the per-step objective trace.
 
     Parameters
     ----------
@@ -2445,11 +2445,11 @@ def _idm_run_lbfgs_fixed_kappa(init_wo: dict, log_kappa: jax.Array, Xp: jax.Arra
     n_steps (int)
         Number of L-BFGS iterations (static; the ``lax.scan`` length).
     n_bins (jax.Array)
-        Total real events (per-bin-mean normaliser).
+        Total real events (per-bin-mean normalizer).
     r (jax.Array)
         Smoothness weight on the SUM first-difference filter penalty.
     n_features (int)
-        Number of base behavioural features (static).
+        Number of base behavioral features (static).
     n_time (int)
         History taps per feature (static).
     period (jax.Array)
@@ -2458,7 +2458,7 @@ def _idm_run_lbfgs_fixed_kappa(init_wo: dict, log_kappa: jax.Array, Xp: jax.Arra
     Returns
     -------
     params, values (tuple[dict, jax.Array])
-        The optimised sub-dict (no ``log_kappa``) and the ``(n_steps,)`` objective trace.
+        The optimized sub-dict (no ``log_kappa``) and the ``(n_steps,)`` objective trace.
     """
     def fun(p: dict) -> jax.Array:
         """
@@ -2466,7 +2466,7 @@ def _idm_run_lbfgs_fixed_kappa(init_wo: dict, log_kappa: jax.Array, Xp: jax.Arra
         -----------
         Closure over ``log_kappa``, the batch and the hyperparameters: the
         frozen-concentration objective :func:`_idm_objective_fixed_kappa` as a
-        function of the optimised sub-dict alone.
+        function of the optimized sub-dict alone.
 
         Parameters
         ----------
@@ -2476,7 +2476,7 @@ def _idm_run_lbfgs_fixed_kappa(init_wo: dict, log_kappa: jax.Array, Xp: jax.Arra
         Returns
         -------
         value (jax.Array)
-            Scalar regularised objective.
+            Scalar regularized objective.
         """
         return _idm_objective_fixed_kappa(
             p, log_kappa, Xp, yp, wp, mask, n_bins, r, n_features, n_time, period)
@@ -2489,7 +2489,7 @@ def _idm_run_lbfgs_fixed_kappa(init_wo: dict, log_kappa: jax.Array, Xp: jax.Arra
         Description
         -----------
         One L-BFGS iteration of the ``lax.scan``: evaluate the objective value and
-        gradient (reusing the line-search cache in the optimiser state), compute the
+        gradient (reusing the line-search cache in the optimizer state), compute the
         optax L-BFGS update with the zoom line search, and apply it.
 
         Parameters
@@ -2530,7 +2530,7 @@ def _idm_global_kappa(params: dict, Xp: jax.Array, yp: jax.Array, wp: jax.Array,
     weighted residuals via :func:`_fit_von_mises_kappa` (the ``i1e/i0e = Rbar`` Rbar
     solve). Sharing one concentration across states (and the two torus axes) isolates
     the scientific question to the state MAPPINGS (``W_emit``) rather than to per-state
-    concentration, and -- unlike a freely optimised ``log_kappa`` -- cannot collapse to
+    concentration, and -- unlike a freely optimized ``log_kappa`` -- cannot collapse to
     the uniform density. For ``K = 1`` this is exactly the single-regression residual
     MLE (Project-2's von Mises log-score concentration).
 
@@ -2581,7 +2581,7 @@ class InputDrivenManifoldGLMHMM:
     Description
     -----------
     GLM-HMM with INPUT-DRIVEN transitions and a per-state torus (product von Mises)
-    MANIFOLD emission, fit by direct maximisation of the regularised marginal
+    MANIFOLD emission, fit by direct maximization of the regularized marginal
     log-likelihood. This is the continuous-vocal-space counterpart of the categorical
     :class:`InputDrivenGLMHMM`: it represents the acoustic output as a 2-D position on
     the QLVM torus (a continuum) rather than as a discrete category, while keeping the
@@ -2593,7 +2593,7 @@ class InputDrivenManifoldGLMHMM:
     torus position ``y`` is the product von Mises ``prod_axis vM(theta | mu_k, kappa_k)``
     with ``theta = y * 2pi / period``. Transitions into each timestep are per-"from"-state
     input-driven softmaxes of the same design (self-transition as reference). All
-    parameters are optimised jointly by optax L-BFGS under a first-difference sum-scaled
+    parameters are optimized jointly by optax L-BFGS under a first-difference sum-scaled
     temporal-smoothness penalty on the filters. The forward pass is a JAX ``lax.scan``
     vmapped over padded sequences.
 
@@ -2602,7 +2602,7 @@ class InputDrivenManifoldGLMHMM:
     n_states (int)
         Number of latent states ``K``.
     n_features (int)
-        Number of behavioural cues ``U`` (feature-major design blocks).
+        Number of behavioral cues ``U`` (feature-major design blocks).
     n_time_bins (int)
         Number of temporal taps ``L`` per cue; the design width is ``U * L``.
     period (float)
@@ -2615,7 +2615,7 @@ class InputDrivenManifoldGLMHMM:
     n_lbfgs (int)
         L-BFGS iterations per restart.
     random_state (int)
-        Base seed for the structured random-sign filter initialisation.
+        Base seed for the structured random-sign filter initialization.
     verbose (bool)
         Print per-restart diagnostics when True.
 
@@ -2632,7 +2632,7 @@ class InputDrivenManifoldGLMHMM:
         Description
         -----------
         Store the model configuration (cast to the documented types), validate
-        ``kappa_mode``, and initialise the fitted attributes ``params_`` and
+        ``kappa_mode``, and initialize the fitted attributes ``params_`` and
         ``log_likelihood_`` to ``None``.
 
         Parameters
@@ -2640,7 +2640,7 @@ class InputDrivenManifoldGLMHMM:
         n_states (int)
             Number of latent states ``K``.
         n_features (int)
-            Number of behavioural cues ``U``.
+            Number of behavioral cues ``U``.
         n_time_bins (int)
             Number of temporal taps ``L`` per cue.
         period (float)
@@ -2655,18 +2655,18 @@ class InputDrivenManifoldGLMHMM:
             L-BFGS iterations per restart (per round in ``'global_mle'`` mode); no
             default -- the production caller passes ``glm_hmm.n_lbfgs``.
         init_bias_sd (float)
-            Standard deviation of the normal draw initialising the transition biases
+            Standard deviation of the normal draw initializing the transition biases
             (and, for the categorical emission, the emission biases) of every restart;
             no default -- the production caller passes ``glm_hmm.init_bias_sd``.
         random_state (int)
-            Base seed for the filter initialisation; no default -- the production
+            Base seed for the filter initialization; no default -- the production
             caller passes ``model_validation.random_seed``.
         verbose (bool)
             Print per-restart diagnostics when True; defaults to False.
         kappa_mode (str)
             ``'global_mle'`` (default) alternates L-BFGS at frozen concentration with a
             responsibility-weighted global concentration MLE
-            (:meth:`_fit_restart_global_kappa`); ``'free'`` co-optimises ``log_kappa`` in
+            (:meth:`_fit_restart_global_kappa`); ``'free'`` co-optimizes ``log_kappa`` in
             L-BFGS. Any other value raises ``ValueError``.
         n_kappa_rounds (int)
             Number of L-BFGS / concentration-MLE alternations per restart in
@@ -2690,7 +2690,7 @@ class InputDrivenManifoldGLMHMM:
         # 'global_mle' (default) alternates L-BFGS on the regressors/transitions with a
         # responsibility-weighted global von Mises concentration MLE, which prevents the
         # free-``log_kappa`` collapse to the uniform density (see _idm_global_kappa);
-        # 'free' co-optimises ``log_kappa`` in L-BFGS (the original behaviour, kept for
+        # 'free' co-optimizes ``log_kappa`` in L-BFGS (the original behavior, kept for
         # comparison and the machinery tests).
         if kappa_mode not in ('global_mle', 'free'):
             message = f"kappa_mode must be 'global_mle' or 'free'; got {kappa_mode!r}."
@@ -2731,7 +2731,7 @@ class InputDrivenManifoldGLMHMM:
             Description
             -----------
             Build one structured random-sign filter block: for every leading index and every
-            behavioural cue, a random sign drawn from ``{-1, 0, +1}`` (a uniform draw on
+            behavioral cue, a random sign drawn from ``{-1, 0, +1}`` (a uniform draw on
             ``[-1, 1]`` rounded to the nearest integer) multiplies the decaying exponential
             ``exp(-arange(L) / L)`` over the ``L`` temporal taps, and the cue blocks are
             flattened feature-major into the design width ``U * L``. Draws from the enclosing
@@ -2829,7 +2829,7 @@ class InputDrivenManifoldGLMHMM:
         """
         Description
         -----------
-        Fit by direct marginal-likelihood maximisation with random restarts, keeping
+        Fit by direct marginal-likelihood maximization with random restarts, keeping
         the restart with the best forward log-likelihood on ``held_out_sequences`` (or
         the training sequences when none is given).
 
@@ -2907,7 +2907,7 @@ class InputDrivenManifoldGLMHMM:
             Padded design ``(S, Tmax, D)``, torus targets ``(S, Tmax, 2)``, per-event
             weights ``(S, Tmax)``, real-step mask.
         n_bins (int)
-            Total real events (objective normaliser).
+            Total real events (objective normalizer).
 
         Returns
         -------
@@ -2961,7 +2961,7 @@ class InputDrivenManifoldGLMHMM:
         single global concentration is fit from the residuals and the per-point log-
         density is macro-averaged over the acoustic regions (QLVM categories; equal weight per
         region). Predictions are unweighted -- any fit reweighting only shaped ``W_emit``,
-        not this score. With no labelled event at all (no category labels, e.g.
+        not this score. With no labeled event at all (no category labels, e.g.
         a pickle extracted without a label column) the score is the pooled one, and
         :func:`macro_von_mises_logscore` prints (once per process) that it fell back.
 
@@ -2971,9 +2971,9 @@ class InputDrivenManifoldGLMHMM:
             ``(X, y)`` / ``(X, y, w)`` tuples (any ``w`` is ignored for scoring).
         region_labels (list)
             Per-sequence ``(T,)`` QLVM category labels aligned to each sequence's events
-            (NaN marks an unlabelled event).
+            (NaN marks an unlabeled event).
         min_region_events (int)
-            Minimum labelled events for a region to enter the macro average; keyword-only,
+            Minimum labeled events for a region to enter the macro average; keyword-only,
             no default (``vocal_features.usv_manifold_min_region_events`` in a production run).
 
         Returns
@@ -3013,7 +3013,7 @@ class InputDrivenManifoldGLMHMM:
         Parameters
         ----------
         X (np.ndarray)
-            ``(T, n_features * n_time_bins)`` behavioural design.
+            ``(T, n_features * n_time_bins)`` behavioral design.
         y (np.ndarray)
             ``(T, 2)`` observed torus positions.
 
@@ -3083,7 +3083,7 @@ class InputDrivenManifoldGLMHMM:
         Description
         -----------
         Number of FREE parameters (for BIC), not the number of entries in
-        ``params_``: ``log_pi`` is normalised (``K - 1`` free of ``K``); the angular
+        ``params_``: ``log_pi`` is normalized (``K - 1`` free of ``K``); the angular
         regressors ``W_emit`` / ``b_emit`` give ``K * 2 * (D + 1)``; the
         concentration is ONE shared value under ``kappa_mode='global_mle'`` (stored
         broadcast over the ``K`` states) and ``K`` values under ``'free'``; the

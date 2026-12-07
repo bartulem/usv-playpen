@@ -13,9 +13,9 @@ Exports :func:`category_codes`, :func:`category_context`, :func:`category_gain`,
 :func:`category_rates`, :func:`category_posterior`, :func:`tuned_category_amplitude` and
 :func:`decoding_spike_sufficiency`.
 
-The nested decoding's categorical form also lives here: :func:`category_behaviour_tilts` turns the
-categorical behaviour control's evidence into a per-USV tilt of the category prior, and
-:func:`category_nested_gain` is :func:`category_gain` under that behaviour-conditioned prior, so the
+The nested decoding's categorical form also lives here: :func:`category_behavior_tilts` turns the
+categorical behavior control's evidence into a per-USV tilt of the category prior, and
+:func:`category_nested_gain` is :func:`category_gain` under that behavior-conditioned prior, so the
 two report one statistic under two priors, as the torus forms do.
 """
 from __future__ import annotations
@@ -71,7 +71,7 @@ def category_codes(labels: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarr
     Parameters
     ----------
     labels (np.ndarray)
-        Raw per-event category labels; non-finite entries mark an unlabelled USV.
+        Raw per-event category labels; non-finite entries mark an unlabeled USV.
 
     Returns
     -------
@@ -147,7 +147,7 @@ def category_posterior(counts: np.ndarray, rates: np.ndarray, prior: np.ndarray,
         Per-category rates from the training fold.
     prior (np.ndarray)
         Category prior: ``(n_categories,)`` shared by every event, or ``(n_events, n_categories)`` one
-        row per event (the behaviour-conditioned prior of the nested decoding).
+        row per event (the behavior-conditioned prior of the nested decoding).
     alpha (float)
         Amplitude calibration.
     exposure (float)
@@ -160,7 +160,7 @@ def category_posterior(counts: np.ndarray, rates: np.ndarray, prior: np.ndarray,
     Returns
     -------
     posterior (np.ndarray)
-        ``(n_events, n_categories)`` log-posterior, normalised per row.
+        ``(n_events, n_categories)`` log-posterior, normalized per row.
     """
 
     log_rates = np.log(rates)
@@ -177,10 +177,10 @@ def tilted_category_prior(frequencies: np.ndarray, tilt: np.ndarray | None) -> n
     """
     Description
     -----------
-    A category prior: the given frequencies, optionally tilted per event by the behaviour evidence.
+    A category prior: the given frequencies, optionally tilted per event by the behavior evidence.
 
-    With ``tilt`` the prior of event ``i`` is ``frequencies * exp(tilt[i])``, renormalised, which is
-    Bayes' rule with ``exp(tilt[i])`` as the behaviour's likelihood of each category; ``tilt = 0`` is the
+    With ``tilt`` the prior of event ``i`` is ``frequencies * exp(tilt[i])``, renormalized, which is
+    Bayes' rule with ``exp(tilt[i])`` as the behavior's likelihood of each category; ``tilt = 0`` is the
     frequencies themselves.
 
     Parameters
@@ -316,7 +316,7 @@ def tuned_category_amplitude(counts: np.ndarray, labels: np.ndarray, fold: dict,
         ``min_train_events`` / ``min_test_events`` floors below which a split is skipped, and the
         ``mean_count_floor`` under each session's mean count).
     tilt (np.ndarray | None)
-        ``(n_events, n_categories)`` behaviour tilt of the prior (:func:`category_behaviour_tilts`),
+        ``(n_events, n_categories)`` behavior tilt of the prior (:func:`category_behavior_tilts`),
         applied to each inner split's own frequencies; None for the unconditioned prior.
 
     Returns
@@ -425,8 +425,8 @@ def category_gain(counts: np.ndarray, labels: np.ndarray, folds: list, settings:
     with_detail (bool)
         Whether to return the per-event companions.
     prior_tilts (list | None)
-        One ``(n_events, n_categories)`` behaviour tilt per fold (:func:`category_behaviour_tilts`),
-        which conditions every prior on the behaviour control, in the outer fold and in its amplitude
+        One ``(n_events, n_categories)`` behavior tilt per fold (:func:`category_behavior_tilts`),
+        which conditions every prior on the behavior control, in the outer fold and in its amplitude
         tuning alike. The tilt stays with its event's label, so a permutation of the counts moves only
         the neuron. None scores the unconditioned prior (vocalization identity).
 
@@ -522,17 +522,17 @@ def category_gain(counts: np.ndarray, labels: np.ndarray, folds: list, settings:
     return result
 
 
-def category_behaviour_tilts(folds: list, labels: np.ndarray, log_evidence: np.ndarray,
+def category_behavior_tilts(folds: list, labels: np.ndarray, log_evidence: np.ndarray,
                              kappa_grid: list) -> tuple[list, list]:
     """
     Description
     -----------
-    The behaviour control's evidence as a per-USV tilt of each fold's category prior, with one tuned
+    The behavior control's evidence as a per-USV tilt of each fold's category prior, with one tuned
     concentration per fold.
 
-    The categorical behaviour control gives, for each USV, base-rate-free category probabilities
-    ``e_i(c)``. The behaviour-conditioned prior is ``p_i(c) ~ freq(c) * e_i(c) ** kappa``: the
-    training frequencies, sharpened by the behaviour's evidence. ``kappa = 0`` is the frequencies
+    The categorical behavior control gives, for each USV, base-rate-free category probabilities
+    ``e_i(c)``. The behavior-conditioned prior is ``p_i(c) ~ freq(c) * e_i(c) ** kappa``: the
+    training frequencies, sharpened by the behavior's evidence. ``kappa = 0`` is the frequencies
     themselves (the identity decoder's prior), ``kappa = 1`` is Bayes' rule with the control's
     probabilities taken at face value. The control is fitted with a focal loss, so its probabilities
     are not calibrated, and the concentration is tuned rather than fixed at 1.
@@ -554,7 +554,7 @@ def category_behaviour_tilts(folds: list, labels: np.ndarray, log_evidence: np.n
         ``(n_events, n_categories)`` log of the control's base-rate-free probabilities, columns in code
         order.
     kappa_grid (list)
-        Candidate concentrations, all ``>= 0`` (``nested_vocal_decoding.behaviour_prior.kappa_grid``).
+        Candidate concentrations, all ``>= 0`` (``nested_vocal_decoding.behavior_prior.kappa_grid``).
 
     Returns
     -------
@@ -596,13 +596,13 @@ def category_nested_gain(counts: np.ndarray, labels: np.ndarray, folds: list, se
     Description
     -----------
     The nested statistic for the categorical target: what the neuron adds, in nats per event, once
-    behaviour has already set the category prior.
+    behavior has already set the category prior.
 
-    It is :func:`category_gain` with each fold's prior conditioned on the behaviour control
-    (:func:`category_behaviour_tilts`), so ``added`` is log posterior(truth | neuron, behaviour) minus
-    log prior(truth | behaviour), averaged over held-out events. Reported beside it:
-    ``behaviour_over_no_behaviour`` (log prior(truth | behaviour) minus log frequency(truth), what
-    behaviour alone buys) and ``full_over_no_behaviour`` (the sum). A permutation reorders the counts
+    It is :func:`category_gain` with each fold's prior conditioned on the behavior control
+    (:func:`category_behavior_tilts`), so ``added`` is log posterior(truth | neuron, behavior) minus
+    log prior(truth | behavior), averaged over held-out events. Reported beside it:
+    ``behavior_over_no_behavior`` (log prior(truth | behavior) minus log frequency(truth), what
+    behavior alone buys) and ``full_over_no_behavior`` (the sum). A permutation reorders the counts
     only, so the first is invariant under the null and only ``added`` is tested.
 
     Parameters
@@ -616,7 +616,7 @@ def category_nested_gain(counts: np.ndarray, labels: np.ndarray, folds: list, se
     settings (dict)
         The ``vocal_decoding`` block.
     tilts (list)
-        From :func:`category_behaviour_tilts`.
+        From :func:`category_behavior_tilts`.
     kappas (list)
         The concentration each tilt was built with.
     permutation (np.ndarray)
@@ -627,15 +627,15 @@ def category_nested_gain(counts: np.ndarray, labels: np.ndarray, folds: list, se
     Returns
     -------
     result (dict)
-        ``added``, ``added_uncalibrated``, ``nats_per_spike``, ``behaviour_over_no_behaviour``,
-        ``full_over_no_behaviour``, ``n_masked``, ``n_folds_positive``, ``min_leave_one_fold_out``,
+        ``added``, ``added_uncalibrated``, ``nats_per_spike``, ``behavior_over_no_behavior``,
+        ``full_over_no_behavior``, ``n_masked``, ``n_folds_positive``, ``min_leave_one_fold_out``,
         ``per_fold`` (each with its ``kappa``), ``alphas``, ``ridges``, ``kappas``, and the detail.
     """
 
     full = category_gain(counts, labels, folds, settings, permutation, with_detail, prior_tilts=tilts)
 
     surface = settings["category_surface"]
-    behaviour_over = np.full(counts.size, np.nan, dtype=np.float64)
+    behavior_over = np.full(counts.size, np.nan, dtype=np.float64)
     fold_kappa = {}
     for fold, tilt, kappa in zip(folds, tilts, kappas, strict=True):
         train_rows, test_rows = fold["train_rows"], fold["test_rows"]
@@ -643,11 +643,11 @@ def category_nested_gain(counts: np.ndarray, labels: np.ndarray, folds: list, se
             continue
         truth = labels[test_rows]
         prior = tilted_category_prior(fold["prior"], np.asarray(tilt)[test_rows])
-        behaviour_over[test_rows] = (np.log(prior[np.arange(truth.size), truth])
+        behavior_over[test_rows] = (np.log(prior[np.arange(truth.size), truth])
                                      - np.log(fold["prior"][truth]))
         fold_kappa[fold["held_out"]] = kappa
-    finite = np.isfinite(behaviour_over)
-    behaviour_gain = float(np.mean(behaviour_over[finite])) if finite.any() else float("nan")
+    finite = np.isfinite(behavior_over)
+    behavior_gain = float(np.mean(behavior_over[finite])) if finite.any() else float("nan")
 
     per_fold = []
     for fold_result in full["per_fold"]:
@@ -660,12 +660,12 @@ def category_nested_gain(counts: np.ndarray, labels: np.ndarray, folds: list, se
               "min_leave_one_fold_out": full["min_leave_one_fold_out"],
               "per_fold": per_fold, "alphas": full["alphas"], "ridges": full["ridges"],
               "kappas": [entry["kappa"] for entry in per_fold],
-              "behaviour_over_no_behaviour": behaviour_gain,
-              "full_over_no_behaviour": full["gain"] + behaviour_gain}
+              "behavior_over_no_behavior": behavior_gain,
+              "full_over_no_behavior": full["gain"] + behavior_gain}
     if with_detail:
         result.update({key: full[key] for key in ("per_event_gain", "posterior_entropy",
                                                   "mean_posterior_entropy", "log_posterior",
                                                   "predicted_category", "n_prior_underflow")})
-        # what the behaviour prior alone scored per event, beside what the neuron added to it
-        result["per_event_behaviour_over"] = behaviour_over
+        # what the behavior prior alone scored per event, beside what the neuron added to it
+        result["per_event_behavior_over"] = behavior_over
     return result

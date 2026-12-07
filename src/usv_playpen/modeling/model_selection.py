@@ -814,8 +814,8 @@ def _fold_paired_margin_bootstrap(
     fold yields one predictive score for the ``actual`` fit and one for the
     target-permutation ``null`` fit, computed on that fold's genuine
     out-of-sample test predictions; the per-fold ``actual - null`` difference is
-    the *within-fold* behaviour->position signal, with the structure both share
-    cancelled by the pairing. **Folds -- not sessions, not individual
+    the *within-fold* behavior->position signal, with the structure both share
+    canceled by the pairing. **Folds -- not sessions, not individual
     vocalizations -- are the unit**. Significance is an exact one-sided
     sign-flip permutation test over the per-fold margins
     (:func:`_sign_flip_p_value`; floor ``1 / 2**n_folds``), and the reported
@@ -946,7 +946,7 @@ def _fold_paired_margin_bootstrap(
             y_true = np.asarray(fold_y_true)
             if y_pred_xy.shape[0] < min_fold_events:
                 # Too few test points in this fold for a stable score; drop it so
-                # it neither enters the margin nor destabilises the per-fold kappa.
+                # it neither enters the margin nor destabilizes the per-fold kappa.
                 scores.append(float('nan'))
                 continue
             if metric == 'torus':
@@ -1311,7 +1311,7 @@ def compute_filter_shapes_per_fold_vocal_onset(
             gc.collect()
         except Exception as e:
             # Per-fold failure is non-fatal; a subset of bad folds
-            # shouldn't kill the visualisation. The caller's
+            # shouldn't kill the visualization. The caller's
             # post-loop assertion catches the "every fold failed"
             # case.
             print(
@@ -2898,7 +2898,7 @@ def _category_row_sessions(
     all_feature_data (dict)
         ``dict[feature_name][session_id]['target_feature_arr' | 'other_feature_arr']``.
     feature (str)
-        The feature whose rows are labelled.
+        The feature whose rows are labeled.
     session_list (np.ndarray)
         The sessions pooled, in pooling order.
 
@@ -4014,7 +4014,7 @@ def vocal_category_model_selection(
             g_tr_t_raw, g_tr_o_raw = _category_row_sessions(all_feature_data, current_model_features[0], all_sessions_arr[tr_idx])
         else:
             # Reuse the pre-pooled target / other arrays for the final
-            # refit so the visualisation loop doesn't re-pool the full
+            # refit so the visualization loop doesn't re-pool the full
             # dataset per fold.
             X_all_t_raw = [pooled_category_cache[f]['target'] for f in current_model_features]
             X_all_o_raw = [pooled_category_cache[f]['other'] for f in current_model_features]
@@ -4798,7 +4798,7 @@ def bout_parameter_model_selection(
     # every fold index stays a valid row of the full `y_global`/`groups_global`/
     # `binned_data` arrays while no held-out row enters a train or validation
     # split. With holdout disabled `_dev_positions` is the identity map, so this
-    # is byte-identical to the pre-holdout behaviour.
+    # is byte-identical to the pre-holdout behavior.
     cv_folds = []
     n_folds_mc = max(2, int(round(1.0 / test_prop)))  # noqa: RUF046  test_prop may be a NumPy scalar; int() pins the type
     _y_binned_dev = y_binned[_dev_mask]
@@ -6183,7 +6183,7 @@ def multinomial_vocal_category_model_selection(
     # splitter returns back into full-array index space via `_dev_positions`, so
     # every fold index stays a valid row of the full arrays while no held-out row
     # enters a train or validation split. With holdout disabled `_dev_positions`
-    # is the identity map, so this is byte-identical to the pre-holdout behaviour.
+    # is the identity map, so this is byte-identical to the pre-holdout behavior.
     cv_folds_dev, _ = get_stratified_group_splits_stable(
         groups=groups_global[_dev_mask],
         y=y_global[_dev_mask],
@@ -6254,12 +6254,12 @@ def multinomial_vocal_category_model_selection(
         model_uniform_weights = False
 
     # Joint-tuning configuration. Mirrors the multinomial runner: fixed
-    # `lambda_smooth_fixed` / `l2_reg_fixed` centres are used when tuning
+    # `lambda_smooth_fixed` / `l2_reg_fixed` centers are used when tuning
     # is off; when on, every outer fold / candidate runs an inner CV over
-    # log-spaced grids centred on those values, with the 1-SE
+    # log-spaced grids centered on those values, with the 1-SE
     # interpretability rule optionally promoting the smoothest pair in
     # the SE band. `focal_loss_gamma` is intentionally not tuned — it is
-    # treated as a data-modelling choice.
+    # treated as a data-modeling choice.
     smoothness_order = hp['smoothness_derivative_order']
     reflective_edges = hp['smoothness_reflective_edges']
     tune_regularization_bool = hp['tune_regularization_bool']
@@ -6294,9 +6294,9 @@ def multinomial_vocal_category_model_selection(
         """
         Returns `(lambda_smooth, l2_reg, grid_audit, tuned_flag)` for the
         current outer fold and trial feature set. When tuning is off the
-        fixed centres are used with the standard `1 / sqrt(n_features)`
+        fixed centers are used with the standard `1 / sqrt(n_features)`
         rescale on l2 so larger trial models don't silently
-        over-regularise. When tuning is on the inner-CV search rescales
+        over-regularize. When tuning is on the inner-CV search rescales
         the l2 grid the same way.
 
         Parameters
@@ -6352,7 +6352,7 @@ def multinomial_vocal_category_model_selection(
             # rationale as the manifold variant: per-instance JIT cache
             # makes the tuner's ~175 short-lived estimators per outer fold
             # each pay a fresh compile, which stalls for hours on wide
-            # graphs. The outer-fit call sites still honour `use_lax_loop_mn`.
+            # graphs. The outer-fit call sites still honor `use_lax_loop_mn`.
             use_lax_loop=False,
             regressor_cls=SmoothMultinomialLogisticRegression,
             ece_n_bins=settings['diagnostics']['ece_n_bins'],
@@ -6861,7 +6861,7 @@ def multinomial_vocal_category_model_selection(
         # Surface PARTIAL fold failure: the anchor's mean is quietly averaged over
         # only the surviving folds and the run still reports success. A large
         # bad-fold fraction signals numerical instability (e.g. a rare, heavily
-        # inverse-frequency-weighted class fit under near-zero regularisation).
+        # inverse-frequency-weighted class fit under near-zero regularization).
         _n_anchor_folds = len(cand_data['folds']['metrics']['auc'])
         _n_anchor_bad = _n_anchor_folds - len(valid_auc)
         if 0 < _n_anchor_bad < _n_anchor_folds:
@@ -7447,7 +7447,7 @@ def continuous_vocal_manifold_model_selection(
     (`SmoothBivariateRegression` on Euclidean manifolds,
     `SmoothTorusManifoldRegression` on the torus).
 
-    The selector identifies the minimal set of behavioural features that
+    The selector identifies the minimal set of behavioral features that
     jointly predict the `(x, y)` manifold coordinates of upcoming USVs.
     Candidates are ranked by the geometry-appropriate selection score
     (`SELECTION_SCORE_KEY`, `manifold_metric.resolve_manifold_selection_score_key`):
@@ -7477,7 +7477,7 @@ def continuous_vocal_manifold_model_selection(
        `q = p_val`, and a surviving feature must also clear a relative
        effect floor (`selection_effect_floor` x the top surviving margin).
        The permutation across the training fold destroys every
-       behaviour->position pairing, within and between sessions. On the torus the screen scores
+       behavior->position pairing, within and between sessions. On the torus the screen scores
        every fold with the same rule as the greedy gate -- the selection
        score's own averaging (the region-balanced macro score by default,
        matching the equal-region fit reweighting) and, with
@@ -7490,14 +7490,14 @@ def continuous_vocal_manifold_model_selection(
        proportionally represented across train / test halves under both
        `session` and `mixed` strategies.
     4. Inverse-density weighting. The pre-computed KDE spatial weights
-       `w` are forwarded to the JAX optimiser so gradient updates give
-       satellite vocalisations the same pull as dense-core bouts.
+       `w` are forwarded to the JAX optimizer so gradient updates give
+       satellite vocalizations the same pull as dense-core bouts.
     5. Step-0 gate baseline and chance floor. On the TORUS the anchor / first
        forward feature must beat `null_model_intercept`, a training-fold
        INTERCEPT-ONLY predictor (every test event predicted at the circular
        mean of the fold's training `Y`, weighted like the candidates' fit),
        scored on the test folds with the same bundle and gated with the same
-       per-fold margin as every candidate, so a model without behavioural
+       per-fold margin as every candidate, so a model without behavioral
        information ties it and is rejected. `null_model_free` predicts a
        uniform random draw from the training `Y` for every test trial — the
        chance floor (a sample from the observed repertoire, ignoring
@@ -7526,7 +7526,7 @@ def continuous_vocal_manifold_model_selection(
     Joint per-fold hyperparameter tuning
     ------------------------------------
     `hyperparameters.linear_models.manifold_regression.tune_regularization_bool`
-    is honoured on BOTH geometries. The inner-CV objective is the geometry's
+    is honored on BOTH geometries. The inner-CV objective is the geometry's
     own selection score (`vm_logscore` on the torus, in its pooled label-free
     form; `dcor_xy` on euclidean), so it responds to the smoothness penalty
     and the tuner picks a meaningful pair rather than fitting noise on a
@@ -7536,14 +7536,14 @@ def continuous_vocal_manifold_model_selection(
     `temporal_basis` the grid is the basis's own `lambda_smooth` decades with
     the L2 grid pinned to the basis's `l2_reg_fixed` (`resolve_temporal_basis`). The l2 grid is
     rescaled by `1 / sqrt(n_trial_features)` so the search window tracks
-    the same effective regularisation strength as the fixed fallback
+    the same effective regularization strength as the fixed fallback
     (which is rescaled the same way). The winning pair, the full grid of
     inner-CV scores, and a `hyperparams_tuned` flag are persisted per
     candidate per fold alongside the filter weights. Setting the flag to
-    `false` preserves the legacy single-fixed-centre behaviour and
+    `false` preserves the legacy single-fixed-center behavior and
     writes the same schema.
 
-    Deep storage for post-hoc visualisation
+    Deep storage for post-hoc visualization
     ---------------------------------------
     Every step persists, for each candidate and fold: the full
     `evaluate_metrics` bundle, the learned `coef_` / `intercept_`
@@ -7551,7 +7551,7 @@ def continuous_vocal_manifold_model_selection(
     `temporal_basis` the raw spline coefficients are stored beside them as
     `basis_coefficients`, else None), the test coordinates `y_true`, the
     manifold-snapped predictions `y_pred_xy`, the test-fold weights `w_test`, the per-
-    fold JAX optimiser diagnostics (`n_iter`, `converged`, `fit_time`),
+    fold JAX optimizer diagnostics (`n_iter`, `converged`, `fit_time`),
     and the hyperparameter audit trail (`selected_lambda_smooth`,
     `selected_l2_reg`, `hyperparam_grid_audit`, `hyperparams_tuned`).
     The audit dict contains per-fold `grid_scores` / `grid_ses` maps,
@@ -7571,7 +7571,7 @@ def continuous_vocal_manifold_model_selection(
     settings_path : str, optional
         Path to the JSON settings file.
     use_top_rank_as_anchor : bool, default False
-        If True, initialises the search by forcing the single highest-ranked
+        If True, initializes the search by forcing the single highest-ranked
         screened feature (largest fold-mean paired margin) as Step 1.
     p_val : float
         Keyword-only, no default: the dispatcher passes ``model_params.selection_p_val``.
@@ -7654,7 +7654,7 @@ def continuous_vocal_manifold_model_selection(
     #     the ridge/smoothness strength (so it can be neither tuned nor compared
     #     to a real chance level). The von Mises log-lik is signed, has a genuine
     #     zero, rewards rescuing badly-predicted rare regions (macro averaging),
-    #     and responds to the smoothness penalty (so regularisation tuning and the
+    #     and responds to the smoothness penalty (so regularization tuning and the
     #     reflective-boundary smoothing are now meaningful).
     #   - euclidean: the wrap-aware distance correlation, unchanged;
     #     `r2_spatial` is a reported descriptor only.
@@ -7675,8 +7675,8 @@ def continuous_vocal_manifold_model_selection(
     )
     # The screen tests `actual` against the target-permuted `null` baseline on
     # BOTH geometries: the permutation across the training fold destroys every
-    # X->Y pairing, so beating it shows a behaviour->position relationship that
-    # generalises to held-out sessions. The `null_model_free`
+    # X->Y pairing, so beating it shows a behavior->position relationship that
+    # generalizes to held-out sessions. The `null_model_free`
     # empirical-density draw is the reported chance floor, not the baseline.
     SCREEN_BASELINE_STRATEGY = 'null'
 
@@ -8088,9 +8088,9 @@ def continuous_vocal_manifold_model_selection(
         )
 
     # Joint-tuning configuration. Mirrors the runner: fixed fallback values
-    # are the grid centres; the `tune_regularization_bool` flag flips
+    # are the grid centers; the `tune_regularization_bool` flag flips
     # whether each outer fold / candidate runs an inner CV to pick the
-    # `(λ_smooth, l2_reg)` pair. Keeping both regularisers in the same
+    # `(λ_smooth, l2_reg)` pair. Keeping both regularizers in the same
     # search guarantees the selector behaves consistently — the current
     # active model, the anchor, and every forward-selection trial all use
     # hyperparameters chosen by their own inner CV on their own training
@@ -8106,7 +8106,7 @@ def continuous_vocal_manifold_model_selection(
         decades_each_side=tune_params['l2_reg_decades_each_side'],
     )
     inner_cv_folds = tune_params['inner_cv_folds']
-    # Regularisation tuning is honored on BOTH geometries. The inner-CV objective
+    # Regularization tuning is honored on BOTH geometries. The inner-CV objective
     # is the geometry's own selection score (`SELECTION_SCORE_KEY`): `vm_logscore`
     # (the POOLED, label-free von Mises log-lik, via evaluate_metrics with no
     # region_labels) on the torus, `dcor_xy` on euclidean -- so it responds to the
@@ -8169,7 +8169,7 @@ def continuous_vocal_manifold_model_selection(
     # fits and the acceptance bootstrap still index them directly) while
     # guaranteeing no held-out row ever enters a train or validation split. With
     # holdout disabled `_dev_mask` is all-True and `_dev_positions` is the
-    # identity map, so this is byte-identical to the pre-holdout behaviour.
+    # identity map, so this is byte-identical to the pre-holdout behavior.
     _cv_folds_dev = get_stratified_spatial_splits_stable(
         groups=groups_global[_dev_mask],
         Y=y_global[_dev_mask],
@@ -8255,7 +8255,7 @@ def continuous_vocal_manifold_model_selection(
         extra_knobs={
             'use_top_rank_as_anchor': bool(use_top_rank_as_anchor),
             'p_val': float(p_val),
-            # The inner-CV regularisation tuner's one-standard-error rule (a parsimony
+            # The inner-CV regularization tuner's one-standard-error rule (a parsimony
             # rule inside the tuner, unrelated to the per-step acceptance test).
             'inner_cv_use_one_se_rule': bool(inner_cv_use_one_se_rule),
             # The screen's p-value test and the Step-0 strategy the first feature is
@@ -8394,7 +8394,7 @@ def continuous_vocal_manifold_model_selection(
     if not existing_steps:
         _quarantine_stale_step_files(model_selection_dir, prefix)
 
-    # Canonical ordering of the metric keys so the dict initialiser and the
+    # Canonical ordering of the metric keys so the dict initializer and the
     # downstream aggregation stay in lockstep with the estimator output.
     # `r2_spatial` is first because it is the selection score.
     MANIFOLD_METRIC_KEYS = [
@@ -8481,8 +8481,8 @@ def continuous_vocal_manifold_model_selection(
     #     to the region-reweighted mean as its coefficients go to zero), scored on the
     #     fold's test events by the same `manifold_prediction_metrics` bundle, and gated by
     #     the same per-fold macro von Mises margin (frozen kappa) as every candidate. A model
-    #     carrying no behavioural information therefore ties it (margin 0, CI not above 0)
-    #     and is rejected; beating it requires the predictions to move with behaviour, not
+    #     carrying no behavioral information therefore ties it (margin 0, CI not above 0)
+    #     and is rejected; beating it requires the predictions to move with behavior, not
     #     merely to sit where the repertoire is dense.
     #     On EUCLIDEAN the selection score is distance correlation, which is exactly 0 for
     #     any constant prediction while every non-constant prediction carries dcor's
@@ -8490,7 +8490,7 @@ def continuous_vocal_manifold_model_selection(
     #     on bias alone; there the bias-matched empirical-density draw stays the gate
     #     baseline (no intercept-only block is computed).
     #   - Chance floor. `null_model_free` predicts a uniform random draw from the training
-    #     `Y` for every test event ("vocalise from the observed repertoire, ignoring
+    #     `Y` for every test event ("vocalize from the observed repertoire, ignoring
     #     kinematics"), the chance floor shared with the univariate runner and the CNN. On
     #     the torus it is stored and reported only (`chance_floor_score`); it never gates.
     # The step record keeps `selected_feature = 'null_model_free'` as the Step-0 marker every
@@ -8551,7 +8551,7 @@ def continuous_vocal_manifold_model_selection(
             # every wrap-aware term reduces to the ordinary plane distance, on
             # `metric='torus'` to the shortest-wrap geodesic.
             w_cov = w_tr / (np.sum(w_tr) + 1e-12)
-            # The intercept-only centre carries the candidates' own fit weights: on the torus
+            # The intercept-only center carries the candidates' own fit weights: on the torus
             # the KDE weights times the equal-region reweighting (euclidean: the KDE weights).
             if manifold_metric == 'torus':
                 w_mu = w_tr * inverse_region_frequency_weights(region_global[tr_idx])
@@ -8700,7 +8700,7 @@ def continuous_vocal_manifold_model_selection(
         Description
         -----------
         The hyperparameter grid audit recorded for a fold whose regularization
-        was not tuned (fixed centres) or whose fit failed: empty score and SE
+        was not tuned (fixed centers) or whose fit failed: empty score and SE
         grids, no argmax pair and no 1-SE rule applied.
 
         Parameters
@@ -8761,13 +8761,13 @@ def continuous_vocal_manifold_model_selection(
         Returns `(lambda_smooth, l2_reg, grid_audit, tuned_flag)` for this
         fold and trial feature set.
 
-        When `tune_regularization_bool` is False the fixed centres are used
+        When `tune_regularization_bool` is False the fixed centers are used
         directly (with the standard `1 / sqrt(n_features)` rescale on the
-        l2 centre so larger trial models don't silently over-regularise).
+        l2 center so larger trial models don't silently over-regularize).
         When tuning is on, the inner-CV routine searches the Cartesian
         product of the settings-level grids, with the l2 grid *also*
         rescaled by `1 / sqrt(n_features)` so the search window tracks
-        the same effective regularisation strength as the fixed fallback.
+        the same effective regularization strength as the fixed fallback.
         The 1-SE interpretability rule is forwarded via
         `inner_cv_use_one_se_rule`. `region_tr_` (per-row acoustic-region
         labels for the training rows) forwards the equal-region fit reweighting
@@ -8833,7 +8833,7 @@ def continuous_vocal_manifold_model_selection(
             # per outer fold each pay a fresh JIT compile and the run stalls
             # for hours on wide-feature graphs (bin=1 with 600 time bins).
             # The Python-loop path has no compile issues at any scale. The
-            # outer-fit call below still honours the user setting where
+            # outer-fit call below still honors the user setting where
             # lax_loop is appropriate.
             use_lax_loop=False,
             regressor_cls=manifold_regressor_cls,
@@ -9221,7 +9221,7 @@ def continuous_vocal_manifold_model_selection(
         m_candidates = len(candidates_this_step)
         per_candidate = _manifold_fit_candidates(current_model_features, candidates_this_step)
 
-        # The score is higher-is-better; initialise the per-step best score at
+        # The score is higher-is-better; initialize the per-step best score at
         # `-inf` so any finite candidate score is an improvement.
         best_cand, best_cand_score = None, float('-inf')
         for feat in candidates_this_step:

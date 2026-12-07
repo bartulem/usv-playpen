@@ -261,7 +261,7 @@ def load_and_filter_usv_data(
         Which vocalizations to keep: ``'usv'`` for pure USVs only (``usv & ~squeak``),
         ``'squeak'`` for pure squeaks only (``squeak & ~usv``; segments holding both and null
         booleans are in neither), or None to keep every row that survives the noise filter.
-        Defaults to None, which preserves the behaviour of every caller written before the USV/squeak
+        Defaults to None, which preserves the behavior of every caller written before the USV/squeak
         classifier existed.
 
     Returns

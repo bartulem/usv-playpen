@@ -29,7 +29,7 @@ Subsampling correction
 ----------------------
 Negative subsampling is handled through two hooks the caller supplies: per-sample `sample_weight`
 (importance weights) and a per-sample `offset` added to `eta`. The neural pipeline passes the
-case-control log-prior offset and no weights; the solver honours whatever it is given.
+case-control log-prior offset and no weights; the solver honors whatever it is given.
 
 Precision: the solver runs in float64 inside a scoped x64 block, so the rest of `modeling/` stays
 float32.
@@ -71,7 +71,7 @@ def double_precision():
     Yields
     ------
     None
-        Inside the block ``jnp`` honours float64 requests; outside, the previous setting is restored.
+        Inside the block ``jnp`` honors float64 requests; outside, the previous setting is restored.
     """
 
     previous = bool(jax.config.jax_enable_x64)
@@ -140,7 +140,7 @@ def _smooth_objective(
     The SMOOTH part of the group-elastic-net objective: the sample-weighted mean family NLL
     plus the temporal-smoothness and ridge penalties. Excludes the non-smooth group-lasso term
     (handled by the prox). The smoothness penalty is the in-loss ``jnp.diff`` form, matching
-    the modeling estimators; it penalises the ``smoothness_order``-th time-difference of each
+    the modeling estimators; it penalizes the ``smoothness_order``-th time-difference of each
     feature's filter. Ridge acts on ``w`` only, never the bias.
 
     Parameters
@@ -152,7 +152,7 @@ def _smooth_objective(
     y (jnp.ndarray)
         Observed counts, shape ``(n_samples,)``.
     sample_weight (jnp.ndarray)
-        Per-sample weights, shape ``(n_samples,)`` (normalised to unit mean by the caller).
+        Per-sample weights, shape ``(n_samples,)`` (normalized to unit mean by the caller).
     offset (jnp.ndarray)
         Per-sample offset added to ``eta``, shape ``(n_samples,)``.
     n_features (int)
@@ -237,7 +237,7 @@ def _power_iter_curvature(x_design: np.ndarray, sample_weight: np.ndarray, n_ite
     """
     Description
     -----------
-    Power-iterate the largest eigenvalue of the sample-weighted, mean-normalised Gram matrix
+    Power-iterate the largest eigenvalue of the sample-weighted, mean-normalized Gram matrix
     ``(1/sum_w) X̃ᵀ diag(w) X̃`` of the design AUGMENTED with the intercept column, ``X̃ = [X, 1]``,
     via matrix-vector products (neither the dense Gram nor the augmented design is formed).
     Multiplied by the family curvature bound this gives the Lipschitz constant of the data-term
@@ -262,7 +262,7 @@ def _power_iter_curvature(x_design: np.ndarray, sample_weight: np.ndarray, n_ite
     Returns
     -------
     lambda_max (float)
-        Estimated largest eigenvalue of the weighted mean-normalised Gram of ``[X, 1]``.
+        Estimated largest eigenvalue of the weighted mean-normalized Gram of ``[X, 1]``.
     """
 
     xs = np.asarray(x_design)
@@ -464,7 +464,7 @@ class GroupElasticNetGLM:
         y (jnp.ndarray)
             Observed counts ``(n_samples,)``.
         sample_weight (jnp.ndarray)
-            Per-sample weights ``(n_samples,)`` (unit-mean normalised).
+            Per-sample weights ``(n_samples,)`` (unit-mean normalized).
         offset (jnp.ndarray)
             Per-sample offset ``(n_samples,)``.
         lam_group (float)
@@ -530,7 +530,7 @@ class GroupElasticNetGLM:
             n_iter = k + 1
             fz, (gw, gz_b) = f_val_grad(z_w, z_b)
 
-            # Backtracking line search on the Lipschitz constant (proximal-gradient majorisation).
+            # Backtracking line search on the Lipschitz constant (proximal-gradient majorization).
             # Reaching the cap means no tried step satisfied the decrease test; that last candidate is
             # REJECTED (never applied) and the fit ends unconverged at the current weights.
             step_accepted = False
@@ -591,7 +591,7 @@ class GroupElasticNetGLM:
         y (np.ndarray)
             Observed counts ``(n_samples,)``.
         sample_weight (np.ndarray | None)
-            Per-sample weights; ``None`` => all ones. Normalised to unit mean internally.
+            Per-sample weights; ``None`` => all ones. Normalized to unit mean internally.
         offset (np.ndarray | None)
             Per-sample offset added to ``eta``; ``None`` => zeros.
 

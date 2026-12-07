@@ -644,7 +644,7 @@ def get_head_root(
     The body frame is built directly from the four head tracked points
     (Head, Ear_R, Ear_L, Nose) on every frame, without any cross-session
     reference template, SVD-of-reference, or Kabsch fit. Because the axes
-    are anchored to anatomy, their chirality and labelling are stable
+    are anchored to anatomy, their chirality and labeling are stable
     across sessions and animals. This removes the need for the legacy
     "rotation_type" dispatch (regularXY / regularYX / roll_issue /
     pitch_issueYZ / pitch_issueZY) and the manual sign-correction logic
@@ -1364,7 +1364,7 @@ class FeatureZoo:
     # covering the 0.1-99.9 percentiles (31.7-95.6 dB) of the noise-free
     # USVs of the 641 backfilled sessions.
     # `mask_number` uses a 12-bin integer-centered grid
-    # ([0.5, 12.5] with 12 bins puts each integer 1..12 at a bin centre).
+    # ([0.5, 12.5] with 12 bins puts each integer 1..12 at a bin center).
     # Ranges cover the observed extrema in a 304-session courtship pool
     # (noise segments excluded) with at most a few bins of
     # padding at the edges.
@@ -1481,7 +1481,7 @@ class FeatureZoo:
         canonical label (filled with the cohort sexes; no shipped label uses
         one since the dyadic angles switched to the literal "self-partner").
         When the sexes are not supplied the literal words
-        "self" / "other" are used. An unrecognised key is returned verbatim so
+        "self" / "other" are used. An unrecognized key is returned verbatim so
         the caller never crashes on a feature outside the zoo.
 
         Parameters

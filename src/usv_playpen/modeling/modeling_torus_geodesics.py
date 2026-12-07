@@ -15,12 +15,12 @@ repertoire structure, or centroid-to-centroid paths):
     the space. Cheap and exact per point.
 
 (2) **Density-ratio graph geodesic** -- in the spirit of Martinez & Williams
-    (QLVM paper, Appendix C): a shortest path on a wrap-aware k-nearest-neighbour
+    (QLVM paper, Appendix C): a shortest path on a wrap-aware k-nearest-neighbor
     graph whose edges are the flat-torus lengths reweighted by the aggregate
     posterior density, so paths are cheap through high-density regions and
     expensive across low-density valleys (the class boundaries where the decoded
     spectrogram changes abruptly). Implemented as the symmetric inverse-density
-    (Fermat-style) arc length ``integral (1/density)^alpha dl``, which realises
+    (Fermat-style) arc length ``integral (1/density)^alpha dl``, which realizes
     the paper's "route through dense regions" intent as a proper metric. Needs
     only the embedded points (no decoder).
 
@@ -105,7 +105,7 @@ def torus_grid(n_per_dim: int, *, period: float = 1.0) -> np.ndarray:
     """
     Regular grid of node coordinates covering the flat 2-torus.
 
-    Nodes are placed at cell centres of an ``n_per_dim x n_per_dim`` partition of
+    Nodes are placed at cell centers of an ``n_per_dim x n_per_dim`` partition of
     ``[0, period)^2``, so no node sits exactly on the wrap seam and coverage is
     uniform. This is the default node set for the graph geodesics (2) and (3);
     per-USV queries are answered by snapping to the nearest grid node.
@@ -170,11 +170,11 @@ def torus_kde_density(samples: np.ndarray, queries: np.ndarray, *,
 
 def _torus_knn_edges(nodes: np.ndarray, k: int, period: float):
     """
-    Directed k-nearest-neighbour edge list over ``nodes`` under the flat-torus
+    Directed k-nearest-neighbor edge list over ``nodes`` under the flat-torus
     metric, returned as ``(rows, cols, flat_len)`` for the graph geodesics.
 
-    Each node is connected to its ``k`` nearest neighbours (self excluded); the
-    edge length is the flat-torus distance. The caller symmetrises the graph, so
+    Each node is connected to its ``k`` nearest neighbors (self excluded); the
+    edge length is the flat-torus distance. The caller symmetrizes the graph, so
     returning the directed k-NN edges is sufficient and keeps every node with at
     least ``k`` incident edges (guaranteeing connectivity for a dense grid).
 
@@ -183,7 +183,7 @@ def _torus_knn_edges(nodes: np.ndarray, k: int, period: float):
     nodes : np.ndarray
         ``(n, 2)`` node coordinates.
     k : int
-        Number of neighbours per node.
+        Number of neighbors per node.
     period : float
         Per-axis wrap period.
 
@@ -252,7 +252,7 @@ def density_geodesic_matrix(nodes: np.ndarray, density: np.ndarray, *,
 
     Shortest paths therefore prefer high-density corridors and pay a large cost
     to cross low-density valleys -- the "route through dense regions, avoid the
-    class boundaries" behaviour of the paper's Appendix C geodesic, realised as a
+    class boundaries" behavior of the paper's Appendix C geodesic, realized as a
     symmetric proper metric.
 
     Parameters
@@ -265,7 +265,7 @@ def density_geodesic_matrix(nodes: np.ndarray, density: np.ndarray, *,
     period : float, default 1.0
         Per-axis wrap period.
     k : int, default 8
-        Neighbours per node in the graph.
+        Neighbors per node in the graph.
     density_exponent : float, default 1.0
         Exponent ``alpha`` on the inverse density. ``0`` recovers the flat
         graph metric; larger values push paths harder toward dense regions.
@@ -296,7 +296,7 @@ def pullback_metric_at_nodes(nodes: np.ndarray, decode_fn) -> np.ndarray:
     (shape ``(D, 2)``) is taken with forward-mode autodiff (efficient here since
     there are 2 inputs and many outputs), and ``G = J^T J`` (shape ``(2, 2)``) is
     the local metric measuring how fast the decoded output moves per unit latent
-    displacement. Vectorised over all nodes.
+    displacement. Vectorized over all nodes.
 
     Parameters
     ----------
@@ -342,7 +342,7 @@ def pullback_geodesic_matrix(nodes: np.ndarray, decode_fn, *,
     period : float, default 1.0
         Per-axis wrap period (for the wrap-aware edge displacement).
     k : int, default 8
-        Neighbours per node in the graph.
+        Neighbors per node in the graph.
     sources : array-like | None, default None
         Restrict to these source nodes (else all-pairs).
     metric_tensors : np.ndarray | None, default None
@@ -644,7 +644,7 @@ def torus_distance(nodes: np.ndarray, method: str, *,
     period : float, default 1.0
         Per-axis wrap period.
     k : int, default 8
-        Graph neighbours (geodesic methods only).
+        Graph neighbors (geodesic methods only).
     density : np.ndarray | None
         ``(n,)`` node densities, required for ``'density_geodesic'``.
     decode_fn : callable | None
@@ -697,7 +697,7 @@ def _snap_to_grid(points: np.ndarray, n_per_dim: int, period: float) -> np.ndarr
     """
     Nearest regular-grid node index for each point (wrap-aware).
 
-    The grid from :func:`torus_grid` places node ``(i, j)`` at cell centre
+    The grid from :func:`torus_grid` places node ``(i, j)`` at cell center
     ``((i + 0.5), (j + 0.5)) * period / n_per_dim`` and ravels it in ``'ij'``
     order (flat index ``i * n_per_dim + j``). The nearest node per axis is
     ``round(coord / cell - 0.5) mod n_per_dim``, which wraps correctly at the
@@ -737,7 +737,7 @@ def build_torus_geodesic_context(embedded_points: np.ndarray, *, decode_fn=None,
     (from ``embedded_points``), the all-pairs density-ratio geodesic distance
     matrix, and -- when a differentiable ``decode_fn`` is supplied -- the
     all-pairs decoder-Jacobian pullback geodesic distance matrix. The geometry
-    is fixed (it depends on the embedding + decoder, not on any behavioural
+    is fixed (it depends on the embedding + decoder, not on any behavioral
     prediction), so this is computed a single time and reused across folds.
 
     Parameters
@@ -754,7 +754,7 @@ def build_torus_geodesic_context(embedded_points: np.ndarray, *, decode_fn=None,
     period : float, default 1.0
         Per-axis wrap period.
     k : int, default 8
-        Graph neighbours per node.
+        Graph neighbors per node.
     density_exponent : float, default 1.0
         Inverse-density exponent for the density geodesic.
     bw_method : str | float | callable | None, default None
@@ -787,7 +787,7 @@ def per_event_geodesic_error(y_pred: np.ndarray, y_true: np.ndarray,
 
     Snaps both ``y_pred`` and ``y_true`` to their nearest grid nodes and reads
     the requested precomputed geodesic distance between them -- the per-event
-    analogue of the flat-torus residual, but under the density or pullback
+    analog of the flat-torus residual, but under the density or pullback
     geometry. Returns all-``nan`` (rather than raising) when the requested
     geometry was not precomputed (e.g. pullback with no decoder), so callers can
     add the column unconditionally.
@@ -855,7 +855,7 @@ def geodesic_mae_columns(y_pred: np.ndarray, y_true: np.ndarray,
         Precomputed geometry; ``None`` (or a missing per-method matrix) yields a
         ``nan`` for that column.
     region_labels : np.ndarray
-        Length-``n`` per-event acoustic-region labels (NaN = unlabelled) for the
+        Length-``n`` per-event acoustic-region labels (NaN = unlabeled) for the
         macro columns; ``None`` makes them equal to the pooled columns.
     min_region_events : int
         Minimum finite events a region must contribute to the macro average.

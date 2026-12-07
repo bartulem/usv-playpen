@@ -7,7 +7,7 @@ Three concerns live here, and only here, so the same logic is shared
 between the CNN saliency phase, the linear-univariate post-hocs, and any
 future region-conditional analysis:
 
-1. **Empirical cluster centres** — for each unique label in a per-USV
+1. **Empirical cluster centers** — for each unique label in a per-USV
    (manifold-position, label) pool, locate the highest-density point of
    the per-label distribution via a 2-D Gaussian KDE on a regular grid.
    This is the principled "where does cluster X actually live on the
@@ -16,28 +16,28 @@ future region-conditional analysis:
    bookkeeping. On a torus the KDE is fit on the original points and its
    density is summed over the 3x3 lattice shifts at evaluation (a periodic
    kernel sum), so a cluster straddling the wrap boundary is not spuriously
-   pulled toward the geometric centre of `[0, period)^2`.
+   pulled toward the geometric center of `[0, period)^2`.
 
-2. **Per-cluster radius** — given a set of centres, derive a circular
+2. **Per-cluster radius** — given a set of centers, derive a circular
    region of inclusion per cluster, either *adaptive* (each cluster gets
    `alpha * d_nn(i) / 2` where `d_nn(i)` is its distance to the nearest
-   other centre, so dense neighbourhoods get small circles and isolated
+   other center, so dense neighborhoods get small circles and isolated
    clusters get larger ones) or *uniform* (a single radius
    `alpha * min_i d_nn(i) / 2` shared across all clusters, sized by the
    globally tightest pair). With `alpha <= 1.0` no two circles ever
    overlap each other under either mode, because for any pair `(i, j)`
    each radius is bounded above by `alpha * d_ij / 2`.
 
-3. **Wrap-aware circle membership** — a vectorised "is this point inside
-   the circle centred at `c` with radius `r`?" test that uses the same
+3. **Wrap-aware circle membership** — a vectorized "is this point inside
+   the circle centered at `c` with radius `r`?" test that uses the same
    metric / period as the rest of the pipeline. Used at saliency-extraction
-   time to gate USVs by spatial proximity to a cluster centre, in
+   time to gate USVs by spatial proximity to a cluster center, in
    combination with the categorical label check.
 
 Notes on label filtering
 ------------------------
 `derive_cluster_centers_empirically` accepts a `drop_label` argument that
-excludes one label value from the returned centres without the caller having
+excludes one label value from the returned centers without the caller having
 to pre-filter; the default `None` keeps every label. Noise is not a cluster
 label: segments `detect_usv_noise` flags are dropped by the noise column
 before the labels reach this module, and QLVM labels start at 1.
@@ -69,7 +69,7 @@ def derive_cluster_centers_empirically(Y: np.ndarray,
     -----------
     Locate the highest-density point of each unique label in a per-USV
     `(Y, labels)` pool, using a 2-D Gaussian KDE evaluated on a regular
-    grid. Designed for USV-manifold cluster-centre estimation where the
+    grid. Designed for USV-manifold cluster-center estimation where the
     KDE mode is the principled stand-in for the arithmetic mean of a
     cluster's points (robust to outliers).
 
@@ -77,9 +77,9 @@ def derive_cluster_centers_empirically(Y: np.ndarray,
     bandwidth tracks the intra-cluster spread, not the period) and its
     density is summed over the `3x3` lattice shifts of the evaluation grid
     (a periodic kernel sum), so a cluster straddling the wrap boundary
-    returns a centre on the actual cluster instead of on the antipode. The
+    returns a center on the actual cluster instead of on the antipode. The
     grid is built from the *original* per-label data range, with a small
-    margin, so the returned centre is always inside the canonical
+    margin, so the returned center is always inside the canonical
     `[0, period)^2` cell on torus.
 
     Parameters
@@ -90,7 +90,7 @@ def derive_cluster_centers_empirically(Y: np.ndarray,
         `(N,)` per-USV cluster labels, integer- or float-valued. NaN
         labels are skipped automatically.
     drop_label : int or float or None, default None
-        Label value to exclude from the returned centres entirely (no
+        Label value to exclude from the returned centers entirely (no
         KDE fit). `None` keeps every label.
     min_points_per_label : int, default 20
         Skip labels with fewer than this many finite-coordinate points
@@ -102,8 +102,8 @@ def derive_cluster_centers_empirically(Y: np.ndarray,
         per label bounded for large pools.
     grid_resolution : int, default 200
         Resolution of the regular grid the KDE is evaluated on, per
-        axis. The returned centre is the grid point of maximum density,
-        so the quantisation floor on the centre is `range / grid_resolution`.
+        axis. The returned center is the grid point of maximum density,
+        so the quantization floor on the center is `range / grid_resolution`.
     grid_margin_fraction : float
         Margin added on every side of the per-label data range before the
         grid is laid, as a fraction of the larger of the two axis ranges
@@ -124,12 +124,12 @@ def derive_cluster_centers_empirically(Y: np.ndarray,
         per-axis circular mean sits at `period / 2`, the KDE is fitted
         and its mode found there (with a periodic sum over the lattice
         shifts), and the mode is rotated back into `[0, period)`, so a
-        cluster straddling the seam gets the same centre it would get
+        cluster straddling the seam gets the same center it would get
         mid-cell.
     period : float, default 1.0
         Per-axis wrap period; ignored when `metric == 'euclidean'`.
     rng_seed : int, default 0
-        Seed for the per-label sub-sample draw so the centres are
+        Seed for the per-label sub-sample draw so the centers are
         deterministic given identical inputs.
 
     Returns
@@ -169,7 +169,7 @@ def derive_cluster_centers_empirically(Y: np.ndarray,
         # sub-sampling, so the evaluation grid always spans the cluster's true
         # extent. Deriving them from the (possibly sub-sampled) `pts` would let a
         # draw that happens to omit the extreme points shrink the grid and miss a
-        # seam-straddling tail, biasing the recovered centre. The KDE itself is
+        # seam-straddling tail, biasing the recovered center. The KDE itself is
         # fit on the (sub-sampled) `pts` for bounded wall-clock, but the bounds
         # are fixed by the full cloud.
         pmin = pts_full.min(axis=0)
@@ -184,14 +184,14 @@ def derive_cluster_centers_empirically(Y: np.ndarray,
         # reflects the intra-cluster spread. Fitting on a 9x lattice-replicated
         # cloud (the previous approach) made gaussian_kde infer a bandwidth
         # dominated by the period spacing, which over-smoothed seam-straddling
-        # clusters and collapsed the density peak to the cell centre. Wrap-
+        # clusters and collapsed the density peak to the cell center. Wrap-
         # awareness is instead applied at evaluation below, as a periodic sum
         # over the lattice shifts (mathematically the same kernel sum, but with
         # the correct intra-cluster bandwidth).
         kde = gaussian_kde(pts.T, bw_method=kde_bandwidth)
 
         # Grid covers the original per-label data range (not the replicated
-        # one) with a small margin so the returned centre is inside the
+        # one) with a small margin so the returned center is inside the
         # canonical cell on torus.
         xmin, ymin = pmin - margin
         xmax, ymax = pmax + margin
@@ -217,15 +217,15 @@ def derive_cluster_centers_empirically(Y: np.ndarray,
         else:
             zz = kde(grid).reshape(xx.shape)
         idx = np.unravel_index(int(np.argmax(zz)), zz.shape)
-        centre = np.array([float(xx[idx]), float(yy[idx])])
+        center = np.array([float(xx[idx]), float(yy[idx])])
         if metric == 'torus':
-            centre = np.mod(centre - rotation, period)
-        out[lbl] = centre
+            center = np.mod(center - rotation, period)
+        out[lbl] = center
 
     return out
 
 
-def derive_cluster_geometry(centres: dict,
+def derive_cluster_geometry(centers: dict,
                             *,
                             alpha: float = 0.5,
                             mode: str = 'adaptive',
@@ -236,50 +236,50 @@ def derive_cluster_geometry(centres: dict,
     Description
     -----------
     Compute per-cluster circle geometry (`centroid`, `radius`) from a set
-    of cluster centres. The radius rule is the same family in both modes:
+    of cluster centers. The radius rule is the same family in both modes:
 
-        adaptive : r_i = alpha * d_nearest_neighbour(i) / 2
-        uniform  : r   = alpha * min_i d_nearest_neighbour(i) / 2  (all clusters)
+        adaptive : r_i = alpha * d_nearest_neighbor(i) / 2
+        uniform  : r   = alpha * min_i d_nearest_neighbor(i) / 2  (all clusters)
 
-    where ``d_nearest_neighbour(i)`` is the distance from centre `i` to
-    its single closest other centre under the supplied metric. With
+    where ``d_nearest_neighbor(i)`` is the distance from center `i` to
+    its single closest other center under the supplied metric. With
     ``alpha <= 1.0`` no two circles overlap each other, because for any
     pair `(i, j)` each radius is at most ``alpha * d_ij / 2`` and the sum
     is at most ``alpha * d_ij <= d_ij``.
 
     The adaptive mode lets isolated clusters get larger circles while
-    keeping circles in dense neighbourhoods tight. The uniform mode gives
+    keeping circles in dense neighborhoods tight. The uniform mode gives
     every cluster the same circle size, sized by the globally tightest
     pair; this is the right choice when the downstream analysis needs a
     constant region area across clusters (e.g. equal-area sampling for
-    saliency-map normalisation).
+    saliency-map normalization).
 
     Parameters
     ----------
-    centres : dict
+    centers : dict
         ``{label: (cx, cy)}`` or ``{label: numpy.ndarray of shape (2,)}``,
         as produced by :func:`derive_cluster_centers_empirically` or read
         from an upstream watershed-cluster artifact.
     alpha : float, default 0.5
         Gap factor in `(0, 1]`. ``alpha = 1.0`` produces tangent circles
-        (touching at the midpoint between adjacent centres); smaller
+        (touching at the midpoint between adjacent centers); smaller
         values leave proportional gaps. The project default is `0.5`,
         which produces a clearly visible gap and makes label-purity
         violations (USVs in cluster A's circle but assigned to cluster B
-        by the labelling) extremely rare.
+        by the labeling) extremely rare.
     mode : str, default 'adaptive'
         Either ``'adaptive'`` (per-cluster radius scaled by local
-        nearest-neighbour distance) or ``'uniform'`` (one global radius
+        nearest-neighbor distance) or ``'uniform'`` (one global radius
         sized by the globally tightest pair).
     max_radius : float or None, default None
         Optional cap applied after the rule above; when supplied,
         ``radius = min(radius, max_radius)``. Useful when an isolated
         cluster's natural radius would otherwise engulf a large fraction
-        of the manifold; not needed when the cluster centres are
+        of the manifold; not needed when the cluster centers are
         approximately balanced.
     metric : str, default 'euclidean'
         ``'euclidean'`` or ``'torus'``. The pairwise distance between
-        centres is computed under this metric.
+        centers is computed under this metric.
     period : float, default 1.0
         Per-axis wrap period; ignored when ``metric == 'euclidean'``.
 
@@ -287,8 +287,8 @@ def derive_cluster_geometry(centres: dict,
     -------
     dict
         ``{label: {'centroid': numpy.ndarray of shape (2,), 'radius': float,
-        'nearest_neighbour_distance': float}}``. The
-        ``'nearest_neighbour_distance'`` is preserved verbatim for
+        'nearest_neighbor_distance': float}}``. The
+        ``'nearest_neighbor_distance'`` is preserved verbatim for
         diagnostics even when the radius has been clamped by
         ``max_radius`` or made uniform.
     """
@@ -300,17 +300,17 @@ def derive_cluster_geometry(centres: dict,
     if mode not in ('adaptive', 'uniform'):
         msg = f"mode must be 'adaptive' or 'uniform'; got {mode!r}"
         raise ValueError(msg)
-    if len(centres) < 2:
+    if len(centers) < 2:
         msg = (
-            f"derive_cluster_geometry needs at least 2 centres to define a nearest-neighbour distance; "
-            f"got {len(centres)}."
+            f"derive_cluster_geometry needs at least 2 centers to define a nearest-neighbor distance; "
+            f"got {len(centers)}."
         )
         raise ValueError(msg)
 
-    labels = list(centres.keys())
-    C = np.asarray([np.asarray(centres[k], dtype=np.float64) for k in labels])
+    labels = list(centers.keys())
+    C = np.asarray([np.asarray(centers[k], dtype=np.float64) for k in labels])
 
-    # Per-centre nearest-neighbour distance under the chosen metric.
+    # Per-center nearest-neighbor distance under the chosen metric.
     n = len(C)
     d_nn = np.full(n, np.inf, dtype=np.float64)
     for i in range(n):
@@ -334,7 +334,7 @@ def derive_cluster_geometry(centres: dict,
         labels[i]: {
             'centroid': C[i],
             'radius': float(radii[i]),
-            'nearest_neighbour_distance': float(d_nn[i]),
+            'nearest_neighbor_distance': float(d_nn[i]),
         }
         for i in range(n)
     }
@@ -349,7 +349,7 @@ def usv_in_circle(Y: np.ndarray,
     """
     Description
     -----------
-    Vectorised wrap-aware "is this point inside the circle centred at
+    Vectorized wrap-aware "is this point inside the circle centered at
     ``centroid`` with radius ``radius``" membership test. On torus, the
     signed difference between each point and the centroid is wrapped into
     `(-period/2, period/2]` per axis before squaring, so points near the
@@ -361,7 +361,7 @@ def usv_in_circle(Y: np.ndarray,
     Y : numpy.ndarray
         ``(N, 2)`` array of per-USV manifold positions.
     centroid : numpy.ndarray
-        Length-2 cluster centre.
+        Length-2 cluster center.
     radius : float
         Circle radius in the same units as the manifold coordinates.
         ``radius <= 0`` is allowed and returns an all-``False`` mask.

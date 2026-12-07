@@ -14,7 +14,7 @@ Current coverage:
       Two side-by-side panels.
         * Panel A: per-mouse stacked bar (SU somatic / SU non-somatic
           / MUA), one bar per mouse, sorted by total unit count
-          descending. Coloured with the three-element mono-grey
+          descending. Colored with the three-element mono-gray
           "strong contrast" cell-type triad.
         * Panel B: per-cell-type stacked bar (SU somatic, SU non-
           somatic, MUA), each bar split into the seven brain-area
@@ -29,7 +29,7 @@ Current coverage:
 The catalog's raw `brain_area` acronyms (e.g. `SCdw`, `CENT2`) are
 pooled to the seven canonical display buckets via
 `make_behavioral_videos.pool_brain_area`, keeping bucketing consistent
-with the raster / 3D-video colour code.
+with the raster / 3D-video color code.
 """
 
 from __future__ import annotations
@@ -71,7 +71,7 @@ _CELL_TYPE_LABELS: tuple[str, ...] = (
 # Allen CCFv3 structure IDs for the whole-brain shell and for the six
 # display buckets. Looked up from the published structure ontology
 # (`structure_graph_download/1.json`). SC is split into motor + sensory
-# components — both rendered in the SC bucket colour.
+# components — both rendered in the SC bucket color.
 _ALLEN_STRUCTURE_IDS: dict[str, int] = {
     "root": 997,
     "PAG":  795,
@@ -83,7 +83,7 @@ _ALLEN_STRUCTURE_IDS: dict[str, int] = {
     "SCs":  302,
 }
 
-# Mapping from sub-region mesh ID to the bucket colour it should be
+# Mapping from sub-region mesh ID to the bucket color it should be
 # painted with. SCm and SCs both fall under the SC bucket; MB is the
 # parent of PAG/MRN/VTA so it gets a near-transparent render to avoid
 # engulfing the inner regions.
@@ -282,7 +282,7 @@ class AnatomyFigureMaker:
         self.visualizations_parameter_dict = visualizations_parameter_dict
         self.message_output = message_output
 
-        # Canonical bucket-keyed colour palette.
+        # Canonical bucket-keyed color palette.
         self.brain_area_colors = dict(
             visualizations_parameter_dict['brain_area_colors']
         )
@@ -336,7 +336,7 @@ class AnatomyFigureMaker:
         if excluded_mouse_ids:
             df = df[~df["mouse_id"].isin(excluded_mouse_ids)].reset_index(drop=True)
         df["bucket"] = df["brain_area"].map(pool_brain_area)
-        # Vectorised equivalent of `_classify_cell_type` applied row-wise:
+        # Vectorized equivalent of `_classify_cell_type` applied row-wise:
         # `mua` clusters -> Multi-unit regardless of the somatic flag;
         # everything else splits Somatic / Non-somatic on `somatic`'s
         # truthiness. Produces byte-identical string labels to the prior
@@ -355,7 +355,7 @@ class AnatomyFigureMaker:
         -----------
         Three-way cell-type label combining the Kilosort curation flag
         (`cluster_group`) with the somatic / non-somatic post-curation
-        annotation (`somatic`). Everything Kilosort labelled `mua`
+        annotation (`somatic`). Everything Kilosort labeled `mua`
         falls through to the `Multi-unit` bucket regardless of the
         somatic flag (the somatic / non-somatic split is only
         meaningful for well-isolated SUs).
@@ -425,7 +425,7 @@ class AnatomyFigureMaker:
 
           * Panel A (left): per-mouse stacked bar; one bar per mouse,
             sorted by total unit count descending. Stacks bottom-up:
-            SU-somatic / SU-non-somatic / MUA, mono-grey triad.
+            SU-somatic / SU-non-somatic / MUA, mono-gray triad.
           * Panel B (right): per-cell-type stacked bar (SU-somatic /
             SU-non-somatic / MUA on the x-axis), each bar split into
             the seven brain-area buckets using the bucket palette.
@@ -767,7 +767,7 @@ class AnatomyFigureMaker:
 
         Render contents:
           * Whole-brain shell — sparse scatter of root-mesh vertices
-            (every `shell_vertex_stride`-th vertex), in neutral grey.
+            (every `shell_vertex_stride`-th vertex), in neutral gray.
             Scattering is preferred over triangulated `Poly3DCollection`
             here because matplotlib's 3D back-end does not depth-sort
             triangles; scatter points are correctly ordered through
@@ -775,7 +775,7 @@ class AnatomyFigureMaker:
             brain.
           * Six bucket volumes as translucent `Poly3DCollection`
             (PAG, MRN, VTA, MB, CENT, SC = SCm ∪ SCs) in the bucket
-            palette colours. MB sits at a much lower alpha than the
+            palette colors. MB sits at a much lower alpha than the
             other five because it is the parent of PAG / MRN / VTA;
             higher MB alpha would occlude the inner sub-regions.
           * Somatic-SU dots from the catalog (`loc_ap`, `loc_ml`,
@@ -883,7 +883,7 @@ class AnatomyFigureMaker:
         # ABOVE the shell but still BELOW the data dots.
         shell_scatter.set_sort_zpos(1e12)
 
-        # 2) Six bucket volumes — bucket colours, filled translucent.
+        # 2) Six bucket volumes — bucket colors, filled translucent.
         # MB is painted at a much lower alpha because it engulfs PAG /
         # MRN / VTA. Pre-compute per-bucket bounding boxes from the
         # same meshes so we can drop the dot outliers further down.
@@ -898,7 +898,7 @@ class AnatomyFigureMaker:
                 rasterized=rasterize_dense,
             )
 
-        # 3) Somatic-SU dots, coloured by bucket. All dots from every
+        # 3) Somatic-SU dots, colored by bucket. All dots from every
         # bucket are pooled into ONE `Path3DCollection` so matplotlib
         # depth-sorts them per-POINT (not per-bucket); without that,
         # bucket-vs-bucket centroid ordering flips with view angle and
@@ -932,16 +932,16 @@ class AnatomyFigureMaker:
                 sub = sub[inside]
             if len(sub) == 0:
                 continue
-            colour = self.brain_area_colors[bucket]
+            color = self.brain_area_colors[bucket]
             all_ap.append(sub["loc_ap"].to_numpy())
             all_ml.append(sub["loc_ml"].to_numpy())
             all_dv.append(sub["loc_dv"].to_numpy())
-            all_colors.extend([colour] * len(sub))
+            all_colors.extend([color] * len(sub))
             legend_handles.append(
                 Line2D(
                     [0], [0],
                     marker="o", linestyle="",
-                    markerfacecolor=colour,
+                    markerfacecolor=color,
                     markeredgecolor="none",
                     markersize=float(np.sqrt(dot_size) * legend_marker_scale),
                     label=f"{bucket} (n={len(sub)})",
@@ -979,8 +979,8 @@ class AnatomyFigureMaker:
         # leaves a chunky default margin around the content.
         ax.set_box_aspect((13.2, 10.4, 7.4), zoom=1.4)
         ax.set_axis_off()
-        # Maximise the brain's screen real-estate by stretching the
-        # 3D axes to fill the whole figure (anim.save does not honour
+        # Maximize the brain's screen real-estate by stretching the
+        # 3D axes to fill the whole figure (anim.save does not honor
         # `bbox_inches='tight'`). The legend is anchored INSIDE the
         # axes (top-left) so it stays on screen after the axes
         # expand.
@@ -1180,7 +1180,7 @@ class AnatomyFigureMaker:
         channel at the same axial as the peak on the other column of
         the shank — 5 + peak + sibling + 5 = 12 channels per unit.
         Opacity decays Gaussianly with probe-local distance from the
-        peak; voltage is rendered raw (no per-cluster normalisation),
+        peak; voltage is rendered raw (no per-cluster normalization),
         so high-amplitude units draw a bigger spike than low-amplitude
         ones.
 
@@ -1188,7 +1188,7 @@ class AnatomyFigureMaker:
         to the same-named keys of `anatomy_figures.unit_waveforms` in the
         visualizations settings (lateral jitter 12.0 um, waveform width
         12.0 um, peak amplitude target 25.0 um, inter-shank wspace 0.05,
-        opacity sigma 20.0 um, 5 neighbours each side, AP / DV padding
+        opacity sigma 20.0 um, 5 neighbors each side, AP / DV padding
         20.0 / 30.0 um, figure size (4.5, 7.0) in).
 
         Parameters
@@ -1296,7 +1296,7 @@ class AnatomyFigureMaker:
         # peak-to-peak on its TRUE peak channel
         # (`np.ptp(template, axis=0).argmax()`), not the catalog's
         # `closest_ch` — those disagree (the catalog uses monopolar
-        # triangulation, which can place the unit's geometric centre
+        # triangulation, which can place the unit's geometric center
         # on a different channel than the one with the largest
         # amplitude).
         all_units: list[dict] = []
@@ -1400,7 +1400,7 @@ class AnatomyFigureMaker:
             schematic_ax = fig.add_subplot(gs[0, -1])
 
         all_axi: list[np.ndarray] = []
-        # Precompute per-shank lateral centre for axis bounds.
+        # Precompute per-shank lateral center for axis bounds.
         positions_any = top_units[0]["ctx"]["channel_positions"]
         channel_shanks_any = top_units[0]["ctx"]["channel_shanks"].astype(int)
         shank_lat_range = {
@@ -1414,7 +1414,7 @@ class AnatomyFigureMaker:
         # ONE fixed voltage->µm scale for the whole row, derived from the largest-ptp
         # rendered unit (top_units is sorted ptp-descending, and the probe/shank filters
         # preserve that order), so peak amplitudes vary visibly across units instead of
-        # every unit being normalised to the same height (the documented contract).
+        # every unit being normalized to the same height (the documented contract).
         fixed_scale = peak_amplitude_target_um / max(top_units[0]["ptp"], 1e-6)
         for ax_idx, shank_id in enumerate(all_shanks):
             ax = axes[ax_idx]
@@ -1473,7 +1473,7 @@ class AnatomyFigureMaker:
             )
         ylabel_ax = axes[-1] if schematic_on_left else axes[0]
         ylabel_ax.set_ylabel("ventral-dorsal (µm)", fontsize=7)
-        # Right-side schematic panel: small grey-square depiction of
+        # Right-side schematic panel: small gray-square depiction of
         # the four-shank Neuropixels 2.0 contact layout, anchored to
         # the data panels' y-range with extra padding above and below
         # for "channels continue" fade marks plus shank-tip
@@ -1489,20 +1489,20 @@ class AnatomyFigureMaker:
         # Compressed schematic lateral: keep each shank's internal
         # 32 µm column geometry, but shrink the inter-shank gap so
         # the four shanks sit close together. `schematic_shank_step`
-        # is the centre-to-centre spacing used in the schematic
+        # is the center-to-center spacing used in the schematic
         # (physical is ~250 µm).
         schematic_shank_step = 90.0
-        true_centres = {
+        true_centers = {
             int(s): float(positions_full[channel_shanks_full == s, 0].mean())
             for s in all_shanks
         }
-        base_centre = true_centres[all_shanks[0]]
-        new_centres = {
-            int(s): base_centre + i * schematic_shank_step
+        base_center = true_centers[all_shanks[0]]
+        new_centers = {
+            int(s): base_center + i * schematic_shank_step
             for i, s in enumerate(all_shanks)
         }
         shifts = {
-            s: new_centres[s] - true_centres[s] for s in all_shanks
+            s: new_centers[s] - true_centers[s] for s in all_shanks
         }
         compressed_lat = np.array([
             positions_full[ch, 0]
@@ -1510,7 +1510,7 @@ class AnatomyFigureMaker:
             for ch in range(positions_full.shape[0])
         ])
 
-        # Colour each schematic square by the anatomy of the
+        # Color each schematic square by the anatomy of the
         # PHYSICAL electrode at that contact. We do NOT trust the
         # `neuropixels_sites_to_anatomy_converter.json` channel-index
         # ranges here because that converter is keyed by the
@@ -1528,7 +1528,7 @@ class AnatomyFigureMaker:
         # channel layout belongs to that unit's probe) rather than from
         # `probe_filter`. With `probe_filter is None` the old
         # `str(probe_filter).endswith("0")` test silently collapsed to
-        # `"None"` -> `"L"`, mislabelling every imec0 (RH) contact.
+        # `"None"` -> `"L"`, mislabeling every imec0 (RH) contact.
         schematic_probe = top_units[0]["probe"]
         hemisphere = "R" if str(schematic_probe).endswith("0") else "L"
         ibl_dir = "ibl_RH" if hemisphere == "R" else "ibl_LH"
@@ -1541,7 +1541,7 @@ class AnatomyFigureMaker:
         # Round (not truncate) the (lateral, axial) key on BOTH sides: the IBL JSON and the
         # KS `positions_full` can store the same electrode as e.g. 31.9999 vs 32.0, and int()
         # floors toward zero, desyncing the keys so the lookup silently falls to `None`
-        # (mis-colouring the contact). Matches anatomy_converter / spike_quality_metrics.
+        # (mis-coloring the contact). Matches anatomy_converter / spike_quality_metrics.
         pos_to_region: dict[tuple[int, int], str] = {}
         for key, entry in ibl_payload.items():
             if not key.startswith("channel_"):
@@ -1549,7 +1549,7 @@ class AnatomyFigureMaker:
             pos_to_region[(int(round(entry["lateral"])), int(round(entry["axial"])))] = (  # noqa: RUF046  int() kept: round() of a numpy float returns a float under numpy<2
                 entry["brain_region"]
             )
-        contact_colours = [
+        contact_colors = [
             self.brain_area_colors[pool_brain_area(
                 pos_to_region[
                     (int(round(positions_full[ch, 0])), int(round(positions_full[ch, 1])))  # noqa: RUF046  int() kept: round() of a numpy float returns a float under numpy<2
@@ -1563,7 +1563,7 @@ class AnatomyFigureMaker:
         schematic_ax.scatter(
             compressed_lat, positions_full[:, 1],
             s=14, marker="s",
-            facecolor=contact_colours,
+            facecolor=contact_colors,
             edgecolor="none",
         )
         # Fade rows above the recorded range — alpha decays linearly.
@@ -1604,23 +1604,23 @@ class AnatomyFigureMaker:
                     color="#BBBBBB", linewidth=0.45, alpha=0.7,
                 )
 
-        # Shank-tip triangles, one per shank, centred on the shank
+        # Shank-tip triangles, one per shank, centered on the shank
         # and placed below the lower fade.
         triangle_y_top = axial_lo_rec - sch_pad_below + 40.0
         triangle_y_tip = axial_lo_rec - sch_pad_below
         for shank_id in all_shanks:
             mask = channel_shanks_full == shank_id
             lats = compressed_lat[mask]
-            x_centre = float(lats.mean())
+            x_center = float(lats.mean())
             # Match the triangle's top edge to the shank's flanking
             # guide lines so the tip reads as a continuation of the
             # shank body.
             tri_half = (float(lats.max()) - float(lats.min())) / 2 + shank_half_width_um
             schematic_ax.add_patch(plt.Polygon(
                 [
-                    (x_centre - tri_half, triangle_y_top),
-                    (x_centre + tri_half, triangle_y_top),
-                    (x_centre,            triangle_y_tip),
+                    (x_center - tri_half, triangle_y_top),
+                    (x_center + tri_half, triangle_y_top),
+                    (x_center,            triangle_y_tip),
                 ],
                 facecolor="#9E9E9E", edgecolor="none",
             ))
@@ -1637,11 +1637,11 @@ class AnatomyFigureMaker:
         for spine in schematic_ax.spines.values():
             spine.set_visible(False)
 
-        # Indicate the x-axis is also in µm. Single label centred
+        # Indicate the x-axis is also in µm. Single label centered
         # below the four data subplots (positioned below the per-shank
         # captions). Note: schematic's x-axis is the same probe-local
         # lateral µm, just shown without ticks.
-        # Centre the supxlabel under the four data panels (not the
+        # Center the supxlabel under the four data panels (not the
         # schematic) — shift right when schematic is on the left.
         supx = 0.62 if schematic_on_left else 0.42
         fig.supxlabel("rostro-caudal (µm)", fontsize=7, y=0.045, x=supx)
@@ -1653,7 +1653,7 @@ class AnatomyFigureMaker:
             fontsize=8, y=0.99,
         )
 
-        # Bucket-colour legend: one swatch per anatomy bucket that
+        # Bucket-color legend: one swatch per anatomy bucket that
         # actually appears in the rendered units (avoids putting
         # SC / VTA / CENT chips on a probe-session that has none).
         buckets_present_in_units = sorted({
@@ -1672,7 +1672,7 @@ class AnatomyFigureMaker:
             for b in buckets_present_in_units
         ]
         # Legend: top-center, horizontal (one row), aligned with the
-        # supxlabel x so it sits over the centre of the data-panel
+        # supxlabel x so it sits over the center of the data-panel
         # row (NOT over the y-axis label).
         legend_supx = 0.62 if schematic_on_left else 0.42
         fig.legend(
@@ -1691,9 +1691,9 @@ class AnatomyFigureMaker:
         # Scale bar in the LOWER-LEFT corner of shank 1 (axes[0] is
         # always shank 1 regardless of which side the schematic is
         # on). Vertical line = the height every unit's peak channel
-        # is rendered at (`peak_amplitude_target_um`), labelled
+        # is rendered at (`peak_amplitude_target_um`), labeled
         # "norm µV"; horizontal line spans 30 samples (= 1 ms at
-        # 30 kHz), labelled "1 ms".
+        # 30 kHz), labeled "1 ms".
         # Lock the shared y-axis BEFORE drawing the scale bar so its
         # data-coordinate y values land in the right place (the bar
         # would otherwise be positioned against matplotlib's auto-
@@ -1779,7 +1779,7 @@ class AnatomyFigureMaker:
         recording day of one mouse, decorating each row with the
         probe identifier (`imec0`/`imec1`) and the integer
         `cluster_num` parsed from `unit_id`. Used by the probe-trace
-        figure to map spike-sort cluster IDs back to bucket colours.
+        figure to map spike-sort cluster IDs back to bucket colors.
 
         Parameters
         ----------
@@ -1966,7 +1966,7 @@ class AnatomyFigureMaker:
         """
         Description
         -----------
-        Same neighbour-selection logic as `_draw_single_unit_waveforms`
+        Same neighbor-selection logic as `_draw_single_unit_waveforms`
         (12 channels on the same shank: peak + sibling + N nearest
         above + N nearest below). Each waveform is placed at the
         channel's probe-local `(lateral, axial)`, with the whole
@@ -2005,7 +2005,7 @@ class AnatomyFigureMaker:
         -------
         (plot_lat, plot_axi) (tuple[np.ndarray, np.ndarray])
             Probe-local lateral (shifted by `lateral_offset_um`) and
-            axial µm centres of every channel that was rendered; used
+            axial µm centers of every channel that was rendered; used
             by the caller to compute axis bounds.
         """
 
@@ -2014,7 +2014,7 @@ class AnatomyFigureMaker:
         axial = positions[:, 1]
         channel_shanks = ctx["channel_shanks"].astype(int)
         bucket = ctx["cluster_to_bucket"][cluster_num]
-        colour = self.brain_area_colors[bucket]
+        color = self.brain_area_colors[bucket]
 
         peak_shank = channel_shanks[peakch]
         same_shank_mask = channel_shanks == peak_shank
@@ -2086,7 +2086,7 @@ class AnatomyFigureMaker:
         for op_bin, segs in segs_by_op.items():
             lw = 0.25 + 0.45 * op_bin
             ax.add_collection(LineCollection(
-                segs, colors=colour, linewidths=lw,
+                segs, colors=color, linewidths=lw,
                 alpha=op_bin,
                 zorder=5,
             ))
@@ -2112,7 +2112,7 @@ class AnatomyFigureMaker:
         Description
         -----------
         Draw one SU-somatic cluster's mean Kilosort waveform on its
-        peak channel and on neighbouring channels. Each channel's
+        peak channel and on neighboring channels. Each channel's
         waveform is plotted at its probe-local `(lateral, axial)`
         position; the peak channel is drawn at full opacity, and
         surrounding channels at an opacity that decays as
@@ -2159,14 +2159,14 @@ class AnatomyFigureMaker:
         axial = positions[:, 1]
         channel_shanks = ctx["channel_shanks"].astype(int)
         bucket = ctx["cluster_to_bucket"][cluster_num]
-        colour = self.brain_area_colors[bucket]
+        color = self.brain_area_colors[bucket]
 
         peak_lat = lateral[peakch]
         peak_axi = axial[peakch]
         peak_shank = channel_shanks[peakch]
 
         # Restrict to channels on the same shank as the peak. Spike
-        # spread does not cross to neighbouring shanks (250 µm gap).
+        # spread does not cross to neighboring shanks (250 µm gap).
         same_shank_mask = channel_shanks == peak_shank
         same_shank_idx = np.where(same_shank_mask)[0]
 
@@ -2230,7 +2230,7 @@ class AnatomyFigureMaker:
         for op_bin, segs in segs_by_op.items():
             lw = 0.25 + 0.45 * op_bin
             ax.add_collection(LineCollection(
-                segs, colors=colour, linewidths=lw,
+                segs, colors=color, linewidths=lw,
                 alpha=op_bin,
                 zorder=5,
             ))
@@ -2317,7 +2317,7 @@ class AnatomyFigureMaker:
         structure_id (int)
             Allen CCFv3 structure ID.
         face_color (str)
-            Hex colour for the triangulated face fill.
+            Hex color for the triangulated face fill.
         face_alpha (float)
             Alpha applied to the face fill.
         face_stride (int)
@@ -2362,7 +2362,7 @@ class AnatomyFigureMaker:
         # Force the painter's algorithm to treat this mesh as the
         # FARTHEST artist on every frame, so the scatter dots layered
         # later always paint on top of it. Fixes the rotation-dependent
-        # "dots disappear inside the colored volume" artefact caused by
+        # "dots disappear inside the colored volume" artifact caused by
         # matplotlib 3D's per-artist centroid depth sort.
         coll.set_sort_zpos(1e10)
         ax.add_collection3d(coll)

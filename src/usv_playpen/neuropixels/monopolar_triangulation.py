@@ -12,28 +12,28 @@ Monopolar model
 ---------------
 The extracellular potential contributed by a single point current
 source of magnitude ``alpha`` at Euclidean distance ``d`` from a
-recording contact is modelled as ``V = alpha / d``. Fitting the
+recording contact is modeled as ``V = alpha / d``. Fitting the
 observed per-channel feature vector ``wf_data`` to this model over the
 contact coordinates yields the source position ``(x, y, z)`` (and,
 implicitly, ``alpha``).
 
-This is a 3D generalisation of the 2D monopolar triangulation used in
+This is a 3D generalization of the 2D monopolar triangulation used in
 SpikeInterface's ``compute_unit_locations`` — the third spatial axis is
 fit explicitly rather than collapsed, which matters here because the
 channel coordinates fed in are anatomical (Allen CCF mlapdv) rather than
 flat probe-plane coordinates.
 
-Two optimisers are exposed via :func:`solve_monopolar_triangulation_3d`:
+Two optimizers are exposed via :func:`solve_monopolar_triangulation_3d`:
 
 * ``"least_square"`` — fits ``(x, y, z, alpha)`` jointly by non-linear
   least squares on the raw residual ``wf_data - V``.
 * ``"minimize_with_log_penality"`` — fits ``(x, y, z)`` only; ``alpha``
   is solved analytically at each step as the closed-form least-squares
-  scale between the unit-amplitude model and the (max-normalised)
+  scale between the unit-amplitude model and the (max-normalized)
   observed data. The objective is the mean squared error of the
-  normalised model fit.
+  normalized model fit.
 
-The ``minimize_with_log_penality`` optimiser is the one used by the
+The ``minimize_with_log_penality`` optimizer is the one used by the
 spike-quality-metrics pipeline; the ``least_square`` variant is kept for
 comparison and is numerically less stable when the source lies far
 outside the contact cloud.
@@ -53,7 +53,7 @@ def _data_at_3d(x: float, y: float, z: float, alpha: float,
     Description
     -----------
     Evaluate the monopolar point-source model at every recording
-    contact: the modelled potential at a contact is ``alpha`` divided by
+    contact: the modeled potential at a contact is ``alpha`` divided by
     the Euclidean distance from the source ``(x, y, z)`` to that
     contact.
 
@@ -78,7 +78,7 @@ def _data_at_3d(x: float, y: float, z: float, alpha: float,
     Returns
     -------
     numpy.ndarray
-        ``(n_contacts,)`` array of modelled potentials, one per contact.
+        ``(n_contacts,)`` array of modeled potentials, one per contact.
     """
     source_pos = np.array([x, y, z])
     # Euclidean distances between the 3D source and the 3D contacts.
@@ -95,15 +95,15 @@ def make_initial_guess_and_bounds_3d(wf_data: np.ndarray,
     Description
     -----------
     Build a robust initial guess and data-driven bounds for the
-    optimiser, for all three spatial axes plus the source magnitude.
+    optimizer, for all three spatial axes plus the source magnitude.
 
-    The initial ``(x, y, z)`` is the amplitude-weighted centre of mass
+    The initial ``(x, y, z)`` is the amplitude-weighted center of mass
     of the contact cloud; the initial ``alpha`` is the distance from
-    that centre of mass to the contact with the largest absolute
+    that center of mass to the contact with the largest absolute
     amplitude, multiplied by that contact's (signed) amplitude (i.e. the
     ``alpha`` that would reproduce the peak amplitude under the monopolar
     model). When the feature vector has effectively zero total weight,
-    uniform weights are used so the centre of mass is still defined.
+    uniform weights are used so the center of mass is still defined.
 
     Bounds on ``x``, ``y`` and ``z`` are the per-axis extent of the
     contact cloud expanded by ``max_distance_um`` on each side; the
@@ -126,7 +126,7 @@ def make_initial_guess_and_bounds_3d(wf_data: np.ndarray,
     numpy.ndarray
         ``x0`` — the length-4 initial guess ``[x, y, z, alpha]``
         (float64), clipped into the returned bound box so it is always
-        feasible for the optimiser.
+        feasible for the optimizer.
     tuple[list, list]
         ``(low_bounds, high_bounds)`` — each a length-4 list bounding
         ``[x, y, z, alpha]``.
@@ -139,7 +139,7 @@ def make_initial_guess_and_bounds_3d(wf_data: np.ndarray,
     max_ptp = wf_data[ind_max]
     max_alpha = np.abs(max_ptp) * max_distance_um
 
-    # Amplitude-weighted 3D centre of mass as the starting point.
+    # Amplitude-weighted 3D center of mass as the starting point.
     com_3d = np.sum(weights[:, np.newaxis] * local_contact_locations, axis=0) / np.sum(weights)
 
     # Build the initial guess in float64 so it shares the dtype of the
@@ -170,10 +170,10 @@ def make_initial_guess_and_bounds_3d(wf_data: np.ndarray,
     ]
 
     # Clip the initial guess into the closed bound box so scipy always
-    # receives a feasible x0. The amplitude-weighted centre of mass already
+    # receives a feasible x0. The amplitude-weighted center of mass already
     # lies inside the spatial extent, but the expanded-by-max_distance_um
     # margin and the analytically-derived alpha can land marginally outside,
-    # which scipy rejects with "x0 is infeasible" before optimising.
+    # which scipy rejects with "x0 is infeasible" before optimizing.
     x0 = np.clip(x0, low_bounds, high_bounds)
 
     return x0, (low_bounds, high_bounds)
@@ -184,7 +184,7 @@ def _estimate_distance_error_3d(vec: np.ndarray, wf_data: np.ndarray,
     """
     Description
     -----------
-    Residual function for the ``"least_square"`` optimiser: the
+    Residual function for the ``"least_square"`` optimizer: the
     element-wise difference between the observed per-contact feature
     vector and the monopolar model evaluated at the candidate
     ``(x, y, z, alpha)``.
@@ -214,15 +214,15 @@ def estimate_distance_error_with_log_3d(vec: np.ndarray, wf_data: np.ndarray,
     """
     Description
     -----------
-    Scalar objective for the ``"minimize_with_log_penality"`` optimiser.
+    Scalar objective for the ``"minimize_with_log_penality"`` optimizer.
 
     Only ``(x, y, z)`` are free parameters here. At each candidate
     position the source magnitude is solved in closed form: with the
     unit-magnitude model ``q = _data_at_3d(x, y, z, 1.0, ...)``, the
-    least-squares scale between ``q`` and the max-normalised observed
+    least-squares scale between ``q`` and the max-normalized observed
     data is ``alpha_norm = sum(q * wf_data / max_data) / sum(q * q)``.
-    The objective is the mean squared error between the normalised
-    observed data and the normalised model at that scale.
+    The objective is the mean squared error between the normalized
+    observed data and the normalized model at that scale.
 
     Despite the name, no log penalty term is applied — the invalid log
     penalty present in the original 2D formulation was removed because
@@ -237,19 +237,19 @@ def estimate_distance_error_with_log_3d(vec: np.ndarray, wf_data: np.ndarray,
     local_contact_locations : numpy.ndarray
         ``(n_contacts, 3)`` array of contact coordinates.
     max_data : float
-        Normalisation constant — the maximum absolute value of
+        Normalization constant — the maximum absolute value of
         ``wf_data`` (or ``1.0`` when that is degenerate).
 
     Returns
     -------
     float
-        Mean squared error of the normalised monopolar fit.
+        Mean squared error of the normalized monopolar fit.
     """
     x, y, z = vec
     q = _data_at_3d(x, y, z, 1.0, local_contact_locations)
 
     alpha_norm = (q * wf_data / max_data).sum() / (q * q).sum()
-    # The source magnitude is bounded to [0, max_alpha] in the optimiser's
+    # The source magnitude is bounded to [0, max_alpha] in the optimizer's
     # parameter space; the closed-form least-squares scale can go negative
     # when the observed feature vector anti-correlates with the unit model,
     # which would otherwise let this objective explore an alpha the bounds
@@ -272,7 +272,7 @@ def solve_monopolar_triangulation_3d(wf_data: np.ndarray,
     its per-contact waveform feature vector and the 3D coordinates of
     those contacts.
 
-    Two optimisers are available:
+    Two optimizers are available:
 
     * ``"least_square"`` — jointly fits ``(x, y, z, alpha)`` by
       non-linear least squares on the raw residual; returns the full
@@ -281,7 +281,7 @@ def solve_monopolar_triangulation_3d(wf_data: np.ndarray,
       ``alpha`` solved analytically at each step; returns the length-3
       position.
 
-    On optimiser failure — either a hard exception or a result whose
+    On optimizer failure — either a hard exception or a result whose
     ``success`` flag is ``False`` (non-convergence / maximum iterations
     reached) — the function returns a tuple of NaNs of the appropriate
     length, so a single unit's failure does not abort a batch. Hard
@@ -299,18 +299,18 @@ def solve_monopolar_triangulation_3d(wf_data: np.ndarray,
         How far beyond the contact cloud the source is allowed to lie
         (passed to :func:`make_initial_guess_and_bounds_3d`).
     optimizer : {'least_square', 'minimize_with_log_penality'}
-        Which optimiser to use.
+        Which optimizer to use.
     message_output : Callable, default ``print``
-        Sink for the hard-exception report of a failed optimiser run.
+        Sink for the hard-exception report of a failed optimizer run.
 
     Returns
     -------
     tuple
         For ``"least_square"``: ``(x, y, z, alpha)``.
         For ``"minimize_with_log_penality"``: ``(x, y, z)``.
-        A tuple of NaNs of the matching length on optimiser failure.
+        A tuple of NaNs of the matching length on optimizer failure.
     None
-        If ``optimizer`` is not one of the two recognised values, neither
+        If ``optimizer`` is not one of the two recognized values, neither
         branch executes and the function returns ``None``.
     """
     x0, bounds = make_initial_guess_and_bounds_3d(wf_data, local_contact_locations, max_distance_um)
@@ -324,7 +324,7 @@ def solve_monopolar_triangulation_3d(wf_data: np.ndarray,
                 bounds=bounds,
                 args=args
             )
-            # scipy does not raise on non-convergence; honour the documented
+            # scipy does not raise on non-convergence; honor the documented
             # NaN-on-failure contract by gating on the success flag.
             if not output.success:
                 return (np.nan, np.nan, np.nan, np.nan)
@@ -349,7 +349,7 @@ def solve_monopolar_triangulation_3d(wf_data: np.ndarray,
                 bounds=bounds_3d,
                 args=args
             )
-            # scipy does not raise on non-convergence; honour the documented
+            # scipy does not raise on non-convergence; honor the documented
             # NaN-on-failure contract by gating on the success flag.
             if not output.success:
                 return (np.nan, np.nan, np.nan)

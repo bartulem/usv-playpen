@@ -673,7 +673,7 @@
         "head-allo_pitch": "partner pitch orientation (°)"
       },
       "fade_power": 3.0,
-      "line_width_centre": 2.2,
+      "line_width_center": 2.2,
       "line_width_end": 0.4,
       "y_pad_fraction": 0.08,
       "label_fraction": 0.4,

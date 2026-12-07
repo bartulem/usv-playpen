@@ -92,7 +92,7 @@ def _polars_to_h5(group: h5py.Group, name: str, df: pls.DataFrame) -> None:
     name (str)
         Dataset name.
     df (pls.DataFrame)
-        DataFrame to serialise. May be empty.
+        DataFrame to serialize. May be empty.
 
     Returns
     -------
@@ -488,7 +488,7 @@ def _decode_attr(v: Any) -> Any:
         if v == "null":
             return None
         # The writer (``_attr_value``) only ever JSON-encodes containers
-        # (list / tuple / dict), which serialise to strings beginning with
+        # (list / tuple / dict), which serialize to strings beginning with
         # "[" or "{"; plain scalar strings are stored verbatim. Restrict the
         # decode attempt to those container prefixes so a coincidentally
         # parseable scalar string -- e.g. an all-digit git short SHA like

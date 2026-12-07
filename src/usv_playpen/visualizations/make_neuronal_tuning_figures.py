@@ -152,7 +152,7 @@ VMI_REGION_TO_GROUP: dict[str, str] = {
 # Per-USV-property metadata for the population property-tuning
 # distribution figures. Keys mirror the modality suffixes used by
 # the triage pickle (`usv_property_self_<property>_excit`). Tolerance
-# is the full-width window (so ±tol/2 around the cluster centre)
+# is the full-width window (so ±tol/2 around the cluster center)
 # applied to per-session `peak_bin_value` values during the
 # consistency check; it's set to two upstream bin widths (amplitudes: 2/36 of
 # their [0, 1] per-USV normalized range) so the
@@ -190,9 +190,9 @@ def load_qlvm_category_segmentation() -> dict[str, dict]:
     ``os_utils.load_qlvm_category_bundle`` (``os_utils.QLVM_CATEGORY_BUNDLE_DIRECTORY``,
     written by ``build-qlvm-categories``): the partition of the regular map's
     torus the summaries' ``qlvm_category`` was assigned from, so every tuning
-    watershed is drawn over exactly the regions the USVs were labelled with. The
+    watershed is drawn over exactly the regions the USVs were labeled with. The
     grid is ``(res, res)``, indexed ``[y, x]`` over the unit torus, so the block's
-    ``xx`` / ``yy`` are the pixel centres ``(i + 0.5) / res`` and its ``bounds``
+    ``xx`` / ``yy`` are the pixel centers ``(i + 0.5) / res`` and its ``bounds``
     are ``(0, 1, 0, 1)``: drawn with ``origin="lower"``, pixel ``[y, x]`` lands at
     torus position ``(x, y)``, the pixel ``assign-qlvm-categories`` reads a USV's
     category from. There is no fallback: an unreadable bundle raises, rather than
@@ -336,7 +336,7 @@ def _category_class_count(
     largest `best_cat` any unit holds (a fixed bound would silently drop every
     unit tuned to a higher category). The base count is the largest label of
     the segmentation's label grid in `segmentation_grids` (the category
-    bundle's grid, :func:`load_qlvm_category_segmentation`, labelled 1..k), so
+    bundle's grid, :func:`load_qlvm_category_segmentation`, labeled 1..k), so
     its count follows the partition the labels come from instead of a
     hard-coded one. A segmentation without a grid block is counted from the
     data alone.
@@ -546,7 +546,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             Required keys: `root_directory`, `visualizations_parameter_dict`,
             `message_output`. Optional unit-filter keys: `kslabels` (default
             `("good",)`) and `somatic_filter` (default `"somatic"`). Each
-            recognised key is set as an attribute; any other key raises
+            recognized key is set as an attribute; any other key raises
             ``TypeError``.
 
         Returns
@@ -1332,7 +1332,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         Walk the unit-triage pickle and, for every unit passing the
         configured unit filter (default good + somatic)
         that has at least one valid per-session VMI test in BOTH
-        `cond_a` AND `cond_b`, summarise the unit's signed VMI in each
+        `cond_a` AND `cond_b`, summarize the unit's signed VMI in each
         condition as the median of its per-session VMI values (across
         the `vmi_self_excit` + `vmi_self_suppress` modality keys).
         Also flags whether the unit was significant in either or both
@@ -1450,7 +1450,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         panel grid where the first seven cells scatter each unit's
         median signed VMI in `cond_a` against its median signed VMI
         in `cond_b` (one cell per brain-area group), and the eighth
-        cell summarises the per-region Pearson correlation between
+        cell summarizes the per-region Pearson correlation between
         the two conditions with 95 % bootstrap CIs.
 
         Only units that have valid sessions in BOTH conditions are
@@ -1803,7 +1803,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         -----------
         Walk the unit-triage pickle and, for every unit passing the
         configured unit filter (default good + somatic)
-        with at least `n_tested_min` valid sessions, summarise its
+        with at least `n_tested_min` valid sessions, summarize its
         cross-session VMI evidence as `(max |VMI|, consistency,
         n_tested)`. Per-session entries from both modality directions
         (`vmi_self_excit` / `vmi_self_suppress`) and both conditions
@@ -2689,7 +2689,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         # Build a sequential white -> PAG colormap for the two
         # fraction panels: at zero data the pixel renders as white,
         # which matches the figure background, so the alpha-fade at
-        # low occupancy blends in seamlessly. PAG-coloured pixels
+        # low occupancy blends in seamlessly. PAG-colored pixels
         # mark high local fractions.
         pag_rgb = tuple(int(pag_color[1 + 2 * k : 3 + 2 * k], 16) for k in range(3))
         density_cmap = create_colormap(input_parameter_dict={
@@ -3359,7 +3359,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         tol_s (float)
             Full-width tolerance for the largest-in-tolerance subset
             (so a 100 ms window = ±50 ms either side of the cluster
-            centre). Defaults to 0.100 s.
+            center). Defaults to 0.100 s.
         k_min (int)
             Minimum number of sig sessions that must agree within
             `tol_s` for the unit to count as consistent.
@@ -3854,7 +3854,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
 
         Histogram bins are built directly from the property's native
         grid (bin_width = `tol / 2`, the upstream property bin width).
-        This avoids the empty-gap artefact you get when histogram bin
+        This avoids the empty-gap artifact you get when histogram bin
         edges don't line up with the discrete `peak_bin_value`
         positions — every histogram bar covers exactly one of the
         property's tuning-curve bins.
@@ -3932,13 +3932,13 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             x_hi += pad
         # Bin width = upstream property bin width = tol/2 (the rule
         # baked into USV_PROPERTY_META). Build histogram edges that
-        # straddle every discrete property-bin centre, so each bar
+        # straddle every discrete property-bin center, so each bar
         # covers exactly one tuning-curve bin and the histogram has
         # no spurious empty gaps.
         property_bin_width = (
             tol if tol is not None else float(meta["tol"])
         ) / 2.0
-        # Snap the lo / hi to property-bin-centred edges.
+        # Snap the lo / hi to property-bin-centered edges.
         x_lo_snap = (np.floor(x_lo / property_bin_width) - 0.5) * property_bin_width
         x_hi_snap = (np.ceil(x_hi / property_bin_width) + 0.5) * property_bin_width
         n_bin_edges = int(np.round((x_hi_snap - x_lo_snap) / property_bin_width)) + 1
@@ -4116,7 +4116,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             that passed |z| >= z_threshold within a session
             (breadth-of-tuning proxy).
           * `median_selectivity` — median selectivity index (the
-            normalised peakedness measure persisted by the upstream
+            normalized peakedness measure persisted by the upstream
             compute step).
           * `n_sig_up` — total number of up-sig sessions the unit
             contributed.
@@ -4258,9 +4258,9 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         segmentation. Layout is the standard 2×4 grid:
 
           * Seven per-region bar charts of consistent-unit counts
-            per `best_cat` (1..N_classes), region palette colour.
+            per `best_cat` (1..N_classes), region palette color.
           * 8th panel — region × category heatmap (rows = regions,
-            cols = categories, colour = fraction of region's
+            cols = categories, color = fraction of region's
             consistent units assigned to that category) rendered with
             the configured cmap from `visualizations_settings.json`.
 
@@ -4349,7 +4349,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             if idx[1] == 0:
                 ax.set_ylabel("unit count", fontsize=9)
 
-        # 8th cell — region × category heatmap, fraction-normalised.
+        # 8th cell — region × category heatmap, fraction-normalized.
         ax_hm = fig.add_subplot(gs[1, 3])
         frac_grid = np.zeros((len(VMI_REGION_ORDER), n_classes), dtype=float)
         n_per_region: list[int] = []
@@ -4422,7 +4422,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             regions for direct cross-region comparison.
 
         Lets you see at a glance whether a region's consistently
-        tuned units are narrowly specialised (`n_sig_categories=1`,
+        tuned units are narrowly specialized (`n_sig_categories=1`,
         `selectivity` high) or broadly responsive
         (`n_sig_categories` many, `selectivity` low).
 
@@ -4986,7 +4986,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         Walk the unit-triage pickle and tally, per canonical brain-area
         bucket, how many good + somatic units fall into each
         `BEHAVIORAL_TIER_ORDER` tier. Returns the raw counts; the
-        rendering layer normalises them to per-region fractions.
+        rendering layer normalizes them to per-region fractions.
 
         Parameters
         ----------
@@ -5322,19 +5322,19 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         small-multiples) figures so the visual idiom is identical
         across both.
 
-        Geometry: three equal-radius circles centred on the vertices
+        Geometry: three equal-radius circles centered on the vertices
         of an equilateral triangle whose centroid is the origin.
         Each disjoint region is annotated with `n  (%)` text; the
         "None" tier sits in project gray beneath the circles.
 
-        Set colours:
+        Set colors:
           * Kinematics: `male_colors[0]` (`#9AC0CD`) — the "self
             mouse" palette entry.
           * Social Features: `social_colors[0]` (`#5A6470`).
           * Vocal: the caller-supplied `vocal_color`. For the
             per-region figure that's the brain-area hex for that
             panel; for the aggregate panel it's the project's
-            unassigned-grey.
+            unassigned-gray.
 
         Parameters
         ----------
@@ -5403,7 +5403,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             Description
             -----------
             Write one Venn region's count and its percentage of the panel
-            total (``max(1, n_panel)``) as centred text on ``ax``.
+            total (``max(1, n_panel)``) as centered text on ``ax``.
 
             Parameters
             ----------
@@ -5457,7 +5457,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         Description
         -----------
         Render a 3-set Venn diagram (Kinematics / Social Features / Vocal)
-        summarising the population-level overlap between cells with
+        summarizing the population-level overlap between cells with
         behavioral self-feature tuning (`pose OR movement` from
         figure 1's rule), social/dyadic tuning, and vocal tuning
         (any USV modality). Each of the seven inside regions is
@@ -5466,9 +5466,9 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         outside the circles.
 
         Circles are drawn hand-rolled (no `matplotlib_venn`
-        dependency): three equal-radius circles centred on the
+        dependency): three equal-radius circles centered on the
         vertices of an equilateral triangle, semitransparent fills
-        in three on-brand palette colours. Layout is fixed (not
+        in three on-brand palette colors. Layout is fixed (not
         area-proportional) — exact area-proportional 3-set Venns
         don't exist for arbitrary tier cardinalities, and the
         numeric annotations carry the actual counts anyway.
@@ -5525,16 +5525,16 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         )
 
         # Single global panel: vocal circle uses the project's
-        # unassigned-grey because no specific brain area applies to
+        # unassigned-gray because no specific brain area applies to
         # the all-pooled population.
-        unassigned_grey = self.visualizations_parameter_dict["unassigned_colors"][0]
+        unassigned_gray = self.visualizations_parameter_dict["unassigned_colors"][0]
 
         fig, ax = plt.subplots(figsize=tuple(self.visualizations_parameter_dict["neuronal_tuning_figures"]["overlap_venn_figsize_inches"]))
         self._draw_overlap_venn_on_ax(
             ax=ax,
             counts=counts,
             n_panel=n_eligible,
-            vocal_color=unassigned_grey,
+            vocal_color=unassigned_gray,
             panel_title=None,
             font_scale=1.0,
         )
@@ -5665,10 +5665,10 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         the 8th panel is the all-regions aggregate. Each panel
         shares the same 3-circle layout from
         `_draw_overlap_venn_on_ax`, and the **Vocal circle takes the
-        brain-area colour of that panel's region** — so a glance at
+        brain-area color of that panel's region** — so a glance at
         any panel's Vocal hue identifies the region without reading
         the title. The aggregate panel uses the project's
-        unassigned-grey for its Vocal circle.
+        unassigned-gray for its Vocal circle.
 
         The parameters have identical semantics to
         `make_three_set_overlap_venn_figure`.
@@ -5712,7 +5712,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         )
 
         region_colors = self._resolve_region_colors()
-        unassigned_grey = self.visualizations_parameter_dict["unassigned_colors"][0]
+        unassigned_gray = self.visualizations_parameter_dict["unassigned_colors"][0]
 
         fig, axes = plt.subplots(2, 4, figsize=tuple(self.visualizations_parameter_dict["neuronal_tuning_figures"]["per_region_venn_figsize_inches"]))
         axes_flat = axes.flat
@@ -5732,7 +5732,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             )
 
         # Panel 8: all-regions aggregate. Pool every per-region
-        # Counter into one and use the unassigned-grey for Vocal.
+        # Counter into one and use the unassigned-gray for Vocal.
         aggregate: Counter = Counter()
         for region in VMI_REGION_ORDER:
             aggregate.update(per_region[region])
@@ -5740,7 +5740,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             ax=axes_flat[7],
             counts=aggregate,
             n_panel=n_total,
-            vocal_color=unassigned_grey,
+            vocal_color=unassigned_gray,
             panel_title=f"All regions  (n={n_total})",
             font_scale=0.82,
         )
@@ -5874,7 +5874,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         -----------
         Writes a unit's pages into one PDF with every page the same width: each
         page's content is cropped to its tight bounding box (plus the
-        ``savefig.pad_inches`` margin) and centred on a page as wide as the
+        ``savefig.pad_inches`` margin) and centered on a page as wide as the
         widest of them, while each page keeps its own height, so a short page
         carries no empty space below its content. Closes every figure.
 
@@ -6236,7 +6236,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
                             ty_min, ty_max = ax1.get_ylim()
                             # Expand ylim to the ceil top-tick (as the sibling occupancy /
                             # property axes do) so the top tick's position matches its label
-                            # instead of being drawn above the axes or labelled with a value
+                            # instead of being drawn above the axes or labeled with a value
                             # that isn't where the tick sits.
                             ty_top = np.ceil(ty_max)
                             ax1.set_ylim(ty_min, ty_top)
@@ -6606,17 +6606,17 @@ class NeuronalTuningFigureMaker(FeatureZoo):
 
     @staticmethod
     def _draw_event_ribbon(ax, bout_lo: np.ndarray, bout_hi: np.ndarray,
-                           unassigned_lo: np.ndarray, unassigned_hi: np.ndarray, colour: str,
+                           unassigned_lo: np.ndarray, unassigned_hi: np.ndarray, color: str,
                            low: float, high: float, *, unassigned_color: str,
                            min_width: float = 0.01) -> None:
         """
         Description
         -----------
-        The USV ribbon under a rate trace: bouts as solid bars in the emitter's colour, unassigned
-        USVs as bars in their own colour.
+        The USV ribbon under a rate trace: bouts as solid bars in the emitter's color, unassigned
+        USVs as bars in their own color.
 
         Each bout's bar is clipped at the drawn window. Unassigned USVs are the same kind of event
-        on the same clock, so they share the ribbon in their own colour instead of being dropped.
+        on the same clock, so they share the ribbon in their own color instead of being dropped.
 
         Parameters
         ----------
@@ -6626,12 +6626,12 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             Bout extents in seconds.
         unassigned_lo, unassigned_hi (np.ndarray)
             Extents of USVs no emitter was credited with.
-        colour (str)
-            Hex colour of the bout bars.
+        color (str)
+            Hex color of the bout bars.
         low, high (float)
             Vertical extent of the ribbon, in data coordinates.
         unassigned_color (str)
-            Hex colour of the unassigned-USV bars (the vocal page passes
+            Hex color of the unassigned-USV bars (the vocal page passes
             ``neuronal_tuning_figures.light_color``).
         min_width (float)
             Floor on a drawn bar's width so a very short USV stays visible.
@@ -6647,7 +6647,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             if visible_stop <= visible_start:
                 continue
             ax.add_patch(Rectangle((visible_start, low), max(visible_stop - visible_start, min_width), high - low,
-                                   facecolor=colour, edgecolor="none", zorder=3))
+                                   facecolor=color, edgecolor="none", zorder=3))
         for start, stop in zip(unassigned_lo, unassigned_hi, strict=False):
             if stop >= window_lo and start <= window_hi:
                 ax.add_patch(Rectangle((start, low), max(stop - start, min_width), high - low,
@@ -6658,11 +6658,11 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         Description
         -----------
         A row of USV bars under the bout row of the zoom panel: each of the
-        emitter's USVs coloured by its QLVM category (``qlvm_category``, colours
+        emitter's USVs colored by its QLVM category (``qlvm_category``, colors
         from ``qlvm_figures.category_colors``; a USV without a category, such as
         a squeak, in ``dash_color``), and the USVs no emitter was credited with
         in ``light_color``. A small legend to the right of the panel names the
-        colours by the categories' descriptions (simple, biphones, ...).
+        colors by the categories' descriptions (simple, biphones, ...).
 
         Parameters
         ----------
@@ -6725,7 +6725,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
 
     @staticmethod
     def _draw_first_vs_later(ax, spike_times: np.ndarray, usv_starts: np.ndarray, runs: list,
-                             cfg: dict, colour: str, bout_cfg: dict) -> None:
+                             cfg: dict, color: str, bout_cfg: dict) -> None:
         """
         Description
         -----------
@@ -6750,15 +6750,15 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             USV indices per bout.
         cfg (dict)
             The `ibi_bout_onset` settings sub-block.
-        colour (str)
-            Hex colour for the markers and the density ramp.
+        color (str)
+            Hex color for the markers and the density ramp.
         bout_cfg (dict)
             The ``neuronal_tuning_figures`` visualization settings block: the density
             grid (``bout_density_grid``) and the bout shares the contours enclose
             (``bout_density_levels``, at most three, in any order; sorted ascending,
             the smallest share takes the first line style, and each contour and its
-            legend entry share one style), plus the ink colour of the markers, identity line
-            and contours (``ink_color``) and the grey of the too-few-bouts and no-density
+            legend entry share one style), plus the ink color of the markers, identity line
+            and contours (``ink_color``) and the gray of the too-few-bouts and no-density
             notes (``dash_color``). More than three raises ``ValueError``. When the bouts
             have no 2D spread (all silent, or all on one line), the density cannot be
             estimated: the points, identity line and mean diamond are still drawn, the
@@ -6815,13 +6815,13 @@ class NeuronalTuningFigureMaker(FeatureZoo):
                               for q, style in zip(sorted(bout_cfg["bout_density_levels"]), BOUT_DENSITY_STYLES, strict=False)]
 
             ax.imshow(density.T,
-                      cmap=LinearSegmentedColormap.from_list("density", ["#FFFFFF", colour]),
+                      cmap=LinearSegmentedColormap.from_list("density", ["#FFFFFF", color]),
                       origin="lower", aspect="equal", extent=(0, limit, 0, limit),
                       interpolation="bilinear", zorder=1)
         else:
             ax.text(0.03, 0.97, "no density: the bouts have no 2D spread", transform=ax.transAxes,
                     ha="left", va="top", fontsize=7, color=bout_cfg["dash_color"])
-        ax.scatter(later, first, s=16, facecolor=colour, edgecolor=bout_cfg["ink_color"], linewidth=0.3,
+        ax.scatter(later, first, s=16, facecolor=color, edgecolor=bout_cfg["ink_color"], linewidth=0.3,
                    zorder=2)
         ax.plot([0, limit], [0, limit], color=bout_cfg["ink_color"], linewidth=1.0, zorder=3)
         for _quantile, level, style in contour_styles:
@@ -6880,7 +6880,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         usv_starts, usv_stops = self._emitter_usv_times(emitter, usv_summary_df)
         bout_lo, bout_hi = ibi_bout_extents(usv_starts, usv_stops, threshold, minimum_usvs)
         runs = ibi_bout_runs(usv_starts, usv_stops, threshold, minimum_usvs)
-        colour = self._sex_color(payload["sex"])
+        color = self._sex_color(payload["sex"])
 
         emitters = [(e.strip() if e is not None else None)
                     for e in usv_summary_df["emitter"].to_list()]
@@ -6900,7 +6900,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         ax_session.set_xlim(0.0, duration)
         ax_session.set_ylim(-0.20 * top, top)
         self._draw_event_ribbon(ax_session, bout_lo, bout_hi, unassigned_lo, unassigned_hi,
-                                colour, -0.16 * top, -0.02 * top,
+                                color, -0.16 * top, -0.02 * top,
                                 unassigned_color=self.visualizations_parameter_dict["neuronal_tuning_figures"]["light_color"])
         ax_session.set_yticks([t for t in ax_session.get_yticks() if t >= 0])
         ax_session.set_ylim(-0.20 * top, top)
@@ -6911,7 +6911,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             f"{len(runs)} bouts   |   {self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_session_bin_seconds"]:g} s bins, "
             f"{self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_smooth_bins"]:g} bin Gaussian", fontsize=9, loc="left")
         ax_session.text(0.995, 0.95, "bouts", transform=ax_session.transAxes, ha="right",
-                        va="top", fontsize=self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_legend_fontsize"], color=colour)
+                        va="top", fontsize=self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_legend_fontsize"], color=color)
         ax_session.text(0.995, 0.95 - self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_legend_line_step"], "unassigned USVs",
                         transform=ax_session.transAxes, ha="right", va="top",
                         fontsize=self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_legend_fontsize"], color=self.visualizations_parameter_dict["neuronal_tuning_figures"]["light_color"])
@@ -6937,14 +6937,14 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         zoom_top = float(zoom_trace.max()) * 1.22 + 1.0
         ax_zoom.set_xlim(*zoom)
         # Two rows under the trace: the bouts alone, and below them, a quarter as tall,
-        # every USV of this emitter coloured by its QLVM category together with the
+        # every USV of this emitter colored by its QLVM category together with the
         # USVs no emitter was credited with.
         bout_row = (-0.16 * zoom_top, -0.02 * zoom_top)
         usv_row_height = 0.25 * (bout_row[1] - bout_row[0])
         usv_row = (bout_row[0] - 0.02 * zoom_top - usv_row_height, bout_row[0] - 0.02 * zoom_top)
         zoom_bottom = usv_row[0] - 0.02 * zoom_top
         ax_zoom.set_ylim(zoom_bottom, zoom_top)
-        self._draw_event_ribbon(ax_zoom, bout_lo, bout_hi, np.empty(0), np.empty(0), colour,
+        self._draw_event_ribbon(ax_zoom, bout_lo, bout_hi, np.empty(0), np.empty(0), color,
                                 bout_row[0], bout_row[1],
                                 unassigned_color=self.visualizations_parameter_dict["neuronal_tuning_figures"]["light_color"])
         self._draw_usv_category_row(ax_zoom, emitter, usv_summary_df, usv_row[0], usv_row[1])
@@ -6965,7 +6965,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             ax_zoom.spines[side].set_visible(False)
 
         self._draw_first_vs_later(fig.add_subplot(outer[1, VOCAL_PAGE_COLUMNS - 1]), spikes,
-                                  usv_starts, runs, cfg, colour,
+                                  usv_starts, runs, cfg, color,
                                   self.visualizations_parameter_dict["neuronal_tuning_figures"])
 
     def _render_vocal_page(
@@ -7182,7 +7182,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             zorder=2,
         )
         ax_peth.axvline(x=0.0, color=self.visualizations_parameter_dict["neuronal_tuning_figures"]["ink_color"], ls="--", lw=0.5)
-        # Span the full bin-edge range (centres +/- half a bin), not centre-to-centre, so the
+        # Span the full bin-edge range (centers +/- half a bin), not center-to-center, so the
         # t=0 onset marker and the window-edge xticks (e.g. -2.0 / 0.0) stay inside the axes.
         peth_half_bin = (bin_centers[1] - bin_centers[0]) / 2.0 if bin_centers.size > 1 else 0.0
         peth_lo, peth_hi = bin_centers.min() - peth_half_bin, bin_centers.max() + peth_half_bin
@@ -7219,7 +7219,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         row's window is shaded, not only the triggering one: a previous bout ends inside the
         pre-window on about half of all rows and the next one starts inside the post-window on
         about as many, so shading only the trigger leaves white meaning "silence" on some rows
-        and "unmarked bout time" on others. Each bout is a solid block in the emitter's colour,
+        and "unmarked bout time" on others. Each bout is a solid block in the emitter's color,
         clipped at the window edge. And every bout's rate is smoothed BEFORE the
         average, so the error band describes the smoothed quantity drawn rather than raw bins
         where a bout holds zero or one spike and the spread is enormous.
@@ -7260,7 +7260,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
             return
 
         spike_times = self._cluster_spike_times(cluster_data)
-        colour = self._sex_color(payload["sex"])
+        color = self._sex_color(payload["sex"])
         window_lo, window_hi = self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_trigger_window_seconds"]
         order = np.argsort(bout_hi - bout_lo)
         sorted_lo = bout_lo[order]
@@ -7273,7 +7273,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
                 if visible_stop <= visible_start:
                     continue
                 ax.add_patch(Rectangle((visible_start - anchor, row - 0.5), visible_stop - visible_start, 1.0,
-                                       facecolor=colour, edgecolor="none", zorder=1))
+                                       facecolor=color, edgecolor="none", zorder=1))
             in_window = spike_times[(spike_times >= anchor + window_lo)
                                     & (spike_times <= anchor + window_hi)] - anchor
             if in_window.size:
@@ -7294,13 +7294,13 @@ class NeuronalTuningFigureMaker(FeatureZoo):
                               / self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_trigger_bin_seconds"] for anchor in sorted_lo])
         smoothed = ndimage.gaussian_filter1d(per_bout, self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_trigger_smooth_bins"], axis=1,
                                              mode="nearest")
-        centres = edges[:-1] + self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_trigger_bin_seconds"] / 2.0
+        centers = edges[:-1] + self.visualizations_parameter_dict["neuronal_tuning_figures"]["bout_trigger_bin_seconds"] / 2.0
         mean_rate = smoothed.mean(axis=0)
         sem_rate = smoothed.std(axis=0, ddof=1) / np.sqrt(smoothed.shape[0])
         ax_rate = ax.twinx()
-        ax_rate.fill_between(centres, mean_rate - sem_rate, mean_rate + sem_rate,
+        ax_rate.fill_between(centers, mean_rate - sem_rate, mean_rate + sem_rate,
                              color=self.visualizations_parameter_dict["neuronal_tuning_figures"]["band_color"], alpha=0.55, linewidth=0, zorder=6)
-        ax_rate.plot(centres, mean_rate, color=self.visualizations_parameter_dict["neuronal_tuning_figures"]["ink_color"], linewidth=1.2, zorder=7)
+        ax_rate.plot(centers, mean_rate, color=self.visualizations_parameter_dict["neuronal_tuning_figures"]["ink_color"], linewidth=1.2, zorder=7)
         ax_rate.set_ylabel("mean firing rate (sp/s)", fontsize=8)
         ax_rate.set_xlim(window_lo, window_hi)
         ax.spines["top"].set_visible(False)
@@ -7717,7 +7717,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
                 strict=False,
             )
         )
-        # Build the per-pixel value image with a vectorised LUT instead
+        # Build the per-pixel value image with a vectorized LUT instead
         # of a Python list-comp over every pixel: map each DISTINCT label
         # to its `cat_to_value` entry (or NaN) once, then gather by the
         # label's sorted-unique index via `np.searchsorted`. Each pixel
@@ -7768,7 +7768,7 @@ class NeuronalTuningFigureMaker(FeatureZoo):
         # `np.unique` returns the labels sorted, and every `label_grid`
         # entry is one of them, so the dense index of a label is exactly
         # its insertion point in the sorted unique array — `np.searchsorted`
-        # is a vectorised LUT that reproduces the old per-element
+        # is a vectorized LUT that reproduces the old per-element
         # `np.vectorize(label_to_dense.get)` mapping byte-for-byte while
         # avoiding the Python-level dict lookup over every pixel.
         unique_labels_in_grid = np.unique(label_grid)

@@ -11,7 +11,7 @@ from areas recorded beside it -- and a different set of sessions will not necess
   animal; the caller passes the list it wants drawn.
 * only a SAME-SESSION comparison is exact. Two areas recorded in one session share bins, labels,
   USVs and animal, so only their units differ. A comparison against an area from a different
-  session is confounded by how much that animal vocalised, because accuracy falls steeply with
+  session is confounded by how much that animal vocalized, because accuracy falls steeply with
   USV density, and the partner session has to be matched on that BY HAND -- there is no rule
   here for choosing it either.
 * the geometry is fixed at three square comparison panels stacked to the main panel's height.
@@ -22,7 +22,7 @@ Rather than draw something that looks finished when those do not hold, the build
 empty panel cannot be told apart from a null result by anyone reading the page, which is the
 worse failure.
 
-Opacity carries how much the animal vocalised, applied by BLENDING toward the page rather than
+Opacity carries how much the animal vocalized, applied by BLENDING toward the page rather than
 through an alpha channel, so markers stay opaque and hide the error bar where it would cross
 them. A filled marker means that rung cleared its OWN shift null; significance is exact per
 curve rather than read off a shared band, which could not exist here, since the null's 99.5th
@@ -52,31 +52,31 @@ apply_plot_style()
 CURVE_STYLES = ("-", "--", "-.", ":", (0, (5, 1, 1, 1, 1, 1)), (0, (7, 2)))
 
 
-def blend(colour: str, weight: float, background: str) -> str:
+def blend(color: str, weight: float, background: str) -> str:
     """
     Description
     -----------
-    A colour mixed toward the page, returned opaque.
+    A color mixed toward the page, returned opaque.
 
     Used instead of an alpha channel so a marker drawn over an error bar hides it. Mixing
-    against the page gives the same appearance a transparent colour would have had.
+    against the page gives the same appearance a transparent color would have had.
 
     Parameters
     ----------
-    colour (str)
-        Hex colour to fade.
+    color (str)
+        Hex color to fade.
     weight (float)
-        How much of the colour survives, 0 fully faded to 1 untouched.
+        How much of the color survives, 0 fully faded to 1 untouched.
     background (str)
-        Hex colour of the page it fades into.
+        Hex color of the page it fades into.
 
     Returns
     -------
     mixed (str)
-        The resulting hex colour.
+        The resulting hex color.
     """
 
-    front = [int(colour[1 + 2 * k:3 + 2 * k], 16) for k in range(3)]
+    front = [int(color[1 + 2 * k:3 + 2 * k], 16) for k in range(3)]
     back = [int(background[1 + 2 * k:3 + 2 * k], 16) for k in range(3)]
     return "#" + "".join(f"{round(weight * f + (1 - weight) * b):02x}" for f, b in zip(front, back, strict=False))
 
@@ -131,11 +131,11 @@ class NeuronalDecodingFigureMaker:
             self.__dict__[kw_arg] = kw_val
         self.root = pathlib.Path(resolve_experimenter_path(self.decoding_directory))
 
-    def _area_colour(self, area: str) -> str:
+    def _area_color(self, area: str) -> str:
         """
         Description
         -----------
-        The display colour for a catalog brain-area acronym.
+        The display color for a catalog brain-area acronym.
 
         The catalog carries raw acronyms (`CENT2`, `SCdw`) while the palette is keyed by display
         bucket (`CENT`, `SC`), so the acronym is pooled first through the project's own mapper
@@ -148,8 +148,8 @@ class NeuronalDecodingFigureMaker:
 
         Returns
         -------
-        colour (str)
-            Hex colour for that area's bucket.
+        color (str)
+            Hex color for that area's bucket.
         """
 
         palette = self.visualizations_parameter_dict["brain_area_colors"]
@@ -250,7 +250,7 @@ class NeuronalDecodingFigureMaker:
         curve (dict)
             The output of `_curve`.
         shade (str)
-            Hex colour, already blended to its opacity.
+            Hex color, already blended to its opacity.
         style (str)
             Line style.
         width (float)
@@ -334,7 +334,7 @@ class NeuronalDecodingFigureMaker:
 
         counts = [int(usvs) for _mouse, _session, usvs in focal_sessions]
         low, high = min(counts), max(counts)
-        focal_colour = self._area_colour(focal_area)
+        focal_color = self._area_color(focal_area)
 
         side = (main_panel_inches[1] - 2 * panel_gap_inches) / 3
         width = (page_margin_inches["left"] + main_panel_inches[0] + side_gap_inches + side
@@ -351,7 +351,7 @@ class NeuronalDecodingFigureMaker:
             weight = (opacity_range[0]
                       + (opacity_range[1] - opacity_range[0]) * (int(usvs) - low) / span)
             n_units = int(self._archive(session, focal_area)["ladder"][-1])
-            self._draw_curve(axis, curve, blend(focal_colour, weight, page_color), style, 1.4, 5.0,
+            self._draw_curve(axis, curve, blend(focal_color, weight, page_color), style, 1.4, 5.0,
                              label=f"{mouse}  ({n_units} units, {int(usvs)} USVs)")
 
         axis.set_xscale("log")
@@ -369,7 +369,7 @@ class NeuronalDecodingFigureMaker:
         marks = [Line2D([], [], marker="o", linestyle="none", markersize=5.0,
                         markerfacecolor=face, markeredgecolor=trace_color, markeredgewidth=0.5,
                         label=text)
-                 for face, text in ((focal_colour, "above its own shift null (99%)"),
+                 for face, text in ((focal_color, "above its own shift null (99%)"),
                                     (page_color, "within the null"))]
         axis.legend(handles=marks, fontsize=6, frameon=False, loc="lower right",
                     handlelength=1.0, labelspacing=0.15, borderpad=0.2, handletextpad=0.4)
@@ -379,7 +379,7 @@ class NeuronalDecodingFigureMaker:
 
         left = (page_margin_inches["left"] + main_panel_inches[0] + side_gap_inches) / width
         for index, (area, area_session, focal_session, note) in enumerate(comparisons):
-            area_colour = self._area_colour(area)
+            area_color = self._area_color(area)
             bottom = (page_margin_inches["bottom"]
                       + (2 - index) * (side + panel_gap_inches)) / height
             panel = figure.add_axes((left, bottom, side / width, side / height))
@@ -391,8 +391,8 @@ class NeuronalDecodingFigureMaker:
                        f"rung of {unit_counts}, so the panel would compare nothing.")
                 raise ValueError(msg)
             self._draw_curve(panel, self._curve(focal_session, focal_area, shared),
-                             focal_colour, "-", 1.0, 3.2)
-            self._draw_curve(panel, self._curve(area_session, area, shared), area_colour,
+                             focal_color, "-", 1.0, 3.2)
+            self._draw_curve(panel, self._curve(area_session, area, shared), area_color,
                              "-", 1.0, 3.2)
             panel.set_xscale("log")
             panel.set_xticks(list(unit_counts))
@@ -402,9 +402,9 @@ class NeuronalDecodingFigureMaker:
             for spine in ("top", "right"):
                 panel.spines[spine].set_visible(False)
             panel.text(0.03, 0.96, area, transform=panel.transAxes, fontsize=7, va="top",
-                       color=area_colour)
+                       color=area_color)
             panel.text(0.03, 0.855, focal_area, transform=panel.transAxes, fontsize=7, va="top",
-                       color=focal_colour)
+                       color=focal_color)
             panel.text(0.97, 0.04, note, transform=panel.transAxes, fontsize=5, ha="right",
                        va="bottom", color=trace_color)
             if index == len(comparisons) - 1:

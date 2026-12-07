@@ -74,7 +74,7 @@ def _nlin(x: np.ndarray) -> np.ndarray:
     Logarithmic non-linear transform.
 
     Computes ``log(x + 1e-20)``; the tiny offset keeps ``x = 0`` finite (about
-    ``-46.05``) instead of ``-inf``. Used to place the raised-cosine centres on a
+    ``-46.05``) instead of ``-inf``. Used to place the raised-cosine centers on a
     log-stretched time axis.
 
     Parameters
@@ -347,7 +347,7 @@ def resolve_temporal_basis(model_block: dict, history_frames: int) -> tuple[np.n
     ``.manifold_regression``) and returns the hyperparameters the fit actually uses.
 
     * ``temporal_basis.type == "none"``: the filter has one free weight per frame,
-      penalised by the block's own L2 and finite-difference smoothness settings
+      penalized by the block's own L2 and finite-difference smoothness settings
       (``lambda_smooth_fixed``, ``l2_reg_fixed``, ``smoothness_derivative_order``,
       reflective edge rows for order 2). The block is returned unchanged apart from
       ``smoothness_reflective_edges = True``.
@@ -358,15 +358,15 @@ def resolve_temporal_basis(model_block: dict, history_frames: int) -> tuple[np.n
       history, as the GAM averages its per-lag contributions per event, which keeps
       the inputs on the features' scale), so the model fits ``n_splines``
       coefficients per feature, and the penalty mirrors pyGAM's:
-      the second-order difference penalty on neighbouring spline coefficients with
+      the second-order difference penalty on neighboring spline coefficients with
       open boundaries, at strength ``temporal_basis.lambda_smooth_fixed`` (tuned over
       ``temporal_basis.lambda_smooth_decades_each_side`` decades when the block's
       ``tune_regularization_bool`` is set), plus an L2 penalty on the spline
       coefficients at ``temporal_basis.l2_reg_fixed`` (fixed; its tuning grid is
       pinned to that value). With ``temporal_basis.l2_lag_alpha`` > 0 that L2 grows
       with the spline's distance from onset, ``l2 * (1 + alpha * lag**2)`` (``lag``
-      the spline centre's distance from onset as a fraction of the window), the
-      lag-varying ridge of penalised distributed-lag models: it is implemented by
+      the spline center's distance from onset as a fraction of the window), the
+      lag-varying ridge of penalized distributed-lag models: it is implemented by
       scaling each basis column by ``1 / sqrt(1 + alpha * lag**2)``, so a uniform L2
       on the coefficients of the scaled basis is exactly the lag-varying L2 on the
       unscaled ones, and the same scaled basis maps coefficients back to frame
@@ -381,7 +381,7 @@ def resolve_temporal_basis(model_block: dict, history_frames: int) -> tuple[np.n
       +0.0003 +/- 0.0004 at 1e-5) and falls beyond it (-0.0022 at 1e-3, -0.0106 at
       1e-1, where the second-order penalty has straightened every filter into a
       line); 1e-5 is the largest strength with no measurable loss and it damps the
-      unpenalised fit's wiggle at the oldest lags. The averaging projection makes
+      unpenalized fit's wiggle at the oldest lags. The averaging projection makes
       the coefficients ~``history_frames`` times larger than raw per-frame sums, so
       useful strengths sit far below the per-frame model's ``lambda_smooth_fixed``.
       The torus (manifold) default, ``lambda_smooth_fixed = 1e-8`` tuned over
@@ -390,7 +390,7 @@ def resolve_temporal_basis(model_block: dict, history_frames: int) -> tuple[np.n
       log-score, monotonically (paired change -0.00003 +/- 0.00001 at 1e-8, -0.00027
       at 1e-7, -0.0022 at 1e-5, -0.0084 from 1 upward), because the signal is a sharp
       rise over the last ~0.3 s that the second-difference penalty flattens, and the
-      unpenalised fit has no edge wiggle to remove; 1e-8 is the largest strength
+      unpenalized fit has no edge wiggle to remove; 1e-8 is the largest strength
       whose loss is negligible (~0.4 % of the feature's margin over the null).
       The shipped ``n_splines`` (20 for both models) and the torus model's
       ``l2_reg_fixed`` (1e-4; the multinomial model's is set below) come from a basis
@@ -401,7 +401,7 @@ def resolve_temporal_basis(model_block: dict, history_frames: int) -> tuple[np.n
       PLANTED filters of known shape (bumps at -3 s and -1.5 s, ramps over the last
       0.3 s and 1 s) generated through the real neck-elevation histories. On the
       torus, 8 splines with no L2 put 7.3x the mid-window weight at -4 s and 11x at
-      0 s in a no-signal fit (the near-unpenalised end coefficients absorb noise, and
+      0 s in a no-signal fit (the near-unpenalized end coefficients absorb noise, and
       the rise follows the window edge when the window is shortened); an L2 of 1e-4
       cuts that to ~2-3x, recovers every planted shape at r >= 0.90 with 20 splines,
       and costs ~9 % of the cross-validated gain; the per-frame fit recovers none of
@@ -420,7 +420,7 @@ def resolve_temporal_basis(model_block: dict, history_frames: int) -> tuple[np.n
       rise, and cost ~0 cross-validated gain except for self-partner distance (-7 %),
       whose oldest frames carry real information (history cut off by the window).
       The multinomial model's ``l2_reg_fixed = 1e-5`` with ``l2_lag_alpha = 100`` comes
-      from the same test: its unpenalised spline put a no-signal spike at -4 s
+      from the same test: its unpenalized spline put a no-signal spike at -4 s
       (self-partner distance 15.1 vs an onset peak of 22.1, x1e-3); this setting cuts it
       to 0.76 vs 8.8, costs at most 4 % of the cross-validated macro-AUC and keeps the
       planted-shape recovery at r >= 0.89 (a bump at -3 s 0.91). The history window
@@ -477,8 +477,8 @@ def resolve_temporal_basis(model_block: dict, history_frames: int) -> tuple[np.n
     lag_alpha = float(temporal_basis["l2_lag_alpha"])
     if lag_alpha > 0.0:
         frames_axis = np.arange(int(history_frames), dtype=np.float64)
-        centres = (frames_axis[:, None] * basis).sum(axis=0) / basis.sum(axis=0)
-        lag_fraction = np.clip((float(history_frames) - 1.0 - centres) / (float(history_frames) - 1.0), 0.0, 1.0)
+        centers = (frames_axis[:, None] * basis).sum(axis=0) / basis.sum(axis=0)
+        lag_fraction = np.clip((float(history_frames) - 1.0 - centers) / (float(history_frames) - 1.0), 0.0, 1.0)
         basis = basis / np.sqrt(1.0 + lag_alpha * lag_fraction ** 2)[None, :]
     effective_block["lambda_smooth_fixed"] = float(temporal_basis["lambda_smooth_fixed"])
     effective_block["l2_reg_fixed"] = float(temporal_basis["l2_reg_fixed"])

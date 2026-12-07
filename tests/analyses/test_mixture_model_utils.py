@@ -53,7 +53,7 @@ from matplotlib.patches import Polygon, Rectangle
 
 from usv_playpen.analyses import mixture_model_utils
 from usv_playpen.analyses.mixture_model_utils import (
-    EMInitialisation,
+    EMInitialization,
     IGMixture,
     TMixture,
     _alpha,
@@ -765,7 +765,7 @@ def test_stable_subsample_is_deterministic_and_seed_dependent():
 
 def test_stable_subsample_returns_everything_when_pool_is_small():
     """A pool no larger than the requested size is returned whole, matching bootstrap_lrt's
-    previous behaviour of skipping the draw entirely."""
+    previous behavior of skipping the draw entirely."""
     pool = np.random.default_rng(2).lognormal(-2.7, 1.0, 40)
     drawn = stable_subsample(pool, 1000, 0)
     assert drawn.size == 40
@@ -871,7 +871,7 @@ def test_fit_tied_scale_t_mixture_ties_peak_scales_only():
 def test_fit_tied_scale_t_mixture_finds_a_far_secondary_peak_from_one_init():
     """The density-seeded start exists so a small, distant second peak is found without random
     luck. Seeding by quantile spread put both peaks on the dominant mode instead, 166 nats short
-    on the real pool, so a single initialisation must recover both generative locations."""
+    on the real pool, so a single initialization must recover both generative locations."""
     rng = np.random.default_rng(1)
     pool = np.concatenate([
         rng.normal(-2.77, 0.24, 8000),   # ~63 ms
@@ -954,7 +954,7 @@ def test_session_design_effect_is_one_for_independent_data_with_a_mean_and_unequ
     no clustering, so the design effect must still sit near one. A session resample holds a
     random number of observations; resampling uncentred session totals makes their spread grow
     with the session sizes times the mean (a design effect of ~9 here), so the totals have to
-    be centred, ``sum_j - n_j * mean(delta)``, before they are resampled.
+    be centered, ``sum_j - n_j * mean(delta)``, before they are resampled.
     """
     rng = np.random.default_rng(1)
     sizes = rng.geometric(1 / 85, size=118)
@@ -1073,7 +1073,7 @@ def _t_mixture_loglik(log_x, w, mu, sigma2, nu):
 
 def _t_kmeans_start(log_x, n_components, seed, reg_covar):
     """
-    Rebuilds, by hand, the KMeans initialisation documented for :func:`fit_log_t_mixture`.
+    Rebuilds, by hand, the KMeans initialization documented for :func:`fit_log_t_mixture`.
 
     Parameters
     ----------
@@ -1089,8 +1089,8 @@ def _t_kmeans_start(log_x, n_components, seed, reg_covar):
     Returns
     -------
     start (tuple)
-        ``(w, mu, sigma2, nu)``: KMeans centres, per-cluster variances floored at
-        ``reg_covar``, ``nu = 10`` and cluster fractions floored at 1e-3 and renormalised.
+        ``(w, mu, sigma2, nu)``: KMeans centers, per-cluster variances floored at
+        ``reg_covar``, ``nu = 10`` and cluster fractions floored at 1e-3 and renormalized.
     """
     km = KMeans(n_clusters=n_components, random_state=seed, n_init=10).fit(log_x.reshape(-1, 1))
     labels = km.labels_
@@ -1103,7 +1103,7 @@ def _t_kmeans_start(log_x, n_components, seed, reg_covar):
 
 def _t_random_start(log_x, n_components, seed, restart, reg_covar):
     """
-    Rebuilds, by hand, the seeded quantile initialisation used by every restart of
+    Rebuilds, by hand, the seeded quantile initialization used by every restart of
     :func:`fit_log_t_mixture` after the first.
 
     Parameters
@@ -1122,9 +1122,9 @@ def _t_random_start(log_x, n_components, seed, restart, reg_covar):
     Returns
     -------
     start (tuple)
-        ``(w, mu, sigma2, nu)``: sorted uniform(0.02, 0.98) quantiles as centres, nearest-centre
+        ``(w, mu, sigma2, nu)``: sorted uniform(0.02, 0.98) quantiles as centers, nearest-center
         labels, per-label variances (the pooled variance for an empty label) floored at
-        ``reg_covar``, ``nu = 10`` and label fractions floored at 1e-3 and renormalised.
+        ``reg_covar``, ``nu = 10`` and label fractions floored at 1e-3 and renormalized.
     """
     rng = np.random.default_rng((seed, restart))
     qs = np.sort(rng.uniform(0.02, 0.98, size=n_components))
@@ -1372,7 +1372,7 @@ def test_t_logpdf_1d_matches_scipy_student_t():
     :func:`_t_logpdf_1d` is the log-density of a location-scale Student-t with squared scale
     ``sigma2``; it must agree with ``scipy.stats.t.logpdf(x, nu, mu, sqrt(sigma2))`` to machine
     precision for several degrees of freedom, locations and scales. This pins the
-    ``(nu + 1) / 2`` gamma argument, the ``log(pi * nu * sigma2)`` normaliser and the
+    ``(nu + 1) / 2`` gamma argument, the ``log(pi * nu * sigma2)`` normalizer and the
     ``(nu + 1) / 2`` tail exponent individually.
     """
     x = np.linspace(-6.0, 6.0, 41)
@@ -1664,9 +1664,9 @@ def test_fit_log_t_mixture_tolerance_stops_after_the_second_sweep():
 
 def test_fit_log_t_mixture_kmeans_start_is_returned_at_zero_iterations():
     """
-    With ``max_iter=0`` and one restart the returned model IS the KMeans start: KMeans centres,
+    With ``max_iter=0`` and one restart the returned model IS the KMeans start: KMeans centers,
     per-cluster variances floored at ``reg_covar`` (a one-point cluster has zero variance),
-    ``nu = 10``, and cluster fractions floored at 1e-3 and renormalised (the outlier's 1/2001
+    ``nu = 10``, and cluster fractions floored at 1e-3 and renormalized (the outlier's 1/2001
     fraction is raised to 1e-3).
     """
     rng = np.random.default_rng(13)
@@ -1701,9 +1701,9 @@ def test_fit_log_t_mixture_bound_rejects_restarts_and_keeps_searching():
     """
     A restart with a component below ``min_component_log_mean`` is discarded and the search
     continues. Here the KMeans start owns the small low cluster (rejected) while the quantile
-    restart places both centres on the dominant tied value 0 (the second label is empty, so its
+    restart places both centers on the dominant tied value 0 (the second label is empty, so its
     variance is the pooled one and its weight is floored at 1e-3); that restart is returned.
-    The bound is set exactly at those centres: a mean equal to the bound is not below it.
+    The bound is set exactly at those centers: a mean equal to the bound is not below it.
     """
     rng = np.random.default_rng(14)
     log_x = np.concatenate([np.zeros(985), rng.normal(-3.0, 0.2, 15)])
@@ -1748,11 +1748,11 @@ def test_fit_log_t_mixture_explicit_start_runs_once_and_only_as_an_extra_restart
         fit_log_t_mixture(log_x, 2, n_init=0, x_is_log=True)
 
 
-def test_fit_tied_scale_explicit_start_is_tied_and_normalised():
+def test_fit_tied_scale_explicit_start_is_tied_and_normalized():
     """
     With ``n_init=0`` the explicit start is the only restart. Its variances are floored at
     ``reg_covar`` and the peak variances replaced by their mean before the first E-step, and its
-    weights renormalised; at ``max_iter=0`` that is the returned model, the returned
+    weights renormalized; at ``max_iter=0`` that is the returned model, the returned
     log-likelihood is that model's, and the shared scale is the square root of the tied value.
     With ``n_init=1`` a bad explicit start loses to the density-seeded start.
     """
@@ -1876,8 +1876,8 @@ def test_fit_tied_nested_by_splitting_builds_every_split_start_and_keeps_the_bes
     peak and for offsets 0 and ``split_delta`` (in units of the shared scale), one fit from the
     start that halves that peak's weight into two copies at ``mu -/+ offset * sigma`` (copy
     inserted right after the parent), duplicates its ``nu``, gives all peaks the mean peak
-    variance and renormalises the weights (the base weights here sum to 0.9, so the
-    renormalisation is visible). Each split fit uses ``n_init=0`` and the caller's
+    variance and renormalizes the weights (the base weights here sum to 0.9, so the
+    renormalization is visible). Each split fit uses ``n_init=0`` and the caller's
     seed and ``reg_covar``; the highest log-likelihood among all fits is returned. The inner
     fit is replaced by a recorder returning scripted log-likelihoods.
     """
@@ -1968,7 +1968,7 @@ def test_tied_peak_lrt_replicate_draws_warm_starts_and_returns_twice_the_gain(mo
 
     monkeypatch.setattr(mixture_model_utils, "fit_tied_scale_t_mixture", fake_tied)
     monkeypatch.setattr(mixture_model_utils, "fit_tied_nested_by_splitting", fake_nested)
-    em_init = EMInitialisation()
+    em_init = EMInitialization()
     lr = _tied_peak_lrt_replicate(model, 50, 1, 1, 3, 2e-3, 17, 500, 1e-6, 0.5, em_init)
 
     assert lr == pytest.approx(19.0, abs=1e-12)
@@ -2700,7 +2700,7 @@ def _g_ig_intervals(seed=0, n_per=150):
 def _g_ig_three_cluster_intervals():
     """
     Draws a fixed three-cluster inverse-Gaussian sample (120 per cluster)
-    used to pin the restart initialisations of :func:`fit_log_ig_mixture`.
+    used to pin the restart initializations of :func:`fit_log_ig_mixture`.
 
     Returns
     -------
@@ -2717,10 +2717,10 @@ def _g_ig_three_cluster_intervals():
 
 def _g_ig_init_from_labels(x, labels, k, reg_covar=1e-4):
     """
-    Hand implementation of the documented IG initialisation from hard
+    Hand implementation of the documented IG initialization from hard
     labels: per-cluster moment matching (``mu = mean``, ``lam = mean^3 /
     var`` capped at ``1 / reg_covar``, an empty cluster falling back to all
-    data) and label-frequency weights floored at 1e-3 then renormalised.
+    data) and label-frequency weights floored at 1e-3 then renormalized.
 
     Parameters
     ----------
@@ -2788,7 +2788,7 @@ def test_fit_log_gmm_forwards_every_constructor_argument():
 
     The fitted estimator keeps its constructor arguments as attributes, so a
     dropped or replaced keyword surfaces as a sklearn default (1 component,
-    1 init, 1e-6 regularisation, ``None`` seed). Two fits with the same seed
+    1 init, 1e-6 regularization, ``None`` seed). Two fits with the same seed
     must agree exactly, and the returned order must sort the means ascending.
     """
     rng = np.random.default_rng(0)
@@ -3041,7 +3041,7 @@ def test_extract_params_expands_every_covariance_type(cov_type):
 
 def test_extract_params_rejects_unknown_covariance_type():
     """
-    An unrecognised ``covariance_type`` must raise ``ValueError`` naming the
+    An unrecognized ``covariance_type`` must raise ``ValueError`` naming the
     problem rather than returning garbage matrices.
     """
     gmm = GaussianMixture(n_components=1)
@@ -3222,7 +3222,7 @@ def _g_cp_step(x, means, covs, weights):
 
 def test_gmm_modes_general_d_keeps_a_minor_mode_next_to_a_major_one():
     """
-    The general-d local-maximum check must probe only a tiny neighbourhood,
+    The general-d local-maximum check must probe only a tiny neighborhood,
     so a genuine minor mode one unit from a heavier mode is kept.
 
     Two isotropic components (sd 0.3) at (0, 0) and (1, 0) with weights
@@ -3631,14 +3631,14 @@ def test_report_and_summarize_ig_mixture_by_hand():
 
 
 @pytest.mark.filterwarnings("ignore::sklearn.exceptions.ConvergenceWarning")
-def test_fit_log_ig_mixture_constant_data_initialisation_and_one_em_step():
+def test_fit_log_ig_mixture_constant_data_initialization_and_one_em_step():
     """
-    On constant data the IG initialisation is fully determined: KMeans finds
+    On constant data the IG initialization is fully determined: KMeans finds
     one cluster, the empty second cluster falls back to all data, both
     shapes hit the ``1 / reg_covar`` ceiling, and the empty cluster's weight
-    is floored at 1e-3 before renormalisation.
+    is floored at 1e-3 before renormalization.
 
-    With ``max_iter=0`` the returned model is the initialisation itself; with
+    With ``max_iter=0`` the returned model is the initialization itself; with
     ``max_iter=1`` one EM step must leave it unchanged (identical component
     densities make responsibilities equal the weights, the residual ``1/x -
     1/mu`` is zero so the shape floor applies, and a component with total
@@ -3653,10 +3653,10 @@ def test_fit_log_ig_mixture_constant_data_initialisation_and_one_em_step():
         np.testing.assert_allclose(model.lambdas_, [1e4, 1e4], rtol=1e-12)
 
 
-def test_fit_log_ig_mixture_kmeans_initialisation_is_moment_matched(monkeypatch):
+def test_fit_log_ig_mixture_kmeans_initialization_is_moment_matched(monkeypatch):
     """
     With one restart and no EM iterations the fitted model must be exactly
-    the documented KMeans initialisation: KMeans (``n_clusters=K``,
+    the documented KMeans initialization: KMeans (``n_clusters=K``,
     ``random_state=seed``, ``n_init=10``) on ``log x``, then per-cluster
     ``mu = mean``, ``lam = mean^3 / var`` and label-frequency weights.
 
@@ -3833,7 +3833,7 @@ class _CFakeModel:
 
     It carries the attributes :func:`_sample_from_mixture` reads on its
     Gaussian branch (``n_components``, ``weights_``, ``means_``,
-    ``covariances_``) plus ``nus_`` for the Student-t initialisation, and a
+    ``covariances_``) plus ``nus_`` for the Student-t initialization, and a
     ``score_samples`` that returns ``level + slope * x`` per point. The
     scorer insists on an ``(N, 1)`` column so any caller that forgets the
     column reshape fails loudly.
@@ -4268,7 +4268,7 @@ def test_stable_subsample_casts_integer_pools_to_float64():
 
 def _c_expected_draws(model, n, seed, draw):
     """
-    Re-derives the expected output of :func:`_sample_from_mixture`: normalise
+    Re-derives the expected output of :func:`_sample_from_mixture`: normalize
     the weights, draw the categorical assignment, then fill each populated
     component, in component order, with ``draw(k, n_k, rng)``.
 
@@ -4306,7 +4306,7 @@ _C_SAMPLE_WEIGHTS = [2e-6, 0.04, 1.96]
 
 def test_sample_from_mixture_gauss_branch_reproduces_the_seeded_stream():
     """
-    The Gaussian branch must renormalise unnormalised weights (here summing to
+    The Gaussian branch must renormalize unnormalized weights (here summing to
     two), skip the empty first component without stopping, sample the
     single-draw second component, and draw each component at its own mean and
     standard deviation. Under seed 3 the assignment counts are (0, 1, 49), and
@@ -4416,7 +4416,7 @@ def test_alpha_is_weighted_density_scaled_by_the_per_point_maximum():
     np.testing.assert_allclose(a_b.max(axis=0), 1.0)
 
 
-def test_select_best_n_components_takes_the_row_minimising_the_ic():
+def test_select_best_n_components_takes_the_row_minimizing_the_ic():
     """
     For an information criterion other than CV, the winner per key is the
     single row with the smallest value of that column, and its rep is
@@ -4483,7 +4483,7 @@ def test_step_up_lrt_all_rejections_return_the_largest_alternative():
 def _c_design_effect_by_hand(delta, session_index, n_bootstrap, seed):
     """
     Loop-based re-derivation of :func:`_session_design_effect`: the differences
-    centred on their mean, per-session sums of the centred values, ``n_bootstrap`` session resamples and ``min(n_bootstrap, 400)``
+    centered on their mean, per-session sums of the centered values, ``n_bootstrap`` session resamples and ``min(n_bootstrap, 400)``
     observation resamples from one seeded stream, sample standard deviations
     (ddof 1) of twice the resampled sums, and their squared ratio.
 
@@ -4856,7 +4856,7 @@ def test_bootstrap_lrt_t_family_builds_both_sides_by_splitting(monkeypatch):
 def test_bootstrap_lrt_t_family_rejects_a_rung_wider_than_one_component():
     """
     The Student-t alternative is built by ONE split of the null, so it always has
-    ``K_null + 1`` components; a request for ``K_alt > K_null + 1`` cannot be honoured and must
+    ``K_null + 1`` components; a request for ``K_alt > K_null + 1`` cannot be honored and must
     raise before any fitting instead of silently testing ``K_null`` vs ``K_null + 1``.
     """
     with pytest.raises(ValueError, match="K_alt = K_null \\+ 1"):
@@ -4915,7 +4915,7 @@ def test_bootstrap_lrt_replicate_gauss_path_arguments_and_statistic():
     fitter = _CFakeFitter(lambda n_components, _seed, _x_is_log: -1.0 if n_components == 1 else -0.5)
     model_null = _CFakeModel(1, -1.0)
     lr = _bootstrap_lrt_replicate(3, 5, model_null, fitter, 1, 2, 20, 2, 1e-3, 300, 1e-5, 0.5,
-                                  EMInitialisation())
+                                  EMInitialization())
     expected_draws = _sample_from_mixture(model_null, 20, np.random.default_rng((5, 3)))
 
     assert lr == 20.0
@@ -4948,7 +4948,7 @@ def test_bootstrap_lrt_replicate_t_path_starts_null_at_truth_and_splits(monkeypa
     monkeypatch.setattr(mixture_model_utils, "fit_nested_by_splitting", _splitter)
     model_null = TMixture(weights=[0.4, 0.6], means=[-1.0, 1.0], covariances=[0.09, 0.25], nus=[4.0, 12.0])
 
-    em_init = EMInitialisation()
+    em_init = EMInitialization()
     lr = _bootstrap_lrt_replicate(3, 5, model_null, mixture_model_utils.fit_log_t_mixture,
                                   2, 3, 20, 2, 1e-3, 300, 1e-5, 0.5, em_init)
     expected_draws = _sample_from_mixture(model_null, 20, np.random.default_rng((5, 3)))
@@ -5061,7 +5061,7 @@ def test_plot_gmm_fit_histogram_is_the_density_of_the_windowed_data():
     With ``xlims`` the data are cut to the closed window (points ON either
     bound kept, points outside dropped) before binning, the histogram is the
     density histogram of exactly those points with the requested bin count,
-    drawn with the requested face and edge colours, the figure has the
+    drawn with the requested face and edge colors, the figure has the
     requested size, and the axes are fixed to the window.
     """
     gmm, x = _c_plot_model()
@@ -5086,7 +5086,7 @@ def test_plot_gmm_fit_histogram_is_the_density_of_the_windowed_data():
 def test_plot_gmm_fit_default_histogram_is_one_filled_step_polygon():
     """
     The default ``histtype='stepfilled'`` draws the histogram as a single
-    filled polygon spanning the data range, in the requested fill colour.
+    filled polygon spanning the data range, in the requested fill color.
     """
     gmm, x = _c_plot_model()
     fig, ax = plot_gmm_fit(gmm, x, figsize=(5, 5), density_grid_points=500, bin_mean_grid_points=4000, bins=20, color="#4682b4", legend=False)
@@ -5136,9 +5136,9 @@ def test_plot_gmm_fit_bin_mean_curve_is_the_density_averaged_over_one_bin():
     """
     In bin-means mode every plotted point ``(x, y)`` must lie inside the
     window and ``y`` must equal the mixture density averaged over a bin-wide
-    interval centred on ``x`` -- ``(F(x + w/2) - F(x - w/2)) / w`` with the
+    interval centered on ``x`` -- ``(F(x + w/2) - F(x - w/2)) / w`` with the
     analytic mixture CDF ``F`` and the histogram's bin width ``w`` -- up to
-    the grid discretisation, including at the window edges. The curve is one
+    the grid discretization, including at the window edges. The curve is one
     solid black line with many points.
     """
     gmm, x = _c_plot_model()
@@ -5210,10 +5210,10 @@ def test_gmm_modes_single_component_with_a_grid_symmetric_about_the_mean():
     mean, and at the default (even) ``grid_size=4096`` the two central grid
     points straddle the mean at equal distance, so their log-densities are
     equal up to floating-point rounding. A strict peak test
-    (``>`` on both neighbours) then finds no interior local maximum and the
+    (``>`` on both neighbors) then finds no interior local maximum and the
     function returns an empty mode set, although the unimodal density
     obviously has one mode. The fixed peak test uses ``>=`` against the
-    left neighbour and ``>`` against the right, so the left point of the
+    left neighbor and ``>`` against the right, so the left point of the
     tied pair is accepted as the grid peak and the Newton polish lands on
     the analytic mode.
 
@@ -5248,8 +5248,8 @@ def test_t_mixture_modes_single_component_with_a_grid_symmetric_about_the_locati
     s]`` with ``np.linspace``; for K=1 that interval is symmetric about the
     location ``mu``, and at the default even ``grid_size=16384`` the two
     central grid points have equal log-densities. A strict peak test on both
-    neighbours rejected both of them and returned no mode at all. With the
-    fixed test (``>=`` on the left neighbour, ``>`` on the right) the left
+    neighbors rejected both of them and returned no mode at all. With the
+    fixed test (``>=`` on the left neighbor, ``>`` on the right) the left
     point of the tie is kept and the Newton polish converges to the exact
     mode of a single Student-t component, which is its location.
 

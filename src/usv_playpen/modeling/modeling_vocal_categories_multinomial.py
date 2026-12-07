@@ -364,12 +364,12 @@ def _balance_multinomial_train_indices(
 
 def _log_spaced_grid_multinomial(center: float, decades_each_side: int) -> np.ndarray:
     """
-    Returns a log-spaced grid of candidate regularisation strengths centred
+    Returns a log-spaced grid of candidate regularization strengths centered
     on `center`, spanning `decades_each_side` orders of magnitude on each
     side.
 
     The multinomial tuner consumes the Cartesian product of two such
-    grids (one for `lambda_smooth`, one for `l2_reg`), so the centre is
+    grids (one for `lambda_smooth`, one for `l2_reg`), so the center is
     always the user-supplied fixed value from the settings block and the
     half-width controls how aggressively the inner CV is allowed to
     stray from it.
@@ -384,7 +384,7 @@ def _log_spaced_grid_multinomial(center: float, decades_each_side: int) -> np.nd
     Parameters
     ----------
     center : float
-        Centre of the grid. This is the fixed "best guess" value from the
+        Center of the grid. This is the fixed "best guess" value from the
         settings block (`lambda_smooth_fixed` or `l2_reg_fixed`); the grid
         searches a symmetric window of orders of magnitude around it.
         Must be strictly positive.
@@ -440,9 +440,9 @@ def _tune_multinomial_regularization(X_train: np.ndarray,
     fold.
 
     `focal_gamma` and `uniform_class_weights` are intentionally **not**
-    tuned — they are treated as structural loss-modelling choices (how
+    tuned — they are treated as structural loss-modeling choices (how
     imbalanced is the dataset, how aggressively should hard samples
-    drive the gradient) rather than regularisation dials. They are
+    drive the gradient) rather than regularization dials. They are
     passed through verbatim on every inner fit.
 
     Strategy mirrors `_tune_manifold_regularization` in the manifold
@@ -451,10 +451,10 @@ def _tune_multinomial_regularization(X_train: np.ndarray,
        class labels, grouped by session (`groups_train`): each inner
        validation fold holds out whole training sessions, as the outer
        folds do, so a penalty is never scored on events from sessions it
-       was fit on (which would favour weaker regularization than
+       was fit on (which would favor weaker regularization than
        generalization to new sessions supports). The fold count is
        `inner_cv_folds`, capped at the number of training sessions; fewer
-       than two sessions fall back to the grid centre.
+       than two sessions fall back to the grid center.
     2. For every `(lambda_smooth, l2_reg)` pair, fit the regressor on
        each inner-training sub-fold and score it on the inner-validation
        sub-fold using `inner_cv_scoring_metric`. Aggregate per-pair
@@ -514,7 +514,7 @@ def _tune_multinomial_regularization(X_train: np.ndarray,
     uniform_class_weights : bool
         Whether classes are weighted equally, passed to every inner fit unchanged.
     learning_rate : float
-        Optimiser step size of the inner fits.
+        Optimizer step size of the inner fits.
     inner_max_iter : int
         Iteration cap of each inner fit.
     tol : float
@@ -524,7 +524,7 @@ def _tune_multinomial_regularization(X_train: np.ndarray,
     verbose : bool
         Whether to print per-pair progress.
     use_lax_loop : bool
-        Whether the inner fits run their optimiser as one compiled loop.
+        Whether the inner fits run their optimizer as one compiled loop.
     regressor_cls : type
         The multinomial regressor class to fit (injected for testing).
     ece_n_bins : int
@@ -682,7 +682,7 @@ def _tune_multinomial_regularization(X_train: np.ndarray,
                         _use_lax_loop=use_lax_loop,
                     )
                     model.fit(X_train[in_tr], y_train[in_tr])
-                    # A non-finite coefficient matrix means the optimiser
+                    # A non-finite coefficient matrix means the optimizer
                     # diverged on this inner sub-fold. This is observed at the
                     # near-zero-l2 grid corner on severely imbalanced targets
                     # (a rare class carrying a large inverse-frequency weight
@@ -817,11 +817,11 @@ def _tune_multinomial_regularization(X_train: np.ndarray,
 
 class MultinomialModelingPipeline(FeatureZoo):
     """
-    End-to-end extraction pipeline for multinomial USV-category modelling.
+    End-to-end extraction pipeline for multinomial USV-category modeling.
 
     The pipeline has two responsibilities:
 
-    1. **Data preparation**: loads behavioural time-series and USV category
+    1. **Data preparation**: loads behavioral time-series and USV category
        assignments, assembles per-session history windows `[onset -
        history_frames, onset)` preceding every valid bout (onsets that would
        require samples before frame 0 are filtered out at collection time so
@@ -1002,7 +1002,7 @@ class MultinomialModelingPipeline(FeatureZoo):
                     'labels': np.array(sorted_labels, dtype=int)
                 }
 
-        # Sessions that loaded with two mice but whose target has no categorised USV inside
+        # Sessions that loaded with two mice but whose target has no categorized USV inside
         # the window contribute no row; they are dropped here, before the held-out draw and
         # the cross-session normalization, and recorded in the metadata as
         # `sessions_without_events`, so `session_ids` and `n_sessions_used` are the sessions
@@ -1118,7 +1118,7 @@ class MultinomialModelingPipeline(FeatureZoo):
         # The model's class count C stays the cohort's observed label count (a
         # class with no USVs cannot be fit), but on the QLVM category column the
         # category bundle defines k categories (1..k; os_utils.load_qlvm_category_bundle,
-        # the partition assign-qlvm-categories labelled the summaries with), so k is
+        # the partition assign-qlvm-categories labeled the summaries with), so k is
         # recorded beside C and a cohort that never produced some of them says which.
         # Another label column has no bundle, so nothing is recorded or compared.
         if column_name_cats == QLVM_CATEGORY_COLUMN:
@@ -1487,7 +1487,7 @@ class MultinomialModelRunner:
             dispatcher runs one feature per process, so paying the binning
             cost for every feature in the pickle on every call is wasteful;
             pass the feature(s) actually needed to skip the rest. The default
-            (`None`) retains the legacy behaviour of binning every feature in
+            (`None`) retains the legacy behavior of binning every feature in
             the pickle.
         basis : np.ndarray or None, optional
             ``(history_frames, n_basis)`` temporal basis
@@ -1691,10 +1691,10 @@ class MultinomialModelRunner:
 
         # Joint-tuning configuration. Fixed-fallback `lambda_smooth_fixed`
         # and `l2_reg_fixed` are used when the toggle is off; when on,
-        # every outer fold runs an inner CV over log-spaced grids centred
+        # every outer fold runs an inner CV over log-spaced grids centered
         # on those fixed values and picks the winning pair subject to the
         # 1-SE interpretability rule if enabled. `focal_loss_gamma` stays
-        # structural (data-modelling choice), not part of the grid.
+        # structural (data-modeling choice), not part of the grid.
         lam_smooth_fixed = hp['lambda_smooth_fixed']
         lam_l2_fixed = hp['l2_reg_fixed']
         smoothness_order = hp['smoothness_derivative_order']
@@ -1749,7 +1749,7 @@ class MultinomialModelRunner:
         # `dev_positions`. Every fold index stays a valid row of the full
         # `X`/`groups`/`y` arrays while no held-out row can enter a train or
         # validation split. With holdout disabled `dev_positions` is the identity
-        # map, so this is byte-identical to the pre-holdout behaviour.
+        # map, so this is byte-identical to the pre-holdout behavior.
         cv_folds_dev, fold_tolerances = get_stratified_group_splits_stable(
             groups=groups[dev_mask],
             y=feat_data['y'][dev_mask],
@@ -1941,7 +1941,7 @@ class MultinomialModelRunner:
                     # Per-fold hyperparameters. When tuning is on we run an
                     # inner CV (same focal_gamma / uniform_class_weights as
                     # the outer fit) to pick (lambda_smooth, l2_reg); when
-                    # off we use the settings-level fixed centres. Both the
+                    # off we use the settings-level fixed centers. Both the
                     # `actual` and label-shuffled `null`
                     # strategies are tuned identically so the permutation
                     # test compares like-against-like hyperparameters.
@@ -1971,7 +1971,7 @@ class MultinomialModelRunner:
                             # the lax_loop cache is per-instance and the
                             # tuner builds many short-lived estimators per
                             # outer fold, each paying a fresh JIT compile.
-                            # The outer-fit call site below still honours
+                            # The outer-fit call site below still honors
                             # the user `use_lax_loop` setting.
                             use_lax_loop=False,
                             regressor_cls=SmoothMultinomialLogisticRegression,
@@ -2302,7 +2302,7 @@ class MultinomialModelRunner:
 
         # Cross-fold hyperparameter report. If tuning was on, the spread
         # of the selected (λ_smooth, l2_reg) across folds tells us
-        # whether the data supports a well-defined regularisation level
+        # whether the data supports a well-defined regularization level
         # (tight concentration → yes; wide scatter → no). Mirrors the
         # manifold-runner summary so users get the same diagnostic for
         # both pipelines.
@@ -2320,7 +2320,7 @@ class MultinomialModelRunner:
                 )
                 grid_audits = combined_results[strat]['folds']['hyperparam_grid_audit']
                 # `one_se_applied` is always set by the audit
-                # builder (`_empty_audit` initialises it to False;
+                # builder (`_empty_audit` initializes it to False;
                 # the regular path overwrites it with a bool). Use
                 # direct lookup.
                 one_se_fired = [bool(a['one_se_applied']) for a in grid_audits]

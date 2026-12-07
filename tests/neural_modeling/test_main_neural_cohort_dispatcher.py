@@ -166,8 +166,8 @@ class TestBookkeeping:
         settings["paths"]["catalog_path"] = str(tmp_path / "absent_catalog.csv")
         settings["paths"]["data_root"] = str(tmp_path)
         for target in CONTROL_TARGETS:
-            settings["paths"]["behaviour_control_model_path"][target] = str(tmp_path)
-            settings["paths"]["behaviour_selection_result_path"][target] = str(tmp_path)
+            settings["paths"]["behavior_control_model_path"][target] = str(tmp_path)
+            settings["paths"]["behavior_selection_result_path"][target] = str(tmp_path)
         missing = check_inputs(settings)
         assert len(missing) == 1
         assert "unit catalog" in missing[0]
@@ -282,7 +282,7 @@ class TestRunUnit:
         assert [int(fold["fold_index"]) for fold in archived] == [0, 1]
 
     def test_a_session_set_changed_since_planning_is_refused(self, tmp_path, monkeypatch):
-        """A unit is never analysed on other sessions than the cohort lists."""
+        """A unit is never analyzed on other sessions than the cohort lists."""
         self._stub(monkeypatch, {}, rebuilt={"vocal_sessions": ["20250101_100000"]})
         with pytest.raises(ValueError, match="re-plan"):
             run_unit(RECORD, load_settings(), None, "/data", str(tmp_path), 4, 2, message_output=lambda *_a: None)

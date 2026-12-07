@@ -2,13 +2,13 @@
 @author: bartulem
 Turning a unit's sessions into the per-frame design the encoding models are fitted on.
 
-Loads a unit's sessions, builds the pooled z-scored predictor time series with the behavioural
+Loads a unit's sessions, builds the pooled z-scored predictor time series with the behavioral
 pipeline's own loaders and column utilities, and does the frame bookkeeping the models are fitted on:
 
 - quiet anchors     — frames with no vocalization from any emitter (per ``clean_against``) from
                       ``history_pre_seconds`` before to ``clean_post_seconds`` after;
 - vocal frames      — frames inside the recorded animal's own USVs, with no cleanliness condition;
-- per-USV events    — one row per analysed USV with its torus position, acoustic region, silent gap
+- per-USV events    — one row per analyzed USV with its torus position, acoustic region, silent gap
                       and the unit's spike count in the peri-onset window, plus quiet tiles of the same
                       width as the negative class; which USVs of a session enter is decided once, by
                       ``session_focal_vocalizations``, so a population assembled over a day sees the
@@ -17,7 +17,7 @@ pipeline's own loaders and column utilities, and does the frame bookkeeping the 
                       standing in for a session (``<session>#block<i>``); every assembler clips what it
                       returns to the block's window.
 
-The modelling itself lives elsewhere; this module only decides what gets modelled.
+The modeling itself lives elsewhere; this module only decides what gets modeled.
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ def worker_process_context() -> multiprocessing.context.BaseContext:
     Each worker that imports numpy otherwise receives a BLAS pool sized to the whole machine, so the
     pool oversubscribes by a factor of ``n_workers``. The variables are set with ``setdefault`` in this
     process's environment, so an explicit shell value wins; the context is spawn rather than fork
-    because a forked child inherits the parent's already-initialised BLAS pool.
+    because a forked child inherits the parent's already-initialized BLAS pool.
 
     Parameters
     ----------
@@ -210,11 +210,11 @@ def onset_history_anchor_frames(starts_seconds: np.ndarray, fps: float) -> np.nd
     """
     Description
     -----------
-    The frame each vocalization's behaviour history ENDS at: the frame before the onset frame,
+    The frame each vocalization's behavior history ENDS at: the frame before the onset frame,
     ``floor(start * fps) - 1``, so the lagged window built at it is strictly pre-onset (the
     floor is the rule every behavioral pipeline uses to map an onset time to its frame).
 
-    The same convention is used where the cohort behaviour control is fitted and where its
+    The same convention is used where the cohort behavior control is fitted and where its
     prediction is applied by the nested decoding.
 
     Parameters
@@ -242,7 +242,7 @@ def spike_labels_at_frames(spike_frames: np.ndarray, anchor_frames: np.ndarray,
     Binary spike labels at the requested frames.
 
     At the tracking rate a frame lasts about 6.7 ms, so the refractory period caps it at one spike and
-    the binary label loses nothing. Wider bins are modelled as counts instead.
+    the binary label loses nothing. Wider bins are modeled as counts instead.
 
     Parameters
     ----------
@@ -439,29 +439,29 @@ def load_session_usvs(data_root: str, session_id: str, csv_sep: str = ",") -> pl
     return pls.read_csv(usv_path, separator=csv_sep, infer_schema_length=5000)
 
 
-VOCALIZATION_SCOPES = ("analysed", "guard")
+VOCALIZATION_SCOPES = ("analyzed", "guard")
 
 # How a unit's feature frames are z-scored. The scale follows the grain of the model that reads them:
 # - "pooled": across the unit's sessions together, for the unit's own kinematic models, whose one filter
 #   is shared by its sessions (their differences in level go to the per-session baselines);
-# - "per_session": each session on its own mean and spread, for the cohort behaviour controls. The nested
+# - "per_session": each session on its own mean and spread, for the cohort behavior controls. The nested
 #   tests those controls serve are within-session throughout (spike counts relative to a per-session
 #   exposure, nulls drawn within a session), so a unit can only add information about what happens within
-#   a session, and the behaviour it is compared against is expressed relative to its own session too.
+#   a session, and the behavior it is compared against is expressed relative to its own session too.
 #   A within-session scale also needs nothing from the control's training sessions, so a control is applied
 #   to a day it was not fitted on without carrying a scale to it.
-STANDARDISATIONS = ("pooled", "per_session")
+STANDARDIZATIONS = ("pooled", "per_session")
 
 
 def filter_vocalizations(usv_df: pls.DataFrame, vocal_settings: dict, scope: str) -> pls.DataFrame:
     """
     Description
     -----------
-    Drop the rows of a USV summary that the settings say are not vocalizations of the analysed kind.
+    Drop the rows of a USV summary that the settings say are not vocalizations of the analyzed kind.
 
     ``noise`` is not a vocalization, so it is removed at both scopes, including from the guard that
     decides which frames count as quiet. ``squeak`` is a real sound of a different type, outside the
-    analysed USV set; whether it still makes surrounding frames non-quiet is set by
+    analyzed USV set; whether it still makes surrounding frames non-quiet is set by
     ``squeaks_block_quiet`` (shipped true, so "quiet" means no sound of any kind).
 
     Parameters
@@ -471,7 +471,7 @@ def filter_vocalizations(usv_df: pls.DataFrame, vocal_settings: dict, scope: str
     vocal_settings (dict)
         The ``vocalizations`` block, carrying the three exclusion flags.
     scope (str)
-        ``'analysed'`` for the USVs an analysis scores, ``'guard'`` for the set that decides
+        ``'analyzed'`` for the USVs an analysis scores, ``'guard'`` for the set that decides
         cleanliness.
 
     Returns
@@ -551,7 +551,7 @@ def build_zscored_feature_frames(
     """
     Description
     -----------
-    Build the z-scored behavioural feature time series for the given sessions with the behavioural
+    Build the z-scored behavioral feature time series for the given sessions with the behavioral
     modeling chain: ``load_behavioral_feature_data`` -> per-session ``select_kinematic_columns`` ->
     ``harmonize_session_columns`` -> ``zscore_features_across_sessions``. No vocal-signal columns are
     added. The z-scoring pools all supplied sessions, and columns are renamed to ``self.``/``other.``
@@ -603,11 +603,11 @@ def build_zscored_feature_frames(
         session_predictor, session_target, p_name, t_name = resolve_mouse_roles(
             modeling_settings=session_settings, mouse_names_dict=mouse_names_dict, session_id=sess_id,
         )
-        # The column harmonisation takes one pair of indices, so the animal must sit in the same slot
+        # The column harmonization takes one pair of indices, so the animal must sit in the same slot
         # in every session of the unit.
         if predictor_idx is not None and (session_predictor, session_target) != (predictor_idx, target_idx):
             msg = (f"{sess_id}: {recorded_mouse_id!r} sits in a different track slot than in the "
-                   f"unit's other sessions; the column harmonisation cannot mix slots.")
+                   f"unit's other sessions; the column harmonization cannot mix slots.")
             raise ValueError(msg)
         predictor_idx, target_idx = session_predictor, session_target
         keep_cols = select_kinematic_columns(
@@ -621,7 +621,7 @@ def build_zscored_feature_frames(
         processed_beh_dict=processed, mouse_names_dict=mouse_names_dict,
         target_idx=target_idx, predictor_idx=predictor_idx,
     )
-    # Clip to the same physical ranges as the behavioural models before pooled z-scoring.
+    # Clip to the same physical ranges as the behavioral models before pooled z-scoring.
     processed = zscore_features_across_sessions(
         processed_beh_dict=processed, suffixes=suffixes,
         feature_bounds=FeatureZoo.feature_boundaries,
@@ -691,7 +691,7 @@ def recording_groups(session_ids: list) -> tuple[dict, np.ndarray]:
     -----------
     Group session or block identifiers by the recording session they belong to.
 
-    Every session-level quantity of the analyses (a baseline, a level, an exposure, a standardisation, a
+    Every session-level quantity of the analyses (a baseline, a level, an exposure, a standardization, a
     circular shift) belongs to a recording session, so the blocks of a unit recorded in one session share
     it, while the folds still hold out one block at a time. This is the one mapping from fold identifiers
     to recording sessions that every analysis uses. For a unit recorded in several sessions each identifier
@@ -747,7 +747,7 @@ def block_window_frames(n_frames: int, fps: float, n_blocks: int, gap_seconds: f
     -----------
     The frame windows of a session's blocks: ``n_blocks`` stretches of equal duration, with
     ``gap_seconds`` removed around every boundary between two blocks (half on each side), so nothing
-    within ``gap_seconds`` of a neighbouring block is kept. The session's own start and end are not
+    within ``gap_seconds`` of a neighboring block is kept. The session's own start and end are not
     trimmed. Windows are half-open, ``[low, high)``.
 
     Parameters
@@ -759,7 +759,7 @@ def block_window_frames(n_frames: int, fps: float, n_blocks: int, gap_seconds: f
     n_blocks (int)
         Number of blocks.
     gap_seconds (float)
-        Separation kept between neighbouring blocks.
+        Separation kept between neighboring blocks.
 
     Returns
     -------
@@ -795,7 +795,7 @@ def session_window(unit: dict, session_id: str, n_frames: int, fps: float, gap_s
     fps (float)
         Camera frame rate.
     gap_seconds (float)
-        Separation between neighbouring blocks (``kinematic_encoding.history_pre_seconds``).
+        Separation between neighboring blocks (``kinematic_encoding.history_pre_seconds``).
 
     Returns
     -------
@@ -843,7 +843,7 @@ def assemble_unit_sessions(
         clean_post_seconds: float,
         clean_against,
         vocal_settings: dict,
-        standardise: str = "pooled",
+        standardize: str = "pooled",
 ) -> dict:
     """
     Description
@@ -854,9 +854,9 @@ def assemble_unit_sessions(
     features are z-scored across all the unit's sessions together (they are same-day blocks of one
     recorded mouse carrying the same feature columns, whichever partner a session held), which is what
     the unit's own kinematic model is fitted on. Under ``'per_session'`` each session is z-scored on its
-    own mean and spread, which is the scale of the cohort behaviour controls and therefore what their
+    own mean and spread, which is the scale of the cohort behavior controls and therefore what their
     inputs must be when a control is applied to the unit: the nested tests are within-session (see
-    ``STANDARDISATIONS``), so their behaviour control is expressed relative to its own session.
+    ``STANDARDIZATIONS``), so their behavior control is expressed relative to its own session.
 
     For a unit tested on blocks of one session, every block shares that session's arrays and differs
     only in its ``window`` and in its quiet anchors, which are clipped to the window. The spike train and
@@ -872,7 +872,7 @@ def assemble_unit_sessions(
     kinematic_features (dict)
         The kinematic-features schema.
     history_pre_seconds (float)
-        Kinematic-history / pre-window length, and the separation between neighbouring blocks.
+        Kinematic-history / pre-window length, and the separation between neighboring blocks.
     clean_post_seconds (float)
         Quiet-anchor post-buffer.
     clean_against (str)
@@ -882,9 +882,9 @@ def assemble_unit_sessions(
     vocal_settings (dict)
         The ``vocalizations`` block; its exclusion flags decide which summary rows the quiet
         guard counts (``filter_vocalizations`` at ``'guard'`` scope).
-    standardise (str)
+    standardize (str)
         ``'pooled'`` (z-score across the unit's sessions together) or ``'per_session'`` (each session
-        alone, the behaviour controls' convention).
+        alone, the behavior controls' convention).
 
     Returns
     -------
@@ -893,20 +893,20 @@ def assemble_unit_sessions(
         track_names, window}}``, keyed by the unit's session or block identifiers.
     """
 
-    if standardise not in STANDARDISATIONS:
-        msg = f"standardise must be one of {STANDARDISATIONS}; got {standardise!r}."
+    if standardize not in STANDARDIZATIONS:
+        msg = f"standardize must be one of {STANDARDIZATIONS}; got {standardize!r}."
         raise ValueError(msg)
     # Blocks of one session load that session once.
     source_ids = list(dict.fromkeys(source_session(s) for s in unit["courtship_sessions"]))
     session_dirs = [f"{data_root}/{s}" for s in source_ids]
-    if standardise == "pooled":
+    if standardize == "pooled":
         feats, cam_fr, names, _suffixes = build_zscored_feature_frames(
             session_dirs=session_dirs, kinematic_features=kinematic_features,
             recorded_mouse_id=unit["mouse_id"],
         )
     else:
         # One build per session: the z-scoring inside pools over the sessions it is handed, so handing
-        # it one session at a time standardises each on its own statistics, as the control fits did.
+        # it one session at a time standardizes each on its own statistics, as the control fits did.
         feats, cam_fr, names = {}, {}, {}
         for session_dir in session_dirs:
             one_feats, one_cam_fr, one_names, _suffixes = build_zscored_feature_frames(
@@ -922,7 +922,7 @@ def assemble_unit_sessions(
         if session_id not in feats:
             # The loader only warns about a session it could not read; silently skipping it would surface
             # later as a KeyError on the session id, far from the cause.
-            msg = (f"no behavioural features were loaded for session {session_id} of unit {unit['unit_id']} "
+            msg = (f"no behavioral features were loaded for session {session_id} of unit {unit['unit_id']} "
                    f"(features CSV or tracking file missing under {data_root}/{session_id}).")
             raise FileNotFoundError(msg)
         feat_df = feats[session_id]
@@ -1052,8 +1052,8 @@ def session_focal_vocalizations(data_root: str, source_id: str, track_names: lis
     that decide quietness -- the one definition shared by every unit recorded in the session and by a
     population assembled over its day.
 
-    The analysed set is the session's USV summary with noise and squeaks dropped
-    (``filter_vocalizations``, scope ``analysed``), restricted to the emitter
+    The analyzed set is the session's USV summary with noise and squeaks dropped
+    (``filter_vocalizations``, scope ``analyzed``), restricted to the emitter
     ``vocalizations.vocal_emitter`` names, resolved from the recorded mouse's id. Each USV carries its
     torus position (``vocalizations.usv_manifold_column_names``) and its acoustic category
     (``vocalizations.category_column``, NaN where the summary has no such column; the same column
@@ -1083,7 +1083,7 @@ def session_focal_vocalizations(data_root: str, source_id: str, track_names: lis
     -------
     vocalizations (dict)
         ``starts``, ``stops``, ``positions`` (``(n, 2)``), ``region_labels``, ``category_labels``,
-        ``finite``, ``clean`` over the analysed emitter USVs in temporal order, and ``guard_starts``,
+        ``finite``, ``clean`` over the analyzed emitter USVs in temporal order, and ``guard_starts``,
         ``guard_stops`` over the guard set.
     """
 
@@ -1113,8 +1113,8 @@ def session_focal_vocalizations(data_root: str, source_id: str, track_names: lis
         guard_table["emitter"].is_in(guard_names))
     all_starts = guard["start"].to_numpy().astype(np.float64)
     all_stops = guard["stop"].to_numpy().astype(np.float64)
-    analysed = filter_vocalizations(usv, settings["vocalizations"], "analysed")
-    focal = analysed.filter(analysed["emitter"].is_in(focal_names)) if focal_names else analysed
+    analyzed = filter_vocalizations(usv, settings["vocalizations"], "analyzed")
+    focal = analyzed.filter(analyzed["emitter"].is_in(focal_names)) if focal_names else analyzed
     focal_starts = focal["start"].to_numpy().astype(np.float64)
     focal_stops = focal["stop"].to_numpy().astype(np.float64)
     focal_positions = focal.select(position_columns).to_numpy().astype(np.float64)
@@ -1152,7 +1152,7 @@ def assemble_unit_vocal_events(unit: dict, data_root: str, settings: dict, pre_o
     -----------
     Assemble, across a unit's sessions, the USV-grain arrays both vocal-decoding axes -- occurrence and identity -- are computed from.
 
-    Two event sets come back. The positives are the unit's analysed emitter USVs (optionally
+    Two event sets come back. The positives are the unit's analyzed emitter USVs (optionally
     clean-prevocal filtered), each with its torus position and the unit's spike count in
     ``[onset - pre_offset, onset - pre_offset + width)``, a peri-onset window under the shipped
     settings. The negatives are disjoint quiet tiles of the same width under the quiet-anchor
@@ -1162,10 +1162,10 @@ def assemble_unit_vocal_events(unit: dict, data_root: str, settings: dict, pre_o
 
     For a unit tested on blocks, each block is a session here: its events are the USVs whose onset lies
     in the block's window and its tiles those lying wholly inside it, so nothing within
-    ``history_pre_seconds`` of a neighbouring block is kept. The circular shift still wraps over the
+    ``history_pre_seconds`` of a neighboring block is kept. The circular shift still wraps over the
     whole session, so ``duration_seconds`` is the session's. ``session_index`` numbers the blocks, which
     are what the folds hold out; ``recording_index`` numbers the recording sessions, which own every
-    session-level quantity (a level, an exposure, a standardisation, a surrogate spike train), so the
+    session-level quantity (a level, an exposure, a standardization, a surrogate spike train), so the
     blocks of one recording share it (:func:`recording_groups`).
 
     Parameters

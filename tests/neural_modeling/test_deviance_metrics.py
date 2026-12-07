@@ -61,7 +61,7 @@ def _draw(n_frames=4000, n_draws=40, rate=0.08, seed=0):
     """
     Description
     -----------
-    Builds a frozen predictor plus a block of independent Bernoulli relabellings, the shape a shuffle
+    Builds a frozen predictor plus a block of independent Bernoulli relabelings, the shape a shuffle
     null scores.
 
     Parameters
@@ -69,9 +69,9 @@ def _draw(n_frames=4000, n_draws=40, rate=0.08, seed=0):
     n_frames (int)
         Number of frames.
     n_draws (int)
-        Number of independent relabellings (columns).
+        Number of independent relabelings (columns).
     rate (float)
-        Spike probability of every relabelled frame.
+        Spike probability of every relabeled frame.
     seed (int)
         Seed for ``np.random.default_rng``.
 
@@ -80,7 +80,7 @@ def _draw(n_frames=4000, n_draws=40, rate=0.08, seed=0):
     eta (np.ndarray)
         The predictor, Gaussian with standard deviation 1.2, shape ``(n_frames,)``.
     labels (np.ndarray)
-        The 0/1 relabellings as float, shape ``(n_frames, n_draws)``.
+        The 0/1 relabelings as float, shape ``(n_frames, n_draws)``.
     """
     generator = np.random.default_rng(seed)
     eta = generator.normal(size=n_frames) * 1.2
@@ -135,7 +135,7 @@ class TestBatchedMatchesScalar:
 
     """The batched scorer that makes the shuffle null affordable, against the scalar path."""
     def test_batched_equals_the_scalar_path(self):
-        """The batched scorer is an optimisation, not an approximation: it must agree to
+        """The batched scorer is an optimization, not an approximation: it must agree to
         floating-point tolerance on every draw."""
         eta, labels = _draw()
         scalar = np.array([calibrated_explained_deviance(eta, labels[:, d], 30)[0]
@@ -145,7 +145,7 @@ class TestBatchedMatchesScalar:
         assert np.allclose(scalar, batched, atol=1e-10, equal_nan=True)
 
     def test_batched_marks_degenerate_draws_nan(self):
-        """An all-zero and an all-one relabelling must score NaN while the other draws stay finite, so a
+        """An all-zero and an all-one relabeling must score NaN while the other draws stay finite, so a
         degenerate draw is dropped from the null instead of counted as a value."""
         eta, labels = _draw(n_draws=6)
         labels[:, 0] = 0.0
@@ -268,7 +268,7 @@ class TestCrossfittedScoring:
 
     def test_blocks_are_contiguous_within_each_group(self):
         """Blocks must be contiguous and non-decreasing inside each group and cover every block id, so a
-        cross-fit fold never interleaves autocorrelated neighbouring frames between fit and score."""
+        cross-fit fold never interleaves autocorrelated neighboring frames between fit and score."""
         group = np.repeat([0, 1], [10, 7])
         blocks = contiguous_blocks(group, 3)
         np.testing.assert_array_equal(blocks[:10], [0, 0, 0, 0, 1, 1, 1, 2, 2, 2])
@@ -432,7 +432,7 @@ class TestNewtonCores:
         Description
         -----------
         From ``beta = 0`` every fitted mean is 0.5 and every weight 0.25, so a single
-        unpenalised Newton step is ``(0.25 X'X)^-1 X'(y - 0.5)`` exactly; with
+        unpenalized Newton step is ``(0.25 X'X)^-1 X'(y - 0.5)`` exactly; with
         ``n_steps = 1`` the loop runs out after that step and returns it.
 
         Parameters
@@ -572,7 +572,7 @@ class TestDegenerateInputsReturnNan:
         """
         Description
         -----------
-        A constant predictor has no spread to standardise, so the pooled calibrated score
+        A constant predictor has no spread to standardize, so the pooled calibrated score
         and slope must both be NaN.
 
         Parameters

@@ -9,7 +9,7 @@ The tests assert analytic invariants rather than frozen snapshots:
 euclidean reductions must collapse to the textbook arithmetic mean /
 L2 norm, while the torus path must respect the wrap. The headline torus
 case is the circular mean of two points straddling the seam
-(``{0.05, 0.95}`` on a unit period), whose correct centre is ``0.0`` even
+(``{0.05, 0.95}`` on a unit period), whose correct center is ``0.0`` even
 though the arithmetic mean is ``0.5`` (the antipode). The JAX mirrors are
 checked for numerical agreement with the NumPy versions, and the
 ``sin_cos`` encode/decode pair is checked for round-trip identity.
@@ -189,20 +189,20 @@ class TestCircularMean:
         np.testing.assert_allclose(out, Y.mean(axis=0))
 
     def test_euclidean_weighted_mean(self):
-        """Weights produce the renormalised weighted mean."""
+        """Weights produce the renormalized weighted mean."""
 
         Y = np.array([[0.0, 0.0], [10.0, 10.0]])
         w = np.array([3.0, 1.0])
         out = circular_mean(Y, metric='euclidean', period=100.0, weights=w)
         np.testing.assert_allclose(out, np.array([2.5, 2.5]))
 
-    def test_torus_recovers_seam_straddling_centre(self):
+    def test_torus_recovers_seam_straddling_center(self):
         """The circular mean of points straddling the wrap seam sits at
         the seam (~0.0), not at the arithmetic-mean antipode (~0.5)."""
 
         Y = np.array([[0.05, 0.05], [0.95, 0.95]])
         out = circular_mean(Y, metric='torus', period=1.0)
-        # Wrap-aware distance of the estimate to the true centre (0, 0).
+        # Wrap-aware distance of the estimate to the true center (0, 0).
         d_axis = np.minimum(out, 1.0 - out)
         assert float(np.linalg.norm(d_axis)) < 1e-9
 
@@ -217,7 +217,7 @@ class TestCircularMean:
         assert np.all(out < period)
 
     def test_zero_weight_sum_raises(self):
-        """A zero (or negative) weight sum cannot be renormalised and
+        """A zero (or negative) weight sum cannot be renormalized and
         must raise ``ValueError``."""
 
         Y = np.array([[0.0, 0.0], [1.0, 1.0]])
@@ -266,7 +266,7 @@ class TestTotalDispersion:
 
 class TestSinCosEncodeDecode:
     """The (sin, cos) encoding and its atan2 decode: shapes, round-trip identity
-    and wrap behaviour that the torus regressors depend on."""
+    and wrap behavior that the torus regressors depend on."""
 
     def test_encode_shape_doubles_last_axis(self):
         """Encoding maps ``(..., D)`` to ``(..., 2D)``."""
@@ -430,7 +430,7 @@ class TestResolveManifoldSelectionScoreKey:
 
     def test_absent_key_defaults_to_macro(self):
         """The knob is an optional additive setting: an absent key resolves to the
-        historical ``'macro'`` behaviour (``vm_logscore``), not a ``KeyError``."""
+        historical ``'macro'`` behavior (``vm_logscore``), not a ``KeyError``."""
 
         assert resolve_manifold_selection_score_key({'vocal_features': {}}, 'torus') == 'vm_logscore'
 
@@ -538,7 +538,7 @@ class TestManifoldPredictionMetrics:
     def test_perfect_prediction(self):
         """An exact prediction scores `r2_spatial == 1`, zero error, and unit
         per-axis correlation. On the torus the selection score is `vm_logscore`
-        (the von Mises log-likelihood), which an exact prediction MAXIMISES (a
+        (the von Mises log-likelihood), which an exact prediction MAXIMIZES (a
         large, finite value -- not pinned at 1.0), so it must comfortably exceed a
         shuffled prediction's score; `dcor_xy` is `nan` on the torus."""
 
@@ -787,7 +787,7 @@ class TestMacroVonMisesLogscore:
         assert pooled == pytest.approx(all_nan, abs=1e-9)
 
     def test_macro_drops_regions_below_floor(self):
-        """A region with fewer than `min_region_events` labelled events is
+        """A region with fewer than `min_region_events` labeled events is
         excluded from the macro average (so the score reflects only well-sampled
         regions)."""
         rng = np.random.default_rng(4)
@@ -823,7 +823,7 @@ class TestInverseRegionFrequencyWeights:
     """The equal-region reweighting factors (`inverse_region_frequency_weights`)."""
 
     def test_inverse_frequency(self):
-        """Each labelled row's factor is 1 / count[its region]."""
+        """Each labeled row's factor is 1 / count[its region]."""
         labels = np.array([0.0, 0.0, 0.0, 1.0])   # region 0 x3, region 1 x1
         factors = inverse_region_frequency_weights(labels)
         np.testing.assert_allclose(factors, [1 / 3, 1 / 3, 1 / 3, 1.0])
@@ -835,15 +835,15 @@ class TestInverseRegionFrequencyWeights:
         factors = inverse_region_frequency_weights(labels)
         assert factors[labels == 0.0].sum() == pytest.approx(factors[labels == 1.0].sum())
 
-    def test_unlabelled_get_median_factor(self):
-        """NaN-region rows receive the median labelled factor (neither dropped
+    def test_unlabeled_get_median_factor(self):
+        """NaN-region rows receive the median labeled factor (neither dropped
         nor over-weighted)."""
         labels = np.array([0.0, 0.0, 0.0, 1.0, np.nan])
         factors = inverse_region_frequency_weights(labels)
         assert factors[-1] == pytest.approx(np.median([1 / 3, 1 / 3, 1 / 3, 1.0]))
 
-    def test_all_unlabelled_is_uniform(self):
-        """With no labelled rows the factors are all 1.0 (uniform -> no
+    def test_all_unlabeled_is_uniform(self):
+        """With no labeled rows the factors are all 1.0 (uniform -> no
         reweighting)."""
         factors = inverse_region_frequency_weights(np.full(6, np.nan))
         np.testing.assert_array_equal(factors, np.ones(6))
@@ -866,7 +866,7 @@ class TestRegionLabelFallbackIsLoud:
         assert warn_if_no_region_labels(np.array([]), metric='torus', context='empty') is True
 
     def test_silent_with_labels_or_on_euclidean(self, capsys):
-        """Any labelled event, or a euclidean run (which uses neither), prints nothing."""
+        """Any labeled event, or a euclidean run (which uses neither), prints nothing."""
 
         assert warn_if_no_region_labels(np.array([np.nan, 2.0]), metric='torus', context='x') is False
         assert warn_if_no_region_labels(np.full(3, np.nan), metric='euclidean', context='x') is False
@@ -913,9 +913,9 @@ class TestMacroRegionMean:
         assert macro_region_mean(values, np.full(3, np.nan), min_region_events=1) == pytest.approx(2.0)
         assert np.isnan(macro_region_mean(np.full(3, np.nan), None, min_region_events=1))
 
-    def test_min_region_events_and_unlabelled_rows(self):
+    def test_min_region_events_and_unlabeled_rows(self):
         """A region below `min_region_events` (counting finite values only) is
-        dropped from the average, and unlabelled (NaN) rows belong to no
+        dropped from the average, and unlabeled (NaN) rows belong to no
         region."""
 
         values = np.array([1.0, 1.0, 9.0, np.nan, 100.0])
@@ -935,14 +935,14 @@ class TestMacroRegionMean:
         labels = np.array([0.0] * 50 + [1.0] * 10)
         Yp[50:] = (Yp[50:] + 0.4) % 1.0
         dist = np.sqrt((signed_diff(Y, Yp, metric='torus', period=1.0) ** 2).sum(axis=1))
-        labelled = manifold_prediction_metrics(
+        labeled = manifold_prediction_metrics(
             Y, Yp, metric='torus', period=1.0, region_labels=labels, min_region_events=1)
-        assert labelled['euclidean_mae_macro'] == pytest.approx(
+        assert labeled['euclidean_mae_macro'] == pytest.approx(
             np.mean([dist[labels == 0].mean(), dist[labels == 1].mean()]))
-        assert labelled['euclidean_mae'] == pytest.approx(dist.mean())
-        assert labelled['euclidean_mae_macro'] > labelled['euclidean_mae']
-        unlabelled = manifold_prediction_metrics(Y, Yp, metric='torus', period=1.0, min_region_events=1)
-        assert unlabelled['euclidean_mae_macro'] == pytest.approx(unlabelled['euclidean_mae'])
+        assert labeled['euclidean_mae'] == pytest.approx(dist.mean())
+        assert labeled['euclidean_mae_macro'] > labeled['euclidean_mae']
+        unlabeled = manifold_prediction_metrics(Y, Yp, metric='torus', period=1.0, min_region_events=1)
+        assert unlabeled['euclidean_mae_macro'] == pytest.approx(unlabeled['euclidean_mae'])
 
 
 
@@ -970,7 +970,7 @@ class TestKnownAnswers:
     def test_macro_score_is_the_mean_of_qualifying_region_means(self):
         """Macro score = unweighted mean over regions of each region's mean per-point score;
         regions below `min_region_events` are skipped (not a stop: later regions still count),
-        unlabelled rows are ignored, and the result differs from the pooled mean when regions
+        unlabeled rows are ignored, and the result differs from the pooled mean when regions
         differ in size and fit."""
         rng = np.random.default_rng(1)
         truth = rng.uniform(0.0, 1.0, (90, 2))
@@ -1008,8 +1008,8 @@ class TestKnownAnswers:
 
     def test_region_mean_and_reweighting_known_values(self):
         """macro_region_mean averages per-region means of finite values (small regions skipped, not
-        stopping later ones); inverse_region_frequency_weights gives 1/count per labelled row and the
-        median labelled factor to unlabelled rows."""
+        stopping later ones); inverse_region_frequency_weights gives 1/count per labeled row and the
+        median labeled factor to unlabeled rows."""
         values = np.array([1.0, 3.0, np.nan, 10.0, 20.0, 100.0, 5.0])
         regions = np.array([1, 1, 1, 2, 2, 3, np.nan])
         assert macro_region_mean(values, regions, min_region_events=2) == pytest.approx(np.mean([2.0, 15.0]))
@@ -1038,7 +1038,7 @@ class TestKnownAnswers:
 
     @pytest.mark.filterwarnings("ignore:An input array is constant:scipy.stats.ConstantInputWarning")
     def test_r2_spread_floor_ignores_a_constant_offset(self):
-        """The no-spread floor must scale with the rounding residue a centred
+        """The no-spread floor must scale with the rounding residue a centered
         dispersion can carry, not with the raw magnitude of the coordinates: a
         cloud of unit spread shifted by 1e8 keeps its r2, while a constant 0.1
         target (dispersion ~1e-32, not exactly 0) still reads as no spread."""
@@ -1055,7 +1055,7 @@ class TestKnownAnswers:
 
     def test_distance_correlation_known_values(self):
         """dcor of a variable with itself is 1, of a constant 0, and matches a brute-force
-        double-centred computation on random data."""
+        double-centered computation on random data."""
         rng = np.random.default_rng(4)
         a = rng.normal(size=(30, 2))
         b = a[:, :1] ** 2 + 0.1 * rng.normal(size=(30, 1))
@@ -1064,11 +1064,11 @@ class TestKnownAnswers:
         assert distance_correlation(dist_a, dist_a) == pytest.approx(1.0)
         assert distance_correlation(dist_a, np.zeros_like(dist_a)) == 0.0
 
-        def centre(m):
+        def center(m):
             """
             Description
             -----------
-            Double-centres a distance matrix (subtracts row and column means and
+            Double-centers a distance matrix (subtracts row and column means and
             adds back the grand mean), the brute-force reference for dCor.
 
             Parameters
@@ -1078,12 +1078,12 @@ class TestKnownAnswers:
 
             Returns
             -------
-            centred (np.ndarray)
-                The double-centred ``(n, n)`` matrix.
+            centered (np.ndarray)
+                The double-centered ``(n, n)`` matrix.
             """
             return m - m.mean(0, keepdims=True) - m.mean(1, keepdims=True) + m.mean()
 
-        ca, cb = centre(dist_a), centre(dist_b)
+        ca, cb = center(dist_a), center(dist_b)
         expected = np.sqrt((ca * cb).mean() / np.sqrt((ca * ca).mean() * (cb * cb).mean()))
         assert distance_correlation(dist_a, dist_b) == pytest.approx(expected, rel=1e-10)
 

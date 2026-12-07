@@ -47,7 +47,7 @@ def test_apply_xy_flip_rejects_unknown_mode():
     """
     Description
     -----------
-    An unrecognised flip mode raises ``ValueError`` rather than
+    An unrecognized flip mode raises ``ValueError`` rather than
     silently passing the image through.
     """
 

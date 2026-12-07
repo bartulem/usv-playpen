@@ -4,7 +4,7 @@ Unit tests for ``usv_playpen.modeling.jax_bivariate_regression`` —
 the JAX/Optax smooth 2-D (manifold-coordinate) regressor used for the
 continuous-manifold-position analyses.
 
-Coverage is end-to-end ("maximal"): weight initialisation, then a full
+Coverage is end-to-end ("maximal"): weight initialization, then a full
 fit / predict / evaluate_metrics cycle on a small synthetic, noiseless,
 linearly-generated 2-D target where the model must recover a high
 ``r2_spatial`` and a near-zero raw MAE. Reproducibility is pinned via
@@ -38,7 +38,7 @@ with warnings.catch_warnings():
 
 
 def _make_linear_2d(n_samples=200, n_inputs=4, seed=0):
-    """Synthesise a noiseless 2-D linear target ``y = X @ W + b`` so a
+    """Synthesize a noiseless 2-D linear target ``y = X @ W + b`` so a
     correctly-fitting regressor can recover it almost exactly."""
 
     rng = np.random.default_rng(seed)
@@ -50,7 +50,7 @@ def _make_linear_2d(n_samples=200, n_inputs=4, seed=0):
 
 
 def _fit_kwargs(n_inputs):
-    """Clean-fit hyperparameters: no regularisation, a single time bin
+    """Clean-fit hyperparameters: no regularization, a single time bin
     (no temporal-smoothness penalty), enough iterations to converge."""
 
     return {
@@ -62,7 +62,7 @@ def _fit_kwargs(n_inputs):
 
 
 def _make_torus_2d(n_samples=120, n_inputs=4, period=1.0, seed=1):
-    """Synthesise a 2-D target whose coordinates live on a torus of the
+    """Synthesize a 2-D target whose coordinates live on a torus of the
     given ``period``.
 
     The raw linear signal ``X @ W`` is wrapped into ``[0, period)`` via a
@@ -100,11 +100,11 @@ def _make_torus_2d(n_samples=120, n_inputs=4, period=1.0, seed=1):
 
 
 class TestInitParams:
-    """Weight initialisation: shapes, a zero bias and per-key determinism are what
+    """Weight initialization: shapes, a zero bias and per-key determinism are what
     every later fit starts from, so a regression here would shift all fits."""
 
     def test_weight_shape_and_zero_bias(self):
-        """Initialisation returns a ``(n_inputs, 2)`` weight matrix and a
+        """Initialization returns a ``(n_inputs, 2)`` weight matrix and a
         zero ``(2,)`` bias."""
 
         W, b = SmoothBivariateRegression._initialize_params(5, jax.random.PRNGKey(0))
@@ -274,8 +274,8 @@ class TestConvergence:
 
 
 class TestLaxLoopPath:
-    """The ``jax.lax`` optimisation loop must agree with the Python loop it
-    replaces and honour the same tolerance-based early stop."""
+    """The ``jax.lax`` optimization loop must agree with the Python loop it
+    replaces and honor the same tolerance-based early stop."""
 
     def test_lax_loop_matches_python_loop(self):
         """The fused ``jax.lax.while_loop`` training path (``_use_lax_loop

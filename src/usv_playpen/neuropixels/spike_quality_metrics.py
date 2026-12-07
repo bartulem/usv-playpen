@@ -31,8 +31,14 @@ both passes are run by :meth:`SpikeQualityMetricsExtractor.run`:
   read — a network mount handles the sequential chunk stream well).
   ``templates``, ``noise_levels`` and ``principal_components`` then
   compute off the ``waveforms`` extension with no further bulk read.
-  From those: the template metrics, the somatic classification and the
-  unit locations are computed from the ``templates`` extension; ``snr``
+  From those: the template metrics and the unit locations are computed
+  from the ``templates`` extension; the somatic classification and its
+  waveform-shape features are computed from the Kilosort-derived cluster
+  waveforms that the alignment export writes (``clusters.waveforms.npy``),
+  because the ``templates`` extension averages the median-centered raw
+  recording, in which a channel's baseline differs between the
+  concatenated sessions and shifts the averaged waveform away from zero;
+  ``snr``
   and the PCA metrics run through stock ``compute_quality_metrics``; and
   the amplitude metrics and ``sd_ratio`` are computed directly from the
   ``waveforms`` extension (see :meth:`_compute_amplitude_metrics`) —
@@ -301,12 +307,12 @@ class SpikeQualityMetricsExtractor:
         Whether the sorting was manually curated in phy. Recorded in the
         catalog's ``phy_curated`` column.
     num_channels_sparsity : int, default 7
-        Number of channels per unit in the phy-peak-centred sparsity.
+        Number of channels per unit in the phy-peak-centered sparsity.
     shank_width_microns : float, default 70
         Shank width used to convert channel ``lateral`` offsets into the
         anatomical coordinate frame in :meth:`compute_unit_locations`.
     shank_spacing_microns : float, default 250
-        Centre-to-centre spacing between adjacent shanks. Used to strip
+        Center-to-center spacing between adjacent shanks. Used to strip
         the inter-shank offset from each channel's ``lateral`` value
         (via ``lateral % shank_spacing_microns``) so the
         :meth:`compute_unit_locations` transform always sees a
@@ -390,11 +396,11 @@ class SpikeQualityMetricsExtractor:
         phy_curated : bool, default True
             Whether the sorting was manually curated in phy.
         num_channels_sparsity : int, default 7
-            Channels per unit in the phy-peak-centred sparsity.
+            Channels per unit in the phy-peak-centered sparsity.
         shank_width_microns : float, default 70
             Shank width for the anatomical channel-coordinate transform.
         shank_spacing_microns : float, default 250
-            Centre-to-centre shank spacing stripped from each ``lateral`` value.
+            Center-to-center shank spacing stripped from each ``lateral`` value.
         somatic_classifier : dict or None, default None
             Override merged onto :func:`classify_somatic`'s default params.
         histology_dirname : str, default ``"histology"``
@@ -422,7 +428,7 @@ class SpikeQualityMetricsExtractor:
             :data:`TEMPLATE_METRIC_PARAMS`; ``None`` keeps the defaults.
         triangulation_max_distance_um : float, default ``DEFAULT_TRIANGULATION_MAX_DISTANCE_UM``
             Maximum reach (in microns, default 1000) of the monopolar triangulation
-            used to localise units.
+            used to localize units.
 
         Returns
         -------
@@ -478,6 +484,7 @@ class SpikeQualityMetricsExtractor:
             self.os_cup_loc / histology_dirname / self.mouse_id / self.session_date
             / f"ibl_{self.hemisphere}H" / 'channel_locations.json'
         )
+        self.cluster_waveforms_file = self.channel_locations_file.with_name('clusters.waveforms.npy')
 
         meta_candidates = sorted(self.ephys_path.glob('concatenated_*.ap.meta'))
         if len(meta_candidates) == 0:
@@ -511,7 +518,7 @@ class SpikeQualityMetricsExtractor:
         -----------
         Read the SpikeGLX recording and the phy-curated Kilosort 4
         sorting, median-center the recording, optionally slice the
-        sorting to ``unit_subset``, build the phy-peak-centred channel
+        sorting to ``unit_subset``, build the phy-peak-centered channel
         sparsity, and create the ``SortingAnalyzer``.
 
         The analyzer is created with ``return_in_uV=False`` — templates
@@ -626,8 +633,10 @@ class SpikeQualityMetricsExtractor:
         :func:`get_waveform_ratios` (the magnitude of the post-trough
         peak relative to the trough; sign-positive, where the fork's
         version was signed-negative). The somatic classification and its
-        waveform-shape features come from :func:`classify_somatic`, which
-        consumes the same ``peaks_info`` indices.
+        waveform-shape features come from
+        :meth:`_classify_somatic_from_cluster_waveforms`, which reads the
+        Kilosort-derived cluster waveforms and not the ``templates``
+        extension.
         Multi-channel metrics (``exp_decay``, ``spread``) and their
         helpers remain owned: they do not consume ``peaks_info`` and the
         stock signatures differ in ways the existing parameter set does
@@ -653,6 +662,8 @@ class SpikeQualityMetricsExtractor:
         sampling_frequency = self.analyzer.sampling_frequency
         sparsity_mask = self.analyzer.sparsity.mask
 
+        somatic_classification = self._classify_somatic_from_cluster_waveforms(
+            unit_ids=self.analyzer.unit_ids, sampling_frequency=sampling_frequency)
         template_metrics = {}
         for unit_index, unit_id in enumerate(self.analyzer.unit_ids):
             template_all = self.dense_templates[unit_index]
@@ -687,11 +698,9 @@ class SpikeQualityMetricsExtractor:
                 'recovery_slope': get_recovery_slope(
                     template_single, sampling_frequency, peaks_info, **self.template_metric_params),
             }
-            # somatic flag + waveform-shape features, computed from the trough / peak
-            # indices `get_trough_and_peak_idx` already detected above.
-            unit_template_metrics.update(
-                classify_somatic(template_single, peaks_info, params=self.somatic_classifier)
-            )
+            # somatic flag + waveform-shape features, from the unit's Kilosort-derived
+            # cluster waveform (not from `template_single`, whose baseline is not at zero)
+            unit_template_metrics.update(somatic_classification[unit_id])
 
             template_multi = template_all[:, sparsity_mask[unit_index]]
             channel_locations_sparse = channel_locations[sparsity_mask[unit_index]]
@@ -703,6 +712,87 @@ class SpikeQualityMetricsExtractor:
             template_metrics[unit_id] = unit_template_metrics
 
         self.template_metrics = template_metrics
+
+    def _classify_somatic_from_cluster_waveforms(self, unit_ids: np.ndarray, sampling_frequency: float) -> dict:
+        """
+        Description
+        -----------
+        Classify each unit as somatic or non-somatic from its
+        Kilosort-derived cluster waveform, and return the waveform-shape
+        features the decision rests on.
+
+        The cluster waveforms are the ``clusters.waveforms.npy`` array
+        that :meth:`usv_playpen.neuropixels.histology_ibl_alignment_export.IBLAlignmentExporter.write_alf_outputs`
+        writes next to ``channel_locations.json``: for every cluster, the
+        spike-count-weighted average of the Kilosort templates that
+        contributed its spikes, unwhitened and scaled to volts, on the
+        channels nearest the cluster's peak channel. Kilosort builds its
+        templates from high-pass-filtered data, so these waveforms rest
+        at zero before the spike. The ``templates`` extension does not:
+        it averages the raw recording after one median per channel has
+        been removed for the whole concatenated recording, and a
+        channel's baseline differs between the concatenated sessions by
+        an amount comparable to the spike trough, which inflates the
+        peak-to-trough ratio the somatic rule tests.
+
+        The classification is done on the channel of the cluster
+        waveform with the most negative sample. The trough and peak
+        indices come from stock
+        :func:`spikeinterface.metrics.template.metrics.get_trough_and_peak_idx`,
+        with its ``-1`` "not found" sentinel coerced to ``None``.
+
+        The export must describe the current sorting: the number of
+        clusters in ``clusters.waveforms.npy`` has to equal the largest
+        cluster id in ``spike_clusters.npy`` plus one, and every unit
+        must have a finite, non-zero waveform. Otherwise the export
+        predates the curation and has to be re-run.
+
+        Parameters
+        ----------
+        unit_ids : numpy.ndarray
+            Cluster ids of the units to classify (the analyzer's unit
+            ids, which index ``clusters.waveforms.npy`` directly).
+        sampling_frequency : float
+            Sampling frequency of the waveforms, in Hz.
+
+        Returns
+        -------
+        dict
+            ``{unit_id: classification}``, where each classification is
+            the dict :func:`classify_somatic` returns (``somatic`` and
+            the eight waveform-shape features).
+        """
+        if not self.cluster_waveforms_file.is_file():
+            msg = (
+                f"No cluster waveforms at {self.cluster_waveforms_file}; run the alignment export "
+                f"(IBLAlignmentExporter.write_alf_outputs) for this session and probe first."
+            )
+            raise FileNotFoundError(msg)
+        cluster_waveforms = np.load(self.cluster_waveforms_file)
+        n_sorted_clusters = int(np.load(self.ks_path / 'spike_clusters.npy', mmap_mode='r').max()) + 1
+        if cluster_waveforms.shape[0] != n_sorted_clusters:
+            msg = (
+                f"{self.cluster_waveforms_file} holds {cluster_waveforms.shape[0]} clusters but the sorting in "
+                f"{self.ks_path} has {n_sorted_clusters}; the alignment export predates the current curation, re-run it."
+            )
+            raise ValueError(msg)
+
+        somatic_classification = {}
+        for unit_id in unit_ids:
+            cluster_waveform = cluster_waveforms[int(unit_id)]
+            if not np.isfinite(cluster_waveform).all() or not np.any(cluster_waveform):
+                msg = (
+                    f"Cluster {int(unit_id)} has no usable waveform in {self.cluster_waveforms_file}; "
+                    f"the alignment export predates the current curation, re-run it."
+                )
+                raise ValueError(msg)
+            waveform_single = cluster_waveform[:, int(np.argmin(cluster_waveform.min(axis=0)))]
+            peaks_info = get_trough_and_peak_idx(waveform_single, sampling_frequency)
+            for index_key in ('trough_index', 'peak_before_index', 'peak_after_index'):
+                if peaks_info[index_key] is not None and peaks_info[index_key] < 0:
+                    peaks_info[index_key] = None
+            somatic_classification[unit_id] = classify_somatic(waveform_single, peaks_info, params=self.somatic_classifier)
+        return somatic_classification
 
     def compute_recording_dependent_metrics(self) -> None:
         """
@@ -924,7 +1014,7 @@ class SpikeQualityMetricsExtractor:
         SpikeInterface's ``templates`` extension
         (:attr:`dense_templates`) — are then fed to
         :func:`solve_monopolar_triangulation_3d` with the
-        ``"minimize_with_log_penality"`` optimiser. The closest channel
+        ``"minimize_with_log_penality"`` optimizer. The closest channel
         to the estimated location supplies the unit's brain region
         (again by physical position).
 
@@ -1483,7 +1573,7 @@ class SpikeQualityMetricsExtractor:
                 )
                 if this_session.any():
                     session_catalog = existing_catalog[this_session].reset_index(drop=True)
-                    print(  # noqa: T201 - interactive skip-notice when the session is already catalogued
+                    print(  # noqa: T201 - interactive skip-notice when the session is already cataloged
                         f"{self.session_date} {self.probe_id} already in {catalog_path} "
                         f"({session_catalog.shape[0]} units); skipping — pass overwrite=True to recompute."
                     )

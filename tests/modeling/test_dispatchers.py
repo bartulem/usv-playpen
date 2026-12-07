@@ -288,7 +288,7 @@ class TestBasisMatrix:
         assert not (out_dir / 'basis_verification.png').exists()
 
     def test_plot_bool_toggles_parametric_basis_plot(self, tmp_path):
-        """A configurable basis honours its ``plot_bool``: ``raised_cosine``
+        """A configurable basis honors its ``plot_bool``: ``raised_cosine``
         with ``plot_bool=False`` builds the matrix but writes NO verification
         PNG, while ``plot_bool=True`` writes it. (The ``identity`` basis has no
         ``plot_bool`` and always plots — covered above.)"""
@@ -727,7 +727,7 @@ class TestDispatchUnivariate:
         An ``analysis_type`` that matches none of the five routes leaves
         ``results`` unset. The dispatcher must report that the analysis
         produced no results, return exit code 1, and write no per-feature
-        pickle rather than serialising an empty artifact.
+        pickle rather than serializing an empty artifact.
 
         Parameters
         ----------
@@ -1231,7 +1231,7 @@ class TestDispatcherCLI:
 
     ``run_module`` re-executes the module under a fresh namespace, so a
     stub set on the already-imported module object would NOT be picked up
-    by the re-run. Instead each test neutralises the *real* worker's heavy
+    by the re-run. Instead each test neutralizes the *real* worker's heavy
     effects at the dependency boundary the fresh module re-imports — for
     the univariate CLI by feeding an out-of-bounds ``--feature_idx`` (the
     real ``dispatch_univariate_job`` returns early after settings load +

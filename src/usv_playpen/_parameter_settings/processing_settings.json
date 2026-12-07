@@ -93,7 +93,15 @@
         "min_spike_num": 100,
         "kilosort_version": "4",
         "remove_duplicate_spikes": true,
-        "duplicate_censored_period_ms": 0.3
+        "duplicate_censored_period_ms": 0.3,
+        "camera_artifact": {
+          "exclude_artifact_clusters": false,
+          "sync_bit_position": 6,
+          "window_first_sample": 1,
+          "window_last_sample": 5,
+          "gate_alpha": 0.01,
+          "noise_excess_fraction": 0.5
+        }
       },
       "multichannel_to_channel_audio": {
         "subprocess_timeout_hours": 2
@@ -388,19 +396,19 @@
     "label_sets": [
       {
         "name": "r1",
-        "labels_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labelling/usv_squeak_labels.csv",
-        "sample_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labelling/usv_squeak_sample.csv"
+        "labels_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling/usv_squeak_labels.csv",
+        "sample_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling/usv_squeak_sample.csv"
       },
       {
         "name": "r2",
-        "labels_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labelling_r2/usv_squeak_labels_r2.csv",
-        "sample_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labelling_r2/usv_squeak_sample_r2.csv"
+        "labels_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling_r2/usv_squeak_labels_r2.csv",
+        "sample_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling_r2/usv_squeak_sample_r2.csv"
       }
     ],
     "label_overrides": [
       {
         "name": "r1",
-        "override_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labelling/usv_squeak_review_labels.csv"
+        "override_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling/usv_squeak_review_labels.csv"
       }
     ],
     "pretrained": true,

@@ -31,7 +31,7 @@ class SummaryPlotter:
     session details, the phidget measurements (illumination, humidity,
     temperature) and the audio/video synchronization error statistics. It holds
     ``root_directory``, the ``preprocessing_plot.SummaryPlotter.preprocessing_summary``
-    settings block (figure size and colours) and ``message_output``;
+    settings block (figure size and colors) and ``message_output``;
     ``root_directory`` is required (the processing settings hold no session
     root), and None raises a ``ValueError``.
 

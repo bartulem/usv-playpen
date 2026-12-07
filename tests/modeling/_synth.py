@@ -522,7 +522,7 @@ def build_modeling_settings(
     (so no schema drift), and only the following are overridden:
 
       - ``model_params.selection_step_null_min_lag_seconds`` -> a floor the
-        tiny synthetic sessions can honour (``step_null_min_lag_seconds``), and
+        tiny synthetic sessions can honor (``step_null_min_lag_seconds``), and
         ``model_params.selection_pool_workers`` -> 1 so every selection fit and
         every shifted null refit runs in the test process (no forked pool).
 

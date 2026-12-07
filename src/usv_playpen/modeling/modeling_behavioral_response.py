@@ -128,7 +128,7 @@ def windows_touch_vocalization(anchor_times: np.ndarray,
     vocalization ending exactly where the window begins, or starting exactly
     where it ends, does not touch it.
 
-    The test is vectorised: with the starts sorted ascending, every interval
+    The test is vectorized: with the starts sorted ascending, every interval
     that starts before the window's end is a prefix of the table, and the window
     is touched exactly when the largest stop inside that prefix (a running
     maximum, so a long interval that began early is never missed) reaches past
@@ -514,7 +514,7 @@ def deep_silence_anchors(bout_onsets: np.ndarray,
     return anchor_frames[fits & ~touched]
 
 
-def summarise_history(values: np.ndarray,
+def summarize_history(values: np.ndarray,
                       anchor_frames: np.ndarray,
                       summary_frames: list[int]) -> np.ndarray:
     """
@@ -857,7 +857,7 @@ class BehavioralResponsePipeline(BoutParameterPipeline):
         mean-based Gamma fit is dominated by a handful of sessions (measured:
         p=0.67 where a per-session sign test gives p=0.017 on the same rows). The
         Gamma mean is still fitted and reported alongside, so the stronger "she
-        travelled further" claim remains available when the two agree.
+        traveled further" claim remains available when the two agree.
 
         Both magnitude folds map onto ``[0, inf)``, so a folded feature is always
         Gamma-usable. An unfolded feature is Gamma-usable when its lower bound is
@@ -1274,7 +1274,7 @@ class BehavioralResponsePipeline(BoutParameterPipeline):
                     generic_key = f"other.{base_feature}"
                 else:
                     generic_key = base_feature
-                session_covariates[generic_key] = summarise_history(
+                session_covariates[generic_key] = summarize_history(
                     values=df[column].to_numpy().astype(float),
                     anchor_frames=anchor_frames,
                     summary_frames=self.covariate_summary_frames,
@@ -1519,7 +1519,7 @@ class MatchedDivergencePipeline(BehavioralResponsePipeline):
         measurably changes what is being averaged: at 4 s it keeps 3,441 anchors
         where the strict rule keeps 1,593, and the extra anchors start 0.055 z
         lower in speed.
-    *   **Controls are matched, not modelled.** Every silent anchor whose
+    *   **Controls are matched, not modeled.** Every silent anchor whose
         baseline lies within ``match_caliper_sd`` standard deviations of a vocal
         anchor's is averaged into that anchor's control curve. Using all of them
         rather than the single nearest costs nothing -- a vocal anchor has a
@@ -1589,7 +1589,7 @@ class MatchedDivergencePipeline(BehavioralResponsePipeline):
         """
         Builds baseline-matched anchor pairs and writes the divergence pickle.
 
-        Loads behaviour, finds the predictor mouse's bouts, folds and pooled
+        Loads behavior, finds the predictor mouse's bouts, folds and pooled
         z-scores the response features, places anchors, matches each vocal anchor
         to every eligible silent one, and stores one curve per anchor per arm
         spanning ``[-pre_window_seconds, +window_seconds]``.
@@ -2119,8 +2119,8 @@ def derived_covariate_transform(covariates: np.ndarray,
 
     Because the stored covariates are pooled z-scores, each column is first
     returned to its native scale using the statistics recorded at extraction --
-    a log cannot be applied to a z-score. Columns are re-standardised afterwards
-    so coefficients stay comparable; standardising is affine and therefore
+    a log cannot be applied to a z-score. Columns are re-standardized afterwards
+    so coefficients stay comparable; standardizing is affine and therefore
     changes no coefficient of interest.
 
     Non-positive values of a logged covariate become ``nan`` and are dropped by
@@ -2170,8 +2170,8 @@ def derived_covariate_transform(covariates: np.ndarray,
             values = np.where(native > 0.0, np.log(np.where(native > 0.0, native, 1.0)), np.nan)
         finite = np.isfinite(values)
         spread = float(np.std(values[finite])) if np.any(finite) else 0.0
-        centre = float(np.mean(values[finite])) if np.any(finite) else 0.0
-        transformed[:, column] = (values - centre) / (spread if spread > 0.0 else 1.0)
+        center = float(np.mean(values[finite])) if np.any(finite) else 0.0
+        transformed[:, column] = (values - center) / (spread if spread > 0.0 else 1.0)
         logged.append(label)
     return transformed, logged
 
@@ -2186,7 +2186,7 @@ def select_covariate_columns(covariates: np.ndarray,
     responder's own kinematics (``self.`` labels), the vocalizing partner's kinematics
     (``other.`` labels) and the dyadic geometry (bare labels such as
     ``nose-nose__mean_4s``). Which of the two animal groups enters the fit is a
-    modelling choice -- adjusting for her own recent behaviour asks a different
+    modeling choice -- adjusting for her own recent behavior asks a different
     question from adjusting only for his -- so it is applied here at fit time
     rather than baked into the artifact, and an artifact extracted once serves
     every choice. The dyadic columns belong to neither animal and stay in under
@@ -2250,7 +2250,7 @@ def yeo_johnson_covariates(covariates: np.ndarray,
 
     Columns arrive as pooled z-scores, so each is first returned to its native
     scale with the statistics recorded at extraction -- a power transform of a
-    z-score is not a power transform of the feature. Columns are re-standardised
+    z-score is not a power transform of the feature. Columns are re-standardized
     afterwards, which is affine and therefore changes no coefficient of interest.
 
     ``lambda`` is fitted on the rows actually being fitted, not on the full
@@ -2297,8 +2297,8 @@ def yeo_johnson_covariates(covariates: np.ndarray,
         values = np.full(native.shape, np.nan, dtype=float)
         values[finite] = stats.yeojohnson(native[finite], lmbda=fitted)
         spread = float(np.std(values[finite]))
-        centre = float(np.mean(values[finite]))
-        transformed[:, column] = (values - centre) / (spread if spread > 0.0 else 1.0)
+        center = float(np.mean(values[finite]))
+        transformed[:, column] = (values - center) / (spread if spread > 0.0 else 1.0)
         lambdas[label] = float(fitted)
     return transformed, lambdas
 
@@ -2363,7 +2363,7 @@ def build_continuous_design_matrix(covariates: np.ndarray,
     Two vocal terms rather than three tercile indicators:
 
     *   ``vocal`` -- the step from silence to a bout of AVERAGE length, since the
-        duration term is centred. This answers question 1.
+        duration term is centered. This answers question 1.
     *   ``vocal_x_log_duration`` -- the slope in ``log`` duration, z-scored across
         the vocal rows. This answers question 2 in one parameter instead of three,
         so the bands cannot compete against each other under correction.
@@ -2379,7 +2379,7 @@ def build_continuous_design_matrix(covariates: np.ndarray,
     in bout length (geometric mean 0.44 s; +/-1 SD spans 0.19 s to 0.98 s). To
     convert, divide by the SD: an e-fold is 1.23 SD and a doubling is 0.86 SD.
     Reporting it per e-fold without that division overstates the effect by ~23%,
-    and the standardisation is what makes ``vocal`` interpretable as the step at
+    and the standardization is what makes ``vocal`` interpretable as the step at
     an average-length bout.
 
     Note the deliberate asymmetry with the covariates, which take a Yeo-Johnson
@@ -2421,14 +2421,14 @@ def build_continuous_design_matrix(covariates: np.ndarray,
 
     log_duration = np.full(bout_duration.shape[0], 0.0, dtype=float)
     vocal_log = np.log(bout_duration[vocal_mask])
-    centre, spread = float(np.mean(vocal_log)), float(np.std(vocal_log))
+    center, spread = float(np.mean(vocal_log)), float(np.std(vocal_log))
     if spread <= 0.0:
         msg = (
             "Bout durations are all identical, so the duration slope is not "
             "identifiable; drop the duration term or widen the cohort."
         )
         raise ValueError(msg)
-    log_duration[vocal_mask] = (vocal_log - centre) / spread
+    log_duration[vocal_mask] = (vocal_log - center) / spread
 
     design = np.column_stack([
         np.ones(covariates.shape[0]),
@@ -2476,7 +2476,7 @@ def fit_contrast(target: np.ndarray,
     Raises
     ------
     ValueError
-        If ``likelihood`` is unrecognised, no row survives the finite filter, or
+        If ``likelihood`` is unrecognized, no row survives the finite filter, or
         the surviving design is rank-deficient.
     """
 
@@ -2579,7 +2579,7 @@ def variance_explained_by_vocal_terms(target: np.ndarray,
     cohort the models reach R-squared 0.38-0.66 while the vocal terms account for
     0.001-0.19% of that. Both numbers are worth having, because they answer
     different questions -- whether an effect is there, and whether it explains
-    much of the behaviour -- and a coefficient can be highly reproducible while
+    much of the behavior -- and a coefficient can be highly reproducible while
     contributing almost nothing to the variance, which is exactly the case here.
 
     Parameters
@@ -2809,7 +2809,7 @@ def behavioral_response_contrast(input_pickle_path: str | Path,
             ))
 
         # SECONDARY: the same design on the arithmetic mean, so the stronger
-        # "she travelled further" reading stays available when the two agree.
+        # "she traveled further" reading stays available when the two agree.
         mean_fit = (fit_contrast(target=column, design=continuous_design,
                                  labels=continuous_labels, session_ids=session_ids,
                                  likelihood='gamma')

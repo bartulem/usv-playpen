@@ -10,7 +10,7 @@ A unit is kept when its area, quality and somatic flag pass and it appears in at
 
 - ``courtship_sessions`` — every courtship session the unit was recorded in, used by the kinematic
   encoding, which is fitted on silence.
-- ``vocal_sessions``     — the subset with at least ``min_emitter_usvs_per_session`` analysed USVs
+- ``vocal_sessions``     — the subset with at least ``min_emitter_usvs_per_session`` analyzed USVs
   (noise and squeaks excluded) from the emitter ``vocalizations.vocal_emitter`` names, used
   by everything scored on vocalizations.
 
@@ -24,8 +24,8 @@ into ``cohort.single_session_blocks`` contiguous blocks of equal duration, separ
 
 - `load_courtship_session_ids`  — session IDs from the session-list files.
 - `recorded_mouse_by_session`   — the recorded mouse per session, from the catalog.
-- `focal_usv_onsets`            — onsets of the analysed emitter USVs per session, with its timebase.
-- `block_usv_counts`            — analysed emitter USVs per block of each session.
+- `focal_usv_onsets`            — onsets of the analyzed emitter USVs per session, with its timebase.
+- `block_usv_counts`            — analyzed emitter USVs per block of each session.
 - `unit_session_sets`           — a unit's two session sets, as sessions or as blocks.
 - `select_cohort`               — the unit filters and both session sets.
 - `build_cohort_manifest`       — the whole manifest from a settings dict.
@@ -146,10 +146,10 @@ def focal_usv_onsets(session_ids, data_root: str, mouse_by_session: dict,
     """
     Description
     -----------
-    The onsets of the analysed USVs from the selected emitter in each session, with the session's frame
+    The onsets of the analyzed USVs from the selected emitter in each session, with the session's frame
     rate and frame count, so they can be counted per session or per block.
 
-    The recorded animal is resolved by name from the session's ``track_names``, and only analysed USVs
+    The recorded animal is resolved by name from the session's ``track_names``, and only analyzed USVs
     (noise and squeaks excluded) are kept, so a session cannot qualify on events no analysis scores. A
     session whose tracking or summary file is missing raises, naming the session: counting it as
     a silent animal would drop it from every vocal set unseen.
@@ -165,7 +165,7 @@ def focal_usv_onsets(session_ids, data_root: str, mouse_by_session: dict,
     vocal_emitter (str)
         Whose USVs are the events: ``'self'`` | ``'partner'`` | ``'all'``.
     vocal_settings (dict)
-        The ``vocalizations`` block, which defines the analysed USVs.
+        The ``vocalizations`` block, which defines the analyzed USVs.
 
     Returns
     -------
@@ -179,7 +179,7 @@ def focal_usv_onsets(session_ids, data_root: str, mouse_by_session: dict,
             track_names, frame_rate, n_frames = session_timebase(data_root, session_id)
             # Only the USVs the analyses score (noise and squeaks excluded).
             usv = filter_vocalizations(load_session_usvs(data_root, session_id), vocal_settings,
-                                       "analysed")
+                                       "analyzed")
         except FileNotFoundError as error:
             # A listed session without its tracking or USV file is a data problem, not a silent animal:
             # swallowing it would count 0 USVs and drop the session from every vocal set unseen.
@@ -195,7 +195,7 @@ def block_usv_counts(onsets: dict, n_blocks: int, gap_seconds: float) -> dict:
     """
     Description
     -----------
-    Count each session's analysed emitter USVs per block, with the blocks the block-tested units use
+    Count each session's analyzed emitter USVs per block, with the blocks the block-tested units use
     (:func:`neural_design_assembly.block_window_frames`): a USV belongs to a block when its onset lies in
     the block's window, so USVs in the gaps between blocks count for none.
 
@@ -206,7 +206,7 @@ def block_usv_counts(onsets: dict, n_blocks: int, gap_seconds: float) -> dict:
     n_blocks (int)
         Blocks per session (``cohort.single_session_blocks``).
     gap_seconds (float)
-        Separation between neighbouring blocks (``kinematic_encoding.history_pre_seconds``).
+        Separation between neighboring blocks (``kinematic_encoding.history_pre_seconds``).
 
     Returns
     -------
@@ -238,7 +238,7 @@ def unit_session_sets(sessions: list, emitter_counts: dict, n_blocks: int,
     sessions (list)
         The unit's courtship sessions, in time order.
     emitter_counts (dict)
-        Analysed emitter USVs per session and, for a one-session unit, per block
+        Analyzed emitter USVs per session and, for a one-session unit, per block
         (:func:`focal_usv_onsets` counted per session, :func:`block_usv_counts`).
     n_blocks (int)
         Blocks a single session is split into (``cohort.single_session_blocks``).

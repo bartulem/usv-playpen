@@ -9,7 +9,7 @@ is withheld from everything scored on the vocalizations themselves, where it wou
 on a handful of events.
 
 Also covered with hand-countable synthetic data: the session-to-mouse map read off the catalog, the
-per-session focal USV counts (analysed-set filtering, emitter resolution by name, and a missing file
+per-session focal USV counts (analyzed-set filtering, emitter resolution by name, and a missing file
 counting as zero), every unit-level filter's rejection path, and the end-to-end manifest built from a
 settings dict pointing at a synthetic data tree.
 
@@ -137,7 +137,7 @@ class TestAreaScheme:
         assert _area_pass("anything", [], "all")
 
     def test_an_unknown_mode_fails_loudly(self):
-        """An unrecognised mode must raise ``ValueError`` naming ``area_mode`` rather than silently passing or
+        """An unrecognized mode must raise ``ValueError`` naming ``area_mode`` rather than silently passing or
         failing every unit."""
         with pytest.raises(ValueError, match="area_mode"):
             _area_pass("PAG", ["PAG"], "sometimes")
@@ -411,7 +411,7 @@ def _write_tree(root: pathlib.Path) -> None:
     Write four synthetic sessions with hand-countable USVs, the recorded animal always ``m1``:
 
     - ``SESSION_A``: 3 clean ``m1`` rows, 1 ``m1`` noise row, 1 ``m1`` squeak row, 2 clean ``f1`` rows
-      (self 3, partner 2, all 5 after the analysed-set filter);
+      (self 3, partner 2, all 5 after the analyzed-set filter);
     - ``SESSION_B``: 1 clean ``m1`` row and 1 clean ``f1`` row (self 1, partner 1, all 2), with the
       RECORDED animal in track slot 1, so a slot assumption would swap the self/partner counts;
     - ``SESSION_EMPTY``: a summary with no rows (0 for every emitter);
@@ -447,7 +447,7 @@ class TestFocalUsvCounts:
         """
         Description
         -----------
-        The counts must be the analysed-set rows (noise and squeak dropped) from the emitter the spec names,
+        The counts must be the analyzed-set rows (noise and squeak dropped) from the emitter the spec names,
         with the recorded animal resolved by NAME from the session-to-mouse map (``SESSION_B`` stores it in
         track slot 1), and an empty summary counting 0. The returned keys must be every requested session,
         whatever order they were passed in.

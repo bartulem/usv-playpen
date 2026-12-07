@@ -2,14 +2,14 @@
 @author: bartulem
 Unit tests for ``usv_playpen.visualizations.neural_modeling_plots``.
 
-Coverage: the torus image orientation every map is drawn through (``grid_image``, ``grid_centres``),
+Coverage: the torus image orientation every map is drawn through (``grid_image``, ``grid_centers``),
 the held-out category confusion rebuilt from stored per-fold rates and its refusal of a rebuild that does
 not reproduce the stored per-USV gain, the confusion and category-scatter panels (on a synthetic
 category map), the catalog lookup of brain areas, the settings-hash guard of the figure entry point, and
 the registered command line.
 
 Also covered, on synthetic sections shaped like the stored ones: the layout arithmetic (``subplot_span``,
-``gridspec_widths``, ``row_cells``, ``bottom_row_layout``); the pure helpers (feature colour and label,
+``gridspec_widths``, ``row_cells``, ``bottom_row_layout``); the pure helpers (feature color and label,
 ``screened_only``, ``kinematic_encoding_holds``, ``standard_error``, ``transfer_block``, ``format_p``,
 ``selection_fold_scores``, ``lighten``, ``relative_luminance``, ``named_corner``, ``freest_corner``,
 ``one_significant_figure_ceiling``, ``nested_section``); the per-frame arithmetic (``predictor_outputs``,
@@ -106,7 +106,7 @@ from usv_playpen.visualizations.neural_modeling_plots import (
     format_p,
     freest_corner,
     gating_proximity_data,
-    grid_centres,
+    grid_centers,
     grid_image,
     gridspec_widths,
     kinematic_encoding_holds,
@@ -119,7 +119,7 @@ from usv_playpen.visualizations.neural_modeling_plots import (
     neural_modeling_figures_cli,
     no_model_figure,
     one_significant_figure_ceiling,
-    onset_per_fold_behaviour_over,
+    onset_per_fold_behavior_over,
     overlap_metrics,
     overlap_with_null,
     per_fold_transfer,
@@ -189,7 +189,7 @@ def category_bundle(monkeypatch):
     Returns
     -------
     bundle (dict)
-        ``label_grid`` (40 x 40, rows along dimension 2) and ``axis`` (the cell centres).
+        ``label_grid`` (40 x 40, rows along dimension 2) and ``axis`` (the cell centers).
     """
 
     resolution = 40
@@ -551,8 +551,8 @@ def _nested(positions: np.ndarray, target: str, seed: int = 0) -> tuple[dict, di
     Description
     -----------
     A nested-decoding section in the posterior form and the rebuild that reproduces it: the same
-    concentrations, one stored gain per rebuilt USV, and a stored behaviour rung equal to the rebuilt
-    per-USV behaviour gains' finite mean (a few of them NaN, as for USVs in masked cells).
+    concentrations, one stored gain per rebuilt USV, and a stored behavior rung equal to the rebuilt
+    per-USV behavior gains' finite mean (a few of them NaN, as for USVs in masked cells).
 
     Parameters
     ----------
@@ -573,21 +573,21 @@ def _nested(positions: np.ndarray, target: str, seed: int = 0) -> tuple[dict, di
 
     rng = np.random.default_rng(seed)
     n_events = positions.shape[0]
-    behaviour_gain = rng.normal(0.01, 0.05, n_events)
-    behaviour_gain[:5] = np.nan
-    behaviour = finite_mean(behaviour_gain)
+    behavior_gain = rng.normal(0.01, 0.05, n_events)
+    behavior_gain[:5] = np.nan
+    behavior = finite_mean(behavior_gain)
     kappas = [0.1, 0.0, 0.1] if target == "manifold" else [1.0, 1.0, 0.5]
-    section = {"target": target, "behaviour_over_no_behaviour": behaviour, "added": 0.02,
-               "full_over_no_behaviour": behaviour + 0.02,
+    section = {"target": target, "behavior_over_no_behavior": behavior, "added": 0.02,
+               "full_over_no_behavior": behavior + 0.02,
                "per_fold": [{"added": 0.01}, {"added": 0.03}, {"added": 0.02}], "kappas": kappas,
                "null": rng.normal(0.0, 0.002, 200), "p": 0.005, "at_floor": True, "n_events": n_events,
                "per_event_gain": rng.normal(0.02, 0.1, n_events),
-               "behaviour_control": {"features": ["head-head"], "held_out_day": "20250919"}}
+               "behavior_control": {"features": ["head-head"], "held_out_day": "20250919"}}
     if target == "manifold":
         section["point_regression"] = {"added": -0.006}
     rebuilt = {"positions": positions, "session_index": np.repeat(np.arange(3), n_events // 3),
-               "session_ids": list(SESSION_IDS), "behaviour_gain": behaviour_gain,
-               "per_fold_behaviour_over": [behaviour - 0.005, behaviour, behaviour + 0.005],
+               "session_ids": list(SESSION_IDS), "behavior_gain": behavior_gain,
+               "per_fold_behavior_over": [behavior - 0.005, behavior, behavior + 0.005],
                "per_fold_held_out_session": list(SESSION_IDS), "kappas": [float(k) for k in kappas]}
     return section, rebuilt
 
@@ -907,8 +907,8 @@ class TestGridImage:
         """A field equal to each point's dimension-1 coordinate must vary along columns, not rows."""
         grid, _cell = torus_grid(8, 1.0)
         image = grid_image(grid[:, 0], 8)
-        assert np.allclose(image[0], grid_centres(8))
-        assert np.allclose(image[:, 3], grid_centres(8)[3])
+        assert np.allclose(image[0], grid_centers(8))
+        assert np.allclose(image[:, 3], grid_centers(8)[3])
 
     def test_a_point_lands_where_its_coordinates_say(self):
         """A single grid point at (0.2, 0.8) must sit in image row of y = 0.8 and column of x = 0.2."""
@@ -916,13 +916,13 @@ class TestGridImage:
         values = np.zeros(grid.shape[0])
         values[np.argmin(np.sum((grid - [0.25, 0.85]) ** 2, axis=1))] = 1.0
         row, column = np.unravel_index(np.argmax(grid_image(values, 10)), (10, 10))
-        assert grid_centres(10)[column] == pytest.approx(0.25)
-        assert grid_centres(10)[row] == pytest.approx(0.85)
+        assert grid_centers(10)[column] == pytest.approx(0.25)
+        assert grid_centers(10)[row] == pytest.approx(0.85)
 
-    def test_centres_match_the_torus_grid(self):
-        """The contour coordinates must be the torus grid's own cell centres."""
+    def test_centers_match_the_torus_grid(self):
+        """The contour coordinates must be the torus grid's own cell centers."""
         grid, _cell = torus_grid(12, 1.0)
-        assert np.allclose(np.unique(grid[:, 0]), grid_centres(12))
+        assert np.allclose(np.unique(grid[:, 0]), grid_centers(12))
 
 
 class TestCategoryConfusion:
@@ -938,7 +938,7 @@ class TestCategoryConfusion:
         assert confusion["matrix"].shape == (4, 4)
 
     def test_a_tuned_unit_points_at_the_right_category(self):
-        """For a unit whose rate rises with category, the extreme categories favour themselves."""
+        """For a unit whose rate rises with category, the extreme categories favor themselves."""
         events, section, settings = _category_unit()
         matrix = category_confusion("synthetic", events, section, settings)["matrix"]
         assert matrix[0, 0] > matrix[0, 3]
@@ -953,7 +953,7 @@ class TestCategoryConfusion:
             category_confusion("synthetic", events, tampered, settings)
 
     def test_panel_draws_every_cell(self):
-        """The confusion panel must write one value per cell and label its colour bar."""
+        """The confusion panel must write one value per cell and label its color bar."""
         events, section, settings = _category_unit()
         confusion = category_confusion("synthetic", events, section, settings)
         figure, axis = plt.subplots()
@@ -964,7 +964,7 @@ class TestCategoryConfusion:
 
 
 class TestCategoryScatter:
-    """The USVs on the torus coloured by category, with the category map's borders."""
+    """The USVs on the torus colored by category, with the category map's borders."""
 
     def test_draws_borders_and_one_number_per_category(self, monkeypatch):
         """With a synthetic four-quadrant category map, the panel draws the borders and numbers 1-4."""
@@ -1072,7 +1072,7 @@ class TestHelpers:
     """The small helpers every panel leans on."""
 
     def test_feature_color_follows_the_animal(self):
-        """Self, partner and dyadic features carry the selection figures' three colours."""
+        """Self, partner and dyadic features carry the selection figures' three colors."""
         assert feature_color("self.speed") == SELF_COLOR
         assert feature_color("other.speed") == OTHER_COLOR
         assert feature_color("nose-nose") == DYADIC_COLOR
@@ -1117,7 +1117,7 @@ class TestHelpers:
         assert selection_fold_scores(path) == {0: [0.1, 0.2]}
 
     def test_lighten_blends_toward_white(self):
-        """No blend keeps the colour, a full blend is white, half of black is mid grey."""
+        """No blend keeps the color, a full blend is white, half of black is mid gray."""
         assert lighten("#123456", 0.0) == "#123456"
         assert lighten("#123456", 1.0) == "#ffffff"
         assert lighten("#000000", 0.5) == "#808080"
@@ -1157,15 +1157,15 @@ class TestNestedSection:
 
     def test_posterior_sections_are_returned(self):
         """A manifold section needs the control and the point-regression descriptor; a category one the control."""
-        manifold = {"behaviour_control": {}, "point_regression": {}}
-        multinomial = {"behaviour_control": {}}
+        manifold = {"behavior_control": {}, "point_regression": {}}
+        multinomial = {"behavior_control": {}}
         unit = {"nested_vocal_decoding_manifold": manifold, "nested_vocal_decoding_multinomial": multinomial}
         assert nested_section(unit, UNIT_UID, "manifold") is manifold
         assert nested_section(unit, UNIT_UID, "multinomial") is multinomial
 
     def test_older_shapes_are_skipped(self, capsys):
         """A point-regression-era section, a pre-control section and a missing one are all skipped."""
-        unit = {"nested_vocal_decoding_manifold": {"behaviour_control": {}},
+        unit = {"nested_vocal_decoding_manifold": {"behavior_control": {}},
                 "nested_vocal_decoding_multinomial": {"added": 0.1}}
         assert nested_section(unit, UNIT_UID, "manifold") is None
         assert nested_section(unit, UNIT_UID, "multinomial") is None
@@ -1348,10 +1348,10 @@ class TestNestedRebuildCheck:
     """The nested row is drawn only from a rebuild that reproduces the run."""
 
     def test_a_matching_rebuild_passes(self, capsys):
-        """Same concentrations, same event count and the same behaviour rung pass and are reported."""
+        """Same concentrations, same event count and the same behavior rung pass and are reported."""
         section, rebuilt = _nested(np.random.default_rng(0).uniform(size=(90, 2)), "manifold")
         check_nested_rebuild(UNIT_UID, section, rebuilt)
-        assert "behaviour rung rebuilt" in capsys.readouterr().out
+        assert "behavior rung rebuilt" in capsys.readouterr().out
 
     def test_other_concentrations_are_refused(self):
         """A different tuned concentration means a different design."""
@@ -1367,11 +1367,11 @@ class TestNestedRebuildCheck:
         with pytest.raises(ValueError, match="rebuilt 90 events"):
             check_nested_rebuild(UNIT_UID, section, rebuilt)
 
-    def test_another_behaviour_rung_is_refused(self):
-        """A rebuilt behaviour rung off by more than rounding is not the run's own."""
+    def test_another_behavior_rung_is_refused(self):
+        """A rebuilt behavior rung off by more than rounding is not the run's own."""
         section, rebuilt = _nested(np.random.default_rng(0).uniform(size=(90, 2)), "manifold")
-        section["behaviour_over_no_behaviour"] += 1e-3
-        with pytest.raises(ValueError, match="behaviour rung"):
+        section["behavior_over_no_behavior"] += 1e-3
+        with pytest.raises(ValueError, match="behavior rung"):
             check_nested_rebuild(UNIT_UID, section, rebuilt)
 
 
@@ -1393,7 +1393,7 @@ class TestKinematicPanels:
         plt.close(figure)
 
     def test_fold_selection_grid_rejected_style_and_dropped_rows(self):
-        """Best-screened folds are drawn grey and italic, and rows beyond the cap are counted in the title."""
+        """Best-screened folds are drawn gray and italic, and rows beyond the cap are counted in the title."""
         encoding = _encoding(["head-head", "self.speed"], False)
         figure, axis = plt.subplots()
         draw_fold_selection_grid(axis, encoding, True, max_rows=1)
@@ -1418,7 +1418,7 @@ class TestKinematicPanels:
         plt.close(figure)
 
     def test_selection_bars_mark_the_rejected_step(self):
-        """Each accepted step is labelled with its feature, the rejected one is italic grey and marked ns."""
+        """Each accepted step is labeled with its feature, the rejected one is italic gray and marked ns."""
         encoding = _encoding(["head-head", "self.speed"], True)
         path = encoding["forward_path_per_fold"][2]
         figure, axis = plt.subplots()
@@ -1484,7 +1484,7 @@ class TestGatingPanels:
         plt.close(figure)
 
     def test_gate_by_category_is_higher_close(self):
-        """Every category fires more on close USVs than on far ones, and the unlabelled USV is left out."""
+        """Every category fires more on close USVs than on far ones, and the unlabeled USV is left out."""
         figure, axis = plt.subplots()
         draw_gate_by_category(axis, _proximity(), "head")
         heights = [bar.get_height() for bar in axis.patches]
@@ -1494,7 +1494,7 @@ class TestGatingPanels:
         plt.close(figure)
 
     def test_gate_heatmap_shades_along_distance(self):
-        """One row per category, shaded along distance, with a colour bar; an empty cell is drawn as zero."""
+        """One row per category, shaded along distance, with a color bar; an empty cell is drawn as zero."""
         data = _proximity()
         far = data["usv_distance"]["nose"] > np.quantile(data["usv_distance"]["nose"], 0.8)
         data["usv_category"][far & (data["usv_category"] == 4.0)] = 3.0
@@ -1594,7 +1594,7 @@ class TestManifoldPanels:
         assert share == 0.0
 
     def test_manifold_field_limits(self):
-        """A symmetric field is centred on zero at its rounded peak; a sequential one uses robust percentiles."""
+        """A symmetric field is centered on zero at its rounded peak; a sequential one uses robust percentiles."""
         field = np.linspace(-0.23, 0.1, 100).reshape(10, 10)
         _figure, axis = plt.subplots()
         draw_manifold_field(axis, field, "BrBG_r", "gain", "title", symmetric=True, signal_share=0.5)
@@ -1634,7 +1634,7 @@ class TestManifoldPanels:
         draw_nested_ladder(axis, section, rebuilt)
         assert [label.get_text() for label in axis.get_xticklabels()] == ["no behavior", "behavior", "+ neuron"]
         steps = [text.get_text() for text in axis.texts if text.get_text().startswith("Δ")]
-        assert steps == [f"Δ {section['behaviour_over_no_behaviour']:+.3f}", "Δ +0.020"]
+        assert steps == [f"Δ {section['behavior_over_no_behavior']:+.3f}", "Δ +0.020"]
         assert any(text.get_text() == "κ 0.1 / 0 / 0.1" for text in axis.texts)
         plt.close(figure)
 
@@ -1797,7 +1797,7 @@ class TestEndToEnd:
                  "kinematic_encoding": _encoding(["self.speed"], True), "vocal_gating": _gating_section(),
                  "vocal_occurrence": vocal["occurrence"], "vocalization_identity_manifold": vocal["identity_manifold"],
                  "vocalization_identity_multinomial": vocal["identity_multinomial"],
-                 "nested_vocal_decoding_manifold": {"behaviour_control": {}},
+                 "nested_vocal_decoding_manifold": {"behavior_control": {}},
                  "nested_vocal_decoding_multinomial": vocal["nested_multinomial"]}
         screen_only = {"provenance": {"settings_sha256": sha}, "identity": _identity(OVERRIDE_UID),
                        "kinematic_encoding": {**_encoding(["self.speed"], False), "no_model": True}}
@@ -1955,7 +1955,7 @@ class TestRebuildBodies:
                               "qlvm_category": [2.0, np.nan, 1.0, 3.0, 4.0]})
 
         def load_features(behavior_file_paths, csv_sep):
-            """The behavioural features of every requested session, in the loader's return shape."""
+            """The behavioral features of every requested session, in the loader's return shape."""
             assert len(behavior_file_paths) == len(SESSION_IDS)
             assert csv_sep == ","
             return raw, {}, track_names
@@ -2022,7 +2022,7 @@ class TestOnsetNestedRow:
         Description
         -----------
         A stored onset nested section over two sessions and its occurrence section, with per-window
-        behaviour scores that differ by class and session.
+        behavior scores that differ by class and session.
 
         Parameters
         ----------
@@ -2035,22 +2035,22 @@ class TestOnsetNestedRow:
         """
         labels = np.tile(np.concatenate([np.ones(10), np.zeros(30)]), 2)
         slots = np.repeat([0, 1], 40)
-        behaviour = np.where(labels > 0.5, 0.4, 0.2) + 0.1 * slots
-        onset = {"added": 0.05, "behaviour_over_no_behaviour": 0.35, "full_over_no_behaviour": 0.40,
+        behavior = np.where(labels > 0.5, 0.4, 0.2) + 0.1 * slots
+        onset = {"added": 0.05, "behavior_over_no_behavior": 0.35, "full_over_no_behavior": 0.40,
                  "kappas": [1.0, 1.0], "auroc": 0.95, "control_auroc_on_windows": 0.9, "p": 1e-3,
                  "at_floor": True, "null": np.random.default_rng(0).normal(0.0, 0.01, 1000),
                  "n_vocal_windows": 20, "n_quiet_windows": 60,
                  "per_fold": [{"held_out_session": "s0", "added": 0.04},
                               {"held_out_session": "s1", "added": 0.06}],
                  "windows": {"labels": labels, "session_index": slots},
-                 "per_window_behaviour_over": behaviour}
+                 "per_window_behavior_over": behavior}
         occurrence = {"session_ids": ["s0", "s1"], "auroc": 0.8}
         return onset, occurrence
 
-    def test_the_per_fold_behaviour_rung_is_class_balanced_per_session(self):
+    def test_the_per_fold_behavior_rung_is_class_balanced_per_session(self):
         """Each fold's rung is the mean of its session's USV-window mean and quiet-window mean."""
         onset, occurrence = self._sections()
-        values = onset_per_fold_behaviour_over(onset, occurrence["session_ids"])
+        values = onset_per_fold_behavior_over(onset, occurrence["session_ids"])
         np.testing.assert_allclose(values, [0.3, 0.4])
 
     def test_the_row_draws_three_panels(self):
@@ -2118,8 +2118,8 @@ class TestRepertoireFigures:
     """The population analysis's repertoire-similarity figures."""
 
     def test_the_condition_style_follows_the_visualization_settings(self):
-        """The intact condition draws filled in its settings colour, the muted one hollow, an unknown label
-        in the reference grey."""
+        """The intact condition draws filled in its settings color, the muted one hollow, an unknown label
+        in the reference gray."""
         intact_color, intact_hollow = neural_modeling_plots.condition_style(
             "ephys_courtship_intact_partners_sessions_list")
         mute_color, mute_hollow = neural_modeling_plots.condition_style("ephys_courtship_mute_female_sessions_list")

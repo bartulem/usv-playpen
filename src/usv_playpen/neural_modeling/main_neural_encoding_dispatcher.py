@@ -163,7 +163,7 @@ def focal_vocal_frames(session: dict, session_id: str, data_root: str, mouse_id:
     n_lags (int)
         History length in frames.
     vocal_settings (dict)
-        The ``vocalizations`` block: the exclusion flags (``'analysed'`` scope) and
+        The ``vocalizations`` block: the exclusion flags (``'analyzed'`` scope) and
         ``vocal_emitter``.
 
     Returns
@@ -179,7 +179,7 @@ def focal_vocal_frames(session: dict, session_id: str, data_root: str, mouse_id:
     # Match emitter labels exactly, as the assembler does: a bare mouse id is a prefix of the same
     # animal's suffixed form, so substring matching is fragile.
     usv_table = filter_vocalizations(load_session_usvs(data_root, source_session(session_id)), vocal_settings,
-                                     "analysed")
+                                     "analyzed")
     focal_names = emitter_names(session["track_names"], mouse_id, vocal_settings["vocal_emitter"])
     focal_vocalizations = (usv_table.filter(usv_table["emitter"].is_in(focal_names)) if focal_names
                            else usv_table)
@@ -991,7 +991,7 @@ def combine(unit: dict, settings: dict, data_root: str, output_directory: str,
         if artifact is None:
             msg = f"fold artifact missing: {fold_artifact_path(output_directory, unit, fold_index)}"
             raise FileNotFoundError(msg)
-        # Folds made under other settings would be combined into a result labelled with these ones.
+        # Folds made under other settings would be combined into a result labeled with these ones.
         if ("settings_sha256" not in artifact or str(artifact["settings_sha256"]) != compute_settings_sha256(settings)
                 or "git_commit" not in artifact or str(artifact["git_commit"]) != current_git_commit()):
             msg = (f"fold {fold_index} of {unit['unit_uid']} was written under other settings or by other code; "

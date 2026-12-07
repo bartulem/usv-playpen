@@ -55,7 +55,7 @@ map's coordinates are not present exactly where the status is 0 (the rule
 excludes, or the squeak map places a vocalization without a squeak; or when
 ``qlvm_category`` is not present exactly where ``qlvm1`` / ``qlvm2`` are or
 differs from the bundle's category of the USV's pixel (the summary was
-labelled with another bundle). The output is
+labeled with another bundle). The output is
 ``spectrograms_production_<S>sessions_<N>vocalizations_<UTC timestamp>.h5``.
 
 V3 mode (``"v3"``) writes the archive of the QLVM model package v3
@@ -1376,7 +1376,7 @@ class SpectrogramStoreConsolidator:
             if n_differ:
                 problems.append(
                     f"{session_id}: {n_differ} USVs' {QLVM_CATEGORY_COLUMN} differs from the category bundle's "
-                    f"({bundle['identity']}); the summary was labelled with another bundle, run "
+                    f"({bundle['identity']}); the summary was labeled with another bundle, run "
                     f"assign-qlvm-categories on it"
                 )
         session['category'] = assigned['category'].astype(np.int16)

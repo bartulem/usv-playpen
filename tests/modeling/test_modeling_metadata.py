@@ -80,7 +80,7 @@ class TestComputeSettingsSha256:
         assert compute_settings_sha256('/no/such/settings.json') == 'unknown'
 
     def test_unexpected_error_propagates(self):
-        """Only an unreadable file or an unserialisable source maps to
+        """Only an unreadable file or an unserializable source maps to
         ``'unknown'``; any other exception raised while hashing (here from a
         value's ``__str__``, which the canonical JSON dump calls) propagates
         instead of being swallowed by a bare ``except Exception``."""
@@ -287,7 +287,7 @@ class TestDeriveExperimentalCondition:
 
     def test_all_partners_target_is_opposite_of_predictor(self):
         """Pooled intact + mute cohort: predictor slot 0 -> target female;
-        slot 1 -> target male, labelled ``<sex>_all_partners``."""
+        slot 1 -> target male, labeled ``<sex>_all_partners``."""
 
         s0 = self._settings('behavioral_courtship_all_partners_sessions_list.txt', pred_idx=0)
         s1 = self._settings('behavioral_courtship_all_partners_sessions_list.txt', pred_idx=1)
@@ -308,7 +308,7 @@ class TestDeriveExperimentalCondition:
 
         assert derive_experimental_condition(self._settings(fname, pred_idx=pred_idx)) == expected
 
-    def test_unrecognised_returns_unspecified(self):
+    def test_unrecognized_returns_unspecified(self):
         """An unmatched filename yields ``'unspecified'`` rather than
         raising."""
 

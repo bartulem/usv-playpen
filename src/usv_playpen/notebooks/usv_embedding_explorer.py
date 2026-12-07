@@ -22,7 +22,7 @@ spectrogram/SAM2 store.
 Architecture
 ------------
 - Cell layout (10 cells): imports; settings; widgets; the map-dependent controls
-  (Boundaries, Squeak class: greyed out off their map); the control-panel layout; the per-session filter
+  (Boundaries, Squeak class: grayed out off their map); the control-panel layout; the per-session filter
   (pruned to the loaded lists); pooled-data load; scatter (prepare + chart);
   the tooltip style; explorer (controls + spectrogram grid). The scatter, the
   brushable ``mo.ui.altair_chart`` and the cell that reads its selection must
@@ -44,10 +44,10 @@ Architecture
   colored by a categorical label (category / session type / session id / emitter
   sex) OR a continuous metric through the colormap (density, duration,
   frequencies, amplitudes, spectral entropy), with an ``alt.selection_interval``
-  brush. The category colouring is the USVs' ``qlvm_category`` (R-1..R-k) on
+  brush. The category coloring is the USVs' ``qlvm_category`` (R-1..R-k) on
   every USV map, the conditional ones included (the categories are defined on the
   regular map and label the USV; ``os_utils.QLVM_CATEGORY_COLUMN``); the squeak
-  map holds no USVs with categories, so there a category colouring falls back to
+  map holds no USVs with categories, so there a category coloring falls back to
   density, with a note in the chart title. Optional category-boundary contours
   overlay the scatter of the regular map only: the ``label_grid`` of the QLVM
   category bundle (``os_utils.load_qlvm_category_bundle``,
@@ -59,7 +59,7 @@ Architecture
   point (~200 bytes each), so the max_points ceiling is bounded by marimo's
   ``output_max_bytes`` (raised to 200 MB in pyproject.toml).
 - Brushing samples spectrograms from the selection along an Archimedean spiral
-  (centre -> edge) and renders them as a square grid to the RIGHT of the scatter
+  (center -> edge) and renders them as a square grid to the RIGHT of the scatter
   -- read from the consolidated h5 for only the sampled rows, padded to the
   fixed window so each vocalization's width reflects its true duration, embedded inline
   as a base64 PNG. The brushed rows are recovered with
@@ -191,7 +191,7 @@ def _settings(
     Description
     -----------
     Cell 2: all settings. Reads ``visualizations_settings.json`` once and derives
-    the colormap, the sex colours, the consolidated and squeak spectrogram stores,
+    the colormap, the sex colors, the consolidated and squeak spectrogram stores,
     the starting QLVM map, the category bundle's grid, the available session lists
     (playback lists excluded) with their session ids, and the scatter's pixel size.
     A missing file, block or store falls back (defaults, None, or empty mappings)
@@ -466,7 +466,7 @@ def _widgets(QLVM_MAPS, QLVM_MAP_DISPLAY_NAMES, available_lists, default_qlvm_ma
     )
     # The Boundaries and Squeak class choices are kept in state: the two dropdowns
     # are rebuilt by `_map_dependent_controls` whenever the map changes (so they
-    # can be greyed out on maps they do not apply to), and the state carries the
+    # can be grayed out on maps they do not apply to), and the state carries the
     # viewer's last choice across that rebuild.
     get_boundary_choice, set_boundary_choice = mo.state("none")
     get_squeak_class_choice, set_squeak_class_choice = mo.state("squeak")
@@ -554,10 +554,10 @@ def _map_dependent_controls(
         If the squeak-class options are not ``SQUEAK_CLASS_SELECTIONS`` names.
     """
     # The two controls that apply to one map only, rebuilt on every map change so
-    # they are greyed out (disabled) elsewhere: Boundaries on the map the category
+    # they are grayed out (disabled) elsewhere: Boundaries on the map the category
     # bundle is defined on (QLVM_CATEGORY_MAP), Squeak class on the squeaks map.
     # Their values live in the `_widgets` state, so a choice survives a trip to
-    # another map. A greyed-out Boundaries shows (and passes on) "none", so the
+    # another map. A grayed-out Boundaries shows (and passes on) "none", so the
     # scatter draws no outlines and adds no note there. This cell references only
     # the map (and the remembered choices): the scatter depends on its two
     # dropdowns, so any other input here (Apply mask, the sliders) would rebuild
@@ -870,10 +870,10 @@ def _scatter_chart(
     Prepares the display frame and builds the brushable altair scatter of the
     chosen QLVM map: filters to the picked sessions and to the map's vocal classes
     (pure USVs on a USV map, the selected squeak class on the squeaks map),
-    samples to the max-points ceiling, colours by the chosen categorical label or
-    continuous quantity (category colouring falls back to density where there are
+    samples to the max-points ceiling, colors by the chosen categorical label or
+    continuous quantity (category coloring falls back to density where there are
     no categories) and, on the category map, overlays the category bundle's
-    boundaries; the chart title states why a colouring or the boundaries were not
+    boundaries; the chart title states why a coloring or the boundaries were not
     drawn.
 
     Parameters
@@ -901,7 +901,7 @@ def _scatter_chart(
     color_dropdown (marimo.ui.dropdown)
         Color-by dropdown.
     global_cmap (str)
-        Colormap of the continuous colourings.
+        Colormap of the continuous colorings.
     map_dropdown (marimo.ui.dropdown)
         Map dropdown.
     max_points_slider (marimo.ui.slider)
@@ -919,7 +919,7 @@ def _scatter_chart(
     sessions_select (marimo.ui.multiselect)
         Sessions picker.
     sex_colors (dict)
-        Emitter sex -> hex colour.
+        Emitter sex -> hex color.
     squeak_class_dropdown (marimo.ui.dropdown)
         Squeak-class dropdown.
 
@@ -965,10 +965,10 @@ def _scatter_chart(
         map_prefix = map_dropdown.value
         # A QLVM map P places vocalizations at P1/P2 on the unit torus.
         x_col, y_col = f"{map_prefix}1", f"{map_prefix}2"
-        # Every USV map colours by the USVs' qlvm_category (the regular map's
+        # Every USV map colors by the USVs' qlvm_category (the regular map's
         # categories label the USV, conditional maps included); the squeak map
         # holds the squeak-bearing classes, which carry no USV category, so a
-        # category colouring falls back to density there. Boundaries are the
+        # category coloring falls back to density there. Boundaries are the
         # category bundle's grid and are drawn on the regular map only: on any
         # other map (the bundle does not partition its torus) or with the bundle
         # unreadable they are off, and the chart title says which. A note rather
@@ -979,7 +979,7 @@ def _scatter_chart(
         no_categories = squeak_map or QLVM_CATEGORY_COLUMN not in pooled.columns
         chart_notes = []
         if no_categories and color_dropdown.value == "category":
-            chart_notes.append("no QLVM categories on this map: coloured by density")
+            chart_notes.append("no QLVM categories on this map: colored by density")
         if boundary_dropdown.value != "none":
             if map_prefix != QLVM_CATEGORY_MAP:
                 chart_notes.append(f"categories are defined on the {QLVM_CATEGORY_MAP} map: no boundaries here")
@@ -1079,8 +1079,8 @@ def _scatter_chart(
 
         # Color setup: categorical -> fixed palette, emitter -> settings sex
         # colors, density / acoustic feature -> project colormap (quantitative).
-        # 20 distinct colours so categorical labels with many levels (session
-        # ids, session types, the QLVM categories) get their own colour instead
+        # 20 distinct colors so categorical labels with many levels (session
+        # ids, session types, the QLVM categories) get their own color instead
         # of cycling.
         PALETTE = (
             "#4C78A8", "#F58518", "#E45756", "#72B7B2", "#54A24B", "#EECA3B",
@@ -1188,7 +1188,7 @@ def _scatter_chart(
         scatter = scatter.add_params(brush)
 
         # Boundary overlay: the category bundle's label grid (indexed [y, x] over
-        # the unit square, pixel centres at (i + 0.5) / res), regular map only;
+        # the unit square, pixel centers at (i + 0.5) / res), regular map only;
         # one 0.5 contour per category -> one line per seg.
         layers = [scatter]
         grid_labels = None
@@ -1239,7 +1239,7 @@ def _scatter_chart(
                     Parameters
                     ----------
                     _color (str)
-                        Hex line colour.
+                        Hex line color.
                     _width (float)
                         Stroke width in pixels.
 
@@ -1269,7 +1269,7 @@ def _scatter_chart(
             height=CHART_HEIGHT_PX,
             background="#FFFFFF",
             padding=0,
-            # Say why a category colouring / the boundaries were not drawn (no
+            # Say why a category coloring / the boundaries were not drawn (no
             # title otherwise, so the other maps keep their layout).
             **({"title": "; ".join(chart_notes)} if chart_notes else {}),
         ).configure_legend(
@@ -1345,7 +1345,7 @@ def _explorer(
     -----------
     Renders the explorer: the controls on top and, beneath them, the scatter with
     a grid of spectrograms sampled from the brushed region (along an Archimedean
-    spiral, centre -> edge) to its right. USV tiles come from the consolidated
+    spiral, center -> edge) to its right. USV tiles come from the consolidated
     store (optionally SAM-masked), squeak tiles from the squeak spectrogram store
     over the top ``SQUEAK_DYNAMIC_RANGE_DB`` dB (falling back to the consolidated
     store with a note when it is not built); the grid is embedded inline as a
@@ -1469,7 +1469,7 @@ def _explorer(
             # build an Archimedean spiral from the brushed region's centroid out
             # to its farthest point, subsample n_pick positions along it, and
             # snap each to the nearest not-yet-used point. The picks come out
-            # ordered centre -> edge, so the grid reads from the middle outward
+            # ordered center -> edge, so the grid reads from the middle outward
             # instead of being random.
             _pts = selected_pd[[coord_x, coord_y]].to_numpy(dtype=float)
             _cx, _cy = float(_pts[:, 0].mean()), float(_pts[:, 1].mean())

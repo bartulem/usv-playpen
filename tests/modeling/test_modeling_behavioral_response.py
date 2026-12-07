@@ -1,7 +1,7 @@
 """
 @author: bartulem
 Unit tests for ``usv_playpen.modeling.modeling_behavioral_response``
-— the event-anchored extraction that contrasts female behaviour after male
+— the event-anchored extraction that contrasts female behavior after male
 vocal bouts against comparable inter-bout silence.
 
 The invariants worth pinning are the ones that would silently corrupt the
@@ -19,7 +19,7 @@ contrast rather than crash it. Coverage:
 * The silence controls and the bout-offset forward window touch no
   vocalization of the predictor mouse, including the singletons and squeaks
   the bout list never shows (``windows_touch_vocalization``).
-* ``summarise_history`` — window means are exact and NaN-aware, and a window
+* ``summarize_history`` — window means are exact and NaN-aware, and a window
   with no finite sample yields NaN rather than zero.
 * ``forward_window_mean`` — the window is strictly forward of the anchor, and
   out-of-bounds samples are EXCLUDED rather than clamped.
@@ -102,7 +102,7 @@ with warnings.catch_warnings():
         inter_bout_quiet_anchors,
         normal_scores,
         select_covariate_columns,
-        summarise_history,
+        summarize_history,
         variance_explained_by_vocal_terms,
         windows_touch_vocalization,
         yeo_johnson_covariates,
@@ -456,14 +456,14 @@ class TestControlWindowsTouchNoVocalization:
         np.testing.assert_array_equal(starts, [1.0, 3.0])
 
 
-class TestSummariseHistory:
+class TestSummarizeHistory:
     """Covariates must describe the window BEFORE the anchor, exactly."""
 
     def test_means_are_exact_and_backward_looking(self):
         """A forward-looking covariate would leak the response into the control."""
 
         values = np.arange(1000, dtype=float)
-        summaries = summarise_history(values, np.array([500]), [10, 100])
+        summaries = summarize_history(values, np.array([500]), [10, 100])
 
         assert summaries[0, 0] == pytest.approx(np.mean(np.arange(490, 500)))
         assert summaries[0, 1] == pytest.approx(np.mean(np.arange(400, 500)))
@@ -473,7 +473,7 @@ class TestSummariseHistory:
 
         values = np.arange(1000, dtype=float)
         values[495:500] = np.nan
-        summaries = summarise_history(values, np.array([500]), [10])
+        summaries = summarize_history(values, np.array([500]), [10])
 
         assert summaries[0, 0] == pytest.approx(np.mean(np.arange(490, 495)))
 
@@ -481,7 +481,7 @@ class TestSummariseHistory:
         """The caller must be able to see that a row has no covariate."""
 
         values = np.full(1000, np.nan)
-        summaries = summarise_history(values, np.array([500]), [10])
+        summaries = summarize_history(values, np.array([500]), [10])
 
         assert np.isnan(summaries[0, 0])
 
@@ -1062,7 +1062,7 @@ class TestContinuousDesignMatrix:
         assert np.all(design[control, 1] == 0.0)
         assert np.all(design[control, 2] == 0.0)
 
-    def test_the_duration_slope_is_centred_so_vocal_is_the_average_bout(self):
+    def test_the_duration_slope_is_centered_so_vocal_is_the_average_bout(self):
         """Otherwise the step would be the effect of a zero-length bout."""
 
         cov, is_vocal, duration = self._rows()
@@ -1178,7 +1178,7 @@ class TestNormalScores:
         assert abs(float(stats.skew(transformed[:, 0]))) < 0.1
 
     def test_non_finite_entries_survive_as_nan(self):
-        """A NaN input stays NaN and does not poison the ranks of its finite neighbours."""
+        """A NaN input stays NaN and does not poison the ranks of its finite neighbors."""
 
         values = np.array([[1.0], [np.nan], [3.0]])
         transformed = normal_scores(values)
@@ -1252,7 +1252,7 @@ class TestYeoJohnsonCovariates:
             {'neck_elevation': scaling})
         assert abs(float(stats.skew(transformed[:, 0]))) < 0.5
 
-    def test_output_is_standardised(self):
+    def test_output_is_standardized(self):
         """
         The transformed column has mean 0 and std 1 to 1e-9, so coefficients stay on a per-SD scale.
         """
@@ -2179,7 +2179,7 @@ class TestResponseColumnAndTargets:
     def test_an_abs_response_is_folded_before_averaging(self):
         """
         ``allo_roll`` is an ``abs_features`` entry, so a trace alternating
-        between -2 and +2 must average to 2 rather than cancelling to 0.
+        between -2 and +2 must average to 2 rather than canceling to 0.
         """
 
         values = np.tile([-2.0, 2.0], 200)
@@ -2310,7 +2310,7 @@ class TestBehavioralResponseContrast:
         A signed (Gaussian) response cannot be logged, so its per-session effect is
         the vocal-minus-control mean difference over every finite row, not a log
         ratio over the positive rows only. ``neck_elevation`` is switched to
-        Gaussian and centred on zero so roughly half its rows are negative.
+        Gaussian and centered on zero so roughly half its rows are negative.
         """
 
         artifact = copy.deepcopy(extracted_cohort['artifact'])
@@ -2401,7 +2401,7 @@ class TestBehavioralResponseContrast:
 
     def test_an_unknown_covariate_transform_is_rejected(self, extracted_cohort, tmp_path):
         """
-        The transform is read from settings at fit time; an unrecognised value
+        The transform is read from settings at fit time; an unrecognized value
         must raise rather than silently fitting untransformed covariates.
         """
 
@@ -2615,7 +2615,7 @@ class TestHelperEdgeBranches:
     def test_derived_transform_logs_only_non_negative_columns(self):
         """
         The derived rule logs a non-negative base feature on its native scale
-        and re-standardises it, and passes a signed one through untouched;
+        and re-standardizes it, and passes a signed one through untouched;
         the logged names are reported.
         """
 
@@ -2659,7 +2659,7 @@ class TestHelperEdgeBranches:
 
     def test_yeo_johnson_leaves_a_constant_column_at_the_identity(self):
         """
-        A constant column has no likelihood to maximise; its power must be
+        A constant column has no likelihood to maximize; its power must be
         reported as the identity (1.0) and the column left untouched.
         """
 
@@ -2672,7 +2672,7 @@ class TestHelperEdgeBranches:
     def test_the_continuous_design_needs_a_vocal_row(self):
         """
         Without a single vocal row there is no contrast and no duration to
-        centre; the design builder must say so rather than dividing by zero.
+        center; the design builder must say so rather than dividing by zero.
         """
 
         with pytest.raises(ValueError, match='No vocal rows'):

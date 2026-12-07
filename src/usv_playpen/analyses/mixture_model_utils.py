@@ -66,7 +66,7 @@ from sklearn.model_selection import KFold
 
 
 @dataclass(frozen=True)
-class EMInitialisation:
+class EMInitialization:
     """
     Description
     -----------
@@ -82,7 +82,7 @@ class EMInitialisation:
     fits; the interval analysis builds this object from those keys and passes
     it explicitly to every fit, so production never relies on the defaults.
     The Gaussian family is not covered: sklearn's ``GaussianMixture`` owns its
-    own initialisation.
+    own initialization.
 
     Parameters
     ----------
@@ -102,13 +102,13 @@ class EMInitialisation:
         ``em_init_background_start_nu``); defaults to 5.0.
     min_start_weight (float)
         Floor applied to the KMeans / quantile cluster proportions before they
-        are renormalised into the starting weights of the Student-t and
+        are renormalized into the starting weights of the Student-t and
         inverse-Gaussian fitters, so an empty starting cluster cannot begin at
         weight zero (settings ``em_init_min_start_weight``); defaults to 0.001.
     restart_quantile_range (tuple)
         ``(low, high)`` probability range from which the random restarts
         (restart >= 1) of the Student-t and inverse-Gaussian fitters draw their
-        component-centre quantiles (settings ``em_init_restart_quantile_range``);
+        component-center quantiles (settings ``em_init_restart_quantile_range``);
         defaults to (0.02, 0.98).
     peak_variance_fraction (float)
         Starting variance of every tied-scale peak component, as a fraction of
@@ -174,7 +174,7 @@ def fit_log_gmm(
     -----------
     Fits a 1D Gaussian Mixture Model to ``log(x)`` with multi-start EM.
 
-    Multi-start (``n_init=10``) initialisation substantially reduces the
+    Multi-start (``n_init=10``) initialization substantially reduces the
     rate at which EM gets trapped in poor local optima for mixtures with
     >= 4 components on heavy-tailed log-inter-USV interval distributions; this gives
     cleaner BIC sweeps with fewer outer repeats. ``reg_covar`` is set
@@ -195,7 +195,7 @@ def fit_log_gmm(
         Number of EM restarts; the best-likelihood fit is kept. Defaults
         to 10.
     reg_covar (float)
-        Regularisation added to component covariances; defaults to 1e-4.
+        Regularization added to component covariances; defaults to 1e-4.
     x_is_log (bool)
         If True, ``x`` already holds log-space values (natural log of the
         intervals, any sign) and is used as is instead of being logged;
@@ -281,9 +281,9 @@ def plot_gmm_fit(
         Optional (low, high) bounds in log-space for both the histogram
         cut and the density grid; defaults to None.
     color (str)
-        Histogram fill colour; defaults to '#4682B4' (matplotlib's steelblue).
+        Histogram fill color; defaults to '#4682B4' (matplotlib's steelblue).
     edge_color (str)
-        Histogram edge colour; defaults to '#202020'.
+        Histogram edge color; defaults to '#202020'.
     histtype (str)
         Matplotlib histogram type; defaults to 'stepfilled'.
     show_components (bool)
@@ -328,7 +328,7 @@ def plot_gmm_fit(
         # +14% above the tallest bar but -0.1% once averaged over that bin).
         # Plotting the density smoothed by a moving average one bin wide keeps
         # a smooth curve while putting it on the bars' footing: its height at
-        # x is what a bar centred on x would show.
+        # x is what a bar centered on x would show.
         bin_width = float(bin_edges[1] - bin_edges[0])
         pad = bin_width / 2.0
         dense_grid = np.linspace(val_min - pad, val_max + pad, bin_mean_grid_points)
@@ -685,7 +685,7 @@ def _alpha(x: np.ndarray, w: np.ndarray, M: np.ndarray, Sig: np.ndarray, Prec: n
     """
     Description
     -----------
-    Computes the (unnormalised) responsibilities
+    Computes the (unnormalized) responsibilities
     ``alpha_k(x) = w_k N(x | mu_k, Sig_k)`` for each mixture component
     at point ``x``. Numerical stability is preserved by subtracting the
     per-point log-max before exponentiating; the absolute scale does
@@ -708,7 +708,7 @@ def _alpha(x: np.ndarray, w: np.ndarray, M: np.ndarray, Sig: np.ndarray, Prec: n
     Returns
     -------
     a (np.ndarray)
-        A (K,) shape ndarray of unnormalised responsibilities.
+        A (K,) shape ndarray of unnormalized responsibilities.
     """
 
     logs = np.array([np.log(w[k]) + _log_gauss(x, M[k], Sig[k], Prec[k])
@@ -739,8 +739,8 @@ def gmm_modes(
       evaluated on a dense grid spanning
       ``[mu_min - span_scales * sigma_max, mu_max + span_scales * sigma_max]`` and local
       maxima are detected as interior peaks (a point at least as high as
-      its left neighbour and strictly higher than its right one, so the
-      two equal centre points of a symmetric grid around a single
+      its left neighbor and strictly higher than its right one, so the
+      two equal center points of a symmetric grid around a single
       component still yield a peak). Each candidate is
       then polished by one Newton step on the analytic
       ``d/dx log p(x)``. This is robust against saddle-point pitfalls
@@ -1093,8 +1093,8 @@ def gmm_cv_neg_loglik(
     convert to a deviance-like quantity.
 
     Held-out log-likelihood is the only criterion in the inter-USV interval selection
-    pipeline that **directly measures generalisation** without
-    imposing a clustering prior (BIC / AIC penalise complexity but
+    pipeline that **directly measures generalization** without
+    imposing a clustering prior (BIC / AIC penalize complexity but
     don't enforce separability; ICL enforces separability and
     therefore under-fits when the underlying biology has overlapping
     modes — exactly the failure mode of inter-USV interval distributions, where
@@ -1115,14 +1115,14 @@ def gmm_cv_neg_loglik(
     n_components (int)
         Number of mixture components to fit.
     seed (int)
-        Random seed for KFold splitting and EM initialisation;
+        Random seed for KFold splitting and EM initialization;
         defaults to 0.
     n_folds (int)
         Number of CV folds; defaults to 5.
     n_init (int)
         Number of EM restarts per fold's fit; defaults to 5.
     reg_covar (float)
-        Regularisation added to component covariances; defaults to
+        Regularization added to component covariances; defaults to
         1e-4.
 
     Returns
@@ -1555,13 +1555,13 @@ def fit_log_t_mixture(
     x_is_log: bool = False,
     init_params: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None,
     min_component_log_mean: float | None = None,
-    em_init: EMInitialisation | None = None,
+    em_init: EMInitialization | None = None,
 ) -> tuple[TMixture, np.ndarray]:
     """
     Description
     -----------
     Fits a 1D Student-t mixture to ``log(x)`` via the Peel & McLachlan
-    (2000) EM algorithm. Best-of-``n_init`` random KMeans initialisations
+    (2000) EM algorithm. Best-of-``n_init`` random KMeans initializations
     is kept (matches the multi-start convention of
     :func:`fit_log_gmm`). Each component's degrees-of-freedom ``nu`` is
     updated each M-step by 1D root-finding (Brent's method on the
@@ -1589,7 +1589,7 @@ def fit_log_t_mixture(
     seed (int)
         Random seed forwarded to KMeans / RNG; defaults to 0.
     n_init (int)
-        Number of random KMeans initialisations; defaults to 5
+        Number of random KMeans initializations; defaults to 5
         (smaller than ``fit_log_gmm``'s 10 because t-mixture EM is
         more compute-intensive and better-conditioned at moderate K).
     max_iter (int)
@@ -1605,7 +1605,7 @@ def fit_log_t_mixture(
         False.
     init_params (tuple or None)
         Optional ``(weights, means, variances, nus)`` start, each of
-        shape ``(n_components,)``, run as one additional initialisation
+        shape ``(n_components,)``, run as one additional initialization
         alongside the ``n_init`` random ones; defaults to None.
     min_component_log_mean (float or None)
         Lower bound (LOG units) on every component mean. Restarts that
@@ -1613,10 +1613,10 @@ def fit_log_t_mixture(
         likelihood, so the fit cannot buy score by describing a region
         the instrument controls rather than the animal. Defaults to
         None, which imposes no bound.
-    em_init (EMInitialisation or None)
+    em_init (EMInitialization or None)
         Starting-point heuristics of the EM restarts (see
-        :class:`EMInitialisation`); defaults to None, which uses
-        ``EMInitialisation()`` (the shipped ``em_init_*`` values).
+        :class:`EMInitialization`); defaults to None, which uses
+        ``EMInitialization()`` (the shipped ``em_init_*`` values).
 
     Returns
     -------
@@ -1628,7 +1628,7 @@ def fit_log_t_mixture(
     """
 
     if em_init is None:
-        em_init = EMInitialisation()
+        em_init = EMInitialization()
     _x = np.asarray(x, dtype=float)
     log_x = _x if x_is_log else np.log(_x)
     N = log_x.size
@@ -1742,7 +1742,7 @@ def fit_nested_by_splitting(
     split_delta: float = 0.5,
     max_iter: int = 300,
     tol: float = 1e-5,
-    em_init: EMInitialisation | None = None,
+    em_init: EMInitialization | None = None,
 ) -> tuple[TMixture, float]:
     """
     Description
@@ -1789,10 +1789,10 @@ def fit_nested_by_splitting(
     tol (float)
         EM convergence tolerance forwarded to every :func:`fit_log_t_mixture`
         call; defaults to 1e-5 (the shipped ``em_tol``).
-    em_init (EMInitialisation or None)
+    em_init (EMInitialization or None)
         Starting-point heuristics forwarded to every fit (see
-        :class:`EMInitialisation`); defaults to None, which uses
-        ``EMInitialisation()`` (the shipped ``em_init_*`` values).
+        :class:`EMInitialization`); defaults to None, which uses
+        ``EMInitialization()`` (the shipped ``em_init_*`` values).
 
     Returns
     -------
@@ -1844,7 +1844,7 @@ def fit_tied_scale_t_mixture(
     tol: float = 1e-6,
     reg_covar: float = 1e-4,
     init_params: tuple | None = None,
-    em_init: EMInitialisation | None = None,
+    em_init: EMInitialization | None = None,
 ) -> tuple[TMixture, float, float]:
     """
     Description
@@ -1862,7 +1862,7 @@ def fit_tied_scale_t_mixture(
     component the step-up LRT buys claws back a little of that misfit without ever
     fixing it, which drives the selected component count to the top of the grid.
 
-    Separating the roles removes the cause rather than penalising the symptom. Peaks are
+    Separating the roles removes the cause rather than penalizing the symptom. Peaks are
     constrained to a common width, which is also a physiological claim worth testing --
     respiratory-locked events should show comparable log-scatter -- and the shared value
     is a fitted quantity that can be reported. Background components stay free and carry
@@ -1909,10 +1909,10 @@ def fit_tied_scale_t_mixture(
         them) makes the attained likelihood at least that of the start, which is
         what keeps a nested comparison from returning a negative ratio.
         Defaults to None.
-    em_init (EMInitialisation or None)
+    em_init (EMInitialization or None)
         Starting-point heuristics of the EM restarts (see
-        :class:`EMInitialisation`); defaults to None, which uses
-        ``EMInitialisation()`` (the shipped ``em_init_*`` values).
+        :class:`EMInitialization`); defaults to None, which uses
+        ``EMInitialization()`` (the shipped ``em_init_*`` values).
 
     Returns
     -------
@@ -1930,7 +1930,7 @@ def fit_tied_scale_t_mixture(
         raise ValueError(msg)
 
     if em_init is None:
-        em_init = EMInitialisation()
+        em_init = EMInitialization()
     log_x = np.asarray(log_x, dtype=float).ravel()
     n_components = n_peak + n_background
     peaks = np.arange(n_peak)
@@ -2067,7 +2067,7 @@ def fit_tied_nested_by_splitting(
     split_delta: float = 0.5,
     max_iter: int = 500,
     tol: float = 1e-6,
-    em_init: EMInitialisation | None = None,
+    em_init: EMInitialization | None = None,
 ) -> tuple[TMixture, float, float]:
     """
     Description
@@ -2113,10 +2113,10 @@ def fit_tied_nested_by_splitting(
         EM convergence tolerance forwarded to every
         :func:`fit_tied_scale_t_mixture` call; defaults to 1e-6 (the shipped
         ``tied_em_tol``).
-    em_init (EMInitialisation or None)
+    em_init (EMInitialization or None)
         Starting-point heuristics forwarded to every fit (see
-        :class:`EMInitialisation`); defaults to None, which uses
-        ``EMInitialisation()`` (the shipped ``em_init_*`` values).
+        :class:`EMInitialization`); defaults to None, which uses
+        ``EMInitialization()`` (the shipped ``em_init_*`` values).
 
     Returns
     -------
@@ -2202,7 +2202,7 @@ def t_mixture_icl(model: TMixture, log_x: np.ndarray) -> float:
 
     The same caveat applies as for the Gaussian ICL: when the
     underlying biology has overlapping modes (as inter-USV interval distributions
-    do), ICL tends to under-fit by penalising ambiguity that is real
+    do), ICL tends to under-fit by penalizing ambiguity that is real
     rather than spurious. Use as a diagnostic alongside CV-LL and the
     BIC elbow, not as the sole selector.
 
@@ -2235,7 +2235,7 @@ def t_mixture_cv_neg_loglik(
     reg_covar: float = 1e-4,
     max_iter: int = 300,
     tol: float = 1e-5,
-    em_init: EMInitialisation | None = None,
+    em_init: EMInitialization | None = None,
 ) -> float:
     """
     Description
@@ -2275,10 +2275,10 @@ def t_mixture_cv_neg_loglik(
     tol (float)
         EM convergence tolerance of each fold's fit; defaults to 1e-5 (the
         shipped ``em_tol``).
-    em_init (EMInitialisation or None)
+    em_init (EMInitialization or None)
         Starting-point heuristics forwarded to every fit (see
-        :class:`EMInitialisation`); defaults to None, which uses
-        ``EMInitialisation()`` (the shipped ``em_init_*`` values).
+        :class:`EMInitialization`); defaults to None, which uses
+        ``EMInitialization()`` (the shipped ``em_init_*`` values).
 
     Returns
     -------
@@ -2391,8 +2391,8 @@ def t_mixture_modes(
     evaluated on a dense grid spanning
     ``[mu_min - span_scales * s_max, mu_max + span_scales * s_max]``,
     interior local maxima are detected (at least as high as the left
-    neighbour and strictly higher than the right one, so the two equal
-    centre points of a symmetric grid around a single component still
+    neighbor and strictly higher than the right one, so the two equal
+    center points of a symmetric grid around a single component still
     yield a peak), and each candidate is
     polished by Newton iterations on the analytic ``d/dx log p(x)``.
     For a Student-t component with location ``mu_k``, squared scale
@@ -2953,14 +2953,14 @@ def fit_log_ig_mixture(
     tol: float = 1e-5,
     reg_covar: float = 1e-4,
     x_is_log: bool = False,
-    em_init: EMInitialisation | None = None,
+    em_init: EMInitialization | None = None,
 ) -> tuple[IGMixture, np.ndarray]:
     """
     Description
     -----------
     Fits a 1D inverse-Gaussian (Wald) mixture to strictly positive
     interval data by EM in linear time. Best-of-``n_init`` KMeans
-    (on ``log x``) initialisations is kept, matching the multi-start
+    (on ``log x``) initializations is kept, matching the multi-start
     convention of :func:`fit_log_gmm` / :func:`fit_log_t_mixture`.
     Both M-step updates are closed-form (``mu_k`` = responsibility-
     weighted mean; ``1/lam_k`` = weighted mean of ``1/x - 1/mu_k``),
@@ -2982,7 +2982,7 @@ def fit_log_ig_mixture(
     seed (int)
         Random seed forwarded to KMeans; defaults to 0.
     n_init (int)
-        Number of random KMeans initialisations; defaults to 5.
+        Number of random KMeans initializations; defaults to 5.
     max_iter (int)
         Maximum EM iterations per init; defaults to 300.
     tol (float)
@@ -2996,11 +2996,11 @@ def fit_log_ig_mixture(
         If True, ``x`` holds log-space values (natural log of the
         intervals); they are exponentiated back to linear time (log values
         clipped to [-700, 700] first) for the IG fit, while the KMeans
-        initialisation uses them directly. Defaults to False.
-    em_init (EMInitialisation or None)
+        initialization uses them directly. Defaults to False.
+    em_init (EMInitialization or None)
         Starting-point heuristics of the EM restarts (see
-        :class:`EMInitialisation`); defaults to None, which uses
-        ``EMInitialisation()`` (the shipped ``em_init_*`` values). Only ``kmeans_n_init``,
+        :class:`EMInitialization`); defaults to None, which uses
+        ``EMInitialization()`` (the shipped ``em_init_*`` values). Only ``kmeans_n_init``,
         ``min_start_weight`` and ``restart_quantile_range`` apply here.
 
     Returns
@@ -3014,7 +3014,7 @@ def fit_log_ig_mixture(
     """
 
     if em_init is None:
-        em_init = EMInitialisation()
+        em_init = EMInitialization()
     x = np.asarray(x, dtype=float).ravel()
     log_x = x if x_is_log else np.log(x)
     if x_is_log:
@@ -3133,7 +3133,7 @@ def ig_mixture_cv_neg_loglik(
     reg_covar: float = 1e-4,
     max_iter: int = 300,
     tol: float = 1e-5,
-    em_init: EMInitialisation | None = None,
+    em_init: EMInitialization | None = None,
 ) -> float:
     """
     Description
@@ -3164,10 +3164,10 @@ def ig_mixture_cv_neg_loglik(
     tol (float)
         EM convergence tolerance forwarded to :func:`fit_log_ig_mixture`;
         defaults to 1e-5 (the shipped ``em_tol``).
-    em_init (EMInitialisation or None)
+    em_init (EMInitialization or None)
         Starting-point heuristics forwarded to every fit (see
-        :class:`EMInitialisation`); defaults to None, which uses
-        ``EMInitialisation()`` (the shipped ``em_init_*`` values).
+        :class:`EMInitialization`); defaults to None, which uses
+        ``EMInitialization()`` (the shipped ``em_init_*`` values).
 
     Returns
     -------
@@ -3483,7 +3483,7 @@ def _splitmix64(state: np.ndarray) -> np.ndarray:
     The splitmix64 finalizer (Steele, Lea & Flood 2014), applied elementwise.
 
     Turns a structured 64-bit integer into one whose bits are indistinguishable from random, so that
-    two values adjacent in the input -- neighbouring float bit patterns, consecutive occurrence
+    two values adjacent in the input -- neighboring float bit patterns, consecutive occurrence
     indices -- receive completely unrelated keys.
 
     Parameters
@@ -3657,7 +3657,7 @@ def _bootstrap_lrt_replicate(
     em_max_iter: int,
     em_tol: float,
     split_delta: float,
-    em_init: EMInitialisation,
+    em_init: EMInitialization,
 ) -> float:
     """
     Description
@@ -3700,10 +3700,10 @@ def _bootstrap_lrt_replicate(
     split_delta (float)
         Split separation forwarded to :func:`fit_nested_by_splitting` (Student-t
         family only).
-    em_init (EMInitialisation)
+    em_init (EMInitialization)
         Starting-point heuristics forwarded to the Student-t / inverse-Gaussian
         fitters (and to :func:`fit_nested_by_splitting`); unused by the Gaussian
-        fitter, whose initialisation is sklearn's.
+        fitter, whose initialization is sklearn's.
 
     Returns
     -------
@@ -3722,7 +3722,7 @@ def _bootstrap_lrt_replicate(
         # Under H0 the replicate WAS generated by model_null_obs, so those parameters are the
         # truthful start for its null fit; without it the K>=5 null refit is the same
         # under-converged fit that produced 28.9% negative replicates on the male e2s pool, and
-        # the split-initialised alternative then reports that deficit as if it were a component.
+        # the split-initialized alternative then reports that deficit as if it were a component.
         m_null_b, _ = fit_fn(log_x_b, K_null, seed=seed + b, n_init=n_init_boot,
                              max_iter=em_max_iter, tol=em_tol,
                              reg_covar=reg_covar, x_is_log=True, em_init=em_init,
@@ -3737,7 +3737,7 @@ def _bootstrap_lrt_replicate(
                                               em_init=em_init)
         ll_null_b = float(np.sum(m_null_b.score_samples(log_x_b.reshape(-1, 1))))
         return 2.0 * (ll_alt_b - ll_null_b)
-    # sklearn's GaussianMixture owns its EM stopping rule and initialisation, so only
+    # sklearn's GaussianMixture owns its EM stopping rule and initialization, so only
     # the IG fitter takes the EM iteration cap, tolerance and starting heuristics.
     em_kwargs = ({} if fit_fn is fit_log_gmm
                  else {"max_iter": em_max_iter, "tol": em_tol, "em_init": em_init})
@@ -3767,7 +3767,7 @@ def bootstrap_lrt(
     em_max_iter: int = 300,
     em_tol: float = 1e-5,
     split_delta: float = 0.5,
-    em_init: EMInitialisation | None = None,
+    em_init: EMInitialization | None = None,
 ) -> dict:
     """
     Description
@@ -3867,11 +3867,11 @@ def bootstrap_lrt(
     split_delta (float)
         Split separation of every :func:`fit_nested_by_splitting` call (Student-t
         family); defaults to 0.5 (the shipped ``split_delta``).
-    em_init (EMInitialisation or None)
+    em_init (EMInitialization or None)
         Starting-point heuristics of every Student-t / inverse-Gaussian fit,
-        observed and replicate (see :class:`EMInitialisation`); defaults to None,
-        which uses ``EMInitialisation()`` (the shipped ``em_init_*`` values). The
-        Gaussian family uses sklearn's own initialisation.
+        observed and replicate (see :class:`EMInitialization`); defaults to None,
+        which uses ``EMInitialization()`` (the shipped ``em_init_*`` values). The
+        Gaussian family uses sklearn's own initialization.
 
     Returns
     -------
@@ -3938,7 +3938,7 @@ def bootstrap_lrt(
             em_init=em_init)
         lr_obs = 2.0 * (ll_alt_obs - ll_null_obs)
     else:
-        # sklearn's GaussianMixture owns its EM stopping rule and initialisation, so
+        # sklearn's GaussianMixture owns its EM stopping rule and initialization, so
         # only the IG fitter takes the EM iteration cap, tolerance and starting heuristics.
         em_kwargs = ({} if fit_fn is fit_log_gmm
                      else {"max_iter": em_max_iter, "tol": em_tol, "em_init": em_init})
@@ -4023,7 +4023,7 @@ def _tied_peak_lrt_replicate(
     max_iter: int,
     tol: float,
     split_delta: float,
-    em_init: EMInitialisation,
+    em_init: EMInitialization,
 ) -> float:
     """
     Description
@@ -4033,7 +4033,7 @@ def _tied_peak_lrt_replicate(
     Both halves are anchored so the difference measures the extra peak rather than EM
     luck: the null is warm-started at the parameters the data were generated from, so it
     is not handicapped against an alternative that gets a good start, and the alternative
-    is split-initialised from whatever the null attained, so it begins at an equivalent
+    is split-initialized from whatever the null attained, so it begins at an equivalent
     density and can only improve.
 
     Parameters
@@ -4057,8 +4057,8 @@ def _tied_peak_lrt_replicate(
     tol (float)
         EM convergence tolerance of both tied-scale fits.
     split_delta (float)
-        Split separation of the split-initialised alternative.
-    em_init (EMInitialisation)
+        Split separation of the split-initialized alternative.
+    em_init (EMInitialization)
         Starting-point heuristics of both tied-scale fits.
 
     Returns
@@ -4103,10 +4103,10 @@ def _session_design_effect(
     parametric null built from iid draws has no session structure at all, so without this
     factor every rung of a step-up test is compared against a null that is too narrow.
 
-    Both resamplings use ``delta`` centred on its mean. A session resample holds a random number
+    Both resamplings use ``delta`` centered on its mean. A session resample holds a random number
     of observations, so uncentred session totals would vary with the session sizes times
     ``mean(delta)`` and report unequal session sizes as clustering whenever the alternative fits
-    better on average; centred totals ``sum_j - n_j * mean(delta)`` measure the within-session
+    better on average; centered totals ``sum_j - n_j * mean(delta)`` measure the within-session
     dependence alone, and on independent data the design effect is one.
 
     Parameters
@@ -4134,19 +4134,19 @@ def _session_design_effect(
     """
 
     n_sessions = int(session_index.max()) + 1
-    # Centred before resampling: a resample of sessions holds a random NUMBER of observations,
+    # Centered before resampling: a resample of sessions holds a random NUMBER of observations,
     # so uncentred session totals carry ``n_j * mean(delta)`` and their spread grows with the
     # unequal session sizes times the mean, not with any within-session dependence. On iid data
-    # with mean(delta) = 0.005 that alone returned a design effect of 9.02 (0.99 centred).
+    # with mean(delta) = 0.005 that alone returned a design effect of 9.02 (0.99 centered).
     # Subtracting the mean makes each session total ``sum_j - n_j * mean(delta)``, the
-    # linearised (ratio-estimator) form whose spread measures clustering only.
-    centred = np.asarray(delta, dtype=float) - float(np.mean(delta))
-    per_session = np.bincount(session_index, weights=centred, minlength=n_sessions)
+    # linearized (ratio-estimator) form whose spread measures clustering only.
+    centered = np.asarray(delta, dtype=float) - float(np.mean(delta))
+    per_session = np.bincount(session_index, weights=centered, minlength=n_sessions)
     rng = np.random.default_rng(seed)
     draws = rng.integers(0, n_sessions, size=(int(n_bootstrap), n_sessions))
     clustered_se = float(np.std(2.0 * per_session[draws].sum(axis=1), ddof=1))
     interval_draws = rng.integers(0, delta.size, size=(min(int(n_bootstrap), int(iid_cap)), delta.size))
-    independent_se = float(np.std(2.0 * centred[interval_draws].sum(axis=1), ddof=1))
+    independent_se = float(np.std(2.0 * centered[interval_draws].sum(axis=1), ddof=1))
     if independent_se <= 0.0:
         return np.nan, clustered_se, independent_se
     return (clustered_se / independent_se) ** 2, clustered_se, independent_se
@@ -4251,7 +4251,7 @@ def tied_peak_bootstrap_lrt(
     max_iter: int = 500,
     tol: float = 1e-6,
     split_delta: float = 0.5,
-    em_init: EMInitialisation | None = None,
+    em_init: EMInitialization | None = None,
 ) -> dict:
     """
     Description
@@ -4329,11 +4329,11 @@ def tied_peak_bootstrap_lrt(
         EM convergence tolerance of every tied-scale fit; defaults to 1e-6 (the shipped
         ``tied_em_tol``).
     split_delta (float)
-        Split separation of every split-initialised alternative; defaults to 0.5 (the
+        Split separation of every split-initialized alternative; defaults to 0.5 (the
         shipped ``split_delta``).
-    em_init (EMInitialisation or None)
+    em_init (EMInitialization or None)
         Starting-point heuristics of every tied-scale fit, observed and replicate (see
-        :class:`EMInitialisation`); defaults to None, which uses ``EMInitialisation()``
+        :class:`EMInitialization`); defaults to None, which uses ``EMInitialization()``
         (the shipped ``em_init_*`` values).
 
     Returns

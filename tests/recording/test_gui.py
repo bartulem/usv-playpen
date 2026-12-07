@@ -88,7 +88,7 @@ def app(qtbot):
     Returns
     -------
     window (USVPlaypenWindow)
-        The initialised main window.
+        The initialized main window.
     """
 
     _app_obj, window = usv_playpen_gui.initialize_main_window(no_splash=True)
@@ -288,7 +288,7 @@ def test_navigation_to_record_conduct_window(app, qtbot):
     app (USVPlaypenWindow)
         The main GUI window fixture.
     qtbot (pytestqt.qtbot.QtBot)
-        Qt test driver used to synthesise the button clicks.
+        Qt test driver used to synthesize the button clicks.
 
     Returns
     -------
@@ -319,7 +319,7 @@ def test_navigation_to_process_windows(app, qtbot):
     app (USVPlaypenWindow)
         The main GUI window fixture.
     qtbot (pytestqt.qtbot.QtBot)
-        Qt test driver used to synthesise the button clicks.
+        Qt test driver used to synthesize the button clicks.
 
     Returns
     -------
@@ -346,7 +346,7 @@ def test_navigation_to_analyze_windows(app, qtbot):
     app (USVPlaypenWindow)
         The main GUI window fixture.
     qtbot (pytestqt.qtbot.QtBot)
-        Qt test driver used to synthesise the button clicks.
+        Qt test driver used to synthesize the button clicks.
 
     Returns
     -------
@@ -374,7 +374,7 @@ def test_navigation_to_visualize_windows(app, qtbot):
     app (USVPlaypenWindow)
         The main GUI window fixture.
     qtbot (pytestqt.qtbot.QtBot)
-        Qt test driver used to synthesise the button clicks.
+        Qt test driver used to synthesize the button clicks.
 
     Returns
     -------
@@ -400,7 +400,7 @@ def test_navigation_to_credentials_window(app, qtbot):
     app (USVPlaypenWindow)
         The main GUI window fixture.
     qtbot (pytestqt.qtbot.QtBot)
-        Qt test driver used to synthesise the button click.
+        Qt test driver used to synthesize the button click.
 
     Returns
     -------
@@ -1016,7 +1016,7 @@ def test_processing_runner_gets_a_copy_of_the_settings_it_may_fill(app, qtbot):
     app (USVPlaypenWindow)
         The main GUI window fixture.
     qtbot (pytestqt.qtbot.QtBot)
-        Qt test driver used to synthesise the button clicks.
+        Qt test driver used to synthesize the button clicks.
 
     Returns
     -------
@@ -1077,7 +1077,7 @@ def test_save_subject_to_repository_is_atomic_and_raises_on_non_io_errors(tmp_pa
     The subject repository is written to a temp sibling and renamed into place: a dump
     that fails half-way leaves the previous file intact (the direct ``open(path, 'w')``
     truncated it first). An I/O failure is reported and swallowed (the GUI keeps
-    running); any other error (here a non-serialisable record, TypeError) used to be
+    running); any other error (here a non-serializable record, TypeError) used to be
     swallowed by ``except Exception`` and must now raise.
 
     Parameters

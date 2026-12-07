@@ -3,7 +3,7 @@
 Circular-shift nulls and empirical p-values for the neural encoding tests.
 
 The null is a circular shift of the unit's spike train, which keeps its firing rate, burstiness and
-slow drift and destroys only its alignment with behaviour and vocalizations. Lags are drawn from the
+slow drift and destroys only its alignment with behavior and vocalizations. Lags are drawn from the
 full wrap minus a guard band, and held-out models are frozen across draws rather than refitted.
 
 - `shift_range_seconds`         — the lag range ``(guard, duration - guard)``.

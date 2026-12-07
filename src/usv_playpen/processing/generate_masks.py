@@ -116,7 +116,7 @@ def flatten_session_masks(
         spectrogram_index = np.zeros((0,), dtype=np.int64)
         return segmentations, spectrogram_index
 
-    # Preallocate the full ``(M, F, T)`` output (zero-initialised, so any
+    # Preallocate the full ``(M, F, T)`` output (zero-initialized, so any
     # columns beyond ``valid_cols`` stay ``False``) and fill each mask row in
     # place, avoiding the previous per-mask zero frame plus the second full
     # ``np.stack`` copy. ``spectrogram_index`` is filled in lockstep.

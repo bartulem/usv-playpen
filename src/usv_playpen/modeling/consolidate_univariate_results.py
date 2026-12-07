@@ -117,7 +117,7 @@ def _parse_feature_idx(filename: str) -> int:
 
     The legacy schema was `univariate_<idx>_<safe_feat>_<ts>.pkl` with an
     un-padded index, so no `_<NNNN>_` four-digit group is guaranteed; for
-    those names the function falls back to the original behaviour (the
+    those names the function falls back to the original behavior (the
     first all-digit token after `'univariate'`).
 
     Parameters

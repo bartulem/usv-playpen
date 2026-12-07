@@ -6,7 +6,7 @@ helpers and the on-disk ``find_*`` event loaders.
 The pure helpers carry the load-bearing temporal logic and are checked against
 closed forms and exact values; the ``find_*`` loaders are driven on tiny
 synthetic session trees written under ``tmp_path`` in the exact on-disk layout
-the production code reads (USV summary CSV, behavioural-feature CSV, tracking
+the production code reads (USV summary CSV, behavioral-feature CSV, tracking
 file), so their event sets, loop control and console messages are asserted
 without real recordings.
 
@@ -14,11 +14,11 @@ Coverage:
 
 * the IBI-threshold formulas (Gaussian-mixture and inverse-Gaussian), the
   USV-timestamp-to-trace renderer, the vocal-class traces, occupancy
-  rasterisation and smoothing edges;
+  rasterization and smoothing edges;
 * the "clean" (no-USV) epoch tiler, including the guarantee that every tiled
   epoch's history window avoids the forbidden zone around each USV, and the
   history-is-dirty check;
-* the USV summary-table reader, the pickle loader and the behavioural-feature
+* the USV summary-table reader, the pickle loader and the behavioral-feature
   loader (including its skip paths);
 * vocalization-to-bout grouping and the bout-offset pairing rules;
 * ``find_onset_epochs``, ``find_usv_categories``, ``find_variable_length_bouts``
@@ -215,7 +215,7 @@ class TestCalculateIbiThreshold:
 
 class TestCalculateIbiThresholdIg:
     """The inverse-Gaussian IBI cutoff is the IG quantile of the z tail, checked against an
-    independently integrated density so a parametrisation slip in the src cannot pass."""
+    independently integrated density so a parametrization slip in the src cannot pass."""
 
     @staticmethod
     def _ig_cdf(x: float, mu: float, lam: float) -> float:
@@ -356,7 +356,7 @@ class TestGenerateVocalTrace:
                                       duration_frames=40, fps=10.0, smooth_sd=2.0)
         assert trace.shape == (40,)
         assert 0.0 < trace.max() < 1.0
-        # Mass is spread to neighbouring frames around the original spike.
+        # Mass is spread to neighboring frames around the original spike.
         assert np.count_nonzero(trace > 1e-6) > 1
 
 
@@ -435,7 +435,7 @@ class TestLoadPickleModelingData:
 
 
 class TestLoadBehavioralFeatureData:
-    """The behavioural-feature loader reads the features CSV, the recording frame rate and the
+    """The behavioral-feature loader reads the features CSV, the recording frame rate and the
     track names from the session's ``video`` subtree."""
 
     def test_reads_features_fps_and_track_names(self, tmp_path):
@@ -487,7 +487,7 @@ class TestFindBoutEpochs:
             Column-name -> value-list mapping for the USV summary, forwarded to
             ``_write_usv_summary``.
         n_frames (int)
-            Number of frames in the synthetic behavioural-feature table.
+            Number of frames in the synthetic behavioral-feature table.
         fps (float)
             Camera frame rate recorded for the session.
 
@@ -904,7 +904,7 @@ class TestFindBoutEpochs:
         assert male['usv_count'].sum() > 0
 
     def test_target_category_ignored_in_bout_mode(self, tmp_path):
-        """``target_category`` is honoured only in 'individual' mode; in 'bout_onset'
+        """``target_category`` is honored only in 'individual' mode; in 'bout_onset'
         mode it is ignored (all categories pooled), so the positive events match
         the unfiltered bout result."""
 
@@ -1164,7 +1164,7 @@ class TestFindUsvCategories:
             Column-name -> value-list mapping for the USV summary, forwarded to
             ``_write_usv_summary``.
         n_frames (int)
-            Number of frames in the synthetic behavioural-feature table.
+            Number of frames in the synthetic behavioral-feature table.
         fps (float)
             Camera frame rate recorded for the session.
 
@@ -1583,7 +1583,7 @@ class TestFindVariableLengthBouts:
             Column-name -> value-list mapping for the USV summary, forwarded to
             ``_write_usv_summary``.
         n_frames (int)
-            Number of frames in the synthetic behavioural-feature table.
+            Number of frames in the synthetic behavioral-feature table.
         fps (float)
             Camera frame rate recorded for the session.
 
@@ -1858,7 +1858,7 @@ class TestBoutOffsetEpochs:
             Column-name -> value-list mapping for the USV summary, forwarded to
             ``_write_usv_summary``.
         n_frames (int)
-            Number of frames in the synthetic behavioural-feature table.
+            Number of frames in the synthetic behavioral-feature table.
         fps (float)
             Camera frame rate recorded for the session.
 
@@ -1991,7 +1991,7 @@ class TestBoutOffsetEpochs:
             assert out['positive_events'].size == out['negative_events'].size
 
     def test_unknown_scheme_raises(self, tmp_path):
-        """An unrecognised ``negative_scheme`` raises naming the setting instead of silently
+        """An unrecognized ``negative_scheme`` raises naming the setting instead of silently
         producing no negatives."""
 
         with pytest.raises(ValueError, match='negative_scheme'):
@@ -2012,7 +2012,7 @@ class TestBoutOffsetEpochs:
 
 class TestVocalClassTraces:
     """One trace per predictor list, named by what it holds; the target tag; the
-    settings checks; and the helpers that recognise vocal columns."""
+    settings checks; and the helpers that recognize vocal columns."""
 
     @staticmethod
     def _rows() -> pls.DataFrame:
@@ -2247,7 +2247,7 @@ class TestCategoryLabelRequirement:
             require_usv_category_column(voc['usv_category_column_name'], 'x', summary_columns=['qlvm1'], source='s.csv')
 
 
-# Exact-value tests of the pure helpers: tiling boundaries, occupancy rasterisation,
+# Exact-value tests of the pure helpers: tiling boundaries, occupancy rasterization,
 # smoothing edges, bout grouping and the bout-offset pairing rules.
 
 
@@ -2289,7 +2289,7 @@ def _write_behavior_session(session_root, with_features: bool, with_track: bool,
 
 
 class TestLoadBehavioralFeatureDataSkips:
-    """A session missing either behavioural input is skipped with a warning while the loader
+    """A session missing either behavioral input is skipped with a warning while the loader
     carries on, so one incomplete session cannot abort a cohort load."""
 
     def test_missing_inputs_skip_only_their_session(self, tmp_path, capsys):
@@ -2321,7 +2321,7 @@ class TestLoadBehavioralFeatureDataSkips:
 
 
 class TestUsvSummaryTableWarning:
-    """The USV summary reader honours ``csv_sep`` and warns about missing emitters only when
+    """The USV summary reader honors ``csv_sep`` and warns about missing emitters only when
     an emitter column exists, has rows and is entirely null."""
 
     def test_separator_and_emitter_warning_cases(self, tmp_path, capsys):
@@ -2515,7 +2515,7 @@ class TestHistoryIsDirty:
 
 
 class TestOccupancyAndSmoothing:
-    """Occupancy rasterisation clips events at the session edges and smoothing preserves the
+    """Occupancy rasterization clips events at the session edges and smoothing preserves the
     trace at its edges, so no event leaks or wraps around the trace."""
 
     def test_event_starting_before_the_session_is_clipped_to_frame_zero(self):
@@ -2527,7 +2527,7 @@ class TestOccupancyAndSmoothing:
 
     def test_smoothing_extends_the_edges_and_keeps_nans(self):
         """The edges are extended (an all-ones trace stays all ones, no zero padding),
-        and a NaN frame stays NaN while its neighbours are smoothed around it."""
+        and a NaN frame stays NaN while its neighbors are smoothed around it."""
 
         np.testing.assert_allclose(_smooth_occupancy(np.ones(10), 2.0), np.ones(10))
         trace = np.zeros(10)
