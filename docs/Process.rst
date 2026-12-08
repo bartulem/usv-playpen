@@ -4327,19 +4327,19 @@ When left empty (the default) the SAM2/YOLO paths are derived from ``spectrogram
         "label_sets": [
           {
             "name": "r1",
-            "labels_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling/usv_squeak_labels.csv",
-            "sample_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling/usv_squeak_sample.csv"
+            "labels_csv": "/mnt/falkner/Bartul/spectrograms/squeak/training_labels/r1/usv_squeak_labels.csv",
+            "sample_csv": "/mnt/falkner/Bartul/spectrograms/squeak/training_labels/r1/usv_squeak_sample.csv"
           },
           {
             "name": "r2",
-            "labels_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling_r2/usv_squeak_labels_r2.csv",
-            "sample_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling_r2/usv_squeak_sample_r2.csv"
+            "labels_csv": "/mnt/falkner/Bartul/spectrograms/squeak/training_labels/r2/usv_squeak_labels_r2.csv",
+            "sample_csv": "/mnt/falkner/Bartul/spectrograms/squeak/training_labels/r2/usv_squeak_sample_r2.csv"
           }
         ],
         "label_overrides": [
           {
             "name": "r1",
-            "override_csv": "/mnt/falkner/Bartul/PC_transfer/usv_squeak_labeling/usv_squeak_review_labels.csv"
+            "override_csv": "/mnt/falkner/Bartul/spectrograms/squeak/training_labels/r1/usv_squeak_review_labels.csv"
           }
         ],
         "pretrained": true,
@@ -4810,9 +4810,9 @@ The index is read once per build from ``reference_squeak_index_path``; empty (th
 * **Spectrograms.** Each drawn spectrogram and its SAM mask union (binarized at 0.5 after the same resize) is resized to ``target_shape`` -- time-stretched to fill it with ``time_stretch`` (the production set), plainly resized without. With ``apply_mask`` the mask is multiplied in (the phase 9 sets); without, the spectrogram stays unmasked and, with a ``floor``, is min-max normalized on its own and floored, ``clip((x - floor) / (1 - floor), 0, 1)`` (the phase 6 sets, floor 0.2). ``masks``, ``masks_len`` and ``mask_count`` are stored either way, so a masked set and its unmasked twin of the same draw differ only in ``spectrograms``. ``masking_type none`` reads no masks (and so allows neither ``apply_mask``, ``require_mask`` nor a ``uniform`` draw).
 * **Conditioning values.** Every split also carries ``mean_freq_hz``, ``freq_bandwidth_hz``, ``loudness_db`` and ``spectral_entropy`` (float64), copied row for row from the session's *usv_summary.csv* (the mean frequency and bandwidth of the USV's SAM-masked region, its absolute masked image-level loudness and the spectral entropy in nats of its normalized frequency power profile, all written by ``generate-usv-acoustic-features``; NaN where the summary has no value or no such column): the raw values a conditional ``train-qlvm`` run conditions on, captured with the rows they belong to.
 
-The shipped settings are those of the production training set, ``masked_clean/trainset/masked`` (the set the production regular cell ``masked_clean/cell/masked`` was trained on; its ``metadata.npz`` and build script record them): ``session_type_targets`` ``{"MF": 29000, "FF": 29000, "MM": null, "lone_male": null}``, ``draw_mode`` ``natural``, ``mask_count_bin_edges`` ``1,2,3,4,5``, ``length_threshold`` 128, ``require_mask``, ``exclude_squeaks`` and ``exclude_noise`` on, ``squeak_exclusion_source`` ``union`` with ``reference_squeak_index_path`` empty (the lab's index), ``row_exclusion_table`` null, ``masking_type`` ``sam`` with ``apply_mask`` on and ``floor`` null, ``time_stretch`` on, ``target_shape`` 128 x 128, ``validation_split`` 0.2 and ``random_state`` 42.
+The shipped settings are those of the production training set, ``spectrograms/qlvm/trainsets/usv_masked_clean`` (the set the production regular cell ``qlvm`` was trained on; its ``metadata.npz`` and build script record them): ``session_type_targets`` ``{"MF": 29000, "FF": 29000, "MM": null, "lone_male": null}``, ``draw_mode`` ``natural``, ``mask_count_bin_edges`` ``1,2,3,4,5``, ``length_threshold`` 128, ``require_mask``, ``exclude_squeaks`` and ``exclude_noise`` on, ``squeak_exclusion_source`` ``union`` with ``reference_squeak_index_path`` empty (the lab's index), ``row_exclusion_table`` null, ``masking_type`` ``sam`` with ``apply_mask`` on and ``floor`` null, ``time_stretch`` on, ``target_shape`` 128 x 128, ``validation_split`` 0.2 and ``random_state`` 42.
 
-The production build also left out the reference squeak index's strict rows, through the Python ``row_exclusions`` argument. They are kept as a table outside the repository, */mnt/falkner/Bartul/PC_transfer/qlvm_time_stretch/masked_clean/trainset/reference_strict_squeak_rows.csv* (18,558 rows; on the current summaries 17,295 of them are already left out by the summary squeak or noise flag, so the table adds 1,263 rows caught only by the strict rule). The shipped ``union`` setting reads those strict rows from the index itself, so the shipped settings no longer need the table; it can still be passed with ``--row-exclusion-table``.
+The production build also left out the reference squeak index's strict rows, through the Python ``row_exclusions`` argument. They are kept as a table outside the repository, */mnt/falkner/Bartul/spectrograms/qlvm/trainsets/usv_masked_clean/reference_strict_squeak_rows.csv* (18,558 rows; on the current summaries 17,295 of them are already left out by the summary squeak or noise flag, so the table adds 1,263 rows caught only by the strict rule). The shipped ``union`` setting reads those strict rows from the index itself, so the shipped settings no longer need the table; it can still be passed with ``--row-exclusion-table``.
 
 A row-exclusion table's ``session_id`` and ``row`` are stripped of surrounding blanks, and a session it names that the build does not hold (not among the session roots, or a misspelled id) stops the build with the list of such sessions, so a table never silently excludes nothing; a table made for a larger cohort has to be cut to the build's sessions.
 

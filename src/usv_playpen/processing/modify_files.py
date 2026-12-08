@@ -2552,7 +2552,7 @@ def read_broadband_session_list(sessions_file: str | None = None,
     Builds the list of session roots for a broadband backfill, from either a
     plain sessions file (one session root per line; blank lines and lines
     starting with '#' are ignored) or a session table with ``dir`` and ``tag``
-    columns (e.g. ``noise_labeling/session_usv_counts.csv``), keeping the rows
+    columns (e.g. ``spectrograms/noise/training_labels/session_usv_counts.csv``), keeping the rows
     whose ``tag`` equals ``tag``. Paths are passed through ``configure_path`` so
     the same list works on every OS. Order is preserved; duplicates are dropped.
 
