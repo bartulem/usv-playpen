@@ -4104,7 +4104,7 @@ def _session_design_effect(
     factor every rung of a step-up test is compared against a null that is too narrow.
 
     Both resamplings use ``delta`` centered on its mean. A session resample holds a random number
-    of observations, so uncentred session totals would vary with the session sizes times
+    of observations, so uncentered session totals would vary with the session sizes times
     ``mean(delta)`` and report unequal session sizes as clustering whenever the alternative fits
     better on average; centered totals ``sum_j - n_j * mean(delta)`` measure the within-session
     dependence alone, and on independent data the design effect is one.
@@ -4135,7 +4135,7 @@ def _session_design_effect(
 
     n_sessions = int(session_index.max()) + 1
     # Centered before resampling: a resample of sessions holds a random NUMBER of observations,
-    # so uncentred session totals carry ``n_j * mean(delta)`` and their spread grows with the
+    # so uncentered session totals carry ``n_j * mean(delta)`` and their spread grows with the
     # unequal session sizes times the mean, not with any within-session dependence. On iid data
     # with mean(delta) = 0.005 that alone returned a design effect of 9.02 (0.99 centered).
     # Subtracting the mean makes each session total ``sum_j - n_j * mean(delta)``, the

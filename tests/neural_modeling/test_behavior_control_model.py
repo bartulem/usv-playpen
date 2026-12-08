@@ -46,6 +46,7 @@ from usv_playpen.neural_modeling.behavior_control_model import (
     EMBEDDING_COLUMNS,
     apply_behavior_control,
     assemble_cohort,
+    assemble_onset_cohort,
     balanced_log_score_gain,
     behavior_history_lags,
     category_control_evidence,
@@ -2611,3 +2612,181 @@ class TestSessionOnsetDesign:
             handle.create_dataset("track_names", data=np.array([b"male"], dtype="S6"))
         block = session_onset_design(str(tmp_path / writer.SESSION), settings, 5)
         assert block["reason"] == "1 tracked animals"
+
+
+class TestAssembleOnsetCohort:
+    """Per-session onset blocks are stacked in order, each row keeps its day and session, the per-session
+    counts are recorded, and a bad cohort is refused."""
+
+    @staticmethod
+    def _block(session_id: str, n_positive: int, n_tiles: int, value: float, names: list) -> dict:
+        """
+        Description
+        -----------
+        A per-session block in the shape ``session_onset_design`` returns: ``n_positive`` onset rows
+        followed by ``n_tiles`` quiet-tile rows, the design filled with a constant so the stacked rows
+        reveal which session they came from.
+
+        Parameters
+        ----------
+        session_id (str)
+            The session directory basename; its first eight characters are the day.
+        n_positive (int)
+            Clean USV onsets the session contributes (label 1).
+        n_tiles (int)
+            Quiet tiles the session contributes (label 0).
+        value (float)
+            Constant filling the design.
+        names (list)
+            The resolved feature names.
+
+        Returns
+        -------
+        block (dict)
+            ``session_id``, ``design`` (``(n_positive + n_tiles, 2)``), ``labels``, ``feature_names``,
+            ``n_kept``, ``n_positive``, ``n_tiles`` and ``n_tiles_before_cap`` (twice ``n_tiles``).
+        """
+        return {"session_id": session_id,
+                "design": np.full((n_positive + n_tiles, 2), value, dtype=np.float32),
+                "labels": np.concatenate([np.ones(n_positive), np.zeros(n_tiles)]),
+                "feature_names": list(names), "n_kept": n_positive + n_tiles,
+                "n_positive": n_positive, "n_tiles": n_tiles, "n_tiles_before_cap": 2 * n_tiles}
+
+    @staticmethod
+    def _patch(monkeypatch, blocks: dict) -> None:
+        """
+        Description
+        -----------
+        Replace ``session_onset_design`` with a lookup into ``blocks`` keyed by session directory, checking
+        along the way that the worker shim passes the settings and lag count through unchanged.
+
+        Parameters
+        ----------
+        monkeypatch (pytest.MonkeyPatch)
+            Patches the per-session assembler on the module under test.
+        blocks (dict)
+            ``{session_directory: block}``.
+
+        Returns
+        -------
+        None
+        """
+        def lookup(session_directory: str, run_settings: dict, n_lags: int) -> dict:
+            """
+            Description
+            -----------
+            Return the prepared block for ``session_directory`` after checking the forwarded arguments.
+
+            Parameters
+            ----------
+            session_directory (str)
+                The session directory the shim forwarded.
+            run_settings (dict)
+                The settings the shim forwarded; must be the sentinel dict.
+            n_lags (int)
+                The lag count the shim forwarded; must be 7.
+
+            Returns
+            -------
+            block (dict)
+                ``blocks[session_directory]``.
+            """
+            assert run_settings == {"sentinel": True}
+            assert n_lags == 7
+            return blocks[session_directory]
+
+        monkeypatch.setattr(control_module, "session_onset_design", lookup)
+
+    def test_blocks_are_stacked_in_order_with_days_counts_and_skips(self, monkeypatch, serial_pools: type) -> None:
+        """
+        Description
+        -----------
+        Three listed sessions: the first contributes 2 onsets and 1 tile, the second is skipped with a
+        reason, the third contributes 1 onset and 3 tiles on another day. The result must stack the two
+        contributing blocks in LISTED order (3 rows of 1.0 then 4 of 2.0), keep each block's labels in
+        place (onsets first, then tiles), give every row the first eight characters of its session id as
+        its day and the whole id as its session, record each contributing session's positive and tile
+        counts (with the tile count before the cap), carry the skip reason, keep the shared feature
+        names, and open one pool with the requested worker count.
+
+        Parameters
+        ----------
+        monkeypatch (pytest.MonkeyPatch)
+            Patches the per-session assembler.
+        serial_pools (type)
+            The in-process executor class, whose recorded pool arguments are checked.
+
+        Returns
+        -------
+        None
+        """
+        names = ["self.speed", "head-head"]
+        self._patch(monkeypatch, {
+            "/data/20250101_100000": self._block("20250101_100000", 2, 1, 1.0, names),
+            "/data/20250102_100000": {"session_id": "20250102_100000",
+                                      "reason": "0 clean onsets and 4 quiet tiles with a full history"},
+            "/data/20250103_100000": self._block("20250103_100000", 1, 3, 2.0, names)})
+        cohort = assemble_onset_cohort(["/data/20250101_100000", "/data/20250102_100000",
+                                        "/data/20250103_100000"], {"sentinel": True}, 7, 3)
+        np.testing.assert_array_equal(cohort["design"][:, 0], [1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])
+        np.testing.assert_array_equal(cohort["labels"], [1.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0])
+        assert cohort["days"].tolist() == ["20250101"] * 3 + ["20250103"] * 4
+        assert cohort["sessions"].tolist() == ["20250101_100000"] * 3 + ["20250103_100000"] * 4
+        assert cohort["session_ids"] == ["20250101_100000", "20250103_100000"]
+        assert cohort["per_session"] == {
+            "20250101_100000": {"n_positive": 2, "n_tiles": 1, "n_tiles_before_cap": 2},
+            "20250103_100000": {"n_positive": 1, "n_tiles": 3, "n_tiles_before_cap": 6}}
+        assert cohort["skipped"] == {"20250102_100000": "0 clean onsets and 4 quiet tiles with a full history"}
+        assert cohort["feature_names"] == names
+        assert serial_pools.requested_workers == [3]
+        assert serial_pools.contexts == ["serial-context"]
+
+    def test_a_cohort_with_no_contributing_session_is_refused(self, monkeypatch, serial_pools: type) -> None:
+        """
+        Description
+        -----------
+        When every listed session is skipped there is nothing to fit, so the assembly must raise
+        ``ValueError`` saying no session contributes and naming the skipped session with its reason,
+        rather than return an empty design for the fit to fail on later.
+
+        Parameters
+        ----------
+        monkeypatch (pytest.MonkeyPatch)
+            Patches the per-session assembler.
+        serial_pools (type)
+            The in-process executor class, whose recorded pool arguments are checked.
+
+        Returns
+        -------
+        None
+        """
+        self._patch(monkeypatch, {"/data/20250101_100000": {"session_id": "20250101_100000",
+                                                            "reason": "1 tracked animals"}})
+        with pytest.raises(ValueError, match=r"no session contributes to the onset control.*1 tracked animals"):
+            assemble_onset_cohort(["/data/20250101_100000"], {"sentinel": True}, 7, 1)
+        assert serial_pools.requested_workers == [1]
+
+    def test_sessions_resolving_different_features_are_refused(self, monkeypatch, serial_pools: type) -> None:
+        """
+        Description
+        -----------
+        Two sessions resolving the same features in a DIFFERENT order would stack design columns that do
+        not line up, so the assembly must raise ``ValueError`` naming the offending (second) session.
+
+        Parameters
+        ----------
+        monkeypatch (pytest.MonkeyPatch)
+            Patches the per-session assembler.
+        serial_pools (type)
+            The in-process executor class, whose recorded pool arguments are checked.
+
+        Returns
+        -------
+        None
+        """
+        self._patch(monkeypatch, {
+            "/data/20250101_100000": self._block("20250101_100000", 2, 2, 1.0, ["a", "b"]),
+            "/data/20250102_100000": self._block("20250102_100000", 2, 2, 2.0, ["b", "a"])})
+        with pytest.raises(ValueError, match="20250102_100000 assembled features"):
+            assemble_onset_cohort(["/data/20250101_100000", "/data/20250102_100000"], {"sentinel": True}, 7, 1)
+        assert serial_pools.requested_workers == [1]

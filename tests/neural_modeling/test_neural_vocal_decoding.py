@@ -669,7 +669,7 @@ class TestFlaggedDescriptors:
     def test_an_untuned_poisson_unit_has_overdispersion_one(self):
         """
         Repro basis: an untuned Poisson unit with mean 5 must give a Pearson dispersion of ~1. The index
-        used to compare each count with the grid average of the uncentred, level-free surface, and
+        used to compare each count with the grid average of the uncentered, level-free surface, and
         reported 20.17 -- var + (mean - 1)^2 -- for exactly this unit. Each event's expected count is
         now the calibrated rate the decoder scored it with.
         """

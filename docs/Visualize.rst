@@ -587,7 +587,11 @@ These blocks hold the analysis choices, sizes, colors and statistical levels of 
         "density_grid_points": 500,
         "bin_mean_grid_points": 4000,
         "component_grid_points": 500,
-        "component_linewidth": 1.5
+        "component_linewidth": 1.5,
+        "axis_label_fontsize": 12,
+        "tick_label_fontsize": 10,
+        "inset_axis_label_fontsize": 10,
+        "inset_tick_label_fontsize": 9
       },
       "qq_plot": {
         "figsize": [5, 5],
@@ -846,7 +850,7 @@ These blocks hold the analysis choices, sizes, colors and statistical levels of 
       * ``edge_color`` — histogram edges, the selected-K outline, component triangles and the LRT reference line; ``#202020``
       * ``log_histogram`` — ``figsize`` 5 x 5 in, ``alpha`` 0.5 so the two overlaid pools stay readable
       * ``ic_curves.figsize`` — 6 x 4 in
-      * ``best_fit`` — ``figsize`` 5 x 5 in, square for the Q-Q inset; ``qq_quantiles`` 200 Q-Q points; ``density_grid_points`` 500, the grid the point-wise mixture curve of ``plot_gmm_fit`` is evaluated on; ``bin_mean_grid_points`` 4000, the denser grid its bin-averaged curve is smoothed on when ``density_as_bin_means`` is on; and ``component_grid_points`` 500 and ``component_linewidth`` 1.5 for the optional per-component curves. The histogram's bin count is the caller's, the notebook passing the per-sex ``bins_per_sex``.
+      * ``best_fit`` — ``figsize`` 5 x 5 in, square for the Q-Q inset; ``qq_quantiles`` 200 Q-Q points; ``density_grid_points`` 500, the grid the point-wise mixture curve of ``plot_gmm_fit`` is evaluated on; ``bin_mean_grid_points`` 4000, the denser grid its bin-averaged curve is smoothed on when ``density_as_bin_means`` is on; ``component_grid_points`` 500 and ``component_linewidth`` 1.5 for the optional per-component curves; and the font sizes, in pt: ``axis_label_fontsize`` 12 and ``tick_label_fontsize`` 10 for the main axes, ``inset_axis_label_fontsize`` 10 and ``inset_tick_label_fontsize`` 9 for the Q-Q inset. The histogram's bin count is the caller's, the notebook passing the per-sex ``bins_per_sex``.
       * ``qq_plot`` — the standalone ``plot_qq`` figure: ``figsize`` 5 x 5 in, ``n_quantiles`` 200 Q-Q points and ``line_color`` ``#202020`` for the y = x reference line
       * ``bootstrap_lrt`` — ``figsize_per_panel`` 4 x 3 in; ``break_gap_factor`` 1.5 (the axis is broken when the observed statistic sits more than 1.5 null-widths past the null); ``bins`` 50; ``null_color`` ``#a0a0a0`` and ``observed_color`` ``#cc0000``
       * ``serial_dependence`` — ``figsize`` 6.2 x 2.6 in; ``grid_bins`` 70 per axis of the 2-D histogram; ``lims_ms`` 15-20000 ms on both axes; and the inks ``density_dark_color`` ``#1F3A45`` (dark end of the density ramp), ``diagonal_color`` ``#8A8F98`` (next = current), ``boundary_color`` ``#B4404A`` (bout boundary), ``band_color`` ``#1F1F1F`` (bootstrap band) and ``line_color`` ``#000000`` (fitted line and bend)

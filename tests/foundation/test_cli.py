@@ -4,7 +4,8 @@ Test CLI: the click entry points of analyze_data, preprocess_data and
 visualize_data parse their arguments and hand them, with the settings dict
 rewritten by modify_settings_json_for_cli, to the right backend class.
 
-Coverage: generate-beh-features, generate-usv-playback, generate-rm-files,
+Coverage: generate-beh-features, generate-usv-playback,
+generate-naturalistic-usv-playback, generate-usv-interval-distributions, generate-rm-files,
 visualize-3D-data (including shared keys landing in the video block),
 generate-rm-figures, concatenate-video-files, rectify-video-fps (flag form),
 crop-wav-files-to-video, av-sync-check, and the usage error raised when a
@@ -18,7 +19,9 @@ from click.testing import CliRunner
 
 from usv_playpen.analyses.analyze_data import (
     generate_beh_features_cli,
+    generate_naturalistic_usv_playback_cli,
     generate_rm_files_cli,
+    generate_usv_interval_distributions_cli,
     generate_usv_playback_cli,
 )
 from usv_playpen.processing.preprocess_data import (
@@ -80,6 +83,76 @@ def test_generate_usv_playback_cli_success(runner, mocker):
     init_kwargs = mock_audio_generator.call_args.kwargs
     assert init_kwargs['exp_id'] == 'TestExp'
     mock_audio_generator.return_value.create_usv_playback_wav.assert_called_once()
+
+
+def test_generate_naturalistic_usv_playback_cli_success(runner, mocker):
+    """
+    Tests the 'generate-naturalistic-usv-playback' command: the experimenter ID reaches the generator, the
+    generator receives the `create_naturalistic_usv_playback_wav` block of the rewritten settings, only the
+    options given on the command line are reported as provided, and the naturalistic method (not the
+    plain playback one) is run.
+    """
+
+    mock_audio_generator = mocker.patch('usv_playpen.analyses.analyze_data.AudioGenerator')
+    mock_modify = mocker.patch(
+        'usv_playpen.analyses.analyze_data.modify_settings_json_for_cli',
+        return_value={'create_naturalistic_usv_playback_wav': {'context_label': 'courtship_male'}}
+    )
+
+    result = runner.invoke(generate_naturalistic_usv_playback_cli, [
+        '--exp-id', 'TestExp',
+        '--context-label', 'courtship_male',
+        '--max-isi-seconds', '2.5'
+    ])
+
+    assert result.exit_code == 0, f"CLI failed: {result.output}"
+    assert result.exception is None, f"Exception occurred: {result.output}"
+    assert sorted(mock_modify.call_args.kwargs['provided_params']) == ['context_label', 'max_isi_seconds']
+    assert mock_modify.call_args.kwargs['settings_dict'] == 'analyses_settings'
+    mock_audio_generator.assert_called_once()
+    init_kwargs = mock_audio_generator.call_args.kwargs
+    assert init_kwargs['exp_id'] == 'TestExp'
+    assert init_kwargs['create_playback_settings_dict'] == {'context_label': 'courtship_male'}
+    mock_audio_generator.return_value.create_naturalistic_usv_playback_wav.assert_called_once()
+    mock_audio_generator.return_value.create_usv_playback_wav.assert_not_called()
+
+
+def test_generate_naturalistic_usv_playback_cli_requires_the_experimenter(runner):
+    """
+    Tests that 'generate-naturalistic-usv-playback' refuses to run without '--exp-id'.
+    """
+
+    result = runner.invoke(generate_naturalistic_usv_playback_cli, [])
+
+    assert result.exit_code != 0, f"CLI should fail but succeeded: {result.output}"
+    assert "Missing option '--exp-id'" in result.output, f"Expected error not found: {result.output}"
+
+
+def test_generate_usv_interval_distributions_cli_success(runner, mocker):
+    """
+    Tests the 'generate-usv-interval-distributions' command: the whole rewritten settings dict reaches the
+    calculator, `session_lists` is declared as a list-valued parameter, only the options given on the
+    command line are reported as provided, and the archive is written.
+    """
+
+    mock_calculator = mocker.patch('usv_playpen.analyses.analyze_data.InterUSVIntervalCalculator')
+    rewritten = {'compute_inter_usv_interval_distributions': {'model_class': 't'}}
+    mock_modify = mocker.patch('usv_playpen.analyses.analyze_data.modify_settings_json_for_cli',
+                               return_value=rewritten)
+
+    result = runner.invoke(generate_usv_interval_distributions_cli, [
+        '--model-class', 't',
+        '--bootstrap-lrt-B', '100'
+    ])
+
+    assert result.exit_code == 0, f"CLI failed: {result.output}"
+    assert result.exception is None, f"Exception occurred: {result.output}"
+    assert sorted(mock_modify.call_args.kwargs['provided_params']) == ['bootstrap_lrt_B', 'model_class']
+    assert mock_modify.call_args.kwargs['parameters_lists'] == ['session_lists']
+    assert mock_modify.call_args.kwargs['settings_dict'] == 'analyses_settings'
+    mock_calculator.assert_called_once()
+    assert mock_calculator.call_args.kwargs['input_parameter_dict'] is rewritten
+    mock_calculator.return_value.save_inter_usv_interval_distributions_to_file.assert_called_once()
 
 
 def test_generate_rm_files_cli_success(runner, mocker, tmp_path):

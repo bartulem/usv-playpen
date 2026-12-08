@@ -4332,6 +4332,84 @@ def test_session_is_playback_without_a_code_on_record_is_false(tmp_path):
     assert session_is_playback(str(root)) is False
 
 
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_a_playback_session_gets_playback_responses_and_no_vocal_tuning(tmp_path):
+    """
+    Description
+    -----------
+    A session whose experimental code carries the playback letter runs the playback path end to end: every
+    cluster's pkl gains `playback_response` (the played USVs and bouts counted from the session's
+    `*_played_usvs.csv`) and the scalar summary under `triage_stats["playback"]`, the behavioral results
+    are computed as usual, and the vocal path is skipped, since the session's USV summary holds the
+    played USVs.
+    Re-running the same session once its code no longer marks it as playback removes the playback
+    results from the pkl and computes the vocal ones.
+
+    Parameters
+    ----------
+    tmp_path (pathlib.Path)
+        Root for the synthetic session.
+
+    Returns
+    -------
+    None
+    """
+
+    root, cluster_path = _make_synthetic_session(tmp_path, n_frames=15000)
+    metadata_path = root / "session_metadata.yaml"
+    subjects_block = metadata_path.read_text()
+    metadata_path.write_text("Session:\n  session_id: test\n  session_experiment_code: EPQL1MS\n" + subjects_block)
+    assert session_is_playback(str(root)) is True
+    pls.DataFrame({
+        "usv_id": [0, 1, 2, 3, 4, 5],
+        "bout_id": [0, 0, 1, 1, 2, 2],
+        "position_in_bout": [1, 2, 1, 2, 1, 2],
+        "start": [20.0, 20.2, 45.0, 45.2, 70.0, 70.2],
+        "stop": [20.1, 20.3, 45.1, 45.3, 70.1, 70.3],
+        "duration": [0.1] * 6,
+        "clip_start": [19.99, 20.19, 44.99, 45.19, 69.99, 70.19],
+        "clip_stop": [20.11, 20.31, 45.11, 45.31, 70.11, 70.31],
+        "source_clip": ["a.wav", "b.wav", "c.wav", "d.wav", "e.wav", "f.wav"],
+    }).write_csv(root / "audio" / "session_played_usvs.csv")
+    playback_settings = {
+        "bout_window_seconds": [-2.0, 3.0], "bout_bin_seconds": 0.02,
+        "usv_window_seconds": [-0.1, 0.25], "usv_bin_seconds": 0.005,
+        "peri_onset_windows": {"usv": {"seconds": [-0.02, 0.02], "clean": False}},
+        "response_lag_seconds": 0.05, "baseline_window_seconds": [-4.0, -0.5],
+        "n_shuffles": 12, "shuffle_guard_seconds": 5.0,
+    }
+    pkl_path = root / "ephys" / "tuning_curves" / f"{cluster_path.stem}_tuning_curves_data.pkl"
+
+    def read_pkl():
+        """Load the cluster's tuning-curve pickle as written by the last run."""
+        with pkl_path.open("rb") as handle:
+            return pickle.load(handle)
+
+    messages = []
+    nt = _make_neuronal_tuning(root)
+    nt.tuning_parameters_dict["playback_response"] = playback_settings
+    nt.message_output = messages.append
+    nt.calculate_neuronal_tuning_curves()
+    stored = read_pkl()
+    assert stored["playback_response"]["n_bouts"] == 3
+    assert stored["triage_stats"]["playback"]["n_bouts"] == 3
+    assert stored["triage_stats"]["playback"]["n_usvs"] == 6
+    assert stored["triage_stats"]["playback"]["n_shuffles"] == 12
+    assert "beh_offset=0s" in stored
+    assert "usv_peth" not in stored
+    assert "vmi" not in stored["triage_stats"]
+    assert any("6 played USVs in 3 bouts, session_played_usvs.csv" in message for message in messages)
+    assert any("vocal skipped: playback session" in message for message in messages)
+
+    metadata_path.write_text("Session:\n  session_id: test\n  session_experiment_code: EUQD1MS\n" + subjects_block)
+    _make_neuronal_tuning(root).calculate_neuronal_tuning_curves()
+    rerun = read_pkl()
+    assert "playback_response" not in rerun
+    assert "playback" not in rerun["triage_stats"]
+    assert "usv_peth" in rerun
+    assert "beh_offset=0s" in rerun
+
+
 def _playback_inputs(onsets, offsets, duration=600.0, positions=None, bout_ids=None) -> dict:
     """
     Description

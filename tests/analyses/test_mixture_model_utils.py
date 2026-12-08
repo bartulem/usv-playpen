@@ -952,7 +952,7 @@ def test_session_design_effect_is_one_for_independent_data_with_a_mean_and_unequ
     """
     Independent observations with a non-zero mean, spread over sessions of unequal size, carry
     no clustering, so the design effect must still sit near one. A session resample holds a
-    random number of observations; resampling uncentred session totals makes their spread grow
+    random number of observations; resampling uncentered session totals makes their spread grow
     with the session sizes times the mean (a design effect of ~9 here), so the totals have to
     be centered, ``sum_j - n_j * mean(delta)``, before they are resampled.
     """

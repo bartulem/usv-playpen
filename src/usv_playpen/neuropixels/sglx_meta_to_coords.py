@@ -123,17 +123,17 @@ class ProbeGeometry:
     shank_width_um (float)
         Width of one shank in micrometres.
     shank_pitch_um (float)
-        Centre-to-centre distance between adjacent shanks in
+        Center-to-center distance between adjacent shanks in
         micrometres (``0`` for single-shank probes).
     x_offset_even_um (float)
         x position of an electrode in column 0 on an even row.
     x_offset_odd_um (float)
         x position of an electrode in column 0 on an odd row.
     horizontal_pitch_um (float)
-        Centre-to-centre spacing between adjacent columns of
+        Center-to-center spacing between adjacent columns of
         electrodes within one shank.
     vertical_pitch_um (float)
-        Centre-to-centre spacing between adjacent rows of electrodes
+        Center-to-center spacing between adjacent rows of electrodes
         within one shank.
     rows_per_shank (int)
         Number of electrode rows on one shank (``electrodes_per_shank
@@ -390,7 +390,7 @@ class ShankCoords:
     shank_width_um (float)
         Width of one shank in micrometres.
     shank_pitch_um (float)
-        Centre-to-centre distance between adjacent shanks in
+        Center-to-center distance between adjacent shanks in
         micrometres.
     shank_index (np.ndarray)
         ``(n_channels,)`` int array; 0-based shank index for each

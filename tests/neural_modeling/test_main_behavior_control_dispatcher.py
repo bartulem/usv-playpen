@@ -144,3 +144,22 @@ class TestRefusals:
         with pytest.raises(ValueError, match="torus control's selection"):
             control_dispatcher.main(message_output=lambda *_args, **_kwargs: None)
         assert calls == []
+
+
+class TestSessionDirectories:
+    """The session lists are read into one list of directories, minus the excluded recording days."""
+
+    def test_every_listed_session_is_returned_in_order_and_excluded_days_are_dropped(self, tmp_path):
+        """Two list files, read in the order the settings name them: blank lines and surrounding whitespace
+        are ignored, a session repeated across lists is kept each time it is listed, and a session whose
+        directory name starts with an excluded day is dropped whichever list names it."""
+        first, second = tmp_path / "intact.txt", tmp_path / "mute.txt"
+        first.write_text("/data/20250101_100000\n\n  /data/20250102_110000  \n")
+        second.write_text("/data/20250102_120000\n/data/20250103_130000\n/data/20250101_100000\n")
+        settings = {"paths": {"session_list_files": [str(first), str(second)]}}
+        assert control_dispatcher.session_directories(settings, []) == [
+            "/data/20250101_100000", "/data/20250102_110000", "/data/20250102_120000", "/data/20250103_130000",
+            "/data/20250101_100000"]
+        assert control_dispatcher.session_directories(settings, ["20250102"]) == [
+            "/data/20250101_100000", "/data/20250103_130000", "/data/20250101_100000"]
+        assert control_dispatcher.session_directories(settings, ["20250101", "20250102", "20250103"]) == []

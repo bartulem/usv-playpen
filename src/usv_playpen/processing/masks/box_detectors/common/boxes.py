@@ -88,7 +88,7 @@ def clamp_box(box: Box, n_freq: int, duration: int) -> Box:
 def tlbr_to_xywhn(box: Box, W: int, H: int) -> Tuple[float, float, float, float]:
     """Convert inclusive ``(t,l,b,r)`` -> YOLO normalized ``(xc, yc, w, h)``.
 
-    Ultralytics/YOLO label files use normalized box centre + size, with x along
+    Ultralytics/YOLO label files use normalized box center + size, with x along
     the IMAGE WIDTH (columns/time) and y along the IMAGE HEIGHT (rows/freq).
     Because the detector box is inclusive, a 1-pixel box has width/height = 1
     pixel (``right - left + 1``), so we add 1 before normalizing.
@@ -106,7 +106,7 @@ def tlbr_to_xywhn(box: Box, W: int, H: int) -> Tuple[float, float, float, float]
     H = float(H)
     box_w = (r - l + 1)
     box_h = (b - t + 1)
-    xc = (l + r + 1) / 2.0 / W   # centre of inclusive span [l, r]
+    xc = (l + r + 1) / 2.0 / W   # center of inclusive span [l, r]
     yc = (t + b + 1) / 2.0 / H
     return (xc, yc, box_w / W, box_h / H)
 
