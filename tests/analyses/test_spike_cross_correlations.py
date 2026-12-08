@@ -479,25 +479,42 @@ def test_interval_jitter_band_is_exceeded_by_a_time_locked_pair_only() -> None:
 
 
 def test_measure_probe_alignment_reports_offset_and_drift() -> None:
-    """Lags across probes are only as good as the alignment of the probes, so offset and drift must be reported and unpaired pulses flagged."""
+    """Lags across probes are only as good as the alignment of the probes, so offset and drift must be reported over the video period, and a probe that did not record all of it flagged."""
 
-    pulses = np.arange(100, 100_000, 200, dtype=np.int64)
-    assert scc.measure_probe_alignment({"imec0": pulses, "imec1": pulses.copy()})["worst_offset_samples"] == 0.0
+    # 20 pulses before the video, a long pause, then a pulse every 200 samples; the video holds 400 frames,
+    # so its period is the 401 pulses that follow the pause and the remaining pulses come after its end.
+    pulses = np.concatenate((np.arange(100, 4_100, 200), np.arange(50_000, 150_000, 200))).astype(np.int64)
+    n_video_frames = 400
+    np.testing.assert_array_equal(scc.video_period_pulses(pulses, n_video_frames), pulses[20:421])
+    assert scc.measure_probe_alignment({"imec0": pulses, "imec1": pulses.copy()}, n_video_frames)["worst_offset_samples"] == 0.0
 
-    shifted = scc.measure_probe_alignment({"imec0": pulses, "imec1": pulses + 1})
+    shifted = scc.measure_probe_alignment({"imec0": pulses, "imec1": pulses + 1}, n_video_frames)
     assert shifted["worst_offset_samples"] == 1.0
     assert shifted["offset_drift_samples"] == 0.0
     assert shifted["n_probes"] == 2
-    assert shifted["n_pulses"] == pulses.size
+    assert shifted["n_pulses"] == n_video_frames + 1
 
-    drifting = scc.measure_probe_alignment({"imec0": pulses, "imec1": pulses + np.linspace(0, 6, pulses.size).astype(np.int64)})
-    assert drifting["worst_offset_samples"] == 6.0
-    assert drifting["offset_drift_samples"] == 6.0
+    # a drift that reaches 6 samples only after the video has ended is measured over the video period alone
+    drift = np.zeros(pulses.size, dtype=np.int64)
+    drift[20:421] = np.linspace(0, 3, 401).astype(np.int64)
+    drift[421:] = 6
+    drifting = scc.measure_probe_alignment({"imec0": pulses, "imec1": pulses + drift}, n_video_frames)
+    assert drifting["worst_offset_samples"] == 3.0
+    assert drifting["offset_drift_samples"] == 3.0
 
-    unequal = scc.measure_probe_alignment({"imec0": pulses, "imec1": pulses[:-3]})
-    assert np.isnan(unequal["worst_offset_samples"])
+    # a recording that ends a few pulses earlier on one probe, after the video, changes nothing
+    shorter_after_video = scc.measure_probe_alignment({"imec0": pulses, "imec1": pulses[:-3] + 1}, n_video_frames)
+    assert shorter_after_video["worst_offset_samples"] == 1.0
+    assert shorter_after_video["n_pulses"] == n_video_frames + 1
 
-    single = scc.measure_probe_alignment({"imec0": pulses})
+    # a probe whose recording stops before the video ends cannot be paired
+    cut_inside_video = scc.measure_probe_alignment({"imec0": pulses, "imec1": pulses[:300]}, n_video_frames)
+    assert np.isnan(cut_inside_video["worst_offset_samples"])
+    assert np.isnan(cut_inside_video["offset_drift_samples"])
+    assert scc.video_period_pulses(pulses[:300], n_video_frames).size == 0
+    assert scc.video_period_pulses(pulses[:1], n_video_frames).size == 0
+
+    single = scc.measure_probe_alignment({"imec0": pulses}, n_video_frames)
     assert single["n_probes"] == 1
     assert single["worst_offset_samples"] == 0.0
 
@@ -513,7 +530,8 @@ def _write_session(
     -----------
     Writes the files of one synthetic single-probe session: the SpikeGLX
     metadata file, the synchronization channel with one camera pulse every 200
-    samples, and one unit file per unit.
+    samples, the camera frame count file (29,000 video frames, fewer than the
+    pulses in the channel) and one unit file per unit.
 
     Parameters
     ----------
@@ -540,6 +558,9 @@ def _write_session(
     sync_channel[_session_samples() // 2:] |= 8
     sync_channel[75::1000] |= 128
     np.save(probe_directory / f"{session_root.name}_imec0_sync_ch_data.npy", sync_channel)
+    (session_root / "video").mkdir(parents=True)
+    (session_root / "video" / f"{session_root.name}_camera_frame_count_dict.json").write_text(
+        json.dumps({"total_frame_number_least": 29_000, "total_video_time_least": 29_000 / 150.0}))
     for unit_id, samples in unit_samples.items():
         seconds = np.sort(samples) / sampling_rate
         np.save(probe_directory / "cluster_data" / f"{unit_id}.npy", np.vstack((seconds, np.round(seconds * 150.0))))
@@ -645,6 +666,8 @@ def test_session_readers_find_camera_pulses_and_units(tmp_path: pathlib.Path) ->
     assert pulses.size == _session_samples() // 200
     assert np.all(np.diff(pulses) == 200)
     assert pulses[0] == 149
+
+    assert scc.read_video_frame_count(session_root) == 29_000
 
     good_units = scc.list_session_units(session_root, ["good"])
     assert len(good_units) == 4

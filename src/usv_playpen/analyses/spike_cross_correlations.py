@@ -801,8 +801,75 @@ def read_sync_pulse_samples(
     return np.flatnonzero(camera_signal[1:] > camera_signal[:-1]).astype(np.int64)
 
 
+def read_video_frame_count(session_root: pathlib.Path) -> int:
+    """
+    Description
+    -----------
+    Returns the number of video frames of one session: the
+    ``total_frame_number_least`` entry of its
+    ``*_camera_frame_count_dict.json``, the frame count the pipeline's
+    synchronization of the probes to the video uses.
+
+    Parameters
+    ----------
+    session_root (pathlib.Path)
+        The session directory (the one that holds ``video``).
+
+    Returns
+    -------
+    n_video_frames (int)
+        Number of video frames of the session.
+    """
+
+    frame_count_file = first_match_or_raise(
+        root=pathlib.Path(session_root),
+        pattern="*_camera_frame_count_dict.json",
+        recursive=True,
+        label="camera frame count JSON",
+    )
+    with pathlib.Path(frame_count_file).open() as frame_count_input_file:
+        return int(json.load(frame_count_input_file)["total_frame_number_least"])
+
+
+def video_period_pulses(pulse_samples: np.ndarray, n_video_frames: int) -> np.ndarray:
+    """
+    Description
+    -----------
+    Returns the camera pulses of the video period of one probe, found the way
+    the pipeline's synchronization of the probes to the video finds it: the
+    video starts at the pulse that ends the longest pause between two
+    consecutive pulses, and it ends ``n_video_frames`` pulses later. The
+    camera trigger also runs before the video starts and keeps running after
+    it ends; those pulses fall outside the stretch the stored spikes come from
+    and are left out, so a recording that stops a few samples earlier on one
+    probe than on another, and so misses a late pulse, does not matter.
+
+    Parameters
+    ----------
+    pulse_samples (np.ndarray)
+        Sample index of every camera pulse on the probe.
+    n_video_frames (int)
+        Number of video frames of the session.
+
+    Returns
+    -------
+    video_pulse_samples (np.ndarray)
+        The ``n_video_frames + 1`` pulses from the start to the end of the
+        video, or an empty array when the probe recorded fewer pulses than
+        that after the start of the video.
+    """
+
+    if pulse_samples.size < 2:
+        return np.zeros(0, dtype=np.int64)
+    video_start_pulse = int(np.argmax(np.diff(pulse_samples))) + 1
+    if video_start_pulse + n_video_frames >= pulse_samples.size:
+        return np.zeros(0, dtype=np.int64)
+    return pulse_samples[video_start_pulse:video_start_pulse + n_video_frames + 1]
+
+
 def measure_probe_alignment(
     pulse_samples_by_probe: dict[str, np.ndarray],
+    n_video_frames: int,
 ) -> dict[str, float]:
     """
     Description
@@ -810,29 +877,34 @@ def measure_probe_alignment(
     Measures how far apart the probes of one session place the same camera
     pulses. Every probe records the same pulse train, so the difference between
     the sample indices one probe and another give to each pulse is the
-    misalignment of their time axes, pulse by pulse.
+    misalignment of their time axes, pulse by pulse. The comparison covers the
+    pulses of the video period (:func:`video_period_pulses`), the stretch the
+    stored spikes come from.
 
     Parameters
     ----------
     pulse_samples_by_probe (dict[str, np.ndarray])
         Probe identifier -> sample index of every camera pulse on that probe.
+    n_video_frames (int)
+        Number of video frames of the session.
 
     Returns
     -------
     alignment (dict[str, float])
-        ``n_probes``, ``n_pulses`` (of the first probe), ``worst_offset_samples``
-        (largest absolute difference between the first probe and any other
-        probe, over all pulses) and ``offset_drift_samples`` (largest change of
-        that difference between the first and the last pulse). The two offsets
-        are 0 for a single probe and NaN when two probes recorded different
-        numbers of pulses, in which case the pulses cannot be paired.
+        ``n_probes``, ``n_pulses`` (pulses of the video period on the first
+        probe), ``worst_offset_samples`` (largest absolute difference between
+        the first probe and any other probe, over the pulses of the video
+        period) and ``offset_drift_samples`` (largest change of that
+        difference between the first and the last of those pulses). The two
+        offsets are 0 for a single probe and NaN when a probe did not record
+        the whole video period, in which case its pulses cannot be paired.
     """
 
     probe_ids = sorted(pulse_samples_by_probe)
-    first_probe_pulses = pulse_samples_by_probe[probe_ids[0]]
+    first_probe_pulses = video_period_pulses(pulse_samples_by_probe[probe_ids[0]], n_video_frames)
     worst_offset, offset_drift = 0.0, 0.0
     for probe_id in probe_ids[1:]:
-        other_probe_pulses = pulse_samples_by_probe[probe_id]
+        other_probe_pulses = video_period_pulses(pulse_samples_by_probe[probe_id], n_video_frames)
         if other_probe_pulses.size != first_probe_pulses.size or first_probe_pulses.size == 0:
             worst_offset, offset_drift = np.nan, np.nan
             break
@@ -1213,7 +1285,7 @@ def compute_spike_cross_correlations(
         alignment[session_name] = measure_probe_alignment({
             probe_id: read_sync_pulse_samples(session_root, probe_id, settings["probe_alignment"]["camera_sync_bit_position"])
             for probe_id in probe_ids
-        })
+        }, read_video_frame_count(session_root))
     summary["probe_alignment"] = alignment
     worst_offsets = [alignment[session_name]["worst_offset_samples"] for session_name in session_names]
     message_output(f"Camera pulses across probes: worst offset per session {worst_offsets} sample(s).")

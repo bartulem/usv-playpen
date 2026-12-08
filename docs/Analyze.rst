@@ -2196,8 +2196,12 @@ these steps:
 #. **Units.** Every unit with one of the requested curation labels in any session is listed, and
    the catalog filters that are switched on are applied. Units with fewer than ``min_spikes``
    spikes over the day are dropped.
-#. **Probe alignment.** In every session the camera pulses are compared across the probes, and
-   the largest difference in samples is written to the summary. It is a report only: it shows
+#. **Probe alignment.** In every session the camera pulses of the video period are compared across
+   the probes, and the largest difference in samples is written to the summary. The video period is
+   found as the synchronization of the probes to the video finds it (it starts at the pulse that ends
+   the longest pause between pulses and lasts as many pulses as the session's
+   ``*_camera_frame_count_dict.json`` counts video frames); the pulses the camera trigger emits
+   before and after it lie outside the stretch the spikes come from. It is a report only: it shows
    whether lags between units on different probes can be read at the sub-millisecond level.
 #. **Correlograms.** The correlogram of every remaining pair is computed per session and the
    sessions are added.
