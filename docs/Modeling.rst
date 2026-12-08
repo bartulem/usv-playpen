@@ -4642,8 +4642,10 @@ map per day, and each session's occupancy divergence against its yardstick and t
 every population score; no session is excluded on them.
 
 The ``assemble`` stage builds, once per day, what every population decoder reads: the day's USVs; its
-members (the units recorded in every one of the day's vocal sessions, so each held-out session sees the
-same columns; a unit missing a session, or tested on blocks, is set aside with its reason); every
+members (the units of the run's cohort that pass ``unit_selection``, by brain area, curation label and
+somatic flag, and were recorded in every one of the day's vocal sessions, so each held-out session sees the
+same columns; a unit failing the selection, missing a session, or tested on blocks, is set aside with its
+reason); every
 member's spike count in the analysis window around every USV; and both cohort behavior controls applied
 from the fold that did not see the day, on the USVs with a full behavioral history: the torus control's
 predicted position and the categorical control's base-rate-free log evidence.
@@ -4654,7 +4656,9 @@ members per day (``--check-units-per-day`` overrides it) are compared row by row
 result files store: USVs, counts, kept rows, and both controls' outputs within
 ``assembly.control_position_tolerance`` and ``assembly.control_evidence_tolerance``. A mismatch fails the
 stage. The assembly is written to ``assembly/<rec_date>.pkl`` and reused by later stages while the
-neural-modeling settings hash matches; ``assembly_summary.csv`` has one row per day:
+neural-modeling settings hash and the ``unit_selection`` it was built under both match (after either
+changes, ``assemble`` builds it again and ``probe`` and ``decode`` refuse the stored one);
+``assembly_summary.csv`` has one row per day, with the members and the units set aside under each reason:
 
 .. code-block:: bash
 
@@ -4708,7 +4712,6 @@ policy, the shipped ridge's rows flagged:
 .. code-block:: bash
 
     python -m usv_playpen.neural_modeling.main_neural_population_dispatcher probe \
-        --results-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date> \
         --output-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date>/population \
         --cohort-table /mnt/falkner/Bartul/neural_modeling/cohort_<date>/consolidated/neural_cohort_table.csv \
         --rec-date 20250919
@@ -4755,10 +4758,18 @@ and the assembly's provenance beside the run's. The stage writes that pickle,
 .. code-block:: bash
 
     python -m usv_playpen.neural_modeling.main_neural_population_dispatcher decode \
-        --results-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date> \
         --output-directory /mnt/falkner/Bartul/neural_modeling/cohort_<date>/population \
         --cohort-table /mnt/falkner/Bartul/neural_modeling/cohort_<date>/consolidated/neural_cohort_table.csv \
         --rec-date 20250919
+
+On a cluster, *usv_playpen/other/cluster/usv_playpen/neural_population_decoding.sh* runs ``probe`` and then
+``decode`` for one recording day per array task (8 CPUs, 16 GB, 12 h; set ``EXPERIMENTER_ID``,
+``USV_PLAYPEN_PATH`` and the e-mail at its top). Run ``assemble`` once first; task ``i`` then takes the
+``i``-th stored assembly in ascending date order, so the array covers the files in ``assembly/``:
+
+.. code-block:: bash
+
+    mkdir -p logs && sbatch --array=0-<N-1> neural_population_decoding.sh <population_dir> <cohort_table>
 
 Figures
 ~~~~~~~
@@ -4811,7 +4822,7 @@ How the dispatchers run a unit and the cohort is described under :ref:`modeling-
 
 The population content decoding (``main_neural_population_dispatcher``) reads this file for the run it
 builds on, unchanged, and its own knobs from a second file,
-``_parameter_settings/neural_population_settings.json`` (``--population-settings-path``). Its six blocks
+``_parameter_settings/neural_population_settings.json`` (``--population-settings-path``). Its eight blocks
 follow, in the order the file reads.
 
 **output** — the directories and files the population stages write under ``--output-directory``.
@@ -5147,6 +5158,70 @@ follow, in the order the file reads.
 
    :Options: a hex color
    :Default: ``'#FFFFFF'``
+
+**unit_selection** — which of the day's units may join its populations, in the vocabulary of the ``cohort`` block of the neural-modeling settings. It narrows the cohort of the per-unit run and cannot widen it: a member needs the category that run's consolidation gave it, so decoding units of another curation label or somatic class first takes a per-unit run with ``cohort.quality`` or ``cohort.somatic`` set to admit them.
+
+.. code-block:: json
+
+    "unit_selection": {
+        "brain_areas": ["PAG"],
+        "area_mode": "include",
+        "quality": ["good"],
+        "somatic": "somatic"
+    }
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 16 40
+   :class: settings-glance
+
+   * - Setting
+     - Default
+     - Options
+   * - :ref:`brain_areas <np-unit-selection-brain-areas>`
+     - ``["PAG"]``
+     - list of ``brain_area`` labels
+   * - :ref:`area_mode <np-unit-selection-brain-areas>`
+     - ``'include'``
+     - ``'include'``, ``'exclude'``, ``'all'``
+   * - :ref:`quality <np-unit-selection-quality>`
+     - ``["good"]``
+     - list of ``cluster_group`` labels
+   * - :ref:`somatic <np-unit-selection-somatic>`
+     - ``'somatic'``
+     - ``'somatic'``, ``'non_somatic'``, ``'both'``
+
+.. _np-unit-selection-brain-areas:
+
+``brain_areas`` / ``area_mode``
+   The brain areas whose units form the day's populations.
+
+   :Options:
+      * ``brain_areas`` — a list of ``brain_area`` labels
+      * ``area_mode`` — ``'include'`` keeps the listed areas, ``'exclude'`` drops them, ``'all'`` ignores the list
+   :Default: ``["PAG"]`` and ``'include'``
+   :Notes: with ``'all'`` a population pools units of every area that carry the same category, although the consolidation assigns the categories one area at a time unless ``cohort.pool_areas`` is on. A unit set aside here is counted under ``n_dropped_brain_area`` in the assembly summary.
+
+.. _np-unit-selection-quality:
+
+``quality``
+   The curation labels admitted.
+
+   :Options: a list of ``cluster_group`` labels
+   :Default: ``["good"]``
+   :Notes: a unit with another label is counted under ``n_dropped_quality``.
+
+.. _np-unit-selection-somatic:
+
+``somatic``
+   The somatic class admitted.
+
+   :Options:
+      * ``'somatic'`` — units the catalog marks as somatic
+      * ``'non_somatic'`` — the others
+      * ``'both'`` — no restriction
+   :Default: ``'somatic'``
+   :Notes: a unit of the other class is counted under ``n_dropped_somatic``.
 
 **populations** — which units form a population, read off the consolidation table.
 
@@ -7169,12 +7244,6 @@ follow, in the order the file reads.
    :Default: ``false``
    :Notes: they are listed in the cohort table either way; the default excludes them until the block procedure's validation study is done.
 
-Notebook
---------
-The ``modeling_analyses.ipynb`` notebook is the recommended interactive
-entry point — it runs the whole workflow above in order from a single
-**Parameters** cell. Its detailed walkthrough, knobs, and rendered source
-live in :doc:`Notebooks`.
 **cohort_dispatch** — how the cohort dispatcher reports on the encoding folds it runs as separate processes. Neither value enters any analysis; like every other entry they are part of the settings hash, so changing one between the planning of a cohort and its tasks is refused the same way.
 
 .. code-block:: json
@@ -7215,3 +7284,9 @@ live in :doc:`Notebooks`.
    :Options: an integer >= 0
    :Default: ``30``
 
+Notebook
+--------
+The ``modeling_analyses.ipynb`` notebook is the recommended interactive
+entry point — it runs the whole workflow above in order from a single
+**Parameters** cell. Its detailed walkthrough, knobs, and rendered source
+live in :doc:`Notebooks`.

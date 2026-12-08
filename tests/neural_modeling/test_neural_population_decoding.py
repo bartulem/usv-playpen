@@ -88,6 +88,7 @@ from usv_playpen.neural_modeling.neural_population_decoding import (
     balanced_accuracy,
     between_day_divergence,
     category_frequencies,
+    category_predictions,
     category_scores,
     check_assembly_against_unit,
     class_codes,
@@ -102,6 +103,7 @@ from usv_playpen.neural_modeling.neural_population_decoding import (
     event_log_score,
     event_table,
     fit_multinomial,
+    full_predictions,
     jensen_shannon_divergence,
     macro_log_score,
     masked_fraction,
@@ -144,6 +146,7 @@ POPULATION = {
     "assembly": {"check_units_per_day": 1, "control_position_tolerance": 1e-9, "control_evidence_tolerance": 1e-4},
     "figures": {"map_inches": 1.3, "strip_inches": 2.4, "text_size": 5, "yardstick_color": "#B8B8B8",
                 "between_day_color": "#8B1A1A", "hollow_face_color": "#FFFFFF"},
+    "unit_selection": {"brain_areas": ["PAG"], "area_mode": "include", "quality": ["good"], "somatic": "somatic"},
     "populations": {"categories": ["Transformer AND", "Transformer OR", "Buffer USV", "Buffer POSE", "None"],
                     "content_branch_categories": ["Transformer AND", "Transformer OR", "Buffer USV"],
                     "content_branch_columns": {"Transformer AND": "transformation_branches",
@@ -839,11 +842,46 @@ class TestPopulationUnits:
         """A unit missing a session and a block unit are set aside with their reasons."""
         cohort = _day_cohort()
         day = day_vocal_sessions(cohort, 20250101)
-        units = population_units(cohort, day)
+        units = population_units(cohort, day, POPULATION["unit_selection"])
         assert [record["unit_uid"] for record in units["members"]] == [f"male_20250101_{UNIT_A}", f"male_20250101_{UNIT_B}"]
         assert units["dropped"] == {"male_20250101_imec0_cl0003_ch003_good": "missing_sessions",
                                     "male_20250101_imec0_cl0004_ch004_good": "block_unit"}
         assert day["n_block_units"] == 1
+
+    def test_the_unit_selection_sets_units_aside_by_area_quality_and_somatic_flag(self):
+        """A unit outside the listed brain areas, with an unlisted curation label, or with the wrong somatic
+        flag is set aside under that reason, checked before the session requirements; the three modes of
+        the area filter and of the somatic filter each keep what they name; and an unknown option is
+        refused."""
+        cohort = _day_cohort()
+        cohort[0] = {**cohort[0], "brain_area": "VTA"}
+        cohort[1] = {**cohort[1], "cluster_group": "mua"}
+        cohort[2] = {**cohort[2], "somatic": False}
+        day = day_vocal_sessions(cohort, 20250101)
+        uids = [record["unit_uid"] for record in cohort]
+        selection = dict(POPULATION["unit_selection"])
+
+        units = population_units(cohort, day, selection)
+        assert units["members"] == []
+        assert units["dropped"] == {uids[0]: "brain_area", uids[1]: "quality", uids[2]: "somatic",
+                                    uids[3]: "block_unit"}
+
+        everything = {"brain_areas": [], "area_mode": "all", "quality": ["good", "mua"], "somatic": "both"}
+        units = population_units(cohort, day, everything)
+        assert [record["unit_uid"] for record in units["members"]] == uids[:2]
+        assert units["dropped"] == {uids[2]: "missing_sessions", uids[3]: "block_unit"}
+
+        outside = {"brain_areas": ["PAG"], "area_mode": "exclude", "quality": ["good"], "somatic": "somatic"}
+        assert [record["unit_uid"] for record in population_units(cohort, day, outside)["members"]] == uids[:1]
+
+        non_somatic = {**everything, "somatic": "non_somatic"}
+        dropped = population_units(cohort, day, non_somatic)["dropped"]
+        assert dropped == {uids[0]: "somatic", uids[1]: "somatic", uids[2]: "missing_sessions", uids[3]: "somatic"}
+
+        with pytest.raises(ValueError, match=r"unit_selection\.somatic"):
+            population_units(cohort, day, {**selection, "somatic": "sometimes"})
+        with pytest.raises(ValueError, match="area_mode"):
+            population_units(cohort, day, {**selection, "area_mode": "sometimes"})
 
 
 class TestAssembleDayKinematics:
@@ -889,7 +927,7 @@ class TestDaySpikeCounts:
         cohort = _day_cohort()
         day = day_vocal_sessions(cohort, 20250101)
         events = assemble_day_vocalizations(day, str(tmp_path), settings, 0.05)
-        members = population_units(cohort, day)["members"]
+        members = population_units(cohort, day, POPULATION["unit_selection"])["members"]
         counts, totals = day_spike_counts(members, events, str(tmp_path), 0.05, 0.1)
         assert counts.shape == (2, events["positions"].shape[0])
         assert totals.tolist() == [[150, 150], [60, 60]]
@@ -1019,7 +1057,7 @@ class TestAssembleDayAndCheck:
         _write_day_with_kinematics(tmp_path, np.random.default_rng(3))
         settings = _settings()
         _stub_controls(monkeypatch, 40)
-        assembly = assemble_day(_day_cohort(), 20250101, str(tmp_path), settings)
+        assembly = assemble_day(_day_cohort(), 20250101, str(tmp_path), settings, POPULATION["unit_selection"])
         assert assembly["unit_uids"] == [f"male_20250101_{UNIT_A}", f"male_20250101_{UNIT_B}"]
         assert assembly["units"][0]["unit_id"] == UNIT_A
         assert assembly["counts"].shape == (2, assembly["events"]["positions"].shape[0])
@@ -1106,7 +1144,7 @@ class TestRunAssemble:
         (results / MANIFEST_NAME).write_text(json.dumps({"settings_sha256": compute_settings_sha256(settings),
                                                           "settings_path": "settings.json", "created_utc": "now",
                                                           "n_units": len(cohort), "summary": {}, "units": cohort}))
-        assembly = assemble_day(cohort, 20250101, str(data_root), settings)
+        assembly = assemble_day(cohort, 20250101, str(data_root), settings, POPULATION["unit_selection"])
         with (results / f"{assembly['unit_uids'][0]}.pkl").open("wb") as handle:
             pickle.dump(_artifact_from_assembly(assembly, 0), handle)
         return data_root, results, settings, cohort
@@ -1142,10 +1180,47 @@ class TestRunAssemble:
         second = pls.read_csv(summary_path).row(0, named=True)
         assert second["status"] == "cached"
         assert second["checked_units"] == 0
-        assert driver.load_day_assembly(str(output), "20250101", settings, "assembly") is not None
+        selection = POPULATION["unit_selection"]
+        assert driver.load_day_assembly(str(output), "20250101", settings, "assembly", selection) is not None
         other = copy.deepcopy(settings)
         other["vocal_decoding"]["tuning_surface"]["grid_n"] = GRID_N + 1
-        assert driver.load_day_assembly(str(output), "20250101", other, "assembly") is None
+        assert driver.load_day_assembly(str(output), "20250101", other, "assembly", selection) is None
+
+    def test_an_assembly_built_under_another_unit_selection_is_stale_and_rebuilt(self, tmp_path, monkeypatch):
+        """A stored assembly is reused only under the unit selection it was built with: under another one it
+        is not loaded (so probe and decode refuse it), the assemble stage builds it again with the new
+        members and counts what the selection set aside, and an assembly stored without a selection is
+        stale too."""
+        data_root, results, settings, _cohort = self._prepare(tmp_path, monkeypatch)
+        output = tmp_path / "population"
+        driver.run_assemble(str(results), str(output), settings, POPULATION, str(data_root),
+                            check_units_per_day=0, message_output=lambda _line: None)
+        with (output / "assembly" / "20250101.pkl").open("rb") as handle:
+            assert pickle.load(handle)["unit_selection"] == POPULATION["unit_selection"]
+
+        elsewhere = copy.deepcopy(POPULATION)
+        elsewhere["unit_selection"]["brain_areas"] = ["VTA"]
+        assert driver.load_day_assembly(str(output), "20250101", settings, "assembly",
+                                        elsewhere["unit_selection"]) is None
+        with pytest.raises(FileNotFoundError, match="this unit selection"):
+            driver.run_decode(str(output), settings, elsewhere, "unused.csv", "20250101", str(data_root))
+
+        summary_path = driver.run_assemble(str(results), str(output), settings, elsewhere, str(data_root),
+                                           check_units_per_day=0, message_output=lambda _line: None)
+        rebuilt = pls.read_csv(summary_path).row(0, named=True)
+        assert rebuilt["status"] == "assembled"
+        assert rebuilt["n_members"] == 0
+        assert rebuilt["n_dropped_brain_area"] == 4
+        assert rebuilt["n_dropped_block"] == 0
+        assert rebuilt["n_dropped_missing_sessions"] == 0
+
+        with (output / "assembly" / "20250101.pkl").open("rb") as handle:
+            stored = pickle.load(handle)
+        del stored["unit_selection"]
+        with (output / "assembly" / "20250101.pkl").open("wb") as handle:
+            pickle.dump(stored, handle)
+        assert driver.load_day_assembly(str(output), "20250101", settings, "assembly",
+                                        elsewhere["unit_selection"]) is None
 
     def test_a_disagreeing_unit_fails_the_stage_after_the_summary_is_written(self, tmp_path, monkeypatch):
         """The check is the acceptance test of the assembly: a stored file that disagrees stops the stage."""
@@ -1173,6 +1248,34 @@ class TestRunAssemble:
                                           "--data-root", str(data_root), "--check-units-per-day", "0"])
         assert driver.main() == 0
         assert pls.read_csv(output / "assembly_summary.csv").row(0, named=True)["checked_units"] == 0
+        monkeypatch.setattr(sys, "argv", ["prog", "assemble", "--output-directory", str(output),
+                                          "--settings-path", str(settings_path)])
+        with pytest.raises(SystemExit):
+            driver.main()
+
+    def test_an_excluded_day_is_announced_and_a_day_of_one_vocal_session_is_skipped(self, tmp_path, monkeypatch):
+        """A day left out is reported with its unit count and gets no row; a day with a single vocal
+        session cannot be folded by session, so it is skipped with a row that says so and no assembly."""
+        data_root, results, settings, cohort = self._prepare(tmp_path, monkeypatch)
+        extra = [_record("male_20250102_imec0_cl0009_ch009_good", 20250102, "male", ["20250102_100000"]),
+                 _record("male_20250103_imec0_cl0009_ch009_good", 20250103, "male", list(DAY_SESSIONS))]
+        manifest = json.loads((results / MANIFEST_NAME).read_text())
+        manifest["units"] = [*cohort, *extra]
+        (results / MANIFEST_NAME).write_text(json.dumps(manifest))
+        output = tmp_path / "population"
+        lines: list = []
+        summary_path = driver.run_assemble(str(results), str(output), settings, POPULATION, str(data_root),
+                                           excluded_recording_days=["20250103"], check_units_per_day=0,
+                                           message_output=lines.append)
+        summary = pls.read_csv(summary_path)
+        assert summary["rec_date"].to_list() == [20250101, 20250102]
+        assert summary["status"].to_list() == ["assembled", "skipped"]
+        assert summary.row(1, named=True)["n_sessions"] == 1
+        assert summary.row(1, named=True)["n_members"] is None
+        assert "recording day 20250103 left out: 1 units" in lines
+        assert any(line.startswith("20250102: 1 vocal session(s), skipped") for line in lines)
+        assert not (output / "assembly" / "20250102.pkl").exists()
+        assert not (output / "assembly" / "20250103.pkl").exists()
 
 
 def _synthetic_assembly(rng: np.random.Generator, n_sessions: int = 3, n_per_session: int = 150, n_tuned: int = 6,
@@ -1228,6 +1331,7 @@ def _synthetic_assembly(rng: np.random.Generator, n_sessions: int = 3, n_per_ses
             "unit_uids": unit_uids,
             "units": [{"unit_uid": uid, "unit_id": uid.split("_", 2)[2], "brain_area": "PAG", "cluster_group": "good", "somatic": True}
                       for uid in unit_uids],
+            "unit_selection": dict(POPULATION["unit_selection"]),
             "dropped": {}, "counts": counts, "spikes_per_session": np.full((n_tuned + n_null, n_sessions), 300),
             "window": {"pre_offset_seconds": 0.05, "width_seconds": 0.1},
             "control": {"n_lags": 40, "kept": np.arange(n_events), "per_session": {},
@@ -1346,6 +1450,20 @@ class TestPopulationMembers:
         with pytest.raises(ValueError, match="carry no category"):
             population_members(blank, assembly, POPULATION)
 
+    def test_a_misspelled_category_is_refused(self):
+        """A listed category the consolidation never assigns, or a content-branch category that is not
+        listed, would give a population empty on every day, so both are refused."""
+        assembly = _synthetic_assembly(np.random.default_rng(0))
+        table = _synthetic_table(assembly)
+        misspelled = copy.deepcopy(POPULATION)
+        misspelled["populations"]["categories"][0] = "Transformer and"
+        with pytest.raises(ValueError, match="not consolidation categories"):
+            population_members(table, assembly, misspelled)
+        unlisted = copy.deepcopy(POPULATION)
+        unlisted["populations"]["categories"].remove("Buffer USV")
+        with pytest.raises(ValueError, match="content_branch_categories"):
+            population_members(table, assembly, unlisted)
+
 
 class TestPopulationDesign:
     """The population's nested design."""
@@ -1439,6 +1557,18 @@ class TestPopulationScores:
         assert all(fold["tuned"] for fold in two_tuned["per_fold"])
         with pytest.raises(ValueError, match="ridge grid is empty"):
             tuned_population_scores(design, nested, [], 5)
+
+    def test_a_day_of_one_session_cannot_be_folded_by_session(self):
+        """Leave-one-session-out needs a second session, so each decoder refuses a one-session design."""
+        one = _synthetic_assembly(np.random.default_rng(5), n_sessions=1)
+        nested = nested_settings(_settings())
+        design = population_design(one, np.arange(6), nested["sigma_floor"])
+        with pytest.raises(ValueError, match="at least two sessions"):
+            tuned_population_scores(design, nested, [0.01, 1.0], 5)
+        with pytest.raises(ValueError, match="at least two sessions"):
+            full_predictions(design, design["neural"], nested, 1.0)
+        with pytest.raises(ValueError, match="at least two sessions"):
+            category_predictions(design, design["neural"], nested, POPULATION["decoder"], 1.0)
 
 
 class TestMultinomial:
@@ -1739,7 +1869,7 @@ class TestRunProbe:
         settings_path.write_text(json.dumps(settings))
         population_path = tmp_path / "population.json"
         population_path.write_text(json.dumps(POPULATION))
-        base = ["prog", "probe", "--results-directory", str(tmp_path), "--output-directory", str(output),
+        base = ["prog", "probe", "--output-directory", str(output),
                 "--settings-path", str(settings_path), "--population-settings-path", str(population_path)]
         monkeypatch.setattr(sys, "argv", [*base, "--rec-date", "20250101", "--cohort-table", str(table_path)])
         assert driver.main() == 0
@@ -2149,7 +2279,7 @@ class TestRunDecode:
         settings_path.write_text(json.dumps(settings))
         population_path = tmp_path / "population.json"
         population_path.write_text(json.dumps(POPULATION))
-        base = ["prog", "decode", "--results-directory", str(tmp_path), "--output-directory", str(output),
+        base = ["prog", "decode", "--output-directory", str(output),
                 "--settings-path", str(settings_path), "--population-settings-path", str(population_path),
                 "--data-root", str(tmp_path)]
         monkeypatch.setattr(sys, "argv", [*base, "--rec-date", "20250101", "--cohort-table", str(table_path),

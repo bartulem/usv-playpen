@@ -29,6 +29,12 @@
     "between_day_color": "#8B1A1A",
     "hollow_face_color": "#FFFFFF"
   },
+  "unit_selection": {
+    "brain_areas": ["PAG"],
+    "area_mode": "include",
+    "quality": ["good"],
+    "somatic": "somatic"
+  },
   "populations": {
     "categories": [
       "Transformer AND",

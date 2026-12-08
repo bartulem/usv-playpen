@@ -273,14 +273,18 @@ def assembly_path(output_directory: str, rec_date: str, assembly_directory: str)
     return pathlib.Path(output_directory) / assembly_directory / f"{rec_date}.pkl"
 
 
-def load_day_assembly(output_directory: str, rec_date: str, settings: dict, assembly_directory: str) -> dict | None:
+def load_day_assembly(output_directory: str, rec_date: str, settings: dict, assembly_directory: str,
+                      unit_selection: dict) -> dict | None:
     """
     Description
     -----------
-    A day's stored assembly, when it exists and was built under these neural-modeling settings.
+    A day's stored assembly, when it exists and was built under these neural-modeling settings and this
+    unit selection.
 
-    The assembly depends on the per-unit run's settings alone (its events, window, features and
-    controls), so the settings hash is the whole cache key.
+    The assembly depends on the per-unit run's settings (its events, window, features and controls) and
+    on which of the day's units were admitted as members, so the settings hash and the stored
+    ``unit_selection`` together are the cache key. An assembly stored before the selection existed
+    carries none and is treated as stale.
 
     Parameters
     ----------
@@ -292,6 +296,8 @@ def load_day_assembly(output_directory: str, rec_date: str, settings: dict, asse
         The whole neural-modeling settings dict.
     assembly_directory (str)
         The assemblies' folder under the output directory (``output.assembly_directory``).
+    unit_selection (dict)
+        The population settings' ``unit_selection`` block.
 
     Returns
     -------
@@ -305,6 +311,9 @@ def load_day_assembly(output_directory: str, rec_date: str, settings: dict, asse
     with path.open("rb") as handle:
         stored = pickle.load(handle)
     if stored["provenance"]["settings_sha256"] != compute_settings_sha256(settings):
+        return None
+    wanted = {key: unit_selection[key] for key in ("brain_areas", "area_mode", "quality", "somatic")}
+    if "unit_selection" not in stored or stored["unit_selection"] != wanted:
         return None
     return stored
 
@@ -361,7 +370,8 @@ def run_assemble(results_directory: str, output_directory: str, settings: dict, 
     failures: list = []
     for rec_date in sorted({str(record["rec_date"]) for record in kept}):
         started = time.perf_counter()
-        stored = load_day_assembly(output_directory, rec_date, settings, output["assembly_directory"])
+        stored = load_day_assembly(output_directory, rec_date, settings, output["assembly_directory"],
+                                   population_settings["unit_selection"])
         if stored is None:
             day = day_vocal_sessions(kept, rec_date)
             if len(day["vocal_sessions"]) < 2:
@@ -369,7 +379,7 @@ def run_assemble(results_directory: str, output_directory: str, settings: dict, 
                 rows.append({"rec_date": rec_date, "mouse_id": day["mouse_id"], "status": "skipped",
                              "n_sessions": len(day["vocal_sessions"])})
                 continue
-            assembly = assemble_day(kept, rec_date, data_root, settings)
+            assembly = assemble_day(kept, rec_date, data_root, settings, population_settings["unit_selection"])
             assembly["provenance"] = provenance
             path = assembly_path(output_directory, rec_date, output["assembly_directory"])
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -399,6 +409,9 @@ def run_assemble(results_directory: str, output_directory: str, settings: dict, 
                "n_events": int(assembly["events"]["positions"].shape[0]),
                "n_kept": int(np.asarray(assembly["control"]["kept"]).size),
                "n_units_on_day": assembly["day"]["n_units"], "n_members": len(assembly["unit_uids"]),
+               "n_dropped_brain_area": sum(1 for reason in dropped.values() if reason == "brain_area"),
+               "n_dropped_quality": sum(1 for reason in dropped.values() if reason == "quality"),
+               "n_dropped_somatic": sum(1 for reason in dropped.values() if reason == "somatic"),
                "n_dropped_block": sum(1 for reason in dropped.values() if reason == "block_unit"),
                "n_dropped_missing_sessions": sum(1 for reason in dropped.values() if reason == "missing_sessions"),
                "n_lags": assembly["control"]["n_lags"],
@@ -414,7 +427,9 @@ def run_assemble(results_directory: str, output_directory: str, settings: dict, 
         rows.append(row)
         message_output(f"{rec_date} ({row['mouse_id']}): {status}, {row['n_sessions']} sessions, {row['n_events']} USVs "
                        f"({row['n_kept']} with a full history), {row['n_members']} members of {row['n_units_on_day']} units "
-                       f"(dropped: {row['n_dropped_block']} block, {row['n_dropped_missing_sessions']} missing sessions), "
+                       f"(dropped: {row['n_dropped_brain_area']} brain area, {row['n_dropped_quality']} quality, "
+                       f"{row['n_dropped_somatic']} somatic, {row['n_dropped_block']} block, "
+                       f"{row['n_dropped_missing_sessions']} missing sessions), "
                        f"checks {row['checks_passed']}/{row['checked_units']}, {row['seconds']:.0f} s")
     summary_path = pathlib.Path(output_directory) / output["assembly_summary"]
     summary_path.parent.mkdir(parents=True, exist_ok=True)
@@ -461,10 +476,11 @@ def run_probe(output_directory: str, settings: dict, population_settings: dict, 
     """
 
     output = population_settings["output"]
-    assembly = load_day_assembly(output_directory, rec_date, settings, output["assembly_directory"])
+    assembly = load_day_assembly(output_directory, rec_date, settings, output["assembly_directory"],
+                                 population_settings["unit_selection"])
     if assembly is None:
-        msg = (f"no assembly of {rec_date} under these settings in {output_directory}; run the assemble stage "
-               f"first.")
+        msg = (f"no assembly of {rec_date} under these settings and this unit selection in {output_directory}; "
+               f"run the assemble stage first.")
         raise FileNotFoundError(msg)
     table = pls.read_csv(configure_path(cohort_table), infer_schema_length=10000)
     members = population_members(table, assembly, population_settings)
@@ -536,10 +552,11 @@ def run_decode(output_directory: str, settings: dict, population_settings: dict,
     """
 
     output = population_settings["output"]
-    assembly = load_day_assembly(output_directory, rec_date, settings, output["assembly_directory"])
+    assembly = load_day_assembly(output_directory, rec_date, settings, output["assembly_directory"],
+                                 population_settings["unit_selection"])
     if assembly is None:
-        msg = (f"no assembly of {rec_date} under these settings in {output_directory}; run the assemble stage "
-               f"first.")
+        msg = (f"no assembly of {rec_date} under these settings and this unit selection in {output_directory}; "
+               f"run the assemble stage first.")
         raise FileNotFoundError(msg)
     dropped = [str(session_id) for session_id in dropped_sessions]
     tag = rec_date if not dropped else f"{rec_date}_without_{'_'.join(dropped)}"
@@ -590,8 +607,9 @@ def main() -> int:
     stages = ("repertoire", "assemble", "probe", "decode")
     parser = argparse.ArgumentParser(description="Population content decoding by unit category, per recording day.")
     parser.add_argument("stage", choices=stages)
-    parser.add_argument("--results-directory", dest="results_directory", required=True,
-                        help="the cohort run's output directory, holding its manifest and result files")
+    parser.add_argument("--results-directory", dest="results_directory", default=None,
+                        help="repertoire, assemble: the cohort run's output directory, holding its manifest "
+                             "and result files")
     parser.add_argument("--output-directory", dest="output_directory", required=True)
     parser.add_argument("--settings-path", dest="settings_path", default=None,
                         help="the neural-modeling settings the run was planned under (default: the shipped file)")
@@ -601,7 +619,8 @@ def main() -> int:
                         help="the Data root (default: paths.data_root of the settings)")
     parser.add_argument("--exclude-recording-days", dest="excluded_recording_days", nargs="*", default=(),
                         metavar="YYYYMMDD",
-                        help="recording days left out, recorded beside the provenance")
+                        help="repertoire, assemble: recording days left out; decode: the same days, recorded "
+                             "in the provenance")
     parser.add_argument("--check-units-per-day", dest="check_units_per_day", type=int, default=None,
                         help="assemble: members per day compared with their own result files (0 skips; default "
                              "assembly.check_units_per_day of the population settings)")
@@ -617,6 +636,8 @@ def main() -> int:
     settings = load_settings(args.settings_path)
     population_settings = load_population_settings(args.population_settings_path)
     data_root = configure_path(args.data_root if args.data_root else settings["paths"]["data_root"])
+    if args.stage in ("repertoire", "assemble") and args.results_directory is None:
+        parser.error(f"{args.stage} needs --results-directory")
     if args.stage == "repertoire":
         run_repertoire(args.results_directory, args.output_directory, settings, population_settings, data_root,
                        args.excluded_recording_days)

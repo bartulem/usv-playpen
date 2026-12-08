@@ -115,7 +115,8 @@ from .behavior_control_model import (
     load_control_model,
     torus_embedding,
 )
-from .neural_cohort import load_courtship_session_ids
+from .consolidate_neural_modeling_results import CATEGORIES
+from .neural_cohort import _area_pass, load_courtship_session_ids
 from .neural_design_assembly import (
     BLOCK_TAG,
     build_zscored_feature_frames,
@@ -271,16 +272,22 @@ def assemble_day_vocalizations(day: dict, data_root: str, settings: dict, pre_of
     }
 
 
-def population_units(cohort: list, day: dict) -> dict:
+def population_units(cohort: list, day: dict, unit_selection: dict) -> dict:
     """
     Description
     -----------
     Which of a day's units can join its populations, and why the others cannot.
 
-    A member is recorded in every one of the day's vocal sessions (its own vocal session set equals the
-    day's), so the day's leave-one-session-out folds all see the same columns. A unit tested on blocks of
-    a single session is set aside (``block_unit``), as is one absent from, or below the USV floor in, any
-    of the day's vocal sessions (``missing_sessions``).
+    A unit is first held to the population settings' ``unit_selection``, which uses the cohort's own
+    vocabulary: its brain area must pass ``brain_areas`` under ``area_mode`` (else ``brain_area``), its
+    curation label must be listed in ``quality`` (else ``quality``), and its somatic flag must agree with
+    ``somatic`` (else ``somatic``). The selection narrows the cohort of the per-unit run and cannot widen
+    it, since a member needs the category that run's consolidation gave it.
+
+    A member is then recorded in every one of the day's vocal sessions (its own vocal session set equals
+    the day's), so the day's leave-one-session-out folds all see the same columns. A unit tested on blocks
+    of a single session is set aside (``block_unit``), as is one absent from, or below the USV floor in,
+    any of the day's vocal sessions (``missing_sessions``).
 
     Parameters
     ----------
@@ -288,19 +295,38 @@ def population_units(cohort: list, day: dict) -> dict:
         The run's cohort records.
     day (dict)
         Output of :func:`day_vocal_sessions`.
+    unit_selection (dict)
+        The population settings' ``unit_selection`` block: ``brain_areas``, ``area_mode``
+        (``'include'`` | ``'exclude'`` | ``'all'``), ``quality`` (curation labels) and ``somatic``
+        (``'somatic'`` | ``'non_somatic'`` | ``'both'``).
 
     Returns
     -------
     units (dict)
         ``members`` (the records, in cohort order) and ``dropped`` (``unit_uid -> reason``).
+
+    Raises
+    ------
+    ValueError
+        If ``somatic`` or ``area_mode`` is not one of its options.
     """
 
+    somatic = unit_selection["somatic"]
+    if somatic not in ("somatic", "non_somatic", "both"):
+        msg = f"unit_selection.somatic must be 'somatic' | 'non_somatic' | 'both'; got {somatic!r}."
+        raise ValueError(msg)
     wanted = set(day["vocal_sessions"])
     members, dropped = [], {}
     for record in cohort:
         if str(record["rec_date"]) != day["rec_date"]:
             continue
-        if record["block_split"] is not None:
+        if not _area_pass(record["brain_area"], unit_selection["brain_areas"], unit_selection["area_mode"]):
+            dropped[record["unit_uid"]] = "brain_area"
+        elif record["cluster_group"] not in unit_selection["quality"]:
+            dropped[record["unit_uid"]] = "quality"
+        elif (somatic == "somatic" and not record["somatic"]) or (somatic == "non_somatic" and record["somatic"]):
+            dropped[record["unit_uid"]] = "somatic"
+        elif record["block_split"] is not None:
             dropped[record["unit_uid"]] = "block_unit"
         elif set(record["vocal_sessions"]) != wanted:
             dropped[record["unit_uid"]] = "missing_sessions"
@@ -587,7 +613,7 @@ def day_control_outputs(events: dict, per_session: dict, settings: dict, held_ou
     return control
 
 
-def assemble_day(cohort: list, rec_date: int | str, data_root: str, settings: dict) -> dict:
+def assemble_day(cohort: list, rec_date: int | str, data_root: str, settings: dict, unit_selection: dict) -> dict:
     """
     Description
     -----------
@@ -604,12 +630,15 @@ def assemble_day(cohort: list, rec_date: int | str, data_root: str, settings: di
         The ``Data`` root.
     settings (dict)
         The whole neural-modeling settings dict.
+    unit_selection (dict)
+        The population settings' ``unit_selection`` block (see :func:`population_units`).
 
     Returns
     -------
     assembly (dict)
         ``day`` (:func:`day_vocal_sessions`), ``events`` (:func:`assemble_day_vocalizations`),
-        ``unit_uids`` and ``units`` (the members' identity fields: ``unit_uid``, ``unit_id``,
+        ``unit_selection`` (the block the members were chosen under), ``unit_uids`` and ``units`` (the
+        members' identity fields: ``unit_uid``, ``unit_id``,
         ``brain_area``, ``cluster_group``, ``somatic``), ``dropped`` (``unit_uid -> reason``), ``counts``
         ``(n_units, n_events)``, ``spikes_per_session`` ``(n_units, n_sessions)``, ``window``
         (``pre_offset_seconds``, ``width_seconds``) and ``control`` (:func:`day_control_outputs`).
@@ -618,13 +647,14 @@ def assemble_day(cohort: list, rec_date: int | str, data_root: str, settings: di
     window = settings["vocalizations"]["spike_window"]
     day = day_vocal_sessions(cohort, rec_date)
     events = assemble_day_vocalizations(day, data_root, settings, window["pre_offset_seconds"])
-    units = population_units(cohort, day)
+    units = population_units(cohort, day, unit_selection)
     counts, spikes_per_session = day_spike_counts(units["members"], events, data_root,
                                                   window["pre_offset_seconds"], window["width_seconds"])
     per_session = assemble_day_kinematics(day, data_root, settings["kinematic_features"])
     control = day_control_outputs(events, per_session, settings, day["rec_date"])
     del per_session
     return {"day": day, "events": events,
+            "unit_selection": {key: unit_selection[key] for key in ("brain_areas", "area_mode", "quality", "somatic")},
             "unit_uids": [record["unit_uid"] for record in units["members"]],
             "units": [{key: record[key] for key in ("unit_uid", "unit_id", "brain_area", "cluster_group", "somatic")}
                       for record in units["members"]],
@@ -759,7 +789,9 @@ def population_members(table: pls.DataFrame, assembly: dict, population_settings
     The category is the consolidation table's; a content-branch member is one whose
     ``populations.content_branch_columns[category]`` entry contains
     ``populations.content_branch_token``. Every member must have a table row with a category, since a
-    member of an assembly is a corrected multi-session unit of the run.
+    member of an assembly is a corrected multi-session unit of the run. The listed categories must be
+    labels the consolidation assigns and the content-branch categories must be listed ones, so a misspelled
+    label is refused instead of giving a population that is empty on every day.
 
     Parameters
     ----------
@@ -776,9 +808,24 @@ def population_members(table: pls.DataFrame, assembly: dict, population_settings
         ``population name -> member rows`` (indices into ``assembly["unit_uids"]``), the whole categories
         under their names and the content-branch subsets as ``"<category> (content)"``, every listed
         category present even when empty.
+
+    Raises
+    ------
+    ValueError
+        If a listed category is not one the consolidation assigns, a content-branch category is not
+        listed, a member has no table row, or a member carries no category.
     """
 
     populations = population_settings["populations"]
+    unknown = [category for category in populations["categories"] if category not in CATEGORIES]
+    if unknown:
+        msg = f"populations.categories {unknown} are not consolidation categories {list(CATEGORIES)}."
+        raise ValueError(msg)
+    unlisted = [category for category in populations["content_branch_categories"]
+                if category not in populations["categories"]]
+    if unlisted:
+        msg = f"populations.content_branch_categories {unlisted} are not among the categories."
+        raise ValueError(msg)
     unit_uids = list(assembly["unit_uids"])
     rows = table.filter(pls.col("unit_uid").is_in(unit_uids))
     missing = sorted(set(unit_uids) - set(rows["unit_uid"].to_list()))
@@ -786,9 +833,9 @@ def population_members(table: pls.DataFrame, assembly: dict, population_settings
         msg = f"{len(missing)} members have no row in the consolidation table, e.g. {missing[:3]}."
         raise ValueError(msg)
     category_of = dict(zip(rows["unit_uid"].to_list(), rows["category"].to_list(), strict=True))
-    uncategorised = sorted(uid for uid, category in category_of.items() if category is None)
-    if uncategorised:
-        msg = f"{len(uncategorised)} members carry no category, e.g. {uncategorised[:3]}."
+    uncategorized = sorted(uid for uid, category in category_of.items() if category is None)
+    if uncategorized:
+        msg = f"{len(uncategorized)} members carry no category, e.g. {uncategorized[:3]}."
         raise ValueError(msg)
     token = populations["content_branch_token"]
     members: dict = {}
