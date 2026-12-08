@@ -18,8 +18,8 @@
     }
   },
   "cohort": {
-    "brain_areas": ["PAG"],
-    "area_mode": "include",
+    "brain_areas": [],
+    "area_mode": "all",
     "pool_areas": false,
     "quality": ["good"],
     "somatic": "somatic",
@@ -322,5 +322,9 @@
     "fdr_q": 0.05,
     "escalation_ladder": [10000],
     "include_single_session_units": false
+  },
+  "cohort_dispatch": {
+    "running_folds_report_interval_seconds": 600.0,
+    "failed_fold_log_tail_lines": 30
   }
 }

@@ -228,7 +228,8 @@ class TestRunUnit:
                                                  "courtship_sessions", "vocal_sessions")}
             return {**unit, **(rebuilt or {})}
 
-        def run_folds(unit, folds, output_directory, _data_root, _settings_path, _parallel, _threads, _message_output):
+        def run_folds(unit, folds, output_directory, _data_root, _settings_path, _parallel, _threads, _settings,
+                      _message_output):
             calls.setdefault("folds", []).append(list(folds))
             for fold_index in folds:
                 if fold_index not in (fold_failures or []):
@@ -435,9 +436,11 @@ class TestFoldsAndCommandLine:
 
         monkeypatch.setattr(cohort_dispatcher.subprocess, "Popen", popen)
         monkeypatch.setattr(cohort_dispatcher.time, "sleep", lambda _seconds: None)
-        monkeypatch.setattr(cohort_dispatcher, "HEARTBEAT_SECONDS", 0.0)
+        dispatch_settings = {"cohort_dispatch": {"running_folds_report_interval_seconds": 0.0,
+                                                 "failed_fold_log_tail_lines": 30}}
         lines: list = []
-        failed = run_folds(RECORD, [0, 1, 2], str(tmp_path), "/data", "/settings.json", 2, 3, lines.append)
+        failed = run_folds(RECORD, [0, 1, 2], str(tmp_path), "/data", "/settings.json", 2, 3, dispatch_settings,
+                           lines.append)
         assert failed == [1]
         assert [command[-1] for command, _env in launched] == ["0", "1", "2"]
         assert all(env["OMP_NUM_THREADS"] == "3" for _command, env in launched)

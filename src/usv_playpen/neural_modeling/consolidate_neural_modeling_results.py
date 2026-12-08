@@ -3,7 +3,7 @@
 Cohort consolidation: the false-discovery correction across units, the transformation intersection and
 the unit categories.
 
-Every per-unit result file holds metrics and p-values and no decisions, because a correction across units
+Every per-unit result file holds metrics and p-values and no cohort-level verdicts, because a correction across units
 cannot be made from one unit. This module makes those decisions once, over the whole cohort:
 
 - it reads the run's own cohort manifest when the results directory holds one, and refuses sections

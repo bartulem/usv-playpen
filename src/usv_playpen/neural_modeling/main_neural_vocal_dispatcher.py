@@ -12,7 +12,7 @@ again with behavior as the prior, and gating runs only on a unit whose occurrenc
 shows tuning. Running them in one job also keeps their read-modify-write section writes from
 overlapping; the kinematic-encoding combine step for the same unit must not run at the same time.
 
-Each section stores observed statistics, p-values and full nulls, and no decisions. Every null draw is
+Each section stores observed statistics, p-values and full nulls, and no cohort-level verdicts. Every null draw is
 seeded by its global index, so draws split across spawned worker processes match a serial run.
 Workers are spawned rather than forked because the parent has already run JAX.
 
@@ -864,7 +864,7 @@ def vocal_gating_payload(feature_names: list, observed: dict, nulls: dict, verdi
     """
     Description
     -----------
-    The gating section as written: statistics, nulls and p-values, and no decisions.
+    The gating section as written: statistics, nulls and p-values, and no verdicts.
 
     The per-feature label, the borderline flag and the unit's best label are dropped; the verdicts
     are read only for their p-values and sigma margin. Untested features carry their reason. The unit

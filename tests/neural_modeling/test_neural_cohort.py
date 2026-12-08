@@ -507,8 +507,9 @@ class TestBuildCohortManifest:
         blank line) plus ``SESSION_ORPHAN``, which no catalog unit lists and which therefore has no recorded
         mouse and must not be counted. The catalog holds ``u1`` (good, somatic, PAG; A and B), ``u2`` (good,
         somatic, PAG; A only -- short of two courtship sessions), ``u3`` (MUA; A and B) and ``u4`` (VTA; A
-        and B). With the vocal floor overridden in a deep copy to 2 USVs per session and the courtship floor
-        to 2 sessions, the manifest must be exactly ``u1``, with both courtship sessions, the hand counts
+        and B). With the vocal floor overridden in a deep copy to 2 USVs per session, the courtship floor
+        to 2 sessions and the area filter to PAG only (the shipped settings admit every brain area), the
+        manifest must be exactly ``u1``, with both courtship sessions, the hand counts
         ``{A: 3, B: 1}`` (B's recorded male sits in track slot 1), only A vocal-eligible, and therefore not
         vocal-testable at two vocal sessions.
         The shipped settings dict itself must be left untouched.
@@ -545,6 +546,8 @@ class TestBuildCohortManifest:
         settings["paths"]["data_root"] = str(data_root)
         settings["cohort"]["min_emitter_usvs_per_session"] = 2
         settings["cohort"]["min_courtship_sessions"] = 2
+        settings["cohort"]["brain_areas"] = ["PAG"]
+        settings["cohort"]["area_mode"] = "include"
         settings["vocalizations"]["vocal_emitter"] = "self"
 
         manifest = build_cohort_manifest(settings)

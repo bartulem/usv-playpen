@@ -4,15 +4,13 @@ Unit tests for ``usv_playpen.neural_modeling.neural_artifacts``.
 
 Coverage: the merged per-unit file. The properties that matter are the ones the design turns on --
 one analysis's section survives another analysis's write, provenance travels with the results (per
-file and per section), and a decision-shaped key is refused rather than stored.
+file and per section), and a payload is stored as given.
 """
 
 from __future__ import annotations
 
 import json
 import pathlib
-
-import pytest
 
 from usv_playpen.neural_modeling.neural_artifacts import (
     build_provenance,
@@ -106,59 +104,23 @@ class TestMergedFile:
         assert unit_artifact_path(str(tmp_path), "u1").name == "u1.pkl"
 
 
-class TestDecisionsAreRefused:
-    """A verdict in a per-unit file is uncorrected by construction -- false-discovery control needs
-    the cohort, and a per-unit file has never seen it. Storing one invites it being read as though it
-    had been corrected."""
+class TestPayloadsAreStoredAsGiven:
+    """A section's payload is stored exactly as the analysis built it."""
 
-    @pytest.mark.parametrize("key", ["verdict", "passed", "significant", "fdr_flag", "rejected",
-                                     "is_transformation", "label", "borderline", "survivors"])
-    def test_decision_shaped_keys_are_refused(self, tmp_path, key):
-        """Each decision-shaped top-level key must raise ``ValueError`` ("not decisions"), so no uncorrected
-        verdict is ever stored in a per-unit file."""
-        with pytest.raises(ValueError, match="not decisions"):
-            write_unit_section(str(tmp_path), UNIT, "kinematic_encoding", {key: True, "quiet_p": 1e-6},
-                               _settings())
+    def test_p_values_and_metrics_are_stored_unchanged(self, tmp_path):
+        """Plain p-values and metrics must be stored unchanged, since they are the numbers a later cohort
+        correction reads."""
+        write_unit_section(str(tmp_path), UNIT, "kinematic_encoding",
+                           {"quiet_p": 1e-6, "quiet_d2": 0.15, "transfer_slope": 0.44}, _settings())
+        assert read_unit_artifact(str(tmp_path), UNIT["unit_uid"])["kinematic_encoding"]["quiet_d2"] == 0.15
 
-    def test_the_refusal_leaves_the_existing_file_untouched(self, tmp_path):
-        """A refused write must leave the existing file exactly as it was, with no partial section added, so a
-        bad payload cannot corrupt earlier results."""
-        settings = _settings()
-        write_unit_section(str(tmp_path), UNIT, "kinematic_encoding", {"quiet_p": 1e-6}, settings)
-        with pytest.raises(ValueError, match="not decisions"):
-            write_unit_section(str(tmp_path), UNIT, "vocalization_identity", {"verdict": "PASS"}, settings)
-        artifact = read_unit_artifact(str(tmp_path), UNIT["unit_uid"])
-        assert artifact["kinematic_encoding"] == {"quiet_p": 1e-6}
-        assert "vocalization_identity" not in artifact
-
-    def test_a_decision_nested_inside_a_result_is_refused_too(self, tmp_path):
-        """Gating's label sits inside a per-feature entry, never at the top of the payload. A guard that
-        only looked at the top would store all of them."""
-        payload = {"per_feature": {"nose-nose": {"p_interaction": 5e-4, "label": "GATE"}}, "p_unit": 5e-4}
-        with pytest.raises(ValueError, match=r"per_feature\.nose-nose\.label"):
-            write_unit_section(str(tmp_path), UNIT, "vocal_gating", payload, _settings())
-
-    def test_a_decision_inside_a_list_is_refused(self, tmp_path):
-        """A decision key inside a list of per-feature records must be found and refused, since per-feature
-        results are often stored as lists rather than dicts."""
-        with pytest.raises(ValueError, match="not decisions"):
-            write_unit_section(str(tmp_path), UNIT, "vocal_gating",
-                               {"per_feature": [{"feature": "nose-nose", "borderline": True}]}, _settings())
-
-    def test_data_named_labels_is_not_a_decision(self, tmp_path):
-        """The kinematic encoding stores every vocal frame's 0/1 spike labels as `labels`. Exact-key matching keeps real
-        data from being refused as if it were a verdict."""
+    def test_nested_per_session_data_is_stored_unchanged(self, tmp_path):
+        """The kinematic encoding stores every vocal frame's 0/1 spike labels as `labels`, nested inside a list
+        of per-session records; nested data must come back as written."""
         payload = {"transfer_per_session": [{"labels": [0.0, 1.0, 0.0], "auroc": 0.6}]}
         write_unit_section(str(tmp_path), UNIT, "kinematic_encoding", payload, _settings())
         stored = read_unit_artifact(str(tmp_path), UNIT["unit_uid"])["kinematic_encoding"]
         assert stored["transfer_per_session"][0]["labels"] == [0.0, 1.0, 0.0]
-
-    def test_p_values_and_metrics_are_of_course_fine(self, tmp_path):
-        """Plain p-values and metrics must be stored unchanged, so the guard refuses only decisions and never
-        the numbers a later cohort correction needs."""
-        write_unit_section(str(tmp_path), UNIT, "kinematic_encoding",
-                           {"quiet_p": 1e-6, "quiet_d2": 0.15, "transfer_slope": 0.44}, _settings())
-        assert read_unit_artifact(str(tmp_path), UNIT["unit_uid"])["kinematic_encoding"]["quiet_d2"] == 0.15
 
 
 class TestSectionProvenance:

@@ -69,10 +69,6 @@ MANIFEST_NAME = "cohort_manifest.json"
 THREAD_VARIABLES = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")
 # Per-unit status files, one JSON each, under the output directory.
 STATUS_DIRECTORY = "status"
-# How often the running folds are reported while the encoding stage runs, in seconds.
-HEARTBEAT_SECONDS = 600.0
-# Lines of a failed fold's log copied into the task log.
-FAILED_FOLD_LOG_LINES = 30
 
 
 def recorded_sessions(record: dict) -> list:
@@ -465,7 +461,7 @@ class UnitStatus:
 
 
 def run_folds(unit: dict, folds: list, output_directory: str, data_root: str, settings_path: str | None,
-              parallel_folds: int, threads_per_fold: int, message_output=print) -> list:
+              parallel_folds: int, threads_per_fold: int, settings: dict, message_output=print) -> list:
     """
     Description
     -----------
@@ -474,9 +470,10 @@ def run_folds(unit: dict, folds: list, output_directory: str, data_root: str, se
 
     Separate processes rather than a pool: each fold builds a large design and runs its own JAX fits, and
     a process that exits returns its memory. The thread-pool variables cap each fold's numerical threads
-    so parallel folds share the task's cores. Every ``HEARTBEAT_SECONDS`` the running folds are reported
-    with their elapsed time and their log's latest line (the screen or selection step they are on); a
-    failed fold's last ``FAILED_FOLD_LOG_LINES`` lines are copied into the task log.
+    so parallel folds share the task's cores. Every
+    ``cohort_dispatch.running_folds_report_interval_seconds`` the running folds are reported with their
+    elapsed time and their log's latest line (the screen or selection step they are on); a failed fold's
+    last ``cohort_dispatch.failed_fold_log_tail_lines`` lines are copied into the task log.
 
     Parameters
     ----------
@@ -494,6 +491,9 @@ def run_folds(unit: dict, folds: list, output_directory: str, data_root: str, se
         Folds run at once.
     threads_per_fold (int)
         Numerical threads per fold process.
+    settings (dict)
+        The whole neural-modeling settings dict; its ``cohort_dispatch`` section gives the reporting
+        interval of the running folds and the number of log lines copied from a failed fold.
     message_output (Callable)
         Where progress is reported.
 
@@ -512,6 +512,8 @@ def run_folds(unit: dict, folds: list, output_directory: str, data_root: str, se
             "--output-directory", output_directory]
     if settings_path:
         base += ["--settings-path", settings_path]
+    report_interval_seconds = settings["cohort_dispatch"]["running_folds_report_interval_seconds"]
+    failed_fold_log_tail_lines = settings["cohort_dispatch"]["failed_fold_log_tail_lines"]
     waiting, running, failed = list(folds), {}, []
     last_heartbeat = time.time()
     while waiting or running:
@@ -538,9 +540,9 @@ def run_folds(unit: dict, folds: list, output_directory: str, data_root: str, se
                 failed.append(fold_index)
                 message_output(f"  fold {fold_index} FAILED (exit {process.returncode}) after {minutes:.1f} min; "
                                f"last lines of {log_path.name}:")
-                for line in log_tail(log_path, FAILED_FOLD_LOG_LINES):
+                for line in log_tail(log_path, failed_fold_log_tail_lines):
                     message_output(f"    | {line}")
-        if running and time.time() - last_heartbeat >= HEARTBEAT_SECONDS:
+        if running and time.time() - last_heartbeat >= report_interval_seconds:
             last_heartbeat = time.time()
             for fold_index, (_process, _handle, started, log_path) in sorted(running.items()):
                 latest = log_tail(log_path, 1)
@@ -729,7 +731,8 @@ def run_unit_stages(record: dict, settings: dict, settings_path: str | None, dat
     status.stage("kinematic_encoding", "running")
     try:
         threads = max(1, n_workers // max(1, min(parallel_folds, len(stale)))) if stale else 1
-        failed = run_folds(unit, stale, output_directory, data_root, settings_path, parallel_folds, threads, log)
+        failed = run_folds(unit, stale, output_directory, data_root, settings_path, parallel_folds, threads, settings,
+                           log)
         if failed:
             msg = f"encoding folds {failed} failed; see their logs"
             raise RuntimeError(msg)

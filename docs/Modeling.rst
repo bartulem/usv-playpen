@@ -4263,10 +4263,12 @@ key by key under :ref:`modeling-neural-settings`. Paths in it ship with the lite
 The cohort
 ~~~~~~~~~~
 The cohort is built from the unit catalog (``paths.catalog_path``) by
-``neural_cohort.build_cohort_manifest``: units in ``cohort.brain_areas`` (PAG by default), of the listed
+``neural_cohort.build_cohort_manifest``: units of every brain area by default (``cohort.area_mode`` is
+``'all'``; ``cohort.brain_areas`` with ``'include'`` or ``'exclude'`` restricts them), of the listed
 ``cohort.quality`` and ``cohort.somatic`` class, recorded in at least ``cohort.min_courtship_sessions``
-of the courtship sessions named in ``paths.session_list_files``. With the shipped settings this gives
-2,649 PAG units, 124 of them recorded in a single session.
+of the courtship sessions named in ``paths.session_list_files``. With ``cohort.pool_areas`` ``false``
+the cross-unit corrections are still made one brain area at a time, so the counts of one area do not
+depend on how many units of another entered.
 
 A unit's sessions are split into two sets. Every courtship session serves the kinematic encoding, which is
 fitted on silence; a session serves the vocal analyses only if the male emitted at least
@@ -4417,7 +4419,7 @@ array submitted in chunks): the unit's encoding folds as separate processes, ``-
 time, their combination, then occurrence, identity, the nested decoding (manifold, multinomial and onset),
 then gating, with ``--n-workers`` processes for the nulls. ``run`` uses the settings file the manifest was
 planned under unless ``--settings-path`` names another. The cluster script
-*usv_playpen/other/cluster/usv_playpen/neural_modeling_cohort.sh* wraps it (8 CPUs, 16 GB, 24 h; set ``EXPERIMENTER_ID``,
+*usv_playpen/other/cluster/usv_playpen/neural_modeling_cohort.sh* wraps it (8 CPUs, 16 GB, 48 h; set ``EXPERIMENTER_ID``,
 ``USV_PLAYPEN_PATH`` and the e-mail at its top; its ``DATA_ROOT`` must be the data root ``plan`` used).
 SLURM opens the script's ``logs/`` output files before the script runs, so submit from a directory that
 already holds ``logs/``:
@@ -4487,8 +4489,9 @@ feature fitted for description: its ``kinematic_encoding`` section then carries 
 ``best_screened_only`` True, a tested ``quiet_p`` of 1.0 and ``transfer_p`` NaN, and the descriptive
 values under ``best_screened_quiet_p`` and ``best_screened_transfer_p``. A unit with no vocal session keeps
 its quiet test and is untested on transfer (``transfer_p`` NaN, ``transfer_reason`` ``no_vocal_session``).
-Payloads are refused if they carry a decision-shaped key (``verdict``, ``passed``, ``significant`` and the
-like): a verdict stored per unit would be uncorrected by construction.
+The sections record the outcomes of the unit's own model selection (``survived`` per screened feature,
+``accepted`` per forward step) but no verdict that depends on the other units: a false-discovery mark or a
+unit category stored per unit would be uncorrected by construction, so both are made at consolidation.
 
 Beyond the statistics, nulls and p-values, the sections store what a later analysis would otherwise need a
 refit to recover:
@@ -5496,8 +5499,8 @@ follow, in the order the file reads.
 .. code-block:: json
 
     "cohort": {
-        "brain_areas": ["PAG"],
-        "area_mode": "include",
+        "brain_areas": [],
+        "area_mode": "all",
         "pool_areas": false,
         "quality": ["good"],
         "somatic": "somatic",
@@ -5517,10 +5520,10 @@ follow, in the order the file reads.
      - Default
      - Options
    * - :ref:`brain_areas <nm-cohort-brain-areas>`
-     - ``["PAG"]``
+     - ``[]``
      - list of ``brain_area`` labels
    * - :ref:`area_mode <nm-cohort-brain-areas>`
-     - ``'include'``
+     - ``'all'``
      - ``'include'``, ``'exclude'``, ``'all'``
    * - :ref:`pool_areas <nm-cohort-pool-areas>`
      - ``false``
@@ -5555,7 +5558,7 @@ follow, in the order the file reads.
    :Options:
       * ``brain_areas`` — a list of ``brain_area`` labels
       * ``area_mode`` — ``'include'`` keeps the listed areas, ``'exclude'`` drops them, ``'all'`` ignores the list
-   :Default: ``["PAG"]`` and ``'include'``
+   :Default: ``[]`` and ``'all'``, so every brain area enters
 
 .. _nm-cohort-pool-areas:
 
@@ -7172,3 +7175,43 @@ The ``modeling_analyses.ipynb`` notebook is the recommended interactive
 entry point — it runs the whole workflow above in order from a single
 **Parameters** cell. Its detailed walkthrough, knobs, and rendered source
 live in :doc:`Notebooks`.
+**cohort_dispatch** — how the cohort dispatcher reports on the encoding folds it runs as separate processes. Neither value enters any analysis; like every other entry they are part of the settings hash, so changing one between the planning of a cohort and its tasks is refused the same way.
+
+.. code-block:: json
+
+    "cohort_dispatch": {
+        "running_folds_report_interval_seconds": 600.0,
+        "failed_fold_log_tail_lines": 30
+    }
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 16 40
+   :class: settings-glance
+
+   * - Setting
+     - Default
+     - Options
+   * - :ref:`running_folds_report_interval_seconds <nm-cohort-dispatch-running-folds-report-interval-seconds>`
+     - ``600.0``
+     - seconds >= 0
+   * - :ref:`failed_fold_log_tail_lines <nm-cohort-dispatch-failed-fold-log-tail-lines>`
+     - ``30``
+     - integer >= 0
+
+.. _nm-cohort-dispatch-running-folds-report-interval-seconds:
+
+``running_folds_report_interval_seconds``
+   How often, while the encoding folds of a unit run, the task log reports each running fold with its elapsed time and the latest line of its own log (the screen or selection step it is on), and lists the folds still waiting.
+
+   :Options: a number of seconds >= 0
+   :Default: ``600.0``
+
+.. _nm-cohort-dispatch-failed-fold-log-tail-lines:
+
+``failed_fold_log_tail_lines``
+   How many of the last lines of a failed fold's log are copied into the task log, so the failure can be read without opening the fold's own log.
+
+   :Options: an integer >= 0
+   :Default: ``30``
+

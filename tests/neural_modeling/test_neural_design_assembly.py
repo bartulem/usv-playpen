@@ -581,7 +581,8 @@ class TestSettingsInvariants:
         """
         settings = _load_settings()
         assert list(settings) == ["paths", "cohort", "kinematic_features", "vocalizations", "kinematic_encoding",
-                                  "vocal_decoding", "nested_vocal_decoding", "vocal_gating", "inference"]
+                                  "vocal_decoding", "nested_vocal_decoding", "vocal_gating", "inference",
+                                  "cohort_dispatch"]
         assert set(settings["paths"]) == {"data_root", "catalog_path", "session_list_files",
                                           "behavior_selection_result_path", "behavior_control_model_path"}
         assert set(settings["inference"]) == {"n_shuffles", "shuffle_guard_seconds", "shuffle_seed",

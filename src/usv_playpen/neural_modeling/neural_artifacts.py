@@ -1,17 +1,19 @@
 """
 @author: bartulem
-The per-unit result file: one merged pickle carrying metrics and p-values, and no decisions.
+The per-unit result file: one merged pickle carrying metrics and p-values, and no cohort-level verdicts.
 
 Every analysis writes its own section into a single file per unit: effect sizes, p-values, the full
-null distributions, per-fold detail and the data-sufficiency counts. Verdicts, pass flags, FDR marks
-and labels are refused, because false-discovery control is a cohort operation that a per-unit file
-cannot perform.
+null distributions, per-fold detail and the data-sufficiency counts. A section also records the
+outcomes of the unit's own model selection (which features survived its screen, which forward steps
+were accepted), since these are part of how its model was built. What no section holds is a verdict
+that depends on the other units, such as a false-discovery mark or a unit category: false-discovery
+control is a cohort operation that a per-unit file cannot perform, and it is made at consolidation.
 
 Sections are written by read-modify-write, so two jobs must not write sections of the same unit at
 the same time; per-fold intermediates therefore stay in separate files.
 
-Exports :func:`write_unit_section`, :func:`read_unit_artifact`, :func:`unit_artifact_path`,
-:func:`build_provenance` and :func:`decision_key_paths`.
+Exports :func:`write_unit_section`, :func:`read_unit_artifact`, :func:`unit_artifact_path` and
+:func:`build_provenance`.
 """
 
 from __future__ import annotations
@@ -26,46 +28,6 @@ from ..modeling.modeling_metadata import (
     get_package_version,
 )
 from ..os_utils import atomic_output_path
-
-DECISION_KEYS = ("verdict", "passed", "significant", "fdr_flag", "rejected", "is_transformation",
-                 "label", "borderline", "survivors")
-
-
-def decision_key_paths(value, path: str = "") -> list:
-    """
-    Description
-    -----------
-    Every place a decision-shaped key appears in a payload, at ANY depth, as a readable path.
-
-    The search is recursive because analyses nest their results (the gating label sits inside a
-    per-feature entry). Matching is on the exact key, so a data array named ``labels`` (the 0/1 spike
-    labels of the kinematic encoding) is not mistaken for a decision. Dicts and lists are descended
-    into; arrays and scalars are leaves.
-
-    Parameters
-    ----------
-    value (Any)
-        A payload, or any part of one.
-    path (str)
-        Where ``value`` sits, for the report; empty at the top.
-
-    Returns
-    -------
-    paths (list)
-        Dotted paths of every decision-shaped key found, e.g. ``per_feature.nose-nose.label``.
-    """
-
-    found = []
-    if isinstance(value, dict):
-        for key, inner in value.items():
-            here = f"{path}.{key}" if path else str(key)
-            if key in DECISION_KEYS:
-                found.append(here)
-            found.extend(decision_key_paths(inner, here))
-    elif isinstance(value, (list, tuple)):
-        for index, inner in enumerate(value):
-            found.extend(decision_key_paths(inner, f"{path}[{index}]"))
-    return found
 
 
 def build_provenance(settings: dict) -> dict:
@@ -154,8 +116,7 @@ def write_unit_section(output_directory: str, unit: dict, section: str, payload:
     identity and provenance blocks are refreshed on every write, and the section's own provenance is
     recorded under ``section_provenance[section]``: the file-level block names only the last writer, so
     a file whose sections were written under different settings is told apart by these (see
-    :func:`section_is_current`). Payloads carrying decision-shaped keys at any depth are refused (see
-    :func:`decision_key_paths`).
+    :func:`section_is_current`).
 
     Parameters
     ----------
@@ -175,13 +136,6 @@ def write_unit_section(output_directory: str, unit: dict, section: str, payload:
     path (pathlib.Path)
         Where it was written.
     """
-
-    offending = sorted(decision_key_paths(payload))
-    if offending:
-        msg = (f"per-unit files carry metrics and p-values, not decisions; refusing {offending}. "
-               f"A verdict written here would be uncorrected by construction -- false-discovery "
-               f"control is a cohort operation. Let the consolidator decide.")
-        raise ValueError(msg)
 
     artifact = read_unit_artifact(output_directory, unit["unit_uid"])
     artifact[section] = payload

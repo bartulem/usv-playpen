@@ -38,7 +38,6 @@ with warnings.catch_warnings():
     from usv_playpen.neural_modeling import main_neural_encoding_dispatcher as enc
     from usv_playpen.neural_modeling import main_neural_vocal_dispatcher as vocal
     from usv_playpen.neural_modeling.neural_artifacts import (
-        decision_key_paths,
         read_unit_artifact,
         write_unit_section,
     )
@@ -168,7 +167,8 @@ class TestTheWrittenSections:
                   "p_unit_pose": 2e-3, "pose_feature": "f0", "pose_at_floor": False}
         payload = vocal.vocal_gating_payload(["f0", "f1"], observed, nulls, verdicts, unit_p,
                                        {"f1": "not_testable"}, 2000)
-        assert decision_key_paths(payload) == []
+        assert "label" not in payload
+        assert all("label" not in entry and "borderline" not in entry for entry in payload["per_feature"].values())
         assert payload["per_feature"]["f1"] == {"tested": False, "reason": "not_testable", "vocal_iqr": None}
         assert payload["per_feature"]["f0"]["p_interaction"] == 5e-4
         assert payload["per_feature"]["f0"]["per_fold"] == {"interaction": [12.0, 9.0]}
@@ -1435,7 +1435,8 @@ class TestVocalGatingRun:
         assert payload["p_unit_pose"] == pytest.approx(2.0 / 2001.0)
         assert payload["p_unit_pose_feature"] in ("f0", "f1")
         assert payload["n_draws"] == 2000
-        assert decision_key_paths(payload) == []
+        assert "label" not in payload
+        assert all("label" not in entry and "borderline" not in entry for entry in payload["per_feature"].values())
         assert (
             read_unit_artifact(str(tmp_path), UNIT["unit_uid"])["vocal_gating"]["ran"]
             is True
