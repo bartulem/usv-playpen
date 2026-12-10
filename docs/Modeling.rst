@@ -4280,20 +4280,34 @@ A unit recorded in one session is analyzed on ``cohort.single_session_blocks`` b
 duration, which stand in for sessions in every analysis (each block has its own baseline and its own vocal
 floor, and half of ``kinematic_encoding.history_pre_seconds`` on each side of a block boundary is dropped,
 so neighboring blocks are separated by the full history). Such
-units are listed in the cohort table but left out of the cross-unit corrections by default
-(``inference.include_single_session_units``).
+units are listed in the cohort table and enter the cross-unit corrections of their area like every other
+unit, marked as block-tested (``inference.include_single_session_units``; ``false`` lists them without
+correcting them).
 
 The behavior controls
 ~~~~~~~~~~~~~~~~~~~~~~
 The nested decoding measures each neuron against a behavior model of the USV, one per target, fitted
-once for the whole cohort and held out by recording day, so a unit's own USVs never train the model it is
-compared with. Their features are those the behavioral modeling's selections chose on the ephys
+once for the whole cohort and held out by recording session, so a unit's own USVs never train the model
+they are compared with. Each control is the behavioral modeling's own model of its target on that pipeline's
+B-spline lag basis and penalties: the torus regression for the torus (``nested_vocal_decoding.manifold_control``),
+the multinomial logistic regression for the categories (``category_control``) and its two-class form for the
+onset (``onset_control``), so each control is the model its feature selection ran with. Their features are
+those the behavioral modeling's selections chose on the ephys
 courtship sessions (``paths.behavior_selection_result_path``, frozen in
 ``nested_vocal_decoding.reduced_model_features``). The onset axis has a control of the same kind
 (``--target onset``): the two-class model of the behavioral modeling's ``jax`` engine, fitted on the
 cohort's clean USV onsets that carry a torus position (the ones the units' occurrence windows hold) against the quiet tiles the per-unit occurrence decoder itself scores (its
-features from the behavioral ``individual`` onset selection on the ephys cohort). Fit all three before
-any unit runs:
+features from the behavioral ``individual`` onset selection on the ephys cohort).
+
+Every control predicts each session from a fit that excludes that session; how the other sessions enter
+that fit is set per target by ``nested_vocal_decoding.control_training_weights``: rows of the predicted
+session's recording day (its other sessions) carry the weight ``same_day``, rows of every other day
+``other_days``, and a weight of zero leaves the rows out. The torus control is fitted on the whole cohort
+with the same day's other sessions weighted ten times, the onset control on the same day's other sessions
+only, and the categorical control on the other days only (the day construction, under which every session
+of a day shares one fit). The three weightings were set by each control's own held-out gain over a common
+grid before any unit was scored; the control never sees spikes, so a stronger control can only lower a
+unit's added score. Fit all three before any unit runs:
 
 .. code-block:: bash
 
@@ -4647,7 +4661,7 @@ somatic flag, and were recorded in every one of the day's vocal sessions, so eac
 same columns; a unit failing the selection, missing a session, or tested on blocks, is set aside with its
 reason); every
 member's spike count in the analysis window around every USV; and both cohort behavior controls applied
-from the fold that did not see the day, on the USVs with a full behavioral history: the torus control's
+from the folds that held each USV's session out, on the USVs with a full behavioral history: the torus control's
 predicted position and the categorical control's base-rate-free log evidence.
 
 Every array comes through the per-unit code paths (the shared per-session USV selection, the shared
@@ -6637,6 +6651,20 @@ follow, in the order the file reads.
             "multinomial": ["allo_yaw-head", "head-head", "other.speed", "self.back_pitch", "self.speed"],
             "onset": ["head-head", "self.speed", "allo_yaw-head", "self.neck_elevation", "self.back_pitch", "self.ego_yaw", "self.allo_roll"]
         },
+        "control_training_weights": {
+            "manifold": {"same_day": 10.0, "other_days": 1.0},
+            "multinomial": {"same_day": 0.0, "other_days": 1.0},
+            "onset": {"same_day": 1.0, "other_days": 0.0}
+        },
+        "manifold_control": {
+            "bin_resizing_factor": 1,
+            "lambda_smooth_fixed": 1.0,
+            "l2_reg_fixed": 0.01,
+            "smoothness_derivative_order": 1,
+            "temporal_basis": {"type": "bspline", "n_splines": 20, "spline_order": 3, "lambda_smooth_fixed": 1e-08,
+                               "l2_reg_fixed": 0.0001, "l2_lag_alpha": 10, "lambda_smooth_decades_each_side": 2},
+            "tune_regularization_params": {}
+        },
         "category_control": {
             "bin_resizing_factor": 1,
             "temporal_basis": {"type": "bspline", "n_splines": 20, "spline_order": 3, "lambda_smooth_fixed": 1e-05,
@@ -6702,6 +6730,12 @@ follow, in the order the file reads.
    * - :ref:`reduced_model_features <nm-nested-reduced-model-features>`
      - one list per target, see JSON above
      - the frozen feature lists
+   * - :ref:`control_training_weights <nm-nested-control-training-weights>`
+     - torus 10 / 1, categories 0 / 1, onset 1 / 0
+     - per target, the weights of same-day and other-day training rows
+   * - :ref:`manifold_control <nm-nested-manifold-control>`
+     - see JSON above
+     - the torus model's basis and penalties
    * - :ref:`category_control <nm-nested-category-control>`
      - see JSON above
      - the multinomial block's keys
@@ -6789,6 +6823,31 @@ follow, in the order the file reads.
    :Default: ``["head-head", "other.ego_yaw"]`` (manifold) and ``["allo_yaw-head", "head-head", "other.speed", "self.back_pitch", "self.speed"]`` (multinomial), the 2026-10-31 selections on the ephys cohort (every step accepted by the per-step shift test); ``["head-head", "self.speed", "allo_yaw-head", "self.neck_elevation", "self.back_pitch", "self.ego_yaw", "self.allo_roll"]`` for ``'onset'``, the 2026-11-02 ``individual``-mode onset selection on the ephys cohort under the ``jax`` engine (seven steps accepted by the per-step shift test, the eighth rejected); an empty list makes the nested onset step refuse to run
    :Notes: each list is asserted against that target's selection result file, so a re-run of the selection cannot silently redefine the behavior the neuron is measured against.
 
+.. _nm-nested-control-training-weights:
+
+``control_training_weights``
+   How each behavior control's folds are trained. Every control predicts each recording session from a fit that excludes that session; the rows of the predicted session's recording day (its other sessions) enter that fit at the weight ``same_day``, the rows of every other day at ``other_days``, and rows at weight zero are left out. The torus control applies the weights as sample weights (multiplying its inverse-region-frequency weights); the categorical and onset controls, whose estimators balance their classes themselves, apply a weight by repeating the row, so their weights must be whole numbers.
+
+   :Options: per control target (``'manifold'``, ``'multinomial'``, ``'onset'``), a dictionary ``{"same_day": w, "other_days": v}`` of finite non-negative numbers, not both zero
+   :Default: torus ``{10, 1}`` (the cohort with the same day's other sessions weighted ten times), categories ``{0, 1}`` (the other days only, the day construction: every session of a day shares one fit), onset ``{1, 0}`` (the same day's other sessions only)
+   :Notes:
+      * The weights were set by each control's own held-out gain over a common grid of weightings, before any unit was scored. The torus relationship is weak and differs between days in the implanted animals, so the cohort map alone predicts some days worse than no behavior while a day's own sessions cannot estimate the map on their own; the onset relationship is strongest within the day; the categorical relationship is shared across animals and the day's own sessions add nothing to it.
+      * The control never sees spikes, so a stronger control can only lower a unit's added score; the weights are not a knob to tune on any unit's result.
+      * The fitted control stores the weights it was trained under, and a control fitted under other weights is refused when loaded, like one fitted on other features or another basis. Every unit's nested sections record the sessions their rows were predicted for (``behavior_control.held_out_sessions``).
+      * A same-day-only rule needs at least two sessions with rows on every recording day; the fit refuses a session with no training rows.
+
+.. _nm-nested-manifold-control:
+
+``manifold_control``
+   The torus behavior control's model: a copy of the behavioral modeling's ``hyperparameters.linear_models.manifold_regression`` block, resolved by that pipeline's own ``resolve_temporal_basis``, so the control is the model the torus feature selection ran with.
+
+   :Options: ``temporal_basis.type`` ``'bspline'`` — the torus regression on a 20-spline lag basis with the lag-varying ridge (``l2_lag_alpha``), the open-boundary second-difference P-spline penalty ``temporal_basis.lambda_smooth_fixed`` and the ridge ``temporal_basis.l2_reg_fixed``; ``'none'`` — one coefficient per frame lag under the block's top-level ``lambda_smooth_fixed``, ``l2_reg_fixed`` and ``smoothness_derivative_order`` (the control's construction before the basis; kept so an older control can be reproduced)
+   :Default: see the JSON above
+   :Notes:
+      * the block is stored in the fitted control, and a control fitted under another basis or other penalties is refused when loaded, like one fitted on other features.
+      * The per-unit histories are built at full lag (600 frames) and projected onto the basis when the control predicts, so nothing on the unit side changes with the basis.
+      * The control is never tuned. ``tune_regularization_params`` stays an empty dict only because ``resolve_temporal_basis`` writes into it, and ``temporal_basis.lambda_smooth_decades_each_side`` is read by that function but has no effect without tuning.
+
 .. _nm-nested-category-control:
 
 ``category_control``
@@ -6820,10 +6879,10 @@ follow, in the order the file reads.
 .. _nm-nested-regressor-penalties:
 
 ``lambda_smooth`` / ``l2_reg`` / ``smoothness_derivative_order``
-   The torus regressor's penalties.
+   The penalties of the torus regressions fitted on a unit's own events: the REDUCED and FULL models of the ``point_regression`` descriptor (the control's four embedded columns, plus the neuron's column) and the base ridge of the population decoder's control columns. The cohort control's own penalties are in ``manifold_control``.
 
    :Options:
-      * ``lambda_smooth`` — temporal smoothness (behavior blocks only)
+      * ``lambda_smooth`` — temporal smoothness (behavior blocks with a time axis only; inert on the embedded columns)
       * ``l2_reg`` — uniform ridge
       * ``smoothness_derivative_order`` — finite-difference order of the smoothness penalty
    :Default: ``1.0``, ``0.01`` and ``1``
@@ -7117,7 +7176,7 @@ follow, in the order the file reads.
         "fdr_method": "bh",
         "fdr_q": 0.05,
         "escalation_ladder": [10000],
-        "include_single_session_units": false
+        "include_single_session_units": true
     }
 
 .. list-table::
@@ -7241,8 +7300,8 @@ follow, in the order the file reads.
    Whether units recorded in one session (tested on blocks of it) enter the cross-unit corrections.
 
    :Options: ``true`` or ``false``
-   :Default: ``false``
-   :Notes: they are listed in the cohort table either way; the default excludes them until the block procedure's validation study is done.
+   :Default: ``true``
+   :Notes: they are listed in the cohort table either way; ``false`` keeps them out of every correction.
 
 **cohort_dispatch** — how the cohort dispatcher reports on the encoding folds it runs as separate processes. Neither value enters any analysis; like every other entry they are part of the settings hash, so changing one between the planning of a cohort and its tasks is refused the same way.
 

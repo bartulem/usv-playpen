@@ -2,15 +2,29 @@
 @author: bartulem
 The nested decoding's behavior control, fitted once on the whole cohort rather than per unit.
 
-A per-unit control (several features over 600 lags) has thousands of columns against a unit's few
-thousand USVs and cannot be estimated, so the control is fitted once on the cohort's USVs and enters
-each unit as its predicted torus position.
+The torus control is the behavioral modeling's torus regression on its B-spline lag basis
+(``nested_vocal_decoding.manifold_control``, a copy of that pipeline's ``manifold_regression`` block),
+the model its feature selection ran with. It is fitted once on the cohort's USVs and enters each unit
+as its predicted torus position.
 
 Two stages share one assembly (:func:`assemble_cohort`):
 
-- :func:`select_control_features` -- forward selection over the kinematic set, held out by recording
-  day, with a paired one-standard-error acceptance rule;
-- :func:`fit_control_models` -- fits the selected features once per held-out recording day.
+- :func:`select_control_features` -- forward selection over the kinematic set, under the control's own
+  holdout, with a paired one-standard-error acceptance rule;
+- :func:`fit_control_models` -- fits the frozen features once per held-out session.
+
+Every control predicts each session from a fit that excludes that session (:func:`session_folds`). How
+the other sessions enter that fit is set per target by ``nested_vocal_decoding.control_training_weights``
+(:func:`training_weights`): rows of the predicted session's recording day (its other sessions) carry the
+weight ``same_day``, rows of every other day ``other_days``, and a weight of zero leaves the rows out.
+The torus control is fitted on the whole cohort with the same day's other sessions weighted ten times:
+in the implanted animals the behavior-to-position relationship is weak and differs between days, so
+the cohort map alone predicts some days worse than no behavior, while a day's own sessions are too
+few to estimate the map on their own. The onset control is fitted on the same day's other sessions
+only, and the categorical control on the other days only (the day construction, under which every
+session of a day shares one fit). Each weight was set by that control's own held-out gain, before any
+unit was scored; the control never sees spikes, so a stronger control can only lower a unit's added
+score.
 
 Every control reads its features z-scored within each session, on that session's own mean and spread
 (each session is assembled alone, and the unit side builds its inputs the same way,
@@ -28,27 +42,29 @@ per-session baselines.
 
 Both write an artifact that the per-unit run reads and checks (:func:`load_control_model`) and never
 recomputes. :func:`apply_behavior_control` swaps a unit's raw behavior block for the four
-sine/cosine columns of the control's prediction from the fold that did not see the unit's day. Torus
-positions and region labels are read from the ``Data`` tree summaries through ``load_session_usvs``.
+sine/cosine columns of the control's prediction, each USV predicted by the fold that held its session
+out. Torus positions and region labels are read from the ``Data`` tree summaries through
+``load_session_usvs``.
 
 The onset axis has its own control too (:func:`fit_onset_control_models`): the same two-class
 model, fitted on the cohort's clean USV onsets against quiet tiles placed by the per-unit occurrence
 decoder's rule (the same tile width, guard bands and per-session cap; which tiles a capped session keeps is
 drawn per session here, so it need not be the same subset a unit's run keeps) (:func:`assemble_onset_cohort`),
-held out by recording day, and
+held out by session under its own training weights, and
 entering each unit as the base-rate-free log-odds of onset against quiet at the unit's own windows
 (:func:`onset_control_log_odds`).
 
 The categorical target has its own control (:func:`fit_category_control_models`): the behavioral
 modeling's multinomial logistic regression (``SmoothMultinomialLogisticRegression`` on the same
 B-spline lag basis, penalties and focal loss as that pipeline, from
-``nested_vocal_decoding.category_control``), fitted on the same cohort assembly and held out by the
-same recording day. It enters each unit as the base-rate-free category evidence of each USV
+``nested_vocal_decoding.category_control``), fitted on the same cohort assembly and held out by
+session under its own training weights. It enters each unit as the base-rate-free category evidence of each USV
 (:func:`category_control_evidence`), which the per-unit run turns into a per-USV category prior.
 """
 
 from __future__ import annotations
 
+import copy
 import pathlib
 import pickle
 from concurrent.futures import ProcessPoolExecutor
@@ -58,6 +74,7 @@ import numpy as np
 from ..modeling.jax_multinomial_logistic_regression import (
     SmoothMultinomialLogisticRegression,
 )
+from ..modeling.manifold_torus_regression import SmoothTorusManifoldRegression
 from ..modeling.modeling_bases_functions import (
     project_history_onto_basis,
     resolve_temporal_basis,
@@ -75,10 +92,10 @@ from .neural_design_assembly import (
     load_session_usvs,
     onset_history_anchor_frames,
     session_timebase,
+    source_session,
     worker_process_context,
 )
 from .neural_nested_decoding import (
-    NestedTorusRegression,
     check_control_target,
     inverse_region_frequency_weights,
     macro_von_mises_logscore,
@@ -113,35 +130,105 @@ def torus_embedding(positions: np.ndarray) -> np.ndarray:
                       np.cos(angles[:, [1]]), np.sin(angles[:, [1]])])
 
 
-def control_estimator(n_features: int, n_lags: int, settings: dict) -> NestedTorusRegression:
+def manifold_control_basis(settings: dict, n_lags: int) -> tuple[np.ndarray | None, dict]:
     """
     Description
     -----------
-    The nested decoding's estimator at the requested shape, carrying the run's own penalties.
+    The torus control's lag basis and the penalty settings its fit uses.
+
+    Resolved by the behavioral modeling's own ``resolve_temporal_basis`` from
+    ``nested_vocal_decoding.manifold_control``, a copy of that pipeline's ``manifold_regression``
+    block, so the control is the same model the torus feature selection scored: each feature's
+    history is projected onto the same B-splines with the same lag-varying ridge and fitted under the
+    same P-spline and ridge penalties. With ``temporal_basis.type`` ``"none"`` the control is fitted
+    on the raw frame lags under the block's own ``lambda_smooth_fixed``, ``l2_reg_fixed`` and
+    ``smoothness_derivative_order`` (the construction the control used before the basis), and no
+    basis is returned.
+
+    Parameters
+    ----------
+    settings (dict)
+        The whole neural-modeling settings dict.
+    n_lags (int)
+        History length in frames.
+
+    Returns
+    -------
+    basis, block (tuple)
+        ``(n_lags, n_splines)`` projection basis, or None on the raw lags, and the effective settings
+        block (``lambda_smooth_fixed``, ``l2_reg_fixed``, ``smoothness_derivative_order``,
+        ``smoothness_reflective_edges``).
+    """
+    return resolve_temporal_basis(settings["nested_vocal_decoding"]["manifold_control"], int(n_lags))
+
+
+def control_estimator(n_features: int, n_lags: int, settings: dict, basis: np.ndarray | None,
+                      block: dict) -> SmoothTorusManifoldRegression:
+    """
+    Description
+    -----------
+    An unfitted torus control at the requested shape, carrying the penalties of
+    :func:`manifold_control_basis` and the run's torus period.
+
+    On the spline basis every feature carries ``basis.shape[1]`` coefficients and the smoothness
+    penalty is the open-boundary second difference of a P-spline; on the raw lags every feature carries
+    ``n_lags`` coefficients under the block's own finite-difference penalty. The estimator is the
+    closed-form torus regression, so the optimizer keys of the nested block are inert.
 
     Parameters
     ----------
     n_features (int)
         Behavior features in the design.
     n_lags (int)
-        Columns per feature.
+        History length in frames; the columns per feature when there is no basis.
     settings (dict)
         The whole neural-modeling settings dict.
+    basis (np.ndarray | None)
+        From :func:`manifold_control_basis`; None on the raw lags.
+    block (dict)
+        The effective penalty block from :func:`manifold_control_basis`.
 
     Returns
     -------
-    model (NestedTorusRegression)
+    model (SmoothTorusManifoldRegression)
         An unfitted estimator.
     """
-
     nested = nested_settings(settings)
-    return NestedTorusRegression(
-        n_behavior_features=n_features, n_lags=n_lags, n_neural_columns=0,
-        lambda_smooth=nested["lambda_smooth"], l2_reg=nested["l2_reg"],
-        smoothness_derivative_order=nested["smoothness_derivative_order"],
-        period=nested["torus_period"], huber_delta=nested["huber_delta"],
-        learning_rate=nested["learning_rate"], max_iter=nested["max_iter"], tol=nested["tol"],
-        random_state=nested["random_state"])
+    columns_per_feature = int(n_lags) if basis is None else int(basis.shape[1])
+    return SmoothTorusManifoldRegression(
+        n_features=n_features, n_time_bins=columns_per_feature,
+        lambda_smooth=float(block["lambda_smooth_fixed"]), l2_reg=float(block["l2_reg_fixed"]),
+        smoothness_derivative_order=int(block["smoothness_derivative_order"]),
+        smoothness_reflective_edges=bool(block["smoothness_reflective_edges"]),
+        huber_delta=nested["huber_delta"], learning_rate=nested["learning_rate"],
+        max_iter=nested["max_iter"], tol=nested["tol"], random_state=nested["random_state"],
+        metric="torus", period=nested["torus_period"])
+
+
+def control_design(design: np.ndarray, n_features: int, basis: np.ndarray | None) -> np.ndarray:
+    """
+    Description
+    -----------
+    The columns a torus control is fitted on and predicts from: the lagged design projected onto the
+    basis feature by feature (:func:`project_lagged_design`), or the design itself on the raw lags.
+
+    Parameters
+    ----------
+    design (np.ndarray)
+        ``(n, n_features * n_lags)`` histories, feature-major.
+    n_features (int)
+        Number of features.
+    basis (np.ndarray | None)
+        From :func:`manifold_control_basis`.
+
+    Returns
+    -------
+    columns (np.ndarray)
+        ``(n, n_features * n_columns_per_feature)`` float64 design.
+    """
+    if basis is None:
+        return np.asarray(design, dtype=np.float64)
+    return project_lagged_design(np.asarray(design, dtype=np.float64), n_features, basis)
 
 
 def behavior_history_lags(settings: dict, session_directories: list) -> int:
@@ -371,12 +458,197 @@ def _assemble_one(arguments: tuple) -> dict:
     return session_vocalization_design(session_directory, settings, n_lags)
 
 
-def held_out_by_day(design: np.ndarray, positions: np.ndarray, regions: np.ndarray,
-                    days: np.ndarray, settings: dict, n_lags: int) -> np.ndarray:
+def training_weights(settings: dict, target: str) -> tuple[float, float]:
     """
     Description
     -----------
-    Predicted positions for every USV, each day predicted by a model fitted on the other days.
+    The weights a control's training rows carry when one session is predicted, read for one target from
+    ``nested_vocal_decoding.control_training_weights``: ``same_day`` for the rows of the predicted
+    session's recording day (its other sessions) and ``other_days`` for the rows of every other day. A
+    weight of zero leaves those rows out of the fit; the predicted session itself is never in it.
+
+    Parameters
+    ----------
+    settings (dict)
+        The whole neural-modeling settings dict.
+    target (str)
+        ``"manifold"``, ``"multinomial"`` or ``"onset"``.
+
+    Returns
+    -------
+    same_day, other_days (tuple)
+        The two weights, as floats.
+
+    Raises
+    ------
+    ValueError
+        A weight is negative or not finite, or both are zero (no fit could be trained).
+    """
+
+    check_control_target(target)
+    weights = settings["nested_vocal_decoding"]["control_training_weights"][target]
+    same_day, other_days = float(weights["same_day"]), float(weights["other_days"])
+    for name, value in (("same_day", same_day), ("other_days", other_days)):
+        if not np.isfinite(value) or value < 0.0:
+            msg = (f"nested_vocal_decoding.control_training_weights.{target}.{name} must be a finite "
+                   f"non-negative number; got {value}.")
+            raise ValueError(msg)
+    if same_day == 0.0 and other_days == 0.0:
+        msg = (f"nested_vocal_decoding.control_training_weights.{target} leaves every training row out; "
+               f"one of same_day and other_days must be positive.")
+        raise ValueError(msg)
+    return same_day, other_days
+
+
+def session_folds(sessions: np.ndarray, days: np.ndarray, same_day: float, other_days: float) -> list:
+    """
+    Description
+    -----------
+    One fit per distinct training set: for every session, the rows it is predicted from and their
+    weights. The predicted session's own rows are left out; the rows of its day's other sessions carry
+    ``same_day``, the rows of the other days ``other_days``, and rows at weight zero are left out.
+    Sessions whose training rows and weights coincide (every session of a day when ``same_day`` is
+    zero) share one fold, so the day construction fits once per day.
+
+    Parameters
+    ----------
+    sessions (np.ndarray)
+        Session id per row.
+    days (np.ndarray)
+        Recording day per row; one day per session.
+    same_day (float)
+        Weight of the predicted session's day's other rows.
+    other_days (float)
+        Weight of the other days' rows.
+
+    Returns
+    -------
+    folds (list)
+        One dict per distinct training set, ordered by the first of its sessions in sorted order:
+        ``sessions`` (the ids it predicts, sorted), ``test_rows`` (their rows), ``train_rows`` and
+        ``train_weights`` (aligned to ``train_rows``, all positive).
+
+    Raises
+    ------
+    ValueError
+        The two arrays differ in length, a session's rows carry more than one day, or a session has no
+        training rows under these weights (a day with one session under a same-day-only rule).
+    """
+
+    sessions, days = np.asarray(sessions).astype(str), np.asarray(days).astype(str)
+    if sessions.shape != days.shape:
+        msg = f"{sessions.size} row sessions for {days.size} row days."
+        raise ValueError(msg)
+    folds: list = []
+    by_training_set: dict = {}
+    for session in np.unique(sessions):
+        own = sessions == session
+        session_days = np.unique(days[own])
+        if session_days.size != 1:
+            msg = f"session {session} carries rows of {session_days.size} recording days: {session_days.tolist()}."
+            raise ValueError(msg)
+        weights = np.where(days == session_days[0], same_day, other_days)
+        weights[own] = 0.0
+        train = np.flatnonzero(weights > 0.0)
+        if train.size == 0:
+            msg = (f"holding out session {session} leaves no training rows under same_day={same_day}, "
+                   f"other_days={other_days}: no other session's rows enter its fit.")
+            raise ValueError(msg)
+        key = weights.tobytes()
+        if key not in by_training_set:
+            by_training_set[key] = {"sessions": [], "test_rows": [], "train_rows": train,
+                                    "train_weights": weights[train]}
+            folds.append(by_training_set[key])
+        by_training_set[key]["sessions"].append(str(session))
+        by_training_set[key]["test_rows"].append(np.flatnonzero(own))
+    for fold in folds:
+        fold["test_rows"] = np.concatenate(fold["test_rows"])
+    return folds
+
+
+def replicated_rows(train_rows: np.ndarray, train_weights: np.ndarray, target: str) -> np.ndarray:
+    """
+    Description
+    -----------
+    Training rows for a control whose estimator balances its classes itself: each row repeated as many
+    times as its weight, which must therefore be a whole number. Passing ``sample_weight`` to the
+    class-weighted logistic estimators would replace their class weighting with uniform weights, so a
+    weight is applied by repeating the row instead; under weights of zero and one this is a plain
+    selection.
+
+    Parameters
+    ----------
+    train_rows (np.ndarray)
+        Row indices in the fit.
+    train_weights (np.ndarray)
+        Their weights, all positive.
+    target (str)
+        The control's target, named in the error.
+
+    Returns
+    -------
+    rows (np.ndarray)
+        ``train_rows`` with each index repeated ``weight`` times, in order.
+
+    Raises
+    ------
+    ValueError
+        A weight is not a whole number.
+    """
+
+    counts = np.rint(train_weights)
+    if not np.allclose(counts, train_weights, rtol=0.0, atol=1e-9):
+        msg = (f"the {target} control weights its training rows by repeating them, so "
+               f"nested_vocal_decoding.control_training_weights.{target} must hold whole numbers; got "
+               f"{sorted(set(np.asarray(train_weights, dtype=np.float64).tolist()))}.")
+        raise ValueError(msg)
+    return np.repeat(np.asarray(train_rows), counts.astype(np.int64))
+
+
+def fold_sessions(cohort: dict, days: np.ndarray) -> np.ndarray:
+    """
+    Description
+    -----------
+    The session of every cohort row, required: the controls are held out by session, so a cohort
+    assembled without per-row sessions cannot be fitted.
+
+    Parameters
+    ----------
+    cohort (dict)
+        From one of the cohort assemblers.
+    days (np.ndarray)
+        The cohort's per-row day, whose length the sessions must match.
+
+    Returns
+    -------
+    sessions (np.ndarray)
+        Per-row session ids.
+
+    Raises
+    ------
+    ValueError
+        The cohort carries no per-row sessions.
+    """
+
+    sessions = cohort_sessions(cohort, days)
+    if sessions is None:
+        msg = "the cohort carries no per-row sessions; a control is held out by session and cannot be fitted."
+        raise ValueError(msg)
+    return sessions
+
+
+def held_out_by_session(design: np.ndarray, positions: np.ndarray, regions: np.ndarray, days: np.ndarray,
+                        sessions: np.ndarray, settings: dict, n_lags: int, same_day: float,
+                        other_days: float) -> np.ndarray:
+    """
+    Description
+    -----------
+    Predicted positions for every USV, each session predicted by a model fitted on the other sessions
+    under the given training weights (:func:`session_folds`).
+
+    The design is the raw lagged history; it is projected onto the control's lag basis here
+    (:func:`manifold_control_basis`), so callers hand over the same block whatever the basis. Each
+    training row's weight is the cohort-wide inverse-region-frequency weight times its fold weight.
 
     Parameters
     ----------
@@ -388,26 +660,32 @@ def held_out_by_day(design: np.ndarray, positions: np.ndarray, regions: np.ndarr
         Acoustic region label per USV.
     days (np.ndarray)
         Recording day per USV.
+    sessions (np.ndarray)
+        Session id per USV.
     settings (dict)
         The whole neural-modeling settings dict.
     n_lags (int)
         History length in frames.
+    same_day (float)
+        Weight of the predicted session's day's other rows.
+    other_days (float)
+        Weight of the other days' rows.
 
     Returns
     -------
     predicted (np.ndarray)
         ``(n, 2)`` held-out predicted positions.
     """
-
+    basis, block = manifold_control_basis(settings, n_lags)
     weights = inverse_region_frequency_weights(regions)
     n_features = design.shape[1] // n_lags
+    columns = control_design(design, n_features, basis)
     predicted = np.full_like(positions, np.nan)
-    for held_out in np.unique(days):
-        test = np.flatnonzero(days == held_out)
-        train = np.flatnonzero(days != held_out)
-        model = control_estimator(n_features, n_lags, settings)
-        model.fit(design[train].astype(np.float64), positions[train], sample_weight=weights[train])
-        predicted[test] = model.predict(design[test].astype(np.float64), snap=False)
+    for fold in session_folds(sessions, days, same_day, other_days):
+        train, test = fold["train_rows"], fold["test_rows"]
+        model = control_estimator(n_features, n_lags, settings, basis, block)
+        model.fit(columns[train], positions[train], sample_weight=weights[train] * fold["train_weights"])
+        predicted[test] = model.predict(columns[test], snap=False)
     return predicted
 
 
@@ -474,10 +752,17 @@ def fit_control_models(cohort: dict, feature_names: list, settings: dict, n_lags
     """
     Description
     -----------
-    Fit the control once per held-out recording day and return the artifact payload.
+    Fit the control once per held-out session and return the artifact payload.
 
-    Only ``coef_`` and ``intercept_`` are kept, since those are all ``predict`` consumes; the artifact
-    therefore does not depend on the estimator class's pickled form.
+    The estimator is the behavioral modeling's torus regression on its spline lag basis
+    (:func:`manifold_control_basis`), so each feature's 600-frame history enters as ``n_splines``
+    projected columns. Each session is predicted by a fit on the other sessions under the torus
+    control's training weights (:func:`training_weights`, :func:`session_folds`); sessions with one
+    training set share one fit, and the stored fold is the same record under each of their ids. Only
+    ``coef_`` and ``intercept_`` are kept, since those are all ``predict`` consumes; the artifact
+    therefore does not depend on the estimator class's pickled form. The ``manifold_control`` block and
+    the training weights the fit used are stored with it, so a control fitted under another basis, other
+    penalties or another holdout is refused when loaded (:func:`load_control_model`).
 
     Parameters
     ----------
@@ -493,48 +778,55 @@ def fit_control_models(cohort: dict, feature_names: list, settings: dict, n_lags
     Returns
     -------
     artifact (dict)
-        ``target`` (``"manifold"``), ``features``, ``n_lags``, ``coefficients`` (day to
-        ``{coef, intercept}``), ``held_out_score``, ``no_behavior_score``, per-day scores, counts and
+        ``target`` (``"manifold"``), ``features``, ``n_lags``, ``n_columns_per_feature``,
+        ``manifold_control``, ``training_weights``, ``coefficients`` (session to ``{coef, intercept}``),
+        ``held_out_score``, ``no_behavior_score``, per-day and per-session scores, counts and
         ``settings_sha256``.
     """
-
     positions, regions, days = cohort["positions"], cohort["regions"], cohort["days"]
+    sessions = fold_sessions(cohort, days)
+    same_day, other_days = training_weights(settings, "manifold")
+    basis, block = manifold_control_basis(settings, n_lags)
     columns = feature_columns(cohort["feature_names"], feature_names, n_lags)
-    design = cohort["design"][:, columns]
+    design = control_design(cohort["design"][:, columns], len(feature_names), basis)
     weights = inverse_region_frequency_weights(regions)
-
-    coefficients, per_day = {}, {}
+    coefficients: dict = {}
     predicted = np.full_like(positions, np.nan)
-    for held_out in np.unique(days):
-        test = np.flatnonzero(days == held_out)
-        train = np.flatnonzero(days != held_out)
-        model = control_estimator(len(feature_names), n_lags, settings)
-        model.fit(design[train].astype(np.float64), positions[train], sample_weight=weights[train])
-        predicted[test] = model.predict(design[test].astype(np.float64), snap=False)
-        coefficients[str(held_out)] = {"coef": model.coef_.copy(),
-                                       "intercept": model.intercept_.copy()}
+    for fold in session_folds(sessions, days, same_day, other_days):
+        train, test = fold["train_rows"], fold["test_rows"]
+        model = control_estimator(len(feature_names), n_lags, settings, basis, block)
+        model.fit(design[train], positions[train], sample_weight=weights[train] * fold["train_weights"])
+        predicted[test] = model.predict(design[test], snap=False)
+        record = {"coef": model.coef_.copy(), "intercept": model.intercept_.copy()}
+        for session in fold["sessions"]:
+            coefficients[session] = record
+    blank = np.zeros((positions.shape[0], n_lags), dtype=np.float32)
+    no_behavior = held_out_by_session(blank, positions, regions, days, sessions, settings, n_lags, same_day,
+                                      other_days)
 
-    blank = np.zeros_like(design[:, :n_lags])
-    no_behavior = held_out_by_day(blank, positions, regions, days, settings, n_lags)
-    for held_out in np.unique(days):
-        rows = np.flatnonzero(days == held_out)
-        per_day[str(held_out)] = {
-            "n_vocalizations": int(rows.size),
-            "behavior": pooled_macro(predicted[rows], positions[rows], regions[rows], settings),
-            "no_behavior": pooled_macro(no_behavior[rows], positions[rows], regions[rows],
-                                         settings)}
+    def scores(rows: np.ndarray) -> dict:
+        """The USV count and the behavior and no-behavior macro scores over one set of rows."""
+        return {"n_vocalizations": int(rows.size),
+                "behavior": pooled_macro(predicted[rows], positions[rows], regions[rows], settings),
+                "no_behavior": pooled_macro(no_behavior[rows], positions[rows], regions[rows], settings)}
 
     return {"target": "manifold", "features": list(feature_names), "n_lags": int(n_lags),
+            "n_columns_per_feature": int(design.shape[1] // len(feature_names)),
+            "manifold_control": copy.deepcopy(settings["nested_vocal_decoding"]["manifold_control"]),
+            "training_weights": {"same_day": same_day, "other_days": other_days},
             "coefficients": coefficients,
             "held_out_score": pooled_macro(predicted, positions, regions, settings),
             "no_behavior_score": pooled_macro(no_behavior, positions, regions, settings),
-            "per_day": per_day, "n_vocalizations": int(positions.shape[0]),
+            "per_day": {str(day): scores(np.flatnonzero(days == day)) for day in np.unique(days)},
+            "per_session": {str(session): scores(np.flatnonzero(sessions == session))
+                            for session in np.unique(sessions)},
+            "n_vocalizations": int(positions.shape[0]),
             "session_ids": list(cohort["session_ids"]), "skipped": dict(cohort["skipped"]),
             # every held-out row, so the control's calibration and its per-region and per-session scores can be
             # audited without refitting
             "held_out_predictions": {"predicted_positions": predicted, "no_behavior": no_behavior,
                                      "positions": positions, "regions": regions, "days": days,
-                                     "sessions": cohort_sessions(cohort, days)},
+                                     "sessions": sessions},
             "settings_sha256": compute_settings_sha256(settings), "provenance": build_provenance(settings)}
 
 
@@ -676,22 +968,117 @@ def load_control_model(settings: dict, target: str) -> dict:
         msg = (f"behavior control drift: {path.name} was fitted on {list(artifact['features'])}, but "
                f"settings freeze {frozen}. Refit the control or update the settings deliberately.")
         raise ValueError(msg)
+    if target == "manifold":
+        # The torus control's lag basis and penalties are part of what it predicts; a control fitted under
+        # another basis would change every added score without changing any reported value.
+        expected = settings["nested_vocal_decoding"]["manifold_control"]
+        stored = artifact["manifold_control"] if "manifold_control" in artifact else None
+        if stored != expected:
+            was = (f"with the lag basis and penalties {stored}" if stored is not None
+                   else "on raw frame lags, before the lag basis was a setting")
+            msg = (f"behavior control drift: {path.name} was fitted {was}, but settings name "
+                   f"nested_vocal_decoding.manifold_control = {expected}. Refit the control or update the "
+                   f"settings deliberately.")
+            raise ValueError(msg)
+    # So are the rows each fold was trained on: a control held out under other weights predicts every
+    # session from a different fit.
+    same_day, other_days = training_weights(settings, target)
+    expected_weights = {"same_day": same_day, "other_days": other_days}
+    stored_weights = (None if "training_weights" not in artifact
+                      else {key: float(value) for key, value in artifact["training_weights"].items()})
+    if stored_weights != expected_weights:
+        was = (f"with the training weights {stored_weights}" if stored_weights is not None
+               else "held out by recording day, before the training weights were a setting")
+        msg = (f"behavior control drift: {path.name} was fitted {was}, but settings name "
+               f"nested_vocal_decoding.control_training_weights.{target} = {expected_weights}. Refit the "
+               f"control or update the settings deliberately.")
+        raise ValueError(msg)
     return artifact
 
 
-def control_predictions(artifact: dict, held_out_day: str, design: np.ndarray,
-                        settings: dict) -> np.ndarray:
+def design_sessions(events: dict, design: dict) -> np.ndarray:
     """
     Description
     -----------
-    Predicted torus positions for a unit's USVs, from the fold that did not see that unit's day.
+    The recording session of every row of a unit's nested design, for choosing each row's control fold:
+    the design's ``session_index`` resolved through the events' ``session_ids``, with a block's id mapped
+    to the session it was cut from (a block's fold is its session's).
+
+    Parameters
+    ----------
+    events (dict)
+        From ``assemble_unit_vocal_events``: carries ``session_ids``.
+    design (dict)
+        From ``nested_design`` or ``onset_nested_design``: carries ``session_index`` per row.
+
+    Returns
+    -------
+    sessions (np.ndarray)
+        Session id per design row.
+    """
+
+    session_ids = np.asarray([source_session(str(session)) for session in events["session_ids"]])
+    return session_ids[np.asarray(design["session_index"], dtype=np.int64)]
+
+
+def row_fold_sessions(artifact: dict, sessions: np.ndarray, n_rows: int) -> np.ndarray:
+    """
+    Description
+    -----------
+    The session of every row a control is about to predict, checked against the control's folds. A
+    block's id maps to its recording session, and a session the control carries no fold for is refused:
+    every predicted session must have been held out of its own fit.
 
     Parameters
     ----------
     artifact (dict)
         From :func:`load_control_model`.
-    held_out_day (str)
-        The unit's recording date, as the eight-character day key.
+    sessions (np.ndarray)
+        Session id (or block id) per row.
+    n_rows (int)
+        The rows to predict, which the sessions must match.
+
+    Returns
+    -------
+    sessions (np.ndarray)
+        Session id per row, block ids resolved.
+
+    Raises
+    ------
+    ValueError
+        The sessions do not match the rows.
+    KeyError
+        A session has no fold in the control.
+    """
+
+    resolved = np.asarray([source_session(str(session)) for session in np.asarray(sessions).ravel()])
+    if resolved.size != n_rows:
+        msg = f"{resolved.size} row sessions for {n_rows} rows to predict."
+        raise ValueError(msg)
+    missing = sorted(set(resolved.tolist()) - set(artifact["coefficients"]))
+    if missing:
+        msg = (f"the behavior control carries no fold for session {missing}; it was fitted over "
+               f"{sorted(artifact['coefficients'])}. A unit's own sessions must each have been held out.")
+        raise KeyError(msg)
+    return resolved
+
+
+def control_predictions(artifact: dict, sessions: np.ndarray, design: np.ndarray,
+                        settings: dict) -> np.ndarray:
+    """
+    Description
+    -----------
+    Predicted torus positions for a unit's USVs, each from the fold that did not see that USV's session.
+
+    The unit's histories arrive at full lag, as the unit side builds them, and are projected onto the
+    control's basis here (:func:`manifold_control_basis`) before the stored coefficients are applied.
+
+    Parameters
+    ----------
+    artifact (dict)
+        From :func:`load_control_model`.
+    sessions (np.ndarray)
+        Session id (or block id) per USV.
     design (np.ndarray)
         ``(n, n_features * n_lags)`` histories for the unit's USVs, in the artifact's feature order.
     settings (dict)
@@ -702,16 +1089,31 @@ def control_predictions(artifact: dict, held_out_day: str, design: np.ndarray,
     predicted (np.ndarray)
         ``(n, 2)`` predicted torus positions.
     """
-
-    if held_out_day not in artifact["coefficients"]:
-        msg = (f"the behavior control carries no fold for day {held_out_day}; it was fitted over "
-               f"{sorted(artifact['coefficients'])}. A unit's own day must be held out.")
-        raise KeyError(msg)
-    fold = artifact["coefficients"][held_out_day]
-    model = control_estimator(len(artifact["features"]), artifact["n_lags"], settings)
-    model.coef_ = fold["coef"]
-    model.intercept_ = fold["intercept"]
-    return model.predict(design.astype(np.float64), snap=False)
+    sessions = row_fold_sessions(artifact, sessions, design.shape[0])
+    n_features = len(artifact["features"])
+    expected = n_features * artifact["n_lags"]
+    if design.shape[1] != expected:
+        msg = (f"the unit's behavior block has {design.shape[1]} columns but the control was fitted on "
+               f"{n_features} features x {artifact['n_lags']} lags = {expected}.")
+        raise ValueError(msg)
+    basis, block = manifold_control_basis(settings, artifact["n_lags"])
+    columns_per_feature = int(artifact["n_lags"]) if basis is None else int(basis.shape[1])
+    columns = control_design(design, n_features, basis)
+    predicted = np.full((design.shape[0], 2), np.nan)
+    for session in np.unique(sessions):
+        fold = artifact["coefficients"][session]
+        coef = np.asarray(fold["coef"], dtype=np.float64)
+        if coef.shape[0] != n_features * columns_per_feature:
+            msg = (f"the stored coefficients ({coef.shape[0]} rows) do not fit the settings' lag basis "
+                   f"({n_features} features x {columns_per_feature} columns); refit the control under the "
+                   f"current nested_vocal_decoding.manifold_control.")
+            raise ValueError(msg)
+        model = control_estimator(n_features, artifact["n_lags"], settings, basis, block)
+        model.coef_ = coef
+        model.intercept_ = np.asarray(fold["intercept"], dtype=np.float64)
+        rows = np.flatnonzero(sessions == session)
+        predicted[rows] = model.predict(columns[rows], snap=False)
+    return predicted
 
 
 def paired_gain(candidate: np.ndarray, incumbent: np.ndarray) -> tuple:
@@ -749,7 +1151,8 @@ def _score_candidate(arguments: tuple) -> tuple:
     """
     Description
     -----------
-    Held-out-by-day scores of one candidate feature set, reading the design by memory map.
+    Held-out scores of one candidate feature set under the torus control's holdout, reading the design
+    by memory map.
 
     The design runs to gigabytes, so workers map the ``.npy`` file instead of receiving a pickled copy;
     this behaves the same whether processes are spawned or forked.
@@ -757,7 +1160,7 @@ def _score_candidate(arguments: tuple) -> tuple:
     Parameters
     ----------
     arguments (tuple)
-        ``(design_path, columns, positions, regions, days, settings, n_lags, n_features, candidate)``.
+        ``(design_path, columns, positions, regions, days, sessions, settings, n_lags, candidate)``.
 
     Returns
     -------
@@ -765,18 +1168,11 @@ def _score_candidate(arguments: tuple) -> tuple:
         The candidate, its per-day scores, and its pooled score.
     """
 
-    (design_path, columns, positions, regions, days, settings, n_lags, n_features,
-     candidate) = arguments
+    design_path, columns, positions, regions, days, sessions, settings, n_lags, candidate = arguments
     design = np.load(design_path, mmap_mode="r")[:, columns]
-    weights = inverse_region_frequency_weights(regions)
-    predicted = np.full_like(positions, np.nan)
-    for held_out in np.unique(days):
-        test = np.flatnonzero(days == held_out)
-        train = np.flatnonzero(days != held_out)
-        model = control_estimator(n_features, n_lags, settings)
-        model.fit(np.asarray(design[train], dtype=np.float64), positions[train],
-                  sample_weight=weights[train])
-        predicted[test] = model.predict(np.asarray(design[test], dtype=np.float64), snap=False)
+    same_day, other_days = training_weights(settings, "manifold")
+    predicted = held_out_by_session(design, positions, regions, days, sessions, settings, n_lags, same_day,
+                                    other_days)
     per_day = np.asarray([pooled_macro(predicted[days == day], positions[days == day],
                                        regions[days == day], settings) for day in np.unique(days)])
     return candidate, per_day, pooled_macro(predicted, positions, regions, settings)
@@ -787,10 +1183,11 @@ def select_control_features(cohort: dict, settings: dict, n_lags: int, n_workers
     """
     Description
     -----------
-    Forward selection of the control's features on the cohort, held out by recording day.
+    Forward selection of the control's features on the cohort, under the torus control's holdout
+    (:func:`training_weights`, :func:`session_folds`).
 
-    Greedy by held-out macro score: a candidate is accepted only when its paired gain minus that gain's
-    standard error is above zero (:func:`paired_gain`), and selection stops at the first rejection.
+    Greedy by held-out macro score: a candidate is accepted only when its paired per-day gain minus that
+    gain's standard error is above zero (:func:`paired_gain`), and selection stops at the first rejection.
 
     An ``external_reference`` feature set is scored under the identical setup and recorded beside the
     result. The selection sees every day, so it carries some optimism; a feature set chosen elsewhere
@@ -820,14 +1217,18 @@ def select_control_features(cohort: dict, settings: dict, n_lags: int, n_workers
 
     canonical = cohort["feature_names"]
     positions, regions, days = cohort["positions"], cohort["regions"], cohort["days"]
-    shared = (design_path, positions, regions, days, settings, n_lags)
+    sessions = fold_sessions(cohort, days)
+    same_day, other_days = training_weights(settings, "manifold")
 
     def score(names: list) -> tuple:
+        """One candidate's held-out scores, as the pool's workers compute them."""
         columns = feature_columns(canonical, names, n_lags)
-        return _score_candidate((shared[0], columns, *shared[1:], len(names), (*names,)))
+        return _score_candidate((design_path, columns, positions, regions, days, sessions, settings, n_lags,
+                                 (*names,)))
 
-    blank = np.zeros_like(cohort["design"][:, :n_lags])
-    no_behavior = held_out_by_day(blank, positions, regions, days, settings, n_lags)
+    blank = np.zeros((positions.shape[0], n_lags), dtype=np.float32)
+    no_behavior = held_out_by_session(blank, positions, regions, days, sessions, settings, n_lags, same_day,
+                                      other_days)
     incumbent = np.asarray([pooled_macro(no_behavior[days == day], positions[days == day],
                                          regions[days == day], settings)
                             for day in np.unique(days)])
@@ -840,7 +1241,7 @@ def select_control_features(cohort: dict, settings: dict, n_lags: int, n_workers
     pooled_score = no_behavior_score
     while remaining:
         tasks = [(design_path, feature_columns(canonical, [*selected, name], n_lags), positions,
-                  regions, days, settings, n_lags, len(selected) + 1, (*selected, name))
+                  regions, days, sessions, settings, n_lags, (*selected, name))
                  for name in remaining]
         with ProcessPoolExecutor(max_workers=n_workers, mp_context=worker_process_context()) as pool:
             results = list(pool.map(_score_candidate, tasks))
@@ -872,7 +1273,7 @@ def select_control_features(cohort: dict, settings: dict, n_lags: int, n_workers
 EMBEDDING_COLUMNS = ("control.cos1", "control.sin1", "control.cos2", "control.sin2")
 
 
-def apply_behavior_control(design: dict, artifact: dict, held_out_day: str,
+def apply_behavior_control(design: dict, artifact: dict, sessions: np.ndarray,
                             settings: dict) -> tuple:
     """
     Description
@@ -882,8 +1283,9 @@ def apply_behavior_control(design: dict, artifact: dict, held_out_day: str,
 
     The nesting is unchanged (reduced is behavior, full is behavior plus the neuron's column); only
     the representation changes, to the four sine/cosine columns of the predicted position, so only four
-    behavior coefficients are estimated on the unit. The lag count (always 1) is returned
-    with the design because every scorer derives the design's shape from ``n_lags``.
+    behavior coefficients are estimated on the unit. Each USV is predicted by the fold that held its
+    session out. The lag count (always 1) is returned with the design because every scorer derives the
+    design's shape from ``n_lags``.
 
     Parameters
     ----------
@@ -891,8 +1293,8 @@ def apply_behavior_control(design: dict, artifact: dict, held_out_day: str,
         From ``nested_design``, its behavior block carrying the control's features at full lag.
     artifact (dict)
         From :func:`load_control_model`.
-    held_out_day (str)
-        The unit's recording date as the eight-character day key; its fold must not have seen it.
+    sessions (np.ndarray)
+        Session id (or block id) per design row (:func:`design_sessions`).
     settings (dict)
         The whole neural-modeling settings dict.
 
@@ -909,15 +1311,41 @@ def apply_behavior_control(design: dict, artifact: dict, held_out_day: str,
                f"{expected}. The block must be built from the control's own features.")
         raise ValueError(msg)
 
-    predicted = control_predictions(artifact, held_out_day, design["behavior"], settings)
+    predicted = control_predictions(artifact, sessions, design["behavior"], settings)
     controlled = dict(design)
     controlled["behavior"] = torus_embedding(predicted)
     controlled["feature_names"] = list(EMBEDDING_COLUMNS)
     controlled["behavior_control"] = {"features": list(artifact["features"]),
-                                       "held_out_day": held_out_day,
+                                       "held_out_sessions": held_out_sessions(artifact, sessions,
+                                                                              design["behavior"].shape[0]),
                                        "predicted_positions": predicted,
                                        "settings_sha256": artifact["settings_sha256"]}
     return controlled, 1
+
+
+def held_out_sessions(artifact: dict, sessions: np.ndarray, n_rows: int) -> list:
+    """
+    Description
+    -----------
+    The sessions a control predicted a unit's rows for, as the provenance record names them: sorted,
+    once each, block ids resolved.
+
+    Parameters
+    ----------
+    artifact (dict)
+        From :func:`load_control_model`.
+    sessions (np.ndarray)
+        Session id (or block id) per row.
+    n_rows (int)
+        The rows predicted.
+
+    Returns
+    -------
+    sessions (list)
+        Sorted unique session ids, as strings.
+    """
+
+    return sorted(set(row_fold_sessions(artifact, sessions, n_rows).tolist()))
 
 
 def category_control_basis(settings: dict, n_lags: int) -> tuple[np.ndarray, dict]:
@@ -954,12 +1382,12 @@ def category_control_basis(settings: dict, n_lags: int) -> tuple[np.ndarray, dic
     return basis, block
 
 
-def project_category_design(design: np.ndarray, n_features: int, basis: np.ndarray) -> np.ndarray:
+def project_lagged_design(design: np.ndarray, n_features: int, basis: np.ndarray) -> np.ndarray:
     """
     Description
     -----------
-    Project a feature-major lagged design onto the categorical control's basis, feature by feature,
-    in the column order the behavioral modeling uses.
+    Project a feature-major lagged design onto a control's spline basis, feature by feature, in the
+    column order the behavioral modeling uses. Shared by the torus, categorical and onset controls.
 
     Parameters
     ----------
@@ -1088,12 +1516,14 @@ def fit_category_control_models(cohort: dict, feature_names: list, settings: dic
     """
     Description
     -----------
-    Fit the categorical control once per held-out recording day and return the artifact payload.
+    Fit the categorical control once per held-out session and return the artifact payload.
 
     The estimator is the behavioral modeling's multinomial logistic regression on the B-spline lag
-    basis (:func:`category_control_estimator`), fitted on every day but the held-out one. Only each
-    fold's ``coef_``, ``intercept_``, ``log_priors_``, ``class_weights_``, ``effective_log_priors_`` and
-    ``classes_`` are kept, since those are all a prediction needs.
+    basis (:func:`category_control_estimator`), each session predicted by a fit on the other sessions
+    under the categorical control's training weights (:func:`training_weights`, :func:`session_folds`;
+    a weight above one repeats the row, :func:`replicated_rows`). Sessions with one training set share
+    one fit. Only each fold's ``coef_``, ``intercept_``, ``log_priors_``, ``class_weights_``,
+    ``effective_log_priors_`` and ``classes_`` are kept, since those are all a prediction needs.
 
     Two held-out scores are reported, per day and pooled, neither of which the per-unit statistic
     uses: the macro one-versus-rest AUROC of the base-rate-free probabilities (the behavioral
@@ -1117,34 +1547,38 @@ def fit_category_control_models(cohort: dict, feature_names: list, settings: dic
     Returns
     -------
     artifact (dict)
-        ``target`` (``"multinomial"``), ``features``, ``n_lags``, ``classes``, ``coefficients`` (day to
-        ``{coef, intercept, log_priors}``), ``held_out_auc``, ``held_out_log_score_gain``, ``per_day``,
-        counts, ``converged`` per day and ``settings_sha256``.
+        ``target`` (``"multinomial"``), ``features``, ``n_lags``, ``classes``, ``training_weights``,
+        ``coefficients`` (session to ``{coef, intercept, log_priors, ...}``), ``held_out_auc``,
+        ``held_out_log_score_gain``, ``per_day``, ``per_session``, counts, ``converged`` per fold and
+        ``settings_sha256``.
     """
 
     labels = category_labels(cohort)
     days = cohort["days"]
+    sessions = fold_sessions(cohort, days)
+    same_day, other_days = training_weights(settings, "multinomial")
     classes = np.unique(labels)
     columns = feature_columns(cohort["feature_names"], feature_names, n_lags)
     basis, block = category_control_basis(settings, n_lags)
-    design = project_category_design(cohort["design"][:, columns].astype(np.float64),
+    design = project_lagged_design(cohort["design"][:, columns].astype(np.float64),
                                      len(feature_names), basis).astype(np.float32)
 
-    coefficients, per_day = {}, {}
+    coefficients: dict = {}
     balanced = np.full((labels.size, classes.size), np.nan)
     gain = np.full(labels.size, np.nan)
-    for held_out in np.unique(days):
-        test = np.flatnonzero(days == held_out)
-        train = np.flatnonzero(days != held_out)
+    for fold in session_folds(sessions, days, same_day, other_days):
+        test = fold["test_rows"]
+        train = replicated_rows(fold["train_rows"], fold["train_weights"], "multinomial")
         missing = np.setdiff1d(classes, np.unique(labels[train]))
         if missing.size:
-            msg = (f"categories {missing.tolist()} occur only on day {held_out}; the control held out "
-                   f"by that day cannot predict them.")
+            msg = (f"categories {missing.tolist()} are absent from the rows that train the fold for "
+                   f"session {fold['sessions']}; the control held out there cannot predict them.")
             raise ValueError(msg)
         model = category_control_estimator(len(feature_names), basis, block, int(block["random_state"]))
         model.fit(design[train], labels[train])
         if not np.array_equal(model.classes_, classes):
-            msg = f"fold {held_out} fitted classes {model.classes_.tolist()}, expected {classes.tolist()}."
+            msg = (f"the fold for session {fold['sessions']} fitted classes {model.classes_.tolist()}, "
+                   f"expected {classes.tolist()}.")
             raise ValueError(msg)
         balanced[test] = model.predict_proba(design[test], balanced=True)
         fitted = model.predict_proba(design[test], balanced=False)
@@ -1153,31 +1587,40 @@ def fit_category_control_models(cohort: dict, feature_names: list, settings: dic
         truth = np.searchsorted(classes, labels[test])
         gain[test] = (np.log(np.maximum(fitted[np.arange(test.size), truth], 1e-300))
                       - np.log(frequency[truth]))
-        coefficients[str(held_out)] = {"coef": np.asarray(model.coef_).copy(),
-                                       "intercept": np.asarray(model.intercept_).copy(),
-                                       "log_priors": np.asarray(model.log_priors_).copy(),
-                                       "class_weights": np.asarray(model.class_weights_).copy(),
-                                       "effective_log_priors": np.asarray(model.effective_log_priors_).copy(),
-                                       "converged": bool(model.converged_),
-                                       "n_iter": int(model.n_iter_)}
-        per_day[str(held_out)] = {
-            "n_vocalizations": int(test.size),
-            "auc": macro_one_versus_rest_auc(balanced[test], labels[test], classes),
-            "log_score_gain": float(np.mean(gain[test])),
-            "class_counts": np.bincount(np.searchsorted(classes, labels[test]), minlength=classes.size).tolist(),
-            # one-versus-rest AUROC per category (NaN where the day holds none of it, or only it)
-            "auc_per_class": [area_under_roc(balanced[test][:, index], (labels[test] == value).astype(np.float64))
-                              if np.any(labels[test] == value) and not np.all(labels[test] == value)
+        record = {"coef": np.asarray(model.coef_).copy(),
+                  "intercept": np.asarray(model.intercept_).copy(),
+                  "log_priors": np.asarray(model.log_priors_).copy(),
+                  "class_weights": np.asarray(model.class_weights_).copy(),
+                  "effective_log_priors": np.asarray(model.effective_log_priors_).copy(),
+                  "converged": bool(model.converged_),
+                  "n_iter": int(model.n_iter_)}
+        for session in fold["sessions"]:
+            coefficients[session] = record
+
+    def scores(rows: np.ndarray) -> dict:
+        """The USV count, macro AUROC, log-score gain, class counts and per-class AUROC over one set of rows."""
+        return {
+            "n_vocalizations": int(rows.size),
+            "auc": macro_one_versus_rest_auc(balanced[rows], labels[rows], classes),
+            "log_score_gain": float(np.mean(gain[rows])),
+            "class_counts": np.bincount(np.searchsorted(classes, labels[rows]), minlength=classes.size).tolist(),
+            # one-versus-rest AUROC per category (NaN where the rows hold none of it, or only it)
+            "auc_per_class": [area_under_roc(balanced[rows][:, index], (labels[rows] == value).astype(np.float64))
+                              if np.any(labels[rows] == value) and not np.all(labels[rows] == value)
                               else float("nan") for index, value in enumerate(classes)]}
 
     return {"target": "multinomial", "features": list(feature_names), "n_lags": int(n_lags),
-            "classes": classes, "coefficients": coefficients,
+            "classes": classes, "training_weights": {"same_day": same_day, "other_days": other_days},
+            "coefficients": coefficients,
             "held_out_auc": macro_one_versus_rest_auc(balanced, labels, classes),
             "held_out_log_score_gain": float(np.mean(gain)),
-            "per_day": per_day, "n_vocalizations": int(labels.size),
+            "per_day": {str(day): scores(np.flatnonzero(days == day)) for day in np.unique(days)},
+            "per_session": {str(session): scores(np.flatnonzero(sessions == session))
+                            for session in np.unique(sessions)},
+            "n_vocalizations": int(labels.size),
             "session_ids": list(cohort["session_ids"]), "skipped": dict(cohort["skipped"]),
             "held_out_predictions": {"probabilities": balanced, "log_score_gain": gain, "labels": labels,
-                                     "days": days, "sessions": cohort_sessions(cohort, days)},
+                                     "days": days, "sessions": sessions},
             "settings_sha256": compute_settings_sha256(settings), "provenance": build_provenance(settings)}
 
 
@@ -1218,13 +1661,13 @@ def restore_fitted_control(model: SmoothMultinomialLogisticRegression, fold: dic
     model.classes_ = classes
 
 
-def category_control_evidence(artifact: dict, held_out_day: str, design: np.ndarray,
+def category_control_evidence(artifact: dict, sessions: np.ndarray, design: np.ndarray,
                               settings: dict) -> np.ndarray:
     """
     Description
     -----------
-    The categorical control's base-rate-free category probabilities for a unit's USVs, from the fold
-    that did not see that unit's day.
+    The categorical control's base-rate-free category probabilities for a unit's USVs, each from the
+    fold that did not see that USV's session.
 
     ``predict_proba(balanced=True)`` removes the prior the fit absorbed from the logits (the training
     category frequencies as weighted by the class weights, ``effective_log_priors_``), so the result
@@ -1235,8 +1678,8 @@ def category_control_evidence(artifact: dict, held_out_day: str, design: np.ndar
     ----------
     artifact (dict)
         From :func:`load_control_model`, a ``"multinomial"`` control.
-    held_out_day (str)
-        The unit's recording date, as the eight-character day key.
+    sessions (np.ndarray)
+        Session id (or block id) per USV.
     design (np.ndarray)
         ``(n, n_features * n_lags)`` histories for the unit's USVs, in the artifact's feature order.
     settings (dict)
@@ -1251,10 +1694,7 @@ def category_control_evidence(artifact: dict, held_out_day: str, design: np.ndar
     if artifact["target"] != "multinomial":
         msg = f"category_control_evidence needs a multinomial control; got {artifact['target']!r}."
         raise ValueError(msg)
-    if held_out_day not in artifact["coefficients"]:
-        msg = (f"the behavior control carries no fold for day {held_out_day}; it was fitted over "
-               f"{sorted(artifact['coefficients'])}. A unit's own day must be held out.")
-        raise KeyError(msg)
+    sessions = row_fold_sessions(artifact, sessions, design.shape[0])
     n_features = len(artifact["features"])
     expected = n_features * artifact["n_lags"]
     if design.shape[1] != expected:
@@ -1262,11 +1702,15 @@ def category_control_evidence(artifact: dict, held_out_day: str, design: np.ndar
                f"{n_features} features x {artifact['n_lags']} lags = {expected}.")
         raise ValueError(msg)
     basis, block = category_control_basis(settings, artifact["n_lags"])
-    fold = artifact["coefficients"][held_out_day]
-    model = category_control_estimator(n_features, basis, block, int(block["random_state"]))
-    restore_fitted_control(model, fold, np.asarray(artifact["classes"]))
-    projected = project_category_design(np.asarray(design, dtype=np.float64), n_features, basis)
-    return model.predict_proba(projected.astype(np.float32), balanced=True)
+    classes = np.asarray(artifact["classes"])
+    projected = project_lagged_design(np.asarray(design, dtype=np.float64), n_features, basis).astype(np.float32)
+    evidence = np.full((design.shape[0], classes.size), np.nan)
+    for session in np.unique(sessions):
+        model = category_control_estimator(n_features, basis, block, int(block["random_state"]))
+        restore_fitted_control(model, artifact["coefficients"][session], classes)
+        rows = np.flatnonzero(sessions == session)
+        evidence[rows] = model.predict_proba(projected[rows], balanced=True)
+    return evidence
 
 
 def session_onset_design(session_directory: str, settings: dict, n_lags: int) -> dict:
@@ -1550,13 +1994,15 @@ def fit_onset_control_models(cohort: dict, feature_names: list, settings: dict, 
     """
     Description
     -----------
-    Fit the onset control once per held-out recording day and return the artifact payload.
+    Fit the onset control once per held-out session and return the artifact payload.
 
-    The estimator is the two-class model of :func:`onset_control_estimator`, fitted on every day but
-    the held-out one on the cohort's clean USV onsets against quiet tiles. Only each fold's ``coef_``,
-    ``intercept_``, ``log_priors_``, ``class_weights_``, ``effective_log_priors_`` and ``classes_`` are
-    kept. Two held-out scores are reported, per
-    day and pooled, neither of which the per-unit statistic uses: the AUROC of the base-rate-free
+    The estimator is the two-class model of :func:`onset_control_estimator` on the cohort's clean USV
+    onsets against quiet tiles, each session predicted by a fit on the other sessions under the onset
+    control's training weights (:func:`training_weights`, :func:`session_folds`; a weight above one
+    repeats the row, :func:`replicated_rows`). Sessions with one training set share one fit. Only each
+    fold's ``coef_``, ``intercept_``, ``log_priors_``, ``class_weights_``, ``effective_log_priors_`` and
+    ``classes_`` are kept. Two held-out scores are reported, per day, per session and pooled, none of
+    which the per-unit statistic uses: the AUROC of the base-rate-free
     onset probability (chance 0.5) and the class-balanced log-score gain over the equal prior
     (:func:`balanced_log_score_gain`). The per-unit prior tunes its own concentration on the control's
     log-odds (``neural_vocal_occurrence.onset_behavior_tilts``), so neither score is a calibration.
@@ -1575,70 +2021,82 @@ def fit_onset_control_models(cohort: dict, feature_names: list, settings: dict, 
     Returns
     -------
     artifact (dict)
-        ``target`` (``"onset"``), ``features``, ``n_lags``, ``classes`` (``[0, 1]``), ``coefficients``
-        (day to ``{coef, intercept, log_priors, converged, n_iter}``), ``held_out_auc``,
-        ``held_out_log_score_gain``, ``per_day``, counts, ``session_ids``, ``skipped`` and
-        ``settings_sha256``.
+        ``target`` (``"onset"``), ``features``, ``n_lags``, ``classes`` (``[0, 1]``), ``training_weights``,
+        ``coefficients`` (session to ``{coef, intercept, log_priors, converged, n_iter}``),
+        ``held_out_auc``, ``held_out_log_score_gain``, ``per_day``, ``per_session`` (the assembly's row
+        counts and the held-out scores), counts, ``session_ids``, ``skipped`` and ``settings_sha256``.
 
     Raises
     ------
     ValueError
-        A held-out day leaves a training set with one class only.
+        A held-out session leaves a training set with one class only.
     """
 
     labels = np.asarray(cohort["labels"], dtype=np.int64)
     days = cohort["days"]
+    sessions = fold_sessions(cohort, days)
+    same_day, other_days = training_weights(settings, "onset")
     classes = np.array([0, 1])
     columns = feature_columns(cohort["feature_names"], feature_names, n_lags)
     basis, block = onset_control_basis(settings, n_lags)
-    design = project_category_design(cohort["design"][:, columns].astype(np.float64),
+    design = project_lagged_design(cohort["design"][:, columns].astype(np.float64),
                                      len(feature_names), basis).astype(np.float32)
-    coefficients, per_day = {}, {}
+    coefficients: dict = {}
     log_odds = np.full(labels.size, np.nan)
-    for held_out in np.unique(days):
-        test = np.flatnonzero(days == held_out)
-        train = np.flatnonzero(days != held_out)
+    for fold in session_folds(sessions, days, same_day, other_days):
+        test = fold["test_rows"]
+        train = replicated_rows(fold["train_rows"], fold["train_weights"], "onset")
         if np.unique(labels[train]).size != 2:
-            msg = f"holding out day {held_out} leaves training rows of one class only."
+            msg = f"holding out session {fold['sessions']} leaves training rows of one class only."
             raise ValueError(msg)
         model = onset_control_estimator(len(feature_names), basis, block, int(block["random_state"]))
         model.fit(design[train], labels[train])
         if not np.array_equal(model.classes_, classes):
-            msg = f"fold {held_out} fitted classes {model.classes_.tolist()}, expected [0, 1]."
+            msg = (f"the fold for session {fold['sessions']} fitted classes {model.classes_.tolist()}, "
+                   f"expected [0, 1].")
             raise ValueError(msg)
         balanced = model.predict_proba(design[test], balanced=True)
         log_odds[test] = (np.log(np.maximum(balanced[:, 1], 1e-300))
                           - np.log(np.maximum(balanced[:, 0], 1e-300)))
-        coefficients[str(held_out)] = {"coef": np.asarray(model.coef_).copy(),
-                                       "intercept": np.asarray(model.intercept_).copy(),
-                                       "log_priors": np.asarray(model.log_priors_).copy(),
-                                       "class_weights": np.asarray(model.class_weights_).copy(),
-                                       "effective_log_priors": np.asarray(model.effective_log_priors_).copy(),
-                                       "converged": bool(model.converged_),
-                                       "n_iter": int(model.n_iter_)}
-        per_day[str(held_out)] = {
-            "n_vocalizations": int((labels[test] == 1).sum()), "n_tiles": int((labels[test] == 0).sum()),
-            "auc": area_under_roc(balanced[:, 1], labels[test].astype(np.float64)),
-            "log_score_gain": balanced_log_score_gain(log_odds[test], labels[test])}
+        record = {"coef": np.asarray(model.coef_).copy(),
+                  "intercept": np.asarray(model.intercept_).copy(),
+                  "log_priors": np.asarray(model.log_priors_).copy(),
+                  "class_weights": np.asarray(model.class_weights_).copy(),
+                  "effective_log_priors": np.asarray(model.effective_log_priors_).copy(),
+                  "converged": bool(model.converged_),
+                  "n_iter": int(model.n_iter_)}
+        for session in fold["sessions"]:
+            coefficients[session] = record
     probability = 1.0 / (1.0 + np.exp(-log_odds))
+
+    def scores(rows: np.ndarray) -> dict:
+        """The onset and tile counts, AUROC and class-balanced log-score gain over one set of rows."""
+        return {"n_vocalizations": int((labels[rows] == 1).sum()), "n_tiles": int((labels[rows] == 0).sum()),
+                "auc": area_under_roc(probability[rows], labels[rows].astype(np.float64)),
+                "log_score_gain": balanced_log_score_gain(log_odds[rows], labels[rows])}
+
     return {"target": "onset", "features": list(feature_names), "n_lags": int(n_lags),
-            "classes": classes, "coefficients": coefficients,
+            "classes": classes, "training_weights": {"same_day": same_day, "other_days": other_days},
+            "coefficients": coefficients,
             "held_out_auc": area_under_roc(probability, labels.astype(np.float64)),
             "held_out_log_score_gain": balanced_log_score_gain(log_odds, labels),
-            "per_day": per_day, "n_vocalizations": int((labels == 1).sum()), "n_tiles": int((labels == 0).sum()),
-            "per_session": dict(cohort["per_session"]),
+            "per_day": {str(day): scores(np.flatnonzero(days == day)) for day in np.unique(days)},
+            "n_vocalizations": int((labels == 1).sum()), "n_tiles": int((labels == 0).sum()),
+            "per_session": {str(session): {**cohort["per_session"][str(session)],
+                                           **scores(np.flatnonzero(sessions == session))}
+                            for session in np.unique(sessions)},
             "session_ids": list(cohort["session_ids"]), "skipped": dict(cohort["skipped"]),
             "held_out_predictions": {"log_odds": log_odds, "labels": labels, "days": days,
-                                     "sessions": cohort_sessions(cohort, days)},
+                                     "sessions": sessions},
             "settings_sha256": compute_settings_sha256(settings), "provenance": build_provenance(settings)}
 
 
-def onset_control_log_odds(artifact: dict, held_out_day: str, design: np.ndarray, settings: dict) -> np.ndarray:
+def onset_control_log_odds(artifact: dict, sessions: np.ndarray, design: np.ndarray, settings: dict) -> np.ndarray:
     """
     Description
     -----------
-    The onset control's base-rate-free log-odds of onset against quiet for a unit's windows, from the
-    fold that did not see that unit's day.
+    The onset control's base-rate-free log-odds of onset against quiet for a unit's windows, each from
+    the fold that did not see that window's session.
 
     ``predict_proba(balanced=True)`` removes the prior the fit absorbed from the logits (the training
     class frequencies as weighted by the class weights, ``effective_log_priors_``; under the softened
@@ -1650,8 +2108,8 @@ def onset_control_log_odds(artifact: dict, held_out_day: str, design: np.ndarray
     ----------
     artifact (dict)
         From :func:`load_control_model`, an ``"onset"`` control.
-    held_out_day (str)
-        The unit's recording date, as the eight-character day key.
+    sessions (np.ndarray)
+        Session id (or block id) per window.
     design (np.ndarray)
         ``(n, n_features * n_lags)`` histories for the unit's windows, in the artifact's feature order.
     settings (dict)
@@ -1667,16 +2125,13 @@ def onset_control_log_odds(artifact: dict, held_out_day: str, design: np.ndarray
     ValueError
         The artifact is not an onset control, or the design's width disagrees with it.
     KeyError
-        The control carries no fold for the unit's day.
+        The control carries no fold for one of the sessions.
     """
 
     if artifact["target"] != "onset":
         msg = f"onset_control_log_odds needs an onset control; got {artifact['target']!r}."
         raise ValueError(msg)
-    if held_out_day not in artifact["coefficients"]:
-        msg = (f"the behavior control carries no fold for day {held_out_day}; it was fitted over "
-               f"{sorted(artifact['coefficients'])}. A unit's own day must be held out.")
-        raise KeyError(msg)
+    sessions = row_fold_sessions(artifact, sessions, design.shape[0])
     n_features = len(artifact["features"])
     expected = n_features * artifact["n_lags"]
     if design.shape[1] != expected:
@@ -1684,9 +2139,12 @@ def onset_control_log_odds(artifact: dict, held_out_day: str, design: np.ndarray
                f"{n_features} features x {artifact['n_lags']} lags = {expected}.")
         raise ValueError(msg)
     basis, block = onset_control_basis(settings, artifact["n_lags"])
-    fold = artifact["coefficients"][held_out_day]
-    model = onset_control_estimator(n_features, basis, block, int(block["random_state"]))
-    restore_fitted_control(model, fold, np.asarray(artifact["classes"]))
-    projected = project_category_design(np.asarray(design, dtype=np.float64), n_features, basis)
-    balanced = model.predict_proba(projected.astype(np.float32), balanced=True)
+    classes = np.asarray(artifact["classes"])
+    projected = project_lagged_design(np.asarray(design, dtype=np.float64), n_features, basis).astype(np.float32)
+    balanced = np.full((design.shape[0], 2), np.nan)
+    for session in np.unique(sessions):
+        model = onset_control_estimator(n_features, basis, block, int(block["random_state"]))
+        restore_fitted_control(model, artifact["coefficients"][session], classes)
+        rows = np.flatnonzero(sessions == session)
+        balanced[rows] = model.predict_proba(projected[rows], balanced=True)
     return (np.log(np.maximum(balanced[:, 1], 1e-300)) - np.log(np.maximum(balanced[:, 0], 1e-300)))

@@ -52,6 +52,7 @@ from usv_playpen.modeling.modeling_metadata import compute_settings_sha256
 from usv_playpen.neural_modeling.behavior_control_model import (
     apply_behavior_control,
     category_control_evidence,
+    design_sessions,
     load_control_model,
 )
 from usv_playpen.neural_modeling.deviance_metrics import (
@@ -3068,7 +3069,7 @@ def nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict, setting
     design = nested_design(events, per_session, reduced_model_features(settings, "manifold"),
                            int(np.floor(kinematic["history_pre_seconds"] * fps)), nested["sigma_floor"])
     design, _n_lags = apply_behavior_control(design, load_control_model(settings, "manifold"),
-                                              str(identity["rec_date"]), settings)
+                                              design_sessions(events, design), settings)
     del per_session
     positions = np.asarray(design["positions"], dtype=np.float64)
     session_index = np.asarray(design["session_index"])
@@ -3152,7 +3153,7 @@ def category_nested_event_data(unit_uid: str, paths: FigurePaths, identity: dict
                            int(np.floor(kinematic["history_pre_seconds"] * fps)), nested["sigma_floor"])
     del per_session
     control = load_control_model(settings, "multinomial")
-    evidence = category_control_evidence(control, str(identity["rec_date"]), design["behavior"], settings)
+    evidence = category_control_evidence(control, design_sessions(events, design), design["behavior"], settings)
     codes, labeled, values = category_codes(np.asarray(events["category_labels"])[design["kept"]])
     classes = [float(c) for c in np.asarray(control["classes"])]
     columns = [classes.index(float(v)) for v in values]

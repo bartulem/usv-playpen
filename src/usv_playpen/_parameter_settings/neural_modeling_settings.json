@@ -225,6 +225,27 @@
         "self.allo_roll"
       ]
     },
+    "control_training_weights": {
+      "manifold": { "same_day": 10.0, "other_days": 1.0 },
+      "multinomial": { "same_day": 0.0, "other_days": 1.0 },
+      "onset": { "same_day": 1.0, "other_days": 0.0 }
+    },
+    "manifold_control": {
+      "bin_resizing_factor": 1,
+      "lambda_smooth_fixed": 1.0,
+      "l2_reg_fixed": 0.01,
+      "smoothness_derivative_order": 1,
+      "temporal_basis": {
+        "type": "bspline",
+        "n_splines": 20,
+        "spline_order": 3,
+        "lambda_smooth_fixed": 1e-8,
+        "l2_reg_fixed": 1e-4,
+        "l2_lag_alpha": 10,
+        "lambda_smooth_decades_each_side": 2
+      },
+      "tune_regularization_params": {}
+    },
     "category_control": {
       "bin_resizing_factor": 1,
       "temporal_basis": {
@@ -321,7 +342,7 @@
     "fdr_method": "bh",
     "fdr_q": 0.05,
     "escalation_ladder": [10000],
-    "include_single_session_units": false
+    "include_single_session_units": true
   },
   "cohort_dispatch": {
     "running_folds_report_interval_seconds": 600.0,

@@ -69,9 +69,10 @@ def _install(monkeypatch, calls: list) -> None:
                       "skipped": {"s9": "0 emitter vocalizations"}}
     per_day = {"20250101": {"n_vocalizations": 3, "n_tiles": 9, "auc": 0.9, "log_score_gain": 0.1,
                             "behavior": 0.2, "no_behavior": 0.1}}
-    coefficients = {"20250101": {"converged": True}}
-    classifier = {"features": ["f"], "coefficients": coefficients, "per_day": per_day,
-                  "held_out_auc": 0.9, "held_out_log_score_gain": 0.1}
+    coefficients = {"20250101_120000": {"converged": True}}
+    weights = {"same_day": 1.0, "other_days": 0.0}
+    classifier = {"features": ["f"], "coefficients": coefficients, "per_day": per_day, "per_session": per_day,
+                  "training_weights": weights, "held_out_auc": 0.9, "held_out_log_score_gain": 0.1}
     monkeypatch.setattr(control_dispatcher, "reduced_model_features", record("features", ["f"]))
     monkeypatch.setattr(control_dispatcher, "session_directories", record("directories", ["/data/s0"]))
     monkeypatch.setattr(control_dispatcher, "behavior_history_lags", record("lags", 600))
@@ -81,6 +82,7 @@ def _install(monkeypatch, calls: list) -> None:
     monkeypatch.setattr(control_dispatcher, "fit_category_control_models", record("fit_category", dict(classifier)))
     monkeypatch.setattr(control_dispatcher, "fit_control_models",
                         record("fit_manifold", {"features": ["f"], "coefficients": coefficients, "per_day": per_day,
+                                                "per_session": per_day, "training_weights": weights,
                                                 "held_out_score": 0.2, "no_behavior_score": 0.1}))
 
 

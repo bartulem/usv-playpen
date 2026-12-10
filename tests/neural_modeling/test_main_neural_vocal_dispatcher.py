@@ -37,6 +37,7 @@ with warnings.catch_warnings():
     warnings.simplefilter("ignore", DeprecationWarning)
     from usv_playpen.neural_modeling import main_neural_encoding_dispatcher as enc
     from usv_playpen.neural_modeling import main_neural_vocal_dispatcher as vocal
+    from usv_playpen.neural_modeling.behavior_control_model import design_sessions
     from usv_playpen.neural_modeling.neural_artifacts import (
         read_unit_artifact,
         write_unit_section,
@@ -945,7 +946,7 @@ class TestTheAnalysisSteps:
             )
             % 1.0,
             "features": ["head-head", "self.speed"],
-            "held_out_day": "20250101",
+            "held_out_sessions": ["sA", "sB", "sC"],
             "settings_sha256": "abc123",
         }
         design = {
@@ -985,11 +986,10 @@ class TestTheAnalysisSteps:
 
         nested = nested_settings(settings)
         assert calls["load_control_model"][0][0] == (settings, "manifold")
-        assert calls["apply_behavior_control"][0][0][1:] == (
-            {"artifact": True},
-            "20250101",
-            settings,
-        )
+        applied = calls["apply_behavior_control"][0][0]
+        assert applied[1] == {"artifact": True}
+        np.testing.assert_array_equal(applied[2], design_sessions(events, design))
+        assert applied[3] is settings
         assert calls["reduced_predictions"][0][0][2] == 1
         assert calls["nested_scores"][0][1]["reduced_predicted"] is reduced
         assert (
@@ -1035,7 +1035,7 @@ class TestTheAnalysisSteps:
         )
         assert payload["behavior_control"] == {
             "features": ["head-head", "self.speed"],
-            "held_out_day": "20250101",
+            "held_out_sessions": ["sA", "sB", "sC"],
             "settings_sha256": "abc123",
         }
         stored = read_unit_artifact(str(tmp_path), UNIT["unit_uid"])
@@ -1096,7 +1096,7 @@ class TestTheAnalysisSteps:
         payload = vocal.run_category_nested_decoding(UNIT, events, design, settings, str(tmp_path), 2, _quiet)
 
         assert calls["load_control_model"][0][0] == (settings, "multinomial")
-        assert calls["category_control_evidence"][0][0][1] == "20250101"
+        np.testing.assert_array_equal(calls["category_control_evidence"][0][0][1], design_sessions(events, design))
         assert not any(name in calls for name in ("apply_behavior_control", "nested_scores",
                                                   "reduced_predictions"))
         codes, labeled, unit_values = category_codes(labels)
@@ -1122,7 +1122,8 @@ class TestTheAnalysisSteps:
         assert payload["kappas"] == kappas
         assert payload["categories"] == unit_values.tolist()
         assert "point_regression" not in payload
-        assert payload["behavior_control"] == {"features": ["allo_yaw-head"], "held_out_day": "20250101",
+        assert payload["behavior_control"] == {"features": ["allo_yaw-head"],
+                                                "held_out_sessions": sorted(set(design_sessions(events, design))),
                                                 "settings_sha256": "abc123"}
         stored = read_unit_artifact(str(tmp_path), UNIT["unit_uid"])
         assert stored["nested_vocal_decoding_multinomial"]["added"] == payload["added"]
@@ -2107,7 +2108,7 @@ class TestTheOnsetNestedStep:
                             _recording_stub(calls, "load", lambda call: (events["spike_seconds"][call[0][1]], None)))
         payload = vocal.run_onset_nested_decoding(UNIT, events, design, settings, "/data", str(tmp_path), 2, _quiet)
         assert calls["load_control_model"][0][0] == (settings, "onset")
-        assert calls["onset_control_log_odds"][0][0][1] == "20250101"
+        np.testing.assert_array_equal(calls["onset_control_log_odds"][0][0][1], design_sessions(events, design))
         assert calls["onset_control_log_odds"][0][0][2] is design["behavior"]
         axis = settings["vocal_decoding"]["vocal_occurrence"]
         crossfit = settings["kinematic_encoding"]["calibration"]["n_blocks"]
@@ -2138,7 +2139,8 @@ class TestTheOnsetNestedStep:
         assert payload["n_vocal_windows"] + payload["n_quiet_windows"] == kept.size
         assert payload["n_dropped_short_history"] == 3
         assert payload["per_fold"][0]["held_out_session"] in events["session_ids"]
-        assert payload["behavior_control"] == {"features": ["head-head"], "held_out_day": "20250101",
+        assert payload["behavior_control"] == {"features": ["head-head"],
+                                                "held_out_sessions": sorted(set(design_sessions(events, design))),
                                                 "settings_sha256": "abc123"}
         stored = read_unit_artifact(str(tmp_path), UNIT["unit_uid"])
         assert stored["nested_vocal_decoding_onset"]["added"] == payload["added"]

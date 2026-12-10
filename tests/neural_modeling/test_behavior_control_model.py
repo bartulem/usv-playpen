@@ -10,9 +10,11 @@ unselected set scored better; and a control silently out of step with its settin
 added score without changing a single reported configuration value.
 
 The cohort-scale stages are covered by KNOWN-ANSWER tests on a tiny synthetic cohort (four recording days,
-forty USVs each, three features at two lags) in which one feature ("signal") drives the first torus
-coordinate and the other two are pure noise: the day holdout must never let a day into its own training
-set, the fitted control must recover the planted coefficient and beat the no-behavior baseline, the
+forty USVs each in two sessions, three features at two lags) in which one feature ("signal") drives the
+first torus coordinate and the other two are pure noise: the session holdout must never let a session into
+its own training set and must weight the other sessions as the target's training weights say (same-day
+rows against other days' rows), the fitted control must recover the planted coefficient and beat the
+no-behavior baseline, the
 forward selection must pick the planted feature and nothing when nothing is planted, and the cohort
 assembly must stack sessions in order, record each USV's day and refuse an empty or inconsistent cohort.
 The categorical control is covered the same way: on a cohort whose category one feature sets, it must
@@ -24,6 +26,7 @@ measured) inside the test process.
 
 from __future__ import annotations
 
+import copy
 import json
 import pathlib
 import pickle
@@ -52,20 +55,25 @@ from usv_playpen.neural_modeling.behavior_control_model import (
     category_control_evidence,
     control_estimator,
     control_predictions,
+    design_sessions,
     feature_columns,
     fit_category_control_models,
     fit_control_models,
     fit_onset_control_models,
-    held_out_by_day,
+    held_out_by_session,
     load_control_model,
     macro_one_versus_rest_auc,
+    manifold_control_basis,
     onset_control_log_odds,
     paired_gain,
     pooled_macro,
+    replicated_rows,
     select_control_features,
+    session_folds,
     session_onset_design,
     session_vocalization_design,
     torus_embedding,
+    training_weights,
     upgrade_legacy_counts,
     write_control_model,
 )
@@ -73,7 +81,10 @@ from usv_playpen.neural_modeling.deviance_metrics import area_under_roc
 from usv_playpen.neural_modeling.neural_design_assembly import (
     onset_history_anchor_frames,
 )
-from usv_playpen.neural_modeling.neural_nested_decoding import reduced_model_features
+from usv_playpen.neural_modeling.neural_nested_decoding import (
+    NestedTorusRegression,
+    reduced_model_features,
+)
 
 SETTINGS_PATH = (pathlib.Path(__file__).resolve().parents[2] / "src" / "usv_playpen"
                  / "_parameter_settings" / "neural_modeling_settings.json")
@@ -86,17 +97,70 @@ def settings() -> dict:
         return json.load(handle)
 
 
+def raw_lag(settings: dict) -> dict:
+    """
+    Description
+    -----------
+    Put the torus control on raw frame lags (``manifold_control.temporal_basis.type`` ``"none"``), the
+    construction the control used before the spline basis. The synthetic cohorts of this module carry
+    two-frame histories, which cannot carry the shipped 20-spline basis, so the tests that fit them use
+    this; the shipped spline path is tested in ``TestSplineControl``.
+
+    Parameters
+    ----------
+    settings (dict)
+        A settings dict, modified in place.
+
+    Returns
+    -------
+    settings (dict)
+        The same dict.
+    """
+    settings["nested_vocal_decoding"]["manifold_control"]["temporal_basis"]["type"] = "none"
+    return settings
+
+
 @pytest.fixture
-def artifact() -> dict:
-    """A two-feature, five-lag control with one held-out day."""
+def artifact(settings: dict) -> dict:
+    """A two-feature, 40-lag control on the shipped spline basis (20 splines per feature), one held-out day."""
     generator = np.random.default_rng(0)
-    return {"features": ["nose-nose", "other.speed"], "n_lags": 5, "settings_sha256": "abc123",
-            "coefficients": {"20250919": {"coef": generator.normal(size=(10, 4)),
-                                          "intercept": np.zeros(4)}}}
+    n_splines = settings["nested_vocal_decoding"]["manifold_control"]["temporal_basis"]["n_splines"]
+    return {"target": "manifold", "features": ["nose-nose", "other.speed"], "n_lags": 40,
+            "n_columns_per_feature": n_splines, "settings_sha256": "abc123",
+            "manifold_control": copy.deepcopy(settings["nested_vocal_decoding"]["manifold_control"]),
+            "training_weights": dict(zip(("same_day", "other_days"), training_weights(settings, "manifold"),
+                                         strict=True)),
+            "coefficients": {"20250919_120000": {"coef": generator.normal(size=(2 * n_splines, 4)),
+                                                 "intercept": np.zeros(4)}}}
+
+
+def day_holdout(settings: dict) -> dict:
+    """
+    Description
+    -----------
+    Put the torus control on the day construction (``control_training_weights.manifold`` same-day 0, other
+    days 1): every session of a day is then predicted by one fit on the other days, which is what the
+    hand-computed answers of the known-answer tests below assume. The shipped weighting (same-day rows ten
+    times the other days') is tested where the weights themselves are the property under test.
+
+    Parameters
+    ----------
+    settings (dict)
+        A settings dict, modified in place.
+
+    Returns
+    -------
+    settings (dict)
+        The same dict.
+    """
+    settings["nested_vocal_decoding"]["control_training_weights"]["manifold"] = {"same_day": 0.0,
+                                                                                  "other_days": 1.0}
+    return settings
 
 
 SYNTHETIC_FEATURES = ["signal", "noise_a", "noise_b"]
 SYNTHETIC_DAYS = ["20250101", "20250102", "20250103", "20250104"]
+SYNTHETIC_SESSIONS = [f"{day}_{clock}" for day in SYNTHETIC_DAYS for clock in ("120000", "140000")]
 SYNTHETIC_N_LAGS = 2
 
 
@@ -231,20 +295,21 @@ def serial_pools(monkeypatch) -> type:
     return SerialExecutor
 
 
-def synthetic_cohort(seed: int, planted: bool, per_day: int = 40) -> dict:
+def synthetic_cohort(seed: int, planted: bool, per_day: int = 40, n_lags: int = SYNTHETIC_N_LAGS) -> dict:
     """
     Description
     -----------
     A tiny cohort, in the exact shape ``assemble_cohort`` returns, with a KNOWN behavior-to-position map.
 
     Each USV carries three features (``signal``, ``noise_a``, ``noise_b``) drawn uniformly on [-1, 1];
-    each feature's value is repeated over ``SYNTHETIC_N_LAGS`` lag columns (feature-major, the layout
+    each feature's value is repeated over ``n_lags`` lag columns (feature-major, the layout
     ``feature_columns`` indexes) with small independent jitter (sd 0.05). When ``planted`` is True the
     first torus coordinate is ``0.25 + 0.15 * signal`` plus noise of sd 0.02, so ``signal`` drives
     position and the two noise features carry nothing; when False the first coordinate is ``0.25`` plus
     the same noise and no feature carries anything. The second coordinate is ``0.5`` plus noise of sd
     0.02 in both cases. All USVs share one acoustic region, and the days are ``SYNTHETIC_DAYS`` with
-    ``per_day`` USVs each, enough to clear ``min_region_events`` (20) inside every day.
+    ``per_day`` USVs each, enough to clear ``min_region_events`` (20) inside every day; each day's USVs are
+    split in two sessions (``SYNTHETIC_SESSIONS``), the first half at noon and the second at two.
 
     Parameters
     ----------
@@ -259,14 +324,14 @@ def synthetic_cohort(seed: int, planted: bool, per_day: int = 40) -> dict:
     -------
     cohort (dict)
         ``design`` (float32, ``(n, 3 * n_lags)``), ``positions`` (``(n, 2)`` in [0, 1)), ``regions``,
-        ``days``, ``session_ids``, ``feature_names``, ``skipped`` (empty), plus ``signal`` (the
-        undisturbed per-USV signal value, for building expected answers).
+        ``days``, ``sessions``, ``session_ids``, ``feature_names``, ``skipped`` (empty), plus ``signal``
+        (the undisturbed per-USV signal value, for building expected answers).
     """
     generator = np.random.default_rng(seed)
     n_rows = len(SYNTHETIC_DAYS) * per_day
     base = generator.uniform(-1.0, 1.0, (n_rows, len(SYNTHETIC_FEATURES)))
-    design = np.repeat(base, SYNTHETIC_N_LAGS, axis=1) + generator.normal(
-        0.0, 0.05, (n_rows, len(SYNTHETIC_FEATURES) * SYNTHETIC_N_LAGS)
+    design = np.repeat(base, n_lags, axis=1) + generator.normal(
+        0.0, 0.05, (n_rows, len(SYNTHETIC_FEATURES) * n_lags)
     )
     drive = 0.15 * base[:, 0] if planted else 0.0
     first = (0.25 + drive + generator.normal(0.0, 0.02, n_rows)) % 1.0
@@ -276,11 +341,34 @@ def synthetic_cohort(seed: int, planted: bool, per_day: int = 40) -> dict:
         "positions": np.column_stack([first, second]),
         "regions": np.ones(n_rows),
         "days": np.repeat(SYNTHETIC_DAYS, per_day),
-        "session_ids": [f"{day}_120000" for day in SYNTHETIC_DAYS],
+        "sessions": synthetic_sessions(per_day),
+        "session_ids": list(SYNTHETIC_SESSIONS),
         "feature_names": list(SYNTHETIC_FEATURES),
         "skipped": {"20250105_120000": "3 tracked animals"},
         "signal": base[:, 0],
     }
+
+
+def synthetic_sessions(per_day: int) -> np.ndarray:
+    """
+    Description
+    -----------
+    The per-row session ids of a synthetic cohort laid out day by day: the first half of each day's rows
+    belong to its noon session, the rest to its two o'clock session.
+
+    Parameters
+    ----------
+    per_day (int)
+        Rows per recording day.
+
+    Returns
+    -------
+    sessions (np.ndarray)
+        ``(len(SYNTHETIC_DAYS) * per_day,)`` session ids.
+    """
+    half = per_day // 2
+    return np.concatenate([np.r_[np.full(half, f"{day}_120000"), np.full(per_day - half, f"{day}_140000")]
+                           for day in SYNTHETIC_DAYS])
 
 
 def circular_error(predicted: np.ndarray, truth: np.ndarray) -> np.ndarray:
@@ -506,20 +594,18 @@ class TestFeatureColumns:
 
 
 class TestControlEstimator:
-    """The cohort control must carry the run's OWN penalties and period, not the estimator's defaults."""
+    """The cohort control must carry the run's OWN basis, penalties and period, not the estimator's defaults."""
 
-    def test_the_settings_penalties_and_period_reach_the_estimator(self, settings: dict) -> None:
+    def test_the_raw_lag_penalties_and_period_reach_the_estimator(self, settings: dict) -> None:
         """
         Description
         -----------
-        The shipped ``lambda_smooth`` (1.0), ``l2_reg`` (0.01), ``smoothness_derivative_order`` (1) and
-        torus period (1.0) all coincide with ``NestedTorusRegression``'s constructor defaults, so a value
-        that never reaches the estimator is invisible under the shipped settings. Here every one is set
-        off its default (3.0, 0.2, 2 and 2.0), and the estimator must report exactly those, must be a
-        REDUCED model (no neural columns), and must be shaped as one "feature" of
-        ``n_features * n_lags`` bins (three features at four lags: 12) for the parent's column check.
-        These four are the arguments the closed-form solve actually consumes, so they set the fitted
-        coefficients.
+        On the raw lags (``temporal_basis.type`` ``"none"``) the control's penalties are the
+        ``manifold_control`` block's own ``lambda_smooth_fixed``, ``l2_reg_fixed`` and
+        ``smoothness_derivative_order``, and the period is the run's. The shipped values coincide with the
+        estimator's defaults for none of these once set off them here (3.0, 0.2, 2, 2.0), so every one must
+        be seen on the estimator; the shape is ``n_features`` features of ``n_lags`` bins, and at order 2
+        the raw-lag penalty keeps the reflective edges.
 
         Parameters
         ----------
@@ -530,24 +616,65 @@ class TestControlEstimator:
         -------
         None
         """
-        block = settings["nested_vocal_decoding"]
-        block["lambda_smooth"] = 3.0
-        block["l2_reg"] = 0.2
+        settings = raw_lag(settings)
+        block = settings["nested_vocal_decoding"]["manifold_control"]
+        block["lambda_smooth_fixed"] = 3.0
+        block["l2_reg_fixed"] = 0.2
         block["smoothness_derivative_order"] = 2
         settings["vocalizations"]["torus_period"] = 2.0
-        model = control_estimator(3, 4, settings)
+        basis, effective = manifold_control_basis(settings, 4)
+        assert basis is None
+        model = control_estimator(3, 4, settings, basis, effective)
         assert model.lambda_smooth == 3.0
         assert model.l2_reg == 0.2
         assert model.smoothness_derivative_order == 2
+        assert model.smoothness_reflective_edges is True
         assert model.period == 2.0
-        assert model.n_neural_columns == 0
-        assert model.n_behavior_features == 3
-        assert model.n_lags == 4
-        assert model.n_time_bins == 12
+        assert model.n_features == 3
+        assert model.n_time_bins == 4
+
+    def test_the_spline_basis_sets_the_shape_and_the_p_spline_penalties(self, settings: dict) -> None:
+        """
+        Description
+        -----------
+        Under the shipped ``bspline`` basis the control has ``n_splines`` coefficients per feature, the
+        P-spline penalties of ``temporal_basis`` (second difference, open boundaries, its own
+        ``lambda_smooth_fixed`` and ``l2_reg_fixed``), and the run's period; the block's top-level raw-lag
+        penalties must not leak in.
+
+        Parameters
+        ----------
+        settings (dict)
+            The shipped settings, the spline penalties adjusted off their defaults.
+
+        Returns
+        -------
+        None
+        """
+        temporal = settings["nested_vocal_decoding"]["manifold_control"]["temporal_basis"]
+        temporal["lambda_smooth_fixed"] = 3e-7
+        temporal["l2_reg_fixed"] = 0.02
+        settings["vocalizations"]["torus_period"] = 2.0
+        basis, effective = manifold_control_basis(settings, 600)
+        assert basis.shape == (600, temporal["n_splines"])
+        model = control_estimator(2, 600, settings, basis, effective)
+        assert model.n_features == 2
+        assert model.n_time_bins == temporal["n_splines"]
+        assert model.lambda_smooth == 3e-7
+        assert model.l2_reg == 0.02
+        assert model.smoothness_derivative_order == 2
+        assert model.smoothness_reflective_edges is False
+        assert model.period == 2.0
 
 
 class TestPooledMacro:
     """The control is scored by the nested decoding's MACRO statistic, which needs the region labels."""
+
+    @pytest.fixture
+    def settings(self, settings: dict) -> dict:
+        """The shipped settings with the torus control on raw frame lags: the synthetic cohorts carry
+        two-frame histories, which cannot carry the shipped 20-spline basis."""
+        return raw_lag(settings)
 
     def test_the_score_is_the_region_macro_not_the_pooled_mean(self, settings: dict) -> None:
         """
@@ -568,8 +695,8 @@ class TestPooledMacro:
         None
         """
         cohort = two_region_cohort(seed=3)
-        predicted = held_out_by_day(cohort["design"], cohort["positions"], cohort["regions"], cohort["days"],
-                                    settings, SYNTHETIC_N_LAGS)
+        predicted = held_out_by_session(cohort["design"], cohort["positions"], cohort["regions"], cohort["days"],
+                                        cohort["sessions"], settings, SYNTHETIC_N_LAGS, 0.0, 1.0)
         macro = macro_reference(predicted, cohort["positions"], cohort["regions"])
         pooled = macro_reference(predicted, cohort["positions"], None)
         assert abs(macro - pooled) > 0.05, "the regions must differ, or the test proves nothing"
@@ -583,15 +710,21 @@ class TestApplyBehaviorControl:
     def test_the_block_becomes_four_columns_at_one_lag(self, settings: dict, artifact: dict) -> None:
         """Four coefficients are fitted on the unit; the behavior comes from the cohort."""
         generator = np.random.default_rng(3)
-        design = {"behavior": generator.normal(size=(20, 10)),
+        design = {"behavior": generator.normal(size=(20, 80)),
                   "feature_names": ["nose-nose", "other.speed"],
                   "neural": generator.normal(size=(20, 1))}
-        controlled, n_lags = apply_behavior_control(design, artifact, "20250919", settings)
+        sessions = np.full(20, "20250919_120000")
+        controlled, n_lags = apply_behavior_control(design, artifact, sessions, settings)
         assert n_lags == 1
         assert controlled["behavior"].shape == (20, 4)
         assert controlled["feature_names"] == list(EMBEDDING_COLUMNS)
-        assert controlled["behavior_control"]["held_out_day"] == "20250919"
+        assert controlled["behavior_control"]["held_out_sessions"] == ["20250919_120000"]
         assert controlled["behavior_control"]["settings_sha256"] == "abc123"
+        # a block unit's rows name their block; the block's fold is its recording session's
+        blocks = np.array([f"20250919_120000#block{row % 5}" for row in range(20)])
+        from_blocks, _n_lags = apply_behavior_control(design, artifact, blocks, settings)
+        np.testing.assert_array_equal(from_blocks["behavior"], controlled["behavior"])
+        assert from_blocks["behavior_control"]["held_out_sessions"] == ["20250919_120000"]
 
     def test_the_provenance_record_carries_what_the_dispatcher_reads(self, settings: dict,
                                                                      artifact: dict) -> None:
@@ -600,48 +733,55 @@ class TestApplyBehaviorControl:
         -----------
         The dispatcher reads ``behavior_control["features"]`` into every banked result and
         ``behavior_control["predicted_positions"]`` to tune the behavior prior, so the record must hold
-        exactly those keys (plus the held-out day and settings hash): the control's features in order, and
-        the predicted positions that ``control_predictions`` gives for the same block and day, which are
-        also the positions the four embedding columns encode.
+        exactly those keys (plus the held-out sessions and settings hash): the control's features in order,
+        and the predicted positions that ``control_predictions`` gives for the same block and sessions,
+        which are also the positions the four embedding columns encode.
 
         Parameters
         ----------
         settings (dict)
             The shipped settings.
         artifact (dict)
-            The two-feature, five-lag control fixture.
+            The two-feature, 40-lag control fixture.
 
         Returns
         -------
         None
         """
         generator = np.random.default_rng(5)
-        design = {"behavior": generator.normal(size=(12, 10)), "feature_names": ["nose-nose", "other.speed"],
+        design = {"behavior": generator.normal(size=(12, 80)), "feature_names": ["nose-nose", "other.speed"],
                   "neural": np.zeros((12, 1))}
-        controlled, _n_lags = apply_behavior_control(design, artifact, "20250919", settings)
+        sessions = np.full(12, "20250919_120000")
+        controlled, _n_lags = apply_behavior_control(design, artifact, sessions, settings)
         record = controlled["behavior_control"]
-        assert set(record) == {"features", "held_out_day", "predicted_positions", "settings_sha256"}
+        assert set(record) == {"features", "held_out_sessions", "predicted_positions", "settings_sha256"}
         assert record["features"] == ["nose-nose", "other.speed"]
-        expected = control_predictions(artifact, "20250919", design["behavior"], settings)
+        expected = control_predictions(artifact, sessions, design["behavior"], settings)
         np.testing.assert_array_equal(record["predicted_positions"], expected)
         np.testing.assert_allclose(controlled["behavior"], torus_embedding(expected))
 
     def test_the_original_design_is_not_mutated(self, settings: dict, artifact: dict) -> None:
         """The caller keeps the raw block; an in-place swap would corrupt anything else holding it."""
         generator = np.random.default_rng(4)
-        design = {"behavior": generator.normal(size=(20, 10)),
+        design = {"behavior": generator.normal(size=(20, 80)),
                   "feature_names": ["nose-nose", "other.speed"], "neural": np.zeros((20, 1))}
-        apply_behavior_control(design, artifact, "20250919", settings)
-        assert design["behavior"].shape == (20, 10)
+        apply_behavior_control(design, artifact, np.full(20, "20250919_120000"), settings)
+        assert design["behavior"].shape == (20, 80)
         assert design["feature_names"] == ["nose-nose", "other.speed"]
 
-    def test_a_unit_whose_day_the_control_saw_is_refused(self, settings: dict,
-                                                         artifact: dict) -> None:
-        """The unit's own day must be held out of the control, or the reduced score is in-sample."""
-        design = {"behavior": np.zeros((5, 10)), "feature_names": ["nose-nose", "other.speed"],
+    def test_a_session_the_control_has_no_fold_for_is_refused(self, settings: dict,
+                                                              artifact: dict) -> None:
+        """Every one of the unit's sessions must have been held out of its own fit, or the reduced score is
+        in-sample; a session without a fold, even beside sessions with one, is refused."""
+        design = {"behavior": np.zeros((5, 80)), "feature_names": ["nose-nose", "other.speed"],
                   "neural": np.zeros((5, 1))}
-        with pytest.raises(KeyError, match="no fold for day"):
-            apply_behavior_control(design, artifact, "20250923", settings)
+        with pytest.raises(KeyError, match=r"no fold for session \['20250923_120000'\]"):
+            apply_behavior_control(design, artifact, np.full(5, "20250923_120000"), settings)
+        mixed = np.array(["20250919_120000"] * 4 + ["20250923_120000"])
+        with pytest.raises(KeyError, match="no fold for session"):
+            apply_behavior_control(design, artifact, mixed, settings)
+        with pytest.raises(ValueError, match="row sessions for 5 rows"):
+            apply_behavior_control(design, artifact, np.full(4, "20250919_120000"), settings)
 
     def test_a_block_built_from_other_features_is_refused(self, settings: dict,
                                                           artifact: dict) -> None:
@@ -649,21 +789,177 @@ class TestApplyBehaviorControl:
         design = {"behavior": np.zeros((5, 7)), "feature_names": ["nose-nose"],
                   "neural": np.zeros((5, 1))}
         with pytest.raises(ValueError, match="must be built from the control's own features"):
-            apply_behavior_control(design, artifact, "20250919", settings)
+            apply_behavior_control(design, artifact, np.full(5, "20250919_120000"), settings)
 
 
 class TestControlPredictions:
     """The stored coefficients must reproduce the fitted model's own predictions."""
 
+    @pytest.fixture
+    def settings(self, settings: dict) -> dict:
+        """The shipped settings with the torus control on raw frame lags: the synthetic cohorts carry
+        two-frame histories, which cannot carry the shipped 20-spline basis."""
+        return raw_lag(settings)
+
     def test_a_known_linear_map_is_recovered(self, settings: dict) -> None:
         """coef_ and intercept_ are all predict() consumes, which is why only those are stored."""
         stored = {"features": ["nose-nose"], "n_lags": 2, "settings_sha256": "x",
-                  "coefficients": {"20250919": {"coef": np.array([[1.0, 0.0, 0.0, 0.0],
-                                                                  [0.0, 0.0, 1.0, 0.0]]),
-                                                "intercept": np.array([0.0, 1.0, 0.0, 1.0])}}}
-        predicted = control_predictions(stored, "20250919", np.array([[1.0, 1.0]]), settings)
+                  "coefficients": {"20250919_120000": {"coef": np.array([[1.0, 0.0, 0.0, 0.0],
+                                                                         [0.0, 0.0, 1.0, 0.0]]),
+                                                       "intercept": np.array([0.0, 1.0, 0.0, 1.0])}}}
+        predicted = control_predictions(stored, np.array(["20250919_120000"]), np.array([[1.0, 1.0]]), settings)
         assert predicted.shape == (1, 2)
         assert np.all((predicted >= 0.0) & (predicted < 1.0)), "a torus coordinate must be in [0, 1)"
+
+
+class TestSplineControl:
+    """The shipped torus control is the behavioral modeling's spline-basis model; the raw lags stay reproducible."""
+
+    def test_the_raw_lag_estimator_is_the_nested_torus_regression(self, settings: dict) -> None:
+        """
+        Description
+        -----------
+        Under ``temporal_basis.type`` ``"none"`` with the block's shipped penalties (1.0, 0.01, order 1)
+        the control is the nested decoding's own torus regression: the same weighted fit gives identical
+        coefficients and intercept, so the raw-lag path reproduces every control fitted before the basis.
+
+        Parameters
+        ----------
+        settings (dict)
+            The shipped settings.
+
+        Returns
+        -------
+        None
+        """
+        settings = raw_lag(settings)
+        basis, block = manifold_control_basis(settings, 4)
+        assert basis is None
+        generator = np.random.default_rng(0)
+        design = generator.normal(size=(60, 12))
+        positions = generator.random((60, 2))
+        weights = generator.random(60) + 0.5
+        model = control_estimator(3, 4, settings, basis, block)
+        model.fit(design, positions, sample_weight=weights)
+        nested = NestedTorusRegression(n_behavior_features=3, n_lags=4, n_neural_columns=0, lambda_smooth=1.0,
+                                       l2_reg=0.01, smoothness_derivative_order=1, period=1.0)
+        nested.fit(design, positions, sample_weight=weights)
+        np.testing.assert_allclose(model.coef_, nested.coef_, rtol=1e-12, atol=1e-14)
+        np.testing.assert_allclose(model.intercept_, nested.intercept_, rtol=1e-12, atol=1e-14)
+
+    def test_a_planted_filter_is_fitted_on_the_basis_and_recovered(self, settings: dict) -> None:
+        """
+        Description
+        -----------
+        A 40-lag synthetic cohort whose ``signal`` feature drives the first torus coordinate: each fold
+        stores ``n_splines`` coefficients per feature, the planted feature's frame-domain filter
+        (``basis @ coefficients``) sums to the slope of cos(2 pi x1) on the signal (as the raw-lag fit's
+        coefficients do), the noise feature's filter is small beside it, behavior beats no behavior on every
+        held-out day, and the artifact records the basis block it was fitted with.
+
+        Parameters
+        ----------
+        settings (dict)
+            The shipped settings (spline basis).
+
+        Returns
+        -------
+        None
+        """
+        n_lags = 40
+        settings = day_holdout(settings)
+        cohort = synthetic_cohort(seed=0, planted=True, n_lags=n_lags)
+        artifact = fit_control_models(cohort, ["noise_a", "signal"], settings, n_lags)
+        block = settings["nested_vocal_decoding"]["manifold_control"]
+        n_splines = block["temporal_basis"]["n_splines"]
+        basis, _effective = manifold_control_basis(settings, n_lags)
+        assert artifact["manifold_control"] == block
+        assert artifact["n_columns_per_feature"] == n_splines
+        cosine = np.cos(2.0 * np.pi * cohort["positions"][:, 0])
+        signal_mean = cohort["design"][:, 0:n_lags].astype(np.float64).mean(axis=1)
+        for session, fold in artifact["coefficients"].items():
+            day = session[:8]
+            assert fold["coef"].shape == (2 * n_splines, 4)
+            train = cohort["days"] != day
+            slope = np.polyfit(signal_mean[train], cosine[train], 1)[0]
+            signal_filter = basis @ fold["coef"][n_splines:, 0]
+            noise_filter = basis @ fold["coef"][:n_splines, 0]
+            assert slope < -0.5
+            assert signal_filter.sum() == pytest.approx(slope, rel=0.1)
+            assert np.abs(noise_filter).max() < 0.1 * np.abs(signal_filter).max()
+            assert artifact["per_day"][day]["behavior"] > artifact["per_day"][day]["no_behavior"]
+
+    def test_predictions_project_the_unit_block_and_reproduce_the_folds(self, settings: dict) -> None:
+        """
+        Description
+        -----------
+        ``control_predictions`` receives a unit's histories at full lag, projects them onto the basis and
+        applies the stored coefficients; on the cohort's own rows it must reproduce each fold's held-out
+        predictions exactly.
+
+        Parameters
+        ----------
+        settings (dict)
+            The shipped settings (spline basis).
+
+        Returns
+        -------
+        None
+        """
+        n_lags = 40
+        cohort = synthetic_cohort(seed=1, planted=True, n_lags=n_lags)
+        artifact = fit_control_models(cohort, ["signal", "noise_b"], settings, n_lags)
+        columns = feature_columns(cohort["feature_names"], ["signal", "noise_b"], n_lags)
+        stored = artifact["held_out_predictions"]["predicted_positions"]
+        for session in SYNTHETIC_SESSIONS:
+            rows = cohort["sessions"] == session
+            predicted = control_predictions(artifact, cohort["sessions"][rows], cohort["design"][rows][:, columns],
+                                            settings)
+            np.testing.assert_allclose(predicted, stored[rows], atol=1e-9)
+        # several sessions at once, in any order, each row from its own fold
+        shuffled = np.random.default_rng(0).permutation(cohort["sessions"].size)
+        predicted = control_predictions(artifact, cohort["sessions"][shuffled], cohort["design"][shuffled][:, columns],
+                                        settings)
+        np.testing.assert_allclose(predicted, stored[shuffled], atol=1e-9)
+
+    def test_a_control_fitted_under_another_basis_is_refused(self, settings: dict, tmp_path) -> None:
+        """
+        Description
+        -----------
+        A control's basis and penalties are part of what it predicts. A raw-lag artifact must be refused
+        under the spline settings by ``load_control_model`` (and its coefficients by
+        ``control_predictions``), and must load under raw-lag settings; an artifact written before the
+        basis was a setting carries no ``manifold_control`` record and is refused the same way.
+
+        Parameters
+        ----------
+        settings (dict)
+            The shipped settings (spline basis).
+        tmp_path (pathlib.Path)
+            Where the artifacts are written.
+
+        Returns
+        -------
+        None
+        """
+        n_lags = 40
+        cohort = synthetic_cohort(seed=0, planted=True, n_lags=n_lags)
+        raw_settings = raw_lag(copy.deepcopy(settings))
+        artifact = fit_control_models(cohort, ["signal"], raw_settings, n_lags)
+        path = tmp_path / "control.pkl"
+        write_control_model(artifact, str(path))
+        for candidate in (settings, raw_settings):
+            candidate["paths"]["behavior_control_model_path"]["manifold"] = str(path)
+            candidate["nested_vocal_decoding"]["reduced_model_features"]["manifold"] = ["signal"]
+        with pytest.raises(ValueError, match="lag basis and penalties"):
+            load_control_model(settings, "manifold")
+        with pytest.raises(ValueError, match="do not fit the settings' lag basis"):
+            control_predictions(artifact, np.full(5, SYNTHETIC_SESSIONS[0]), cohort["design"][:5, :n_lags], settings)
+        assert load_control_model(raw_settings, "manifold")["features"] == ["signal"]
+        legacy = {key: value for key, value in artifact.items() if key != "manifold_control"}
+        write_control_model(legacy, str(path))
+        with pytest.raises(ValueError, match="raw frame lags, before the lag basis was a setting"):
+            load_control_model(settings, "manifold")
 
 
 class TestLoadControlModel:
@@ -714,8 +1010,48 @@ class TestLoadControlModel:
         with path.open("rb") as handle:
             loaded = pickle.load(handle)
         assert loaded["features"] == artifact["features"]
-        np.testing.assert_array_equal(loaded["coefficients"]["20250919"]["coef"],
-                                      artifact["coefficients"]["20250919"]["coef"])
+        np.testing.assert_array_equal(loaded["coefficients"]["20250919_120000"]["coef"],
+                                      artifact["coefficients"]["20250919_120000"]["coef"])
+
+    def test_a_control_fitted_under_other_training_weights_is_refused(self, settings: dict, artifact: dict,
+                                                                     tmp_path) -> None:
+        """
+        Description
+        -----------
+        The rows each fold was trained on are part of what the control predicts. A control fitted under
+        the day construction must be refused when the settings weight the same day's sessions, naming both
+        weightings; one written before the weights were a setting carries no record and is refused the
+        same way; and under settings that match it loads.
+
+        Parameters
+        ----------
+        settings (dict)
+            The shipped settings.
+        artifact (dict)
+            The two-feature control fixture.
+        tmp_path (pathlib.Path)
+            Where the artifacts are written.
+
+        Returns
+        -------
+        None
+        """
+        path = tmp_path / "control.pkl"
+        settings["paths"]["behavior_control_model_path"]["manifold"] = str(path)
+        settings["nested_vocal_decoding"]["reduced_model_features"]["manifold"] = list(artifact["features"])
+        write_control_model({**artifact, "training_weights": {"same_day": 0.0, "other_days": 1.0}}, str(path))
+        with pytest.raises(ValueError, match=r"training weights \{'same_day': 0.0, 'other_days': 1.0\}.*"
+                                             r"control_training_weights.manifold = \{'same_day': 10.0"):
+            load_control_model(settings, "manifold")
+        legacy = {key: value for key, value in artifact.items() if key != "training_weights"}
+        write_control_model(legacy, str(path))
+        with pytest.raises(ValueError, match="before the training weights were a setting"):
+            load_control_model(settings, "manifold")
+        write_control_model(artifact, str(path))
+        assert load_control_model(settings, "manifold")["training_weights"] == artifact["training_weights"]
+        day_holdout(settings)
+        with pytest.raises(ValueError, match="training weights"):
+            load_control_model(settings, "manifold")
 
     def test_a_missing_control_names_the_dispatcher(self, settings: dict, tmp_path) -> None:
         """A missing control file must raise ``FileNotFoundError`` naming the behavior-control dispatcher, so the
@@ -1316,22 +1652,68 @@ class RecordingEstimator:
         return np.tile(self.mean_position, (design.shape[0], 1))
 
 
-class TestHeldOutByDay:
-    """Every day is predicted exactly once, by a model that never saw that day."""
+class TestHeldOutBySession:
+    """Every session is predicted exactly once, by a model that never saw it, from the rows its weights name."""
 
-    def test_no_day_is_ever_in_its_own_training_set(self, monkeypatch, settings: dict) -> None:
+    @pytest.fixture
+    def settings(self, settings: dict) -> dict:
+        """The shipped settings with the torus control on raw frame lags: the synthetic cohorts carry
+        two-frame histories, which cannot carry the shipped 20-spline basis."""
+        return raw_lag(settings)
+
+    DAYS: ClassVar[np.ndarray] = np.array(["20250103"] * 3 + ["20250101"] * 4 + ["20250102"] * 5)
+    SESSIONS: ClassVar[np.ndarray] = np.array(["20250103_a", "20250103_a", "20250103_b",
+                                               "20250101_a", "20250101_a", "20250101_b", "20250101_b",
+                                               "20250102_a", "20250102_a", "20250102_a", "20250102_b", "20250102_b"])
+    REGIONS: ClassVar[np.ndarray] = np.array([1.0, 2.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0])
+
+    def _recorded_folds(self, monkeypatch, settings: dict, same_day: float, other_days: float) -> tuple:
         """
         Description
         -----------
-        Three days of unequal size (3, 4 and 5 USVs) and two regions of unequal size. A recording estimator
-        replaces the real one, and the design's first column carries each row's index. The test checks,
-        fold by fold, that: (i) one fold is fitted per unique day; (ii) its training rows are EXACTLY the
-        rows of the other days and its test rows exactly the held-out day's, so train and test are disjoint
-        and the test sets partition every row once; (iii) the weights it receives are the cohort-wide
-        inverse-region-frequency weights restricted to the training rows (computed on the whole cohort,
-        not refitted per fold); (iv) the feature count passed is ``n_columns // n_lags`` and predictions
-        are requested unsnapped; and (v) each held-out row's prediction equals the hand-computed mean of
-        the other days' positions.
+        Run ``held_out_by_session`` on the twelve-row, three-day, six-session layout above with the
+        recording estimator in place of the real one, and return the predictions with the recorded folds.
+
+        Parameters
+        ----------
+        monkeypatch (pytest.MonkeyPatch)
+            Replaces ``control_estimator`` with the recorder factory.
+        settings (dict)
+            The settings handed through to the function.
+        same_day (float)
+            Weight of the predicted session's day's other rows.
+        other_days (float)
+            Weight of the other days' rows.
+
+        Returns
+        -------
+        predicted, registry (tuple)
+            The held-out predictions and the list of recorders, one per fit.
+        """
+        n_rows = self.DAYS.size
+        design = np.column_stack([np.arange(n_rows, dtype=np.float64), np.zeros(n_rows),
+                                  np.zeros(n_rows), np.zeros(n_rows)])
+        positions = np.column_stack([np.linspace(0.05, 0.6, n_rows), np.linspace(0.3, 0.4, n_rows)])
+        registry: list = []
+        monkeypatch.setattr(control_module, "control_estimator",
+                            lambda n_features, n_lags, _settings, _basis, _block: RecordingEstimator(
+                                n_features, n_lags, registry))
+        predicted = held_out_by_session(design, positions, self.REGIONS, self.DAYS, self.SESSIONS, settings,
+                                        2, same_day, other_days)
+        return predicted, registry, positions
+
+    def test_the_day_construction_fits_once_per_day_on_the_other_days(self, monkeypatch, settings: dict) -> None:
+        """
+        Description
+        -----------
+        Under same-day weight 0 and other-days weight 1 every session of a day shares one training set, so
+        the function must fit ONCE per day (three fits for six sessions), each fold's training rows exactly
+        the rows of the other days and its test rows exactly the day's, train and test disjoint and the test
+        sets partitioning every row once; the weights it receives are the cohort-wide
+        inverse-region-frequency weights restricted to the training rows (computed on the whole cohort, not
+        refitted per fold); the feature count passed is ``n_columns // n_lags`` and predictions are
+        requested unsnapped; and each held-out row's prediction equals the hand-computed mean of the other
+        days' positions.
 
         Parameters
         ----------
@@ -1344,20 +1726,10 @@ class TestHeldOutByDay:
         -------
         None
         """
-        days = np.array(["20250103"] * 3 + ["20250101"] * 4 + ["20250102"] * 5)
-        n_rows = days.size
-        design = np.column_stack([np.arange(n_rows, dtype=np.float64), np.zeros(n_rows),
-                                  np.zeros(n_rows), np.zeros(n_rows)])
-        positions = np.column_stack([np.linspace(0.05, 0.6, n_rows), np.linspace(0.3, 0.4, n_rows)])
-        regions = np.array([1.0, 2.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0])
-        registry: list = []
-        monkeypatch.setattr(control_module, "control_estimator",
-                            lambda n_features, n_lags, _settings: RecordingEstimator(n_features, n_lags,
-                                                                                    registry))
-        predicted = held_out_by_day(design, positions, regions, days, settings, n_lags=2)
-
+        predicted, registry, positions = self._recorded_folds(monkeypatch, settings, 0.0, 1.0)
+        days = self.DAYS
         assert len(registry) == 3
-        weights = inverse_region_frequency_weights(regions)
+        weights = inverse_region_frequency_weights(self.REGIONS)
         seen_test_rows = []
         for fold in registry:
             held_out_days = set(days[fold.test_rows])
@@ -1372,19 +1744,154 @@ class TestHeldOutByDay:
             expected = positions[days != held_out].mean(axis=0)
             np.testing.assert_allclose(predicted[days == held_out], np.tile(expected, ((days == held_out).sum(), 1)))
             seen_test_rows.extend(fold.test_rows.tolist())
-        assert sorted(seen_test_rows) == list(range(n_rows))
+        assert sorted(seen_test_rows) == list(range(days.size))
         assert np.isfinite(predicted).all()
 
-    def test_a_planted_feature_is_predicted_out_of_day(self, settings: dict) -> None:
+    def test_same_day_rows_carry_their_weight_and_the_session_is_left_out(self, monkeypatch,
+                                                                         settings: dict) -> None:
         """
         Description
         -----------
-        With the real estimator on the planted synthetic cohort, the held-out predictions from the full
-        design must track the truth closely (median wrap-aware error under 0.03 torus units, against a
-        noise sd of 0.02 and a signal range of 0.3), while predictions from an all-zero design -- the
-        no-behavior baseline -- can only recover the training mean and so miss by far more (median error
-        above 0.05, the mean absolute value of ``0.15 * U(-1, 1)`` being 0.075). The held-out macro score
-        must order the two the same way.
+        Under same-day weight 10 and other-days weight 1 (the shipped torus weights) every session gets its
+        own fit: six fits, each trained on every row but the session's own, with sample weights equal to the
+        inverse-region-frequency weights times 10 on the day's other rows and times 1 elsewhere, and
+        predicting exactly the session's rows.
+
+        Parameters
+        ----------
+        monkeypatch (pytest.MonkeyPatch)
+            Replaces ``control_estimator`` with the recorder factory.
+        settings (dict)
+            The shipped settings.
+
+        Returns
+        -------
+        None
+        """
+        predicted, registry, _positions = self._recorded_folds(monkeypatch, settings, 10.0, 1.0)
+        assert len(registry) == 6
+        weights = inverse_region_frequency_weights(self.REGIONS)
+        for fold in registry:
+            held_out = set(self.SESSIONS[fold.test_rows])
+            assert len(held_out) == 1
+            session = held_out.pop()
+            np.testing.assert_array_equal(fold.test_rows, np.flatnonzero(session == self.SESSIONS))
+            np.testing.assert_array_equal(fold.train_rows, np.flatnonzero(session != self.SESSIONS))
+            same_day = self.DAYS[fold.train_rows] == session[:8]
+            np.testing.assert_allclose(fold.sample_weight, weights[fold.train_rows] * np.where(same_day, 10.0, 1.0))
+        assert sorted(np.concatenate([fold.test_rows for fold in registry]).tolist()) == list(range(self.DAYS.size))
+        assert np.isfinite(predicted).all()
+
+    def test_a_same_day_only_rule_trains_on_the_sibling_sessions_alone(self, monkeypatch, settings: dict) -> None:
+        """
+        Description
+        -----------
+        Under same-day weight 1 and other-days weight 0 (the shipped onset weights) a session is predicted
+        from its day's other sessions only: six fits, each trained on exactly the same-day rows outside the
+        session, at the plain inverse-region-frequency weights.
+
+        Parameters
+        ----------
+        monkeypatch (pytest.MonkeyPatch)
+            Replaces ``control_estimator`` with the recorder factory.
+        settings (dict)
+            The shipped settings.
+
+        Returns
+        -------
+        None
+        """
+        _predicted, registry, _positions = self._recorded_folds(monkeypatch, settings, 1.0, 0.0)
+        assert len(registry) == 6
+        weights = inverse_region_frequency_weights(self.REGIONS)
+        for fold in registry:
+            session = self.SESSIONS[fold.test_rows[0]]
+            expected = np.flatnonzero((session[:8] == self.DAYS) & (session != self.SESSIONS))
+            np.testing.assert_array_equal(fold.train_rows, expected)
+            np.testing.assert_allclose(fold.sample_weight, weights[fold.train_rows])
+
+    def test_the_folds_are_what_the_estimators_receive(self) -> None:
+        """
+        Description
+        -----------
+        ``session_folds`` is the one place every control's training rows come from. On the twelve-row
+        layout it must: share one fold between a day's sessions under the day construction and give each
+        session its own otherwise; put a session's own rows in no training set; weight same-day and
+        other-day rows as asked and drop rows at weight zero; order sessions by id; refuse a session with
+        no training rows (a day's only session under the same-day-only rule), a session whose rows span
+        two days, and arrays of unequal length.
+
+        Returns
+        -------
+        None
+        """
+        by_day = session_folds(self.SESSIONS, self.DAYS, 0.0, 1.0)
+        assert [fold["sessions"] for fold in by_day] == [["20250101_a", "20250101_b"], ["20250102_a", "20250102_b"],
+                                                         ["20250103_a", "20250103_b"]]
+        np.testing.assert_array_equal(by_day[0]["test_rows"], np.flatnonzero(self.DAYS == "20250101"))
+        np.testing.assert_array_equal(by_day[0]["train_rows"], np.flatnonzero(self.DAYS != "20250101"))
+        np.testing.assert_array_equal(by_day[0]["train_weights"], np.ones(8))
+
+        weighted = session_folds(self.SESSIONS, self.DAYS, 3.0, 0.5)
+        assert [fold["sessions"] for fold in weighted] == [[session] for session in sorted(set(self.SESSIONS))]
+        for fold in weighted:
+            session = fold["sessions"][0]
+            assert session not in set(self.SESSIONS[fold["train_rows"]])
+            assert set(self.SESSIONS[fold["test_rows"]]) == {session}
+            np.testing.assert_allclose(
+                fold["train_weights"], np.where(self.DAYS[fold["train_rows"]] == session[:8], 3.0, 0.5))
+
+        with pytest.raises(ValueError, match="leaves no training rows"):
+            session_folds(np.array(["20250101_a", "20250101_a", "20250102_a"]),
+                          np.array(["20250101", "20250101", "20250102"]), 1.0, 0.0)
+        with pytest.raises(ValueError, match="rows of 2 recording days"):
+            session_folds(np.array(["s", "s"]), np.array(["20250101", "20250102"]), 1.0, 1.0)
+        with pytest.raises(ValueError, match="row sessions for"):
+            session_folds(np.array(["s", "s"]), np.array(["20250101"]), 1.0, 1.0)
+
+    def test_the_weights_are_read_and_checked_per_target(self, settings: dict) -> None:
+        """
+        Description
+        -----------
+        ``training_weights`` returns the shipped pair for each target (torus 10 / 1, categories 0 / 1,
+        onset 1 / 0), as floats, and refuses a negative weight, a non-finite one, two zeros, and an unknown
+        target.
+
+        Parameters
+        ----------
+        settings (dict)
+            The shipped settings.
+
+        Returns
+        -------
+        None
+        """
+        assert training_weights(settings, "manifold") == (10.0, 1.0)
+        assert training_weights(settings, "multinomial") == (0.0, 1.0)
+        assert training_weights(settings, "onset") == (1.0, 0.0)
+        block = settings["nested_vocal_decoding"]["control_training_weights"]
+        block["manifold"] = {"same_day": -1.0, "other_days": 1.0}
+        with pytest.raises(ValueError, match=r"manifold\.same_day must be a finite non-negative number"):
+            training_weights(settings, "manifold")
+        block["manifold"] = {"same_day": 1.0, "other_days": float("nan")}
+        with pytest.raises(ValueError, match="other_days must be a finite non-negative number"):
+            training_weights(settings, "manifold")
+        block["manifold"] = {"same_day": 0.0, "other_days": 0.0}
+        with pytest.raises(ValueError, match="leaves every training row out"):
+            training_weights(settings, "manifold")
+        with pytest.raises(ValueError, match="behavior control target must be one of"):
+            training_weights(settings, "categories")
+
+    def test_a_planted_feature_is_predicted_out_of_session(self, settings: dict) -> None:
+        """
+        Description
+        -----------
+        With the real estimator on the planted synthetic cohort under the shipped torus weights, the
+        held-out predictions from the full design must track the truth closely (median wrap-aware error
+        under 0.03 torus units, against a noise sd of 0.02 and a signal range of 0.3), while predictions
+        from an all-zero design -- the no-behavior baseline -- can only recover the training mean and so
+        miss by far more (median error above 0.05, the mean absolute value of ``0.15 * U(-1, 1)`` being
+        0.075). The held-out macro score must order the two the same way.
 
         Parameters
         ----------
@@ -1396,18 +1903,66 @@ class TestHeldOutByDay:
         None
         """
         cohort = synthetic_cohort(seed=0, planted=True)
-        predicted = held_out_by_day(cohort["design"], cohort["positions"], cohort["regions"], cohort["days"],
-                                    settings, SYNTHETIC_N_LAGS)
-        blank = held_out_by_day(np.zeros_like(cohort["design"][:, :SYNTHETIC_N_LAGS]), cohort["positions"],
-                                cohort["regions"], cohort["days"], settings, SYNTHETIC_N_LAGS)
+        same_day, other_days = training_weights(settings, "manifold")
+        predicted = held_out_by_session(cohort["design"], cohort["positions"], cohort["regions"], cohort["days"],
+                                        cohort["sessions"], settings, SYNTHETIC_N_LAGS, same_day, other_days)
+        blank = held_out_by_session(np.zeros_like(cohort["design"][:, :SYNTHETIC_N_LAGS]), cohort["positions"],
+                                    cohort["regions"], cohort["days"], cohort["sessions"], settings,
+                                    SYNTHETIC_N_LAGS, same_day, other_days)
         assert np.median(circular_error(predicted, cohort["positions"])) < 0.03
         assert np.median(circular_error(blank, cohort["positions"])) > 0.05
         assert (pooled_macro(predicted, cohort["positions"], cohort["regions"], settings)
                 > pooled_macro(blank, cohort["positions"], cohort["regions"], settings))
 
+    def test_same_day_weighting_tracks_a_map_that_differs_between_days(self, settings: dict) -> None:
+        """
+        Description
+        -----------
+        The reason the torus control weights the same day's sessions: a behavior-to-position map that
+        differs between days. Here the planted slope's SIGN alternates by day, so the cohort fit on the
+        other days (same-day weight 0) learns a map that is wrong for every day, while a fit that weights
+        the day's other session ten times (the shipped torus weights) follows that day's map and the
+        same-day-only fit (the shipped onset weights) follows it alone. The median held-out error must
+        therefore fall from the day construction to the weighted one to the same-day-only one, and the
+        day construction must predict worse than no behavior while the weighted one predicts better.
+
+        Parameters
+        ----------
+        settings (dict)
+            The shipped settings.
+
+        Returns
+        -------
+        None
+        """
+        cohort = synthetic_cohort(seed=2, planted=True, per_day=60)
+        sign = np.where(np.isin(cohort["days"], SYNTHETIC_DAYS[::2]), 1.0, -1.0)
+        cohort["positions"][:, 0] = (0.25 + sign * (cohort["positions"][:, 0] - 0.25)) % 1.0
+        errors = {}
+        for weights in ((0.0, 1.0), (10.0, 1.0), (1.0, 0.0)):
+            predicted = held_out_by_session(cohort["design"], cohort["positions"], cohort["regions"],
+                                            cohort["days"], cohort["sessions"], settings, SYNTHETIC_N_LAGS, *weights)
+            errors[weights] = float(np.median(circular_error(predicted, cohort["positions"])))
+        blank = held_out_by_session(np.zeros_like(cohort["design"][:, :SYNTHETIC_N_LAGS]), cohort["positions"],
+                                    cohort["regions"], cohort["days"], cohort["sessions"], settings,
+                                    SYNTHETIC_N_LAGS, 0.0, 1.0)
+        no_behavior = float(np.median(circular_error(blank, cohort["positions"])))
+        assert errors[(0.0, 1.0)] > no_behavior
+        assert errors[(10.0, 1.0)] < no_behavior
+        assert errors[(0.0, 1.0)] > errors[(10.0, 1.0)] > errors[(1.0, 0.0)]
+        assert errors[(1.0, 0.0)] < 0.03
+
 
 class TestFitControlModels:
-    """The per-day fit must recover the planted map and report what it was fitted on."""
+    """The per-session fit must recover the planted map and report what it was fitted on."""
+
+    @pytest.fixture
+    def settings(self, settings: dict) -> dict:
+        """The shipped settings with the torus control on raw frame lags (the synthetic cohorts carry
+        two-frame histories, which cannot carry the shipped 20-spline basis) and on the day construction,
+        whose folds the hand-computed answers below are written for; the shipped weights are tested in
+        ``test_the_shipped_weights_give_each_session_its_own_weighted_fit``."""
+        return day_holdout(raw_lag(settings))
 
     def test_the_planted_coefficient_is_recovered_in_every_fold(self, settings: dict) -> None:
         """
@@ -1433,13 +1988,13 @@ class TestFitControlModels:
         """
         cohort = synthetic_cohort(seed=0, planted=True)
         artifact = fit_control_models(cohort, ["noise_a", "signal"], settings, SYNTHETIC_N_LAGS)
-        assert sorted(artifact["coefficients"]) == SYNTHETIC_DAYS
+        assert sorted(artifact["coefficients"]) == SYNTHETIC_SESSIONS
         cosine = np.cos(2.0 * np.pi * cohort["positions"][:, 0])
         signal_columns = cohort["design"][:, 0:2].astype(np.float64).mean(axis=1)
-        for day, fold in artifact["coefficients"].items():
+        for session, fold in artifact["coefficients"].items():
             assert fold["coef"].shape == (4, 4)
             assert fold["intercept"].shape == (4,)
-            train = cohort["days"] != day
+            train = cohort["days"] != session[:8]
             slope = np.polyfit(signal_columns[train], cosine[train], 1)[0]
             signal_coef = fold["coef"][2:4, 0]
             assert slope < -0.5
@@ -1451,11 +2006,12 @@ class TestFitControlModels:
         """
         Description
         -----------
-        The artifact must carry: the requested features and lag count; one per-day entry per day holding
-        that day's USV count (40) and a behavior score that BEATS that day's no-behavior score (the
-        planted feature is real); a pooled held-out score above the pooled no-behavior score; the total
-        USV count (160); the cohort's session ids and skip reasons copied through; and the SHA-256 of the
-        exact settings it was fitted under, so a drifted control is detectable.
+        The artifact must carry: the requested features and lag count; the training weights it was fitted
+        under; one per-day entry per day holding that day's USV count (40) and a behavior score that BEATS
+        that day's no-behavior score (the planted feature is real), and one per-session entry per session
+        (20 USVs each) with the same two scores; a pooled held-out score above the pooled no-behavior
+        score; the total USV count (160); the cohort's session ids and skip reasons copied through; and the
+        SHA-256 of the exact settings it was fitted under, so a drifted control is detectable.
 
         Parameters
         ----------
@@ -1470,10 +2026,15 @@ class TestFitControlModels:
         artifact = fit_control_models(cohort, ["signal"], settings, SYNTHETIC_N_LAGS)
         assert artifact["features"] == ["signal"]
         assert artifact["n_lags"] == SYNTHETIC_N_LAGS
+        assert artifact["training_weights"] == {"same_day": 0.0, "other_days": 1.0}
         assert sorted(artifact["per_day"]) == SYNTHETIC_DAYS
         for scores in artifact["per_day"].values():
             assert scores["n_vocalizations"] == 40
             assert scores["behavior"] > scores["no_behavior"]
+        assert sorted(artifact["per_session"]) == SYNTHETIC_SESSIONS
+        for scores in artifact["per_session"].values():
+            assert scores["n_vocalizations"] == 20
+            assert set(scores) == {"n_vocalizations", "behavior", "no_behavior"}
         assert artifact["held_out_score"] > artifact["no_behavior_score"]
         assert artifact["n_vocalizations"] == 160
         assert artifact["session_ids"] == cohort["session_ids"]
@@ -1485,8 +2046,9 @@ class TestFitControlModels:
         Description
         -----------
         Only ``coef_`` and ``intercept_`` are stored, on the claim that they are all ``predict`` consumes.
-        Re-predicting each day from its stored fold through ``control_predictions`` and re-scoring must
-        therefore give back the artifact's own per-day behavior score to numerical precision.
+        Re-predicting each session from its stored fold through ``control_predictions`` and re-scoring
+        must therefore give back the artifact's own per-session behavior score to numerical precision, and
+        the two sessions of a day, which share one training set here, must share one stored record.
 
         Parameters
         ----------
@@ -1500,11 +2062,14 @@ class TestFitControlModels:
         cohort = synthetic_cohort(seed=1, planted=True)
         artifact = fit_control_models(cohort, ["signal", "noise_b"], settings, SYNTHETIC_N_LAGS)
         columns = feature_columns(cohort["feature_names"], ["signal", "noise_b"], SYNTHETIC_N_LAGS)
-        for day in SYNTHETIC_DAYS:
-            rows = cohort["days"] == day
-            predicted = control_predictions(artifact, day, cohort["design"][rows][:, columns], settings)
+        for session in SYNTHETIC_SESSIONS:
+            rows = cohort["sessions"] == session
+            predicted = control_predictions(artifact, cohort["sessions"][rows], cohort["design"][rows][:, columns],
+                                            settings)
             rescored = pooled_macro(predicted, cohort["positions"][rows], cohort["regions"][rows], settings)
-            assert rescored == pytest.approx(artifact["per_day"][day]["behavior"], abs=1e-9)
+            assert rescored == pytest.approx(artifact["per_session"][session]["behavior"], abs=1e-9)
+        for day in SYNTHETIC_DAYS:
+            assert artifact["coefficients"][f"{day}_120000"] is artifact["coefficients"][f"{day}_140000"]
 
 
     def test_each_fold_is_the_weighted_fit_on_the_other_days_and_scored_by_region(self,
@@ -1540,14 +2105,15 @@ class TestFitControlModels:
         predicted = np.full_like(positions, np.nan)
         for day in SYNTHETIC_DAYS:
             train, test = days != day, days == day
-            reference = control_estimator(1, SYNTHETIC_N_LAGS, settings)
+            reference = control_estimator(1, SYNTHETIC_N_LAGS, settings,
+                                          *manifold_control_basis(settings, SYNTHETIC_N_LAGS))
             reference.fit(design[train], positions[train], sample_weight=weights[train])
-            np.testing.assert_allclose(artifact["coefficients"][day]["coef"], reference.coef_, rtol=1e-10,
-                                       atol=1e-12)
-            np.testing.assert_allclose(artifact["coefficients"][day]["intercept"], reference.intercept_,
-                                       rtol=1e-10, atol=1e-12)
+            fold = artifact["coefficients"][f"{day}_120000"]
+            np.testing.assert_allclose(fold["coef"], reference.coef_, rtol=1e-10, atol=1e-12)
+            np.testing.assert_allclose(fold["intercept"], reference.intercept_, rtol=1e-10, atol=1e-12)
             predicted[test] = reference.predict(design[test], snap=False)
-        blank = held_out_by_day(np.zeros_like(design), positions, regions, days, settings, SYNTHETIC_N_LAGS)
+        blank = held_out_by_session(np.zeros_like(design), positions, regions, days, cohort["sessions"], settings,
+                                    SYNTHETIC_N_LAGS, 0.0, 1.0)
         for day in SYNTHETIC_DAYS:
             rows = days == day
             assert artifact["per_day"][day]["behavior"] == pytest.approx(
@@ -1558,6 +2124,53 @@ class TestFitControlModels:
         assert artifact["no_behavior_score"] == pytest.approx(macro_reference(blank, positions, regions), abs=1e-9)
         assert abs(macro_reference(predicted, positions, None) - artifact["held_out_score"]) > 0.05
         assert abs(macro_reference(blank, positions, None) - artifact["no_behavior_score"]) > 0.05
+
+    def test_the_shipped_weights_give_each_session_its_own_weighted_fit(self, settings: dict) -> None:
+        """
+        Description
+        -----------
+        Under the shipped torus weights (same-day rows ten times the other days') every session's stored
+        fold must equal -- to numerical precision -- a control fitted on EVERY other row with the
+        inverse-region-frequency weights multiplied by 10 on the rows of the session's own day, and the
+        two sessions of a day must no longer share a record. The no-behavior reference must be the
+        intercept-only fit under the same weighting, and both per-session scores must be reported.
+
+        Parameters
+        ----------
+        settings (dict)
+            The raw-lag settings on the day construction, reset here to the shipped torus weights.
+
+        Returns
+        -------
+        None
+        """
+        settings["nested_vocal_decoding"]["control_training_weights"]["manifold"] = {"same_day": 10.0,
+                                                                                      "other_days": 1.0}
+        cohort = two_region_cohort(seed=7)
+        positions, regions, days, sessions = (cohort["positions"], cohort["regions"], cohort["days"],
+                                              cohort["sessions"])
+        artifact = fit_control_models(cohort, ["signal"], settings, SYNTHETIC_N_LAGS)
+        assert artifact["training_weights"] == {"same_day": 10.0, "other_days": 1.0}
+        design = cohort["design"][:, 0:SYNTHETIC_N_LAGS].astype(np.float64)
+        region_weights = inverse_region_frequency_weights(regions)
+        for session in SYNTHETIC_SESSIONS:
+            train, test = sessions != session, sessions == session
+            sample_weight = region_weights[train] * np.where(days[train] == session[:8], 10.0, 1.0)
+            reference = control_estimator(1, SYNTHETIC_N_LAGS, settings,
+                                          *manifold_control_basis(settings, SYNTHETIC_N_LAGS))
+            reference.fit(design[train], positions[train], sample_weight=sample_weight)
+            fold = artifact["coefficients"][session]
+            np.testing.assert_allclose(fold["coef"], reference.coef_, rtol=1e-10, atol=1e-12)
+            np.testing.assert_allclose(fold["intercept"], reference.intercept_, rtol=1e-10, atol=1e-12)
+            blank = control_estimator(1, SYNTHETIC_N_LAGS, settings,
+                                      *manifold_control_basis(settings, SYNTHETIC_N_LAGS))
+            blank.fit(np.zeros((int(train.sum()), SYNTHETIC_N_LAGS)), positions[train], sample_weight=sample_weight)
+            np.testing.assert_allclose(artifact["held_out_predictions"]["no_behavior"][test],
+                                       blank.predict(np.zeros((int(test.sum()), SYNTHETIC_N_LAGS)), snap=False),
+                                       atol=1e-9)
+            assert np.isfinite(artifact["per_session"][session]["behavior"])
+        for day in SYNTHETIC_DAYS:
+            assert artifact["coefficients"][f"{day}_120000"] is not artifact["coefficients"][f"{day}_140000"]
 
 
 class StubbedScores:
@@ -1623,6 +2236,12 @@ class StubbedScores:
 
 class TestSelectControlFeatures:
     """Forward selection must find a planted feature and refuse to invent one from noise."""
+
+    @pytest.fixture
+    def settings(self, settings: dict) -> dict:
+        """The shipped settings with the torus control on raw frame lags: the synthetic cohorts carry
+        two-frame histories, which cannot carry the shipped 20-spline basis."""
+        return raw_lag(settings)
 
     def _select(self, tmp_path: pathlib.Path, settings: dict, planted: bool) -> dict:
         """
@@ -1690,7 +2309,7 @@ class TestSelectControlFeatures:
         assert selection["external_reference"]["pooled"] < selection["pooled_score"]
         assert selection["days"] == SYNTHETIC_DAYS
         assert selection["n_vocalizations"] == 160
-        assert selection["session_ids"] == [f"{day}_120000" for day in SYNTHETIC_DAYS]
+        assert selection["session_ids"] == SYNTHETIC_SESSIONS
         assert selection["skipped"] == {"20250105_120000": "3 tracked animals"}
         assert selection["settings_sha256"] == compute_settings_sha256(settings)
         assert serial_pools.requested_workers == [2, 2]
@@ -1794,7 +2413,7 @@ class TestSelectControlFeatures:
         Description
         -----------
         Run ``select_control_features`` with every model fit replaced, so the per-day scores are EXACTLY
-        those tabled: the no-behavior baseline is 0.0 on every day (``held_out_by_day`` returns zeros
+        those tabled: the no-behavior baseline is 0.0 on every day (``held_out_by_session`` returns zeros
         and ``pooled_macro`` returns 0.0), and each candidate's per-day scores come from
         :class:`StubbedScores`. The paired gain of a candidate is therefore the mean of its tabled scores
         and its error their sample standard error.
@@ -1816,14 +2435,14 @@ class TestSelectControlFeatures:
             As ``select_control_features`` returns it.
         """
         monkeypatch.setattr(control_module, "_score_candidate", StubbedScores(table))
-        monkeypatch.setattr(control_module, "held_out_by_day",
+        monkeypatch.setattr(control_module, "held_out_by_session",
                             lambda _blank, positions, *_rest: np.zeros_like(positions))
         monkeypatch.setattr(control_module, "pooled_macro", lambda *_args: 0.0)
         n_rows = 4 * len(SYNTHETIC_DAYS)
         cohort = {"design": np.zeros((n_rows, len(canonical) * SYNTHETIC_N_LAGS), dtype=np.float32),
                   "positions": np.full((n_rows, 2), 0.5), "regions": np.ones(n_rows),
-                  "days": np.repeat(SYNTHETIC_DAYS, 4), "feature_names": list(canonical),
-                  "session_ids": ["s"], "skipped": {}}
+                  "days": np.repeat(SYNTHETIC_DAYS, 4), "sessions": synthetic_sessions(4),
+                  "feature_names": list(canonical), "session_ids": ["s"], "skipped": {}}
         return select_control_features(cohort, settings, SYNTHETIC_N_LAGS, 1, "unused.npy")
 
     @pytest.mark.usefixtures("serial_pools")
@@ -1897,7 +2516,8 @@ class TestSelectControlFeatures:
         On the two-region cohort the no-behavior score, each day's incumbent score and each candidate's
         per-day and pooled scores must all be REGION MACRO scores. The expected values are rebuilt
         independently: the all-zero-design and ``signal``-only held-out predictions from
-        ``held_out_by_day``, scored per day and pooled with the region labels straight from
+        ``held_out_by_session`` under the shipped torus weights, scored per day and pooled with the region
+        labels straight from
         ``macro_von_mises_logscore``. The first accepted step must be ``signal`` with exactly that paired
         gain and pooled score, and the reported no-behavior score must be the macro one; scoring without
         the labels would shift every one of them (the guard confirms by how much).
@@ -1919,10 +2539,11 @@ class TestSelectControlFeatures:
         np.save(design_path, cohort["design"])
         selection = select_control_features(cohort, settings, SYNTHETIC_N_LAGS, 1, str(design_path))
 
-        blank = held_out_by_day(np.zeros_like(cohort["design"][:, :SYNTHETIC_N_LAGS]), positions, regions,
-                                days, settings, SYNTHETIC_N_LAGS)
-        signal = held_out_by_day(cohort["design"][:, :SYNTHETIC_N_LAGS], positions, regions, days, settings,
-                                 SYNTHETIC_N_LAGS)
+        same_day, other_days = training_weights(settings, "manifold")
+        blank = held_out_by_session(np.zeros_like(cohort["design"][:, :SYNTHETIC_N_LAGS]), positions, regions,
+                                    days, cohort["sessions"], settings, SYNTHETIC_N_LAGS, same_day, other_days)
+        signal = held_out_by_session(cohort["design"][:, :SYNTHETIC_N_LAGS], positions, regions, days,
+                                     cohort["sessions"], settings, SYNTHETIC_N_LAGS, same_day, other_days)
         incumbent = np.array([macro_reference(blank[days == day], positions[days == day], regions[days == day])
                               for day in SYNTHETIC_DAYS])
         candidate = np.array([macro_reference(signal[days == day], positions[days == day], regions[days == day])
@@ -1942,9 +2563,9 @@ class TestSelectControlFeatures:
         Description
         -----------
         The worker body maps the stored design, takes the candidate's columns, fits and predicts held out
-        by day, and scores. Its per-day and pooled scores for ``("noise_a", "signal")`` must equal the
-        region macro scores of ``held_out_by_day`` on the same columns, and it must hand back the candidate
-        it was given, unchanged.
+        by session under the torus control's weights, and scores. Its per-day and pooled scores for
+        ``("noise_a", "signal")`` must equal the region macro scores of ``held_out_by_session`` on the same
+        columns, and it must hand back the candidate it was given, unchanged.
 
         Parameters
         ----------
@@ -1963,10 +2584,10 @@ class TestSelectControlFeatures:
         np.save(design_path, cohort["design"])
         columns = feature_columns(cohort["feature_names"], ["noise_a", "signal"], SYNTHETIC_N_LAGS)
         candidate, per_day, pooled = control_module._score_candidate(
-            (str(design_path), columns, positions, regions, days, settings, SYNTHETIC_N_LAGS, 2,
+            (str(design_path), columns, positions, regions, days, cohort["sessions"], settings, SYNTHETIC_N_LAGS,
              ("noise_a", "signal")))
-        predicted = held_out_by_day(cohort["design"][:, columns], positions, regions, days, settings,
-                                    SYNTHETIC_N_LAGS)
+        predicted = held_out_by_session(cohort["design"][:, columns], positions, regions, days, cohort["sessions"],
+                                        settings, SYNTHETIC_N_LAGS, *training_weights(settings, "manifold"))
         assert candidate == ("noise_a", "signal")
         np.testing.assert_allclose(per_day, [macro_reference(predicted[days == day], positions[days == day],
                                                              regions[days == day]) for day in SYNTHETIC_DAYS],
@@ -2250,7 +2871,7 @@ def category_cohort(seed: int, planted: bool, per_day: int = 90) -> dict:
     -------
     cohort (dict)
         ``design``, ``positions`` (unused here, uniform), ``regions`` (the category labels), ``days``,
-        ``session_ids``, ``feature_names`` and ``skipped``.
+        ``sessions`` (two per day), ``session_ids``, ``feature_names`` and ``skipped``.
     """
     generator = np.random.default_rng(seed)
     n_rows = len(SYNTHETIC_DAYS) * per_day
@@ -2267,7 +2888,8 @@ def category_cohort(seed: int, planted: bool, per_day: int = 90) -> dict:
             "positions": generator.uniform(0.0, 1.0, (n_rows, 2)),
             "regions": labels.astype(np.float64),
             "days": np.repeat(SYNTHETIC_DAYS, per_day),
-            "session_ids": [f"{day}_120000" for day in SYNTHETIC_DAYS],
+            "sessions": synthetic_sessions(per_day),
+            "session_ids": list(SYNTHETIC_SESSIONS),
             "feature_names": list(SYNTHETIC_FEATURES), "skipped": {}}
 
 
@@ -2283,7 +2905,13 @@ class TestCategoryControl:
         assert fitted["held_out_auc"] > 0.85
         assert all(day["auc"] > 0.75 for day in fitted["per_day"].values())
         assert fitted["held_out_log_score_gain"] > 0.0
-        assert sorted(fitted["coefficients"]) == SYNTHETIC_DAYS
+        assert sorted(fitted["coefficients"]) == SYNTHETIC_SESSIONS
+        assert fitted["training_weights"] == {"same_day": 0.0, "other_days": 1.0}
+        # the day construction: a day's two sessions share one fit
+        for day in SYNTHETIC_DAYS:
+            assert fitted["coefficients"][f"{day}_120000"] is fitted["coefficients"][f"{day}_140000"]
+        assert sorted(fitted["per_session"]) == SYNTHETIC_SESSIONS
+        assert all(scores["n_vocalizations"] == 45 for scores in fitted["per_session"].values())
 
     def test_no_plant_predicts_at_chance(self, settings: dict) -> None:
         """With categories independent of every feature the held-out AUROC sits near 0.5."""
@@ -2293,37 +2921,90 @@ class TestCategoryControl:
         assert abs(fitted["held_out_auc"] - 0.5) < 0.08
 
     def test_the_stored_folds_reproduce_the_held_out_scores(self, settings: dict) -> None:
-        """Each day's evidence rebuilt from the stored arrays scores that day's stored AUROC exactly, and
-        is a probability distribution per USV."""
+        """Each session's evidence rebuilt from the stored arrays scores that session's stored AUROC
+        exactly, is a probability distribution per USV, and comes out the same whether the sessions are
+        predicted one at a time or all together."""
         settings = category_settings(settings)
         cohort = category_cohort(2, planted=True)
         features = ["signal", "noise_a"]
         fitted = fit_category_control_models(cohort, features, settings, CATEGORY_N_LAGS)
         columns = feature_columns(cohort["feature_names"], features, CATEGORY_N_LAGS)
-        for day in SYNTHETIC_DAYS:
-            rows = np.flatnonzero(cohort["days"] == day)
-            evidence = category_control_evidence(fitted, day, cohort["design"][rows][:, columns], settings)
+        together = category_control_evidence(fitted, cohort["sessions"], cohort["design"][:, columns], settings)
+        for session in SYNTHETIC_SESSIONS:
+            rows = np.flatnonzero(cohort["sessions"] == session)
+            evidence = category_control_evidence(fitted, cohort["sessions"][rows], cohort["design"][rows][:, columns],
+                                                 settings)
             assert evidence.shape == (rows.size, 3)
             np.testing.assert_allclose(evidence.sum(axis=1), 1.0, rtol=1e-5)
+            np.testing.assert_allclose(evidence, together[rows], rtol=1e-6)
             auc = macro_one_versus_rest_auc(evidence, cohort["regions"][rows].astype(np.int64),
                                             fitted["classes"])
-            assert auc == pytest.approx(fitted["per_day"][day]["auc"], abs=1e-6)
+            assert auc == pytest.approx(fitted["per_session"][session]["auc"], abs=1e-6)
 
     def test_a_category_seen_on_one_day_only_is_refused(self, settings: dict) -> None:
         """The fold holding that day out could never predict the category, so the fit raises."""
         settings = category_settings(settings)
         cohort = category_cohort(3, planted=True)
         cohort["regions"][cohort["days"] == SYNTHETIC_DAYS[0]] = 9.0
-        with pytest.raises(ValueError, match="occur only on day"):
+        with pytest.raises(ValueError, match="absent from the rows that train the fold"):
             fit_category_control_models(cohort, ["signal"], settings, CATEGORY_N_LAGS)
 
-    def test_a_unit_whose_day_the_control_saw_is_refused(self, settings: dict) -> None:
-        """Evidence is only ever drawn from the fold that held the unit's day out."""
+    def test_a_session_the_control_has_no_fold_for_is_refused(self, settings: dict) -> None:
+        """Evidence is only ever drawn from the fold that held the USV's own session out."""
         settings = category_settings(settings)
         artifact = {"target": "multinomial", "features": ["signal"], "n_lags": CATEGORY_N_LAGS,
-                    "classes": np.array([1, 2, 3]), "coefficients": {"20250101": {}}}
-        with pytest.raises(KeyError, match="no fold for day"):
-            category_control_evidence(artifact, "20250102", np.zeros((2, CATEGORY_N_LAGS)), settings)
+                    "classes": np.array([1, 2, 3]), "coefficients": {"20250101_120000": {}}}
+        with pytest.raises(KeyError, match="no fold for session"):
+            category_control_evidence(artifact, np.full(2, "20250102_120000"), np.zeros((2, CATEGORY_N_LAGS)),
+                                      settings)
+
+    def test_a_same_day_only_rule_fits_on_the_sibling_session_alone(self, settings: dict) -> None:
+        """
+        Description
+        -----------
+        Under same-day weight 1 and other-days weight 0 each session's stored fold must equal a fit of the
+        same estimator on its day's other session alone (the rows ``replicated_rows`` selects), and the
+        two sessions of a day must not share a record; a fractional weight is refused before any fit.
+
+        Parameters
+        ----------
+        settings (dict)
+            The shipped settings, set up for the categorical control.
+
+        Returns
+        -------
+        None
+        """
+        settings = category_settings(settings)
+        settings["nested_vocal_decoding"]["control_training_weights"]["multinomial"] = {"same_day": 1.0,
+                                                                                         "other_days": 0.0}
+        cohort = category_cohort(5, planted=True)
+        fitted = fit_category_control_models(cohort, ["signal"], settings, CATEGORY_N_LAGS)
+        assert fitted["training_weights"] == {"same_day": 1.0, "other_days": 0.0}
+        columns = feature_columns(cohort["feature_names"], ["signal"], CATEGORY_N_LAGS)
+        basis, block = control_module.category_control_basis(settings, CATEGORY_N_LAGS)
+        design = control_module.project_lagged_design(cohort["design"][:, columns].astype(np.float64), 1,
+                                                       basis).astype(np.float32)
+        for day in SYNTHETIC_DAYS:
+            first, second = f"{day}_120000", f"{day}_140000"
+            assert fitted["coefficients"][first] is not fitted["coefficients"][second]
+            sibling = cohort["sessions"] == second
+            reference = control_module.category_control_estimator(1, basis, block, int(block["random_state"]))
+            reference.fit(design[sibling], cohort["regions"][sibling])
+            np.testing.assert_allclose(fitted["coefficients"][first]["coef"], reference.coef_, rtol=1e-5, atol=1e-6)
+        settings["nested_vocal_decoding"]["control_training_weights"]["multinomial"] = {"same_day": 1.5,
+                                                                                         "other_days": 1.0}
+        with pytest.raises(ValueError, match="must hold whole numbers"):
+            fit_category_control_models(cohort, ["signal"], settings, CATEGORY_N_LAGS)
+
+    def test_whole_number_weights_repeat_the_rows(self) -> None:
+        """``replicated_rows`` repeats each training row as many times as its weight, in order, and refuses
+        a weight that is not a whole number."""
+        np.testing.assert_array_equal(replicated_rows(np.array([4, 7, 9]), np.array([2.0, 1.0, 3.0]), "onset"),
+                                      [4, 4, 7, 9, 9, 9])
+        np.testing.assert_array_equal(replicated_rows(np.array([4, 7]), np.array([1.0, 1.0]), "onset"), [4, 7])
+        with pytest.raises(ValueError, match=r"onset must hold whole numbers; got \[0\.5, 1\.0\]"):
+            replicated_rows(np.array([4, 7]), np.array([0.5, 1.0]), "onset")
 
     def test_a_fold_fitted_before_the_effective_prior_was_stored_is_refused(self, settings: dict) -> None:
         """A fold record without ``effective_log_priors`` would be applied with a tilted prior, so it is
@@ -2331,9 +3012,10 @@ class TestCategoryControl:
         settings = category_settings(settings)
         fold = {"coef": np.zeros((3, 20)), "intercept": np.zeros(3), "log_priors": np.full(3, np.log(1 / 3))}
         artifact = {"target": "multinomial", "features": ["signal"], "n_lags": CATEGORY_N_LAGS,
-                    "classes": np.array([1, 2, 3]), "coefficients": {"20250101": fold}}
+                    "classes": np.array([1, 2, 3]), "coefficients": {"20250101_120000": fold}}
         with pytest.raises(KeyError, match="refit the control"):
-            category_control_evidence(artifact, "20250101", np.zeros((2, CATEGORY_N_LAGS)), settings)
+            category_control_evidence(artifact, np.full(2, "20250101_120000"), np.zeros((2, CATEGORY_N_LAGS)),
+                                      settings)
 
     def test_the_macro_auroc_matches_scikit_learn(self) -> None:
         """The one-versus-rest macro AUROC equals scikit-learn's, ties included."""
@@ -2345,6 +3027,20 @@ class TestCategoryControl:
         observed = macro_one_versus_rest_auc(probabilities / probabilities.sum(axis=1, keepdims=True),
                                              labels, np.array([0, 1, 2]))
         assert observed == pytest.approx(expected)
+
+
+class TestDesignSessions:
+    """The per-row sessions a unit's design hands to the controls."""
+
+    def test_rows_resolve_to_their_recording_session(self) -> None:
+        """Each design row's session is read off ``session_index`` through the events' ``session_ids``, and
+        a block id resolves to the session it was cut from."""
+        events = {"session_ids": ["20250101_120000", "20250101_140000#block2", "20250102_120000"]}
+        design = {"session_index": np.array([2, 0, 1, 1, 0])}
+        np.testing.assert_array_equal(design_sessions(events, design),
+                                      ["20250102_120000", "20250101_120000", "20250101_140000",
+                                       "20250101_140000", "20250101_120000"])
+        assert design_sessions(events, {"session_index": np.array([], dtype=np.int64)}).shape == (0,)
 
 
 class TestControlTargets:
@@ -2415,13 +3111,15 @@ def onset_settings(settings: dict) -> dict:
     return settings
 
 
-def onset_cohort(seed: int, planted: bool, per_day: int = 90) -> dict:
+def onset_cohort(seed: int, planted: bool, per_day: int = 120) -> dict:
     """
     Description
     -----------
     A tiny cohort in the shape ``assemble_onset_cohort`` returns, whose class is KNOWN from one
     feature: when ``planted`` a row is a USV onset (label 1) when ``signal`` is positive, with a tenth
-    of the labels flipped; when not, the label is a coin independent of every feature.
+    of the labels flipped; when not, the label is a coin independent of every feature. Each day's rows
+    are split in two sessions, so the shipped same-day-only onset weights leave every session a sibling
+    to be fitted on.
 
     Parameters
     ----------
@@ -2435,8 +3133,8 @@ def onset_cohort(seed: int, planted: bool, per_day: int = 90) -> dict:
     Returns
     -------
     cohort (dict)
-        ``design`` (float32, ``(n, 3 * CATEGORY_N_LAGS)``), ``labels``, ``days``, ``session_ids``,
-        ``feature_names``, ``per_session`` and ``skipped``.
+        ``design`` (float32, ``(n, 3 * CATEGORY_N_LAGS)``), ``labels``, ``days``, ``sessions``,
+        ``session_ids``, ``feature_names``, ``per_session`` and ``skipped``.
     """
 
     generator = np.random.default_rng(seed)
@@ -2451,13 +3149,14 @@ def onset_cohort(seed: int, planted: bool, per_day: int = 90) -> dict:
     else:
         labels = (generator.random(n_rows) < 0.4).astype(np.float64)
     days = np.repeat(SYNTHETIC_DAYS, per_day)
-    return {"design": design.astype(np.float32), "labels": labels, "days": days,
-            "session_ids": [f"{day}_120000" for day in SYNTHETIC_DAYS],
+    sessions = synthetic_sessions(per_day)
+    return {"design": design.astype(np.float32), "labels": labels, "days": days, "sessions": sessions,
+            "session_ids": list(SYNTHETIC_SESSIONS),
             "feature_names": list(SYNTHETIC_FEATURES),
-            "per_session": {f"{day}_120000": {"n_positive": int((labels[days == day] == 1).sum()),
-                                              "n_tiles": int((labels[days == day] == 0).sum()),
-                                              "n_tiles_before_cap": int((labels[days == day] == 0).sum())}
-                            for day in SYNTHETIC_DAYS},
+            "per_session": {session: {"n_positive": int((labels[sessions == session] == 1).sum()),
+                                      "n_tiles": int((labels[sessions == session] == 0).sum()),
+                                      "n_tiles_before_cap": int((labels[sessions == session] == 0).sum())}
+                            for session in SYNTHETIC_SESSIONS},
             "skipped": {}}
 
 
@@ -2465,18 +3164,27 @@ class TestOnsetControl:
     """The onset axis's cohort control: a two-class fit per held-out day on clean onsets against tiles."""
 
     def test_a_planted_label_is_predicted_out_of_day(self, settings: dict) -> None:
-        """A label driven by ``signal`` is recovered on every held-out day; the artifact names the onset
-        target, the two classes, and one fold per day."""
+        """A label driven by ``signal`` is recovered on every held-out session under the shipped same-day-only
+        weights; the artifact names the onset target, the two classes, the weights, one fold per session (no
+        two sharing a record) and the per-session counts and scores."""
         settings = onset_settings(settings)
-        fitted = fit_onset_control_models(onset_cohort(0, planted=True), ["signal", "noise_a"], settings,
-                                          CATEGORY_N_LAGS)
+        cohort = onset_cohort(0, planted=True)
+        fitted = fit_onset_control_models(cohort, ["signal", "noise_a"], settings, CATEGORY_N_LAGS)
         assert fitted["target"] == "onset"
         assert fitted["classes"].tolist() == [0, 1]
+        assert fitted["training_weights"] == {"same_day": 1.0, "other_days": 0.0}
         assert fitted["held_out_auc"] > 0.85
         assert all(day["auc"] > 0.75 for day in fitted["per_day"].values())
         assert fitted["held_out_log_score_gain"] > 0.0
-        assert sorted(fitted["coefficients"]) == SYNTHETIC_DAYS
-        assert fitted["n_vocalizations"] + fitted["n_tiles"] == 4 * 90
+        assert sorted(fitted["coefficients"]) == SYNTHETIC_SESSIONS
+        for day in SYNTHETIC_DAYS:
+            assert fitted["coefficients"][f"{day}_120000"] is not fitted["coefficients"][f"{day}_140000"]
+        assert fitted["n_vocalizations"] + fitted["n_tiles"] == 4 * 120
+        assert sorted(fitted["per_session"]) == SYNTHETIC_SESSIONS
+        for session, scores in fitted["per_session"].items():
+            assert scores["n_positive"] == cohort["per_session"][session]["n_positive"]
+            assert scores["n_vocalizations"] == scores["n_positive"]
+            assert scores["auc"] > 0.75
 
     def test_no_plant_predicts_at_chance(self, settings: dict) -> None:
         """A coin label leaves the held-out AUROC at one half and the log-score gain at or below zero."""
@@ -2487,42 +3195,50 @@ class TestOnsetControl:
         assert fitted["held_out_log_score_gain"] < 0.02
 
     def test_the_stored_folds_reproduce_the_held_out_log_odds(self, settings: dict) -> None:
-        """Each day's stored fold gives that day's rows the log-odds the fit scored them with, so the
-        per-day AUROC is reproduced from the artifact alone."""
+        """Each session's stored fold gives that session's rows the log-odds the fit scored them with, so
+        the per-session AUROC and gain are reproduced from the artifact alone, one session at a time or all
+        at once."""
         settings = onset_settings(settings)
         cohort = onset_cohort(2, planted=True)
         features = ["signal", "noise_a"]
         fitted = fit_onset_control_models(cohort, features, settings, CATEGORY_N_LAGS)
         columns = feature_columns(cohort["feature_names"], features, CATEGORY_N_LAGS)
-        for day in SYNTHETIC_DAYS:
-            rows = np.flatnonzero(cohort["days"] == day)
-            log_odds = onset_control_log_odds(fitted, day, cohort["design"][rows][:, columns], settings)
+        together = onset_control_log_odds(fitted, cohort["sessions"], cohort["design"][:, columns], settings)
+        for session in SYNTHETIC_SESSIONS:
+            rows = np.flatnonzero(cohort["sessions"] == session)
+            log_odds = onset_control_log_odds(fitted, cohort["sessions"][rows], cohort["design"][rows][:, columns],
+                                              settings)
             assert log_odds.shape == (rows.size,)
+            np.testing.assert_allclose(log_odds, together[rows], rtol=1e-6, atol=1e-6)
             probability = 1.0 / (1.0 + np.exp(-log_odds))
             auc = area_under_roc(probability, cohort["labels"][rows])
-            assert auc == pytest.approx(fitted["per_day"][day]["auc"], abs=1e-6)
+            assert auc == pytest.approx(fitted["per_session"][session]["auc"], abs=1e-6)
+            # the stored log-odds are float32 predictions; a gain rebuilt from them agrees to about 1e-8
             assert balanced_log_score_gain(log_odds, cohort["labels"][rows]) == pytest.approx(
-                fitted["per_day"][day]["log_score_gain"], abs=1e-9)
+                fitted["per_session"][session]["log_score_gain"], abs=1e-7)
 
-    def test_a_day_with_one_class_in_training_is_refused(self, settings: dict) -> None:
-        """Holding out a day must leave both classes in the training rows."""
+    def test_a_session_with_one_class_in_training_is_refused(self, settings: dict) -> None:
+        """Holding out a session must leave both classes in its training rows: under the shipped
+        same-day-only weights a session trained on a one-class sibling is refused."""
         settings = onset_settings(settings)
         cohort = onset_cohort(3, planted=True)
-        cohort["labels"][cohort["days"] != SYNTHETIC_DAYS[0]] = 1.0
+        cohort["labels"][cohort["sessions"] == SYNTHETIC_SESSIONS[1]] = 1.0
         with pytest.raises(ValueError, match="one class only"):
             fit_onset_control_models(cohort, ["signal"], settings, CATEGORY_N_LAGS)
 
-    def test_the_wrong_artifact_or_a_seen_day_is_refused(self, settings: dict) -> None:
-        """A multinomial artifact, a day the control saw, or a design of the wrong width is refused."""
+    def test_the_wrong_artifact_or_an_unseen_session_is_refused(self, settings: dict) -> None:
+        """A multinomial artifact, a session the control has no fold for, or a design of the wrong width is
+        refused."""
         settings = onset_settings(settings)
         artifact = {"target": "onset", "features": ["signal"], "n_lags": CATEGORY_N_LAGS,
-                    "classes": np.array([0, 1]), "coefficients": {"20250101": {}}}
+                    "classes": np.array([0, 1]), "coefficients": {"20250101_120000": {}}}
+        known = np.full(3, "20250101_120000")
         with pytest.raises(ValueError, match="needs an onset control"):
-            onset_control_log_odds({**artifact, "target": "multinomial"}, "20250101", np.zeros((3, 8)), settings)
-        with pytest.raises(KeyError, match="no fold for day"):
-            onset_control_log_odds(artifact, "20250109", np.zeros((3, 8)), settings)
+            onset_control_log_odds({**artifact, "target": "multinomial"}, known, np.zeros((3, 8)), settings)
+        with pytest.raises(KeyError, match="no fold for session"):
+            onset_control_log_odds(artifact, np.full(3, "20250109_120000"), np.zeros((3, 8)), settings)
         with pytest.raises(ValueError, match="columns but the control"):
-            onset_control_log_odds(artifact, "20250101", np.zeros((3, 5)), settings)
+            onset_control_log_odds(artifact, known, np.zeros((3, 5)), settings)
 
     def test_the_onset_control_is_loaded_at_its_own_key_and_checked(self, settings: dict, tmp_path) -> None:
         """``load_control_model(settings, "onset")`` reads ``paths.behavior_control_model_path.onset`` and

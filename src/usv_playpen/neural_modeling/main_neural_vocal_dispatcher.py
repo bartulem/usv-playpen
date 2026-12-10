@@ -33,6 +33,7 @@ import numpy as np
 from .behavior_control_model import (
     apply_behavior_control,
     category_control_evidence,
+    design_sessions,
     load_control_model,
     onset_control_log_odds,
 )
@@ -550,7 +551,7 @@ def onset_nested_payload(result: dict, design: dict, session_ids: list, null: np
     p_value, at_floor (float, bool)
         From the empirical test.
     behavior_control (dict)
-        The control's ``features``, ``held_out_day`` and ``settings_sha256``.
+        The control's ``features``, ``held_out_sessions`` and ``settings_sha256``.
 
     Returns
     -------
@@ -582,7 +583,7 @@ def onset_nested_payload(result: dict, design: dict, session_ids: list, null: np
             "null": null, "p": p_value, "at_floor": at_floor, "z": null_z(result["added"], null),
             "n_shuffles": int(np.isfinite(null).sum()), "null_kind": "block_jitter",
             "behavior_control": {"features": list(behavior_control["features"]),
-                                  "held_out_day": behavior_control["held_out_day"],
+                                  "held_out_sessions": list(behavior_control["held_out_sessions"]),
                                   "settings_sha256": behavior_control["settings_sha256"]}}
 
 
@@ -607,7 +608,7 @@ def category_nested_payload(result: dict, session_ids: list, null: np.ndarray, p
     p_value, at_floor (float, bool)
         From the empirical test.
     behavior_control (dict)
-        The control's ``features``, ``held_out_day`` and ``settings_sha256``.
+        The control's ``features``, ``held_out_sessions`` and ``settings_sha256``.
     categories (list)
         The raw category label of each code.
     n_unlabeled (int)
@@ -642,7 +643,7 @@ def category_nested_payload(result: dict, session_ids: list, null: np.ndarray, p
             "null": null, "p": p_value, "at_floor": at_floor, "z": null_z(result["added"], null),
             "n_permutations": int(np.isfinite(null).sum()),
             "behavior_control": {"features": list(behavior_control["features"]),
-                                  "held_out_day": behavior_control["held_out_day"],
+                                  "held_out_sessions": list(behavior_control["held_out_sessions"]),
                                   "settings_sha256": behavior_control["settings_sha256"]}}
 
 
@@ -670,7 +671,7 @@ def posterior_nested_payload(posterior: dict, regression: dict, no_behavior: flo
     p_value, at_floor (float, bool)
         From the empirical test.
     behavior_control (dict)
-        From ``apply_behavior_control``: the control's features, held-out day and settings hash.
+        From ``apply_behavior_control``: the control's features, held-out sessions and settings hash.
 
     Returns
     -------
@@ -710,7 +711,7 @@ def posterior_nested_payload(posterior: dict, regression: dict, no_behavior: flo
                                                "n_events": fold["n_events"], "added": fold["added"]}
                                               for fold in regression["per_fold"]]},
             "behavior_control": {"features": list(behavior_control["features"]),
-                                  "held_out_day": behavior_control["held_out_day"],
+                                  "held_out_sessions": list(behavior_control["held_out_sessions"]),
                                   "settings_sha256": behavior_control["settings_sha256"]}}
 
 
@@ -1230,10 +1231,10 @@ def run_manifold_nested_decoding(unit: dict, events: dict, design: dict, setting
     step_started = time.perf_counter()
     nested = nested_settings(settings)
     section = target_section("nested_vocal_decoding", "manifold")
-    # The behavior control is fitted at cohort scale and enters as its prediction.
-    # `n_lags` changes with the block, which is why the swap returns both.
+    # The behavior control is fitted at cohort scale and enters as its prediction, each USV predicted by
+    # the fold that held its session out. `n_lags` changes with the block, which is why the swap returns both.
     control = load_control_model(settings, "manifold")
-    design, n_lags = apply_behavior_control(design, control, str(unit["rec_date"]), settings)
+    design, n_lags = apply_behavior_control(design, control, design_sessions(events, design), settings)
 
     # The point-regression form: a fine-position descriptor, observed only, with no null.
     reduced_predicted = reduced_predictions(design, nested, n_lags)
@@ -1325,8 +1326,8 @@ def run_category_nested_decoding(unit: dict, events: dict, design: dict, setting
     decoding = settings["vocal_decoding"]
     section = target_section("nested_vocal_decoding", "multinomial")
     control = load_control_model(settings, "multinomial")
-    held_out_day = str(unit["rec_date"])
-    evidence = category_control_evidence(control, held_out_day, design["behavior"], settings)
+    sessions = design_sessions(events, design)
+    evidence = category_control_evidence(control, sessions, design["behavior"], settings)
 
     codes, labeled, values = category_codes(np.asarray(events["category_labels"])[design["kept"]])
     classes = [float(c) for c in np.asarray(control["classes"])]
@@ -1362,7 +1363,7 @@ def run_category_nested_decoding(unit: dict, events: dict, design: dict, setting
         p_value, at_floor, null = escalated_empirical_pvalue(result["added"], draw_more,
                                                              settings["inference"]["escalation_ladder"],
                                                              null, message_output)
-    behavior_control = {"features": control["features"], "held_out_day": held_out_day,
+    behavior_control = {"features": control["features"], "held_out_sessions": sorted(set(sessions.tolist())),
                          "settings_sha256": control["settings_sha256"]}
     payload = category_nested_payload(result, events["session_ids"], null, p_value, at_floor,
                                       behavior_control, values.tolist(), int((~labeled).sum()))
@@ -1422,8 +1423,8 @@ def run_onset_nested_decoding(unit: dict, events: dict, design: dict, settings: 
     nested = nested_settings(settings)
     axis = settings["vocal_decoding"]["vocal_occurrence"]
     control = load_control_model(settings, "onset")
-    held_out_day = str(unit["rec_date"])
-    log_odds = onset_control_log_odds(control, held_out_day, design["behavior"], settings)
+    sessions = design_sessions(events, design)
+    log_odds = onset_control_log_odds(control, sessions, design["behavior"], settings)
     windows = {"counts": design["counts"], "labels": design["labels"], "session_index": design["session_index"],
                "recording_index": design["recording_index"], "edges": design["edges"],
                "width": events["occurrence_windows"]["width"]}
@@ -1447,7 +1448,7 @@ def run_onset_nested_decoding(unit: dict, events: dict, design: dict, settings: 
         p_value, at_floor, null = escalated_empirical_pvalue(result["added"], draw_more,
                                                              settings["inference"]["escalation_ladder"],
                                                              null, message_output)
-    behavior_control = {"features": control["features"], "held_out_day": held_out_day,
+    behavior_control = {"features": control["features"], "held_out_sessions": sorted(set(sessions.tolist())),
                          "settings_sha256": control["settings_sha256"]}
     payload = onset_nested_payload(result, design, events["session_ids"], null, p_value, at_floor,
                                    behavior_control)

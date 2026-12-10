@@ -543,13 +543,13 @@ def day_spike_counts(members: list, events: dict, data_root: str, pre_offset: fl
     return counts, spikes_per_session
 
 
-def day_control_outputs(events: dict, per_session: dict, settings: dict, held_out_day: str) -> dict:
+def day_control_outputs(events: dict, per_session: dict, settings: dict) -> dict:
     """
     Description
     -----------
-    Both cohort behavior controls applied to a day's USVs from the fold that did not see that day: the
-    torus control's predicted position and the categorical control's base-rate-free log evidence, each
-    on its own frozen features.
+    Both cohort behavior controls applied to a day's USVs, each USV predicted by the fold that held its
+    session out: the torus control's predicted position and the categorical control's base-rate-free log
+    evidence, each on its own frozen features.
 
     The history length is ``floor(history_pre_seconds x fps)`` at each session's own camera rate, and
     the day's sessions must agree on it, as the controls' own assembly requires. The USVs kept are those
@@ -564,8 +564,6 @@ def day_control_outputs(events: dict, per_session: dict, settings: dict, held_ou
         Output of :func:`assemble_day_kinematics`.
     settings (dict)
         The whole neural-modeling settings dict.
-    held_out_day (str)
-        The day, ``YYYYMMDD``; the controls' fold for it must exist.
 
     Returns
     -------
@@ -596,16 +594,17 @@ def day_control_outputs(events: dict, per_session: dict, settings: dict, held_ou
             kept = history["kept"]
             control["kept"] = kept
             control["per_session"] = history["per_session"]
+            sessions = np.asarray(events["session_ids"])[np.asarray(events["session_index"])[kept]]
         elif not np.array_equal(history["kept"], kept):
             msg = "the two targets kept different USVs; the history rule reads only onsets and frame counts."
             raise ValueError(msg)
         if target == "manifold":
-            predicted = control_predictions(artifact, held_out_day, history["behavior"], settings)
+            predicted = control_predictions(artifact, sessions, history["behavior"], settings)
             control[target] = {"predicted_positions": np.asarray(predicted, dtype=np.float64),
                                "features": list(artifact["features"]),
                                "settings_sha256": artifact["settings_sha256"]}
         else:
-            evidence = category_control_evidence(artifact, held_out_day, history["behavior"], settings)
+            evidence = category_control_evidence(artifact, sessions, history["behavior"], settings)
             control[target] = {"log_evidence": np.log(np.maximum(np.asarray(evidence, dtype=np.float64), 1e-300)),
                                "classes": [float(value) for value in np.asarray(artifact["classes"])],
                                "features": list(artifact["features"]),
@@ -651,7 +650,7 @@ def assemble_day(cohort: list, rec_date: int | str, data_root: str, settings: di
     counts, spikes_per_session = day_spike_counts(units["members"], events, data_root,
                                                   window["pre_offset_seconds"], window["width_seconds"])
     per_session = assemble_day_kinematics(day, data_root, settings["kinematic_features"])
-    control = day_control_outputs(events, per_session, settings, day["rec_date"])
+    control = day_control_outputs(events, per_session, settings)
     del per_session
     return {"day": day, "events": events,
             "unit_selection": {key: unit_selection[key] for key in ("brain_areas", "area_mode", "quality", "somatic")},

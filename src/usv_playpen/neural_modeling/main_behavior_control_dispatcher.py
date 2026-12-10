@@ -100,6 +100,79 @@ def session_directories(settings: dict, excluded_days: list) -> list:
     return directories
 
 
+def holdout_description(artifact: dict) -> str:
+    """
+    Description
+    -----------
+    One phrase naming how a fitted control's folds were trained, from its stored training weights.
+
+    Parameters
+    ----------
+    artifact (dict)
+        A fitted control.
+
+    Returns
+    -------
+    description (str)
+        For example ``"same-day rows x10, other days x1"``.
+    """
+
+    weights = artifact["training_weights"]
+    return f"same-day rows x{weights['same_day']:g}, other days x{weights['other_days']:g}"
+
+
+def negative_sessions_line(artifact: dict, score: str) -> str:
+    """
+    Description
+    -----------
+    How many held-out sessions the control predicted worse than its no-behavior reference, with the median
+    per-session gain.
+
+    Parameters
+    ----------
+    artifact (dict)
+        A fitted control with ``per_session`` scores.
+    score (str)
+        ``"log_score_gain"`` for the logistic controls, ``"behavior_gain"`` for the torus control (its
+        ``behavior`` minus ``no_behavior``).
+
+    Returns
+    -------
+    line (str)
+        The report line.
+    """
+
+    gains = []
+    for scores in artifact["per_session"].values():
+        gain = (scores["behavior"] - scores["no_behavior"] if score == "behavior_gain" else scores[score])
+        if np.isfinite(gain):
+            gains.append(float(gain))
+    negative = sum(gain < 0.0 for gain in gains)
+    return (f"  per session: {negative} of {len(gains)} below no behavior, median gain "
+            f"{np.median(gains) if gains else float('nan'):+.5f}")
+
+
+def convergence_line(artifact: dict) -> str:
+    """
+    Description
+    -----------
+    How many of a logistic control's distinct fits converged.
+
+    Parameters
+    ----------
+    artifact (dict)
+        A fitted multinomial or onset control, whose fold records carry ``converged``.
+
+    Returns
+    -------
+    line (str)
+        The report line.
+    """
+
+    fits = {id(record): record["converged"] for record in artifact["coefficients"].values()}
+    return f"  fits: {sum(fits.values())} of {len(fits)} converged"
+
+
 def main(message_output=print) -> None:
     """
     Description
@@ -213,14 +286,14 @@ def main(message_output=print) -> None:
         artifact["excluded_days"] = sorted(str(day) for day in arguments.exclude_days)
         write_control_model(artifact, destination)
         message_output(f"\nFITTED {target} {artifact['features']} over {len(artifact['coefficients'])} "
-                       f"held-out days", flush=True)
+                       f"held-out sessions ({holdout_description(artifact)})", flush=True)
         message_output(f"  AUROC {artifact['held_out_auc']:.4f} (chance 0.5)   class-balanced log-score gain "
                        f"over the equal prior {artifact['held_out_log_score_gain']:+.5f}", flush=True)
         for day, scores in sorted(artifact["per_day"].items()):
             message_output(f"    {day}  onsets={scores['n_vocalizations']:>6,} tiles={scores['n_tiles']:>6,}  "
-                           f"AUROC {scores['auc']:.4f}  {scores['log_score_gain']:+.5f}  "
-                           f"{'converged' if artifact['coefficients'][day]['converged'] else 'NOT CONVERGED'}",
-                           flush=True)
+                           f"AUROC {scores['auc']:.4f}  {scores['log_score_gain']:+.5f}", flush=True)
+        message_output(negative_sessions_line(artifact, "log_score_gain"), flush=True)
+        message_output(convergence_line(artifact), flush=True)
         message_output(f"  -> {destination}", flush=True)
         return
     if target == "multinomial":
@@ -229,14 +302,14 @@ def main(message_output=print) -> None:
         artifact["excluded_days"] = sorted(str(day) for day in arguments.exclude_days)
         write_control_model(artifact, destination)
         message_output(f"\nFITTED {target} {artifact['features']} over {len(artifact['coefficients'])} "
-                       f"held-out days", flush=True)
+                       f"held-out sessions ({holdout_description(artifact)})", flush=True)
         message_output(f"  macro AUROC {artifact['held_out_auc']:.4f} (chance 0.5)   log-score gain over "
                        f"training frequencies {artifact['held_out_log_score_gain']:+.5f}", flush=True)
         for day, scores in sorted(artifact["per_day"].items()):
             message_output(f"    {day}  n={scores['n_vocalizations']:>6,}  AUROC {scores['auc']:.4f}  "
-                           f"{scores['log_score_gain']:+.5f}  "
-                           f"{'converged' if artifact['coefficients'][day]['converged'] else 'NOT CONVERGED'}",
-                           flush=True)
+                           f"{scores['log_score_gain']:+.5f}", flush=True)
+        message_output(negative_sessions_line(artifact, "log_score_gain"), flush=True)
+        message_output(convergence_line(artifact), flush=True)
         message_output(f"  -> {destination}", flush=True)
         return
 
@@ -244,14 +317,15 @@ def main(message_output=print) -> None:
     # The days left out of this fit, so the artifact says which days it can serve.
     artifact["excluded_days"] = sorted(str(day) for day in arguments.exclude_days)
     write_control_model(artifact, destination)
-    message_output(f"\nFITTED {artifact['features']} over {len(artifact['coefficients'])} held-out days",
-          flush=True)
+    message_output(f"\nFITTED {artifact['features']} over {len(artifact['coefficients'])} held-out sessions "
+                   f"({holdout_description(artifact)})", flush=True)
     message_output(f"  behavior {artifact['held_out_score']:+.5f}   no behavior "
           f"{artifact['no_behavior_score']:+.5f}   difference "
           f"{artifact['held_out_score'] - artifact['no_behavior_score']:+.5f}", flush=True)
     for day, scores in sorted(artifact["per_day"].items()):
         message_output(f"    {day}  n={scores['n_vocalizations']:>6,}  "
               f"{scores['behavior'] - scores['no_behavior']:+.5f}", flush=True)
+    message_output(negative_sessions_line(artifact, "behavior_gain"), flush=True)
     message_output(f"  -> {destination}", flush=True)
 
 

@@ -786,7 +786,7 @@ def _day_cohort() -> list:
                     block_split={"n_blocks": 5})]
 
 
-def _stub_controls(monkeypatch, n_lags: int, held_out_day: str = "20250101") -> None:
+def _stub_controls(monkeypatch, n_lags: int, sessions: tuple = DAY_SESSIONS) -> None:
     """
     Description
     -----------
@@ -799,8 +799,8 @@ def _stub_controls(monkeypatch, n_lags: int, held_out_day: str = "20250101") -> 
         The fixture.
     n_lags (int)
         History length the stubs declare.
-    held_out_day (str)
-        The day the stub artifacts carry a fold for.
+    sessions (tuple)
+        The sessions the stub artifacts carry a fold for, and the only ones the stubs accept rows from.
 
     Returns
     -------
@@ -808,23 +808,25 @@ def _stub_controls(monkeypatch, n_lags: int, held_out_day: str = "20250101") -> 
     """
 
     def fake_load(_settings, target):
-        """A control artifact with one fold for the held-out day."""
+        """A control artifact with one fold per session."""
         return {"target": target, "features": ["self.speed"] if target == "manifold" else ["self.speed", "other.speed"],
                 "n_lags": n_lags, "settings_sha256": f"control-{target}",
-                "coefficients": {held_out_day: {}}, "classes": np.array([1.0, 2.0, 3.0, 4.0])}
+                "coefficients": {session: {} for session in sessions}, "classes": np.array([1.0, 2.0, 3.0, 4.0])}
 
     def fake_features(_settings, target, _require_selection_file=True):
         """The stub controls' frozen features."""
         return ["self.speed"] if target == "manifold" else ["self.speed", "other.speed"]
 
-    def fake_predictions(_artifact, day, design, _settings):
-        """A torus prediction read off the design, so it is checkable."""
-        assert day == held_out_day
+    def fake_predictions(_artifact, row_sessions, design, _settings):
+        """A torus prediction read off the design, so it is checkable; every row names a known session."""
+        assert len(row_sessions) == design.shape[0]
+        assert set(np.asarray(row_sessions).tolist()) <= set(sessions)
         return np.column_stack([np.mod(design[:, 0], 1.0), np.mod(design[:, -1], 1.0)])
 
-    def fake_evidence(_artifact, day, design, _settings):
-        """Flat category evidence, tilted by the design so it is checkable."""
-        assert day == held_out_day
+    def fake_evidence(_artifact, row_sessions, design, _settings):
+        """Flat category evidence, tilted by the design so it is checkable; every row names a known session."""
+        assert len(row_sessions) == design.shape[0]
+        assert set(np.asarray(row_sessions).tolist()) <= set(sessions)
         evidence = np.tile([0.1, 0.2, 0.3, 0.4], (design.shape[0], 1))
         evidence[:, 0] += 0.01 * np.mod(design[:, 0], 1.0)
         return evidence / evidence.sum(axis=1, keepdims=True)
@@ -991,7 +993,7 @@ class TestDayControlOutputs:
         per_session = assemble_day_kinematics(day, str(tmp_path), settings["kinematic_features"])
         n_lags = int(np.floor(settings["kinematic_encoding"]["history_pre_seconds"] * FPS))
         _stub_controls(monkeypatch, n_lags)
-        control = day_control_outputs(events, per_session, settings, "20250101")
+        control = day_control_outputs(events, per_session, settings)
         assert control["n_lags"] == n_lags == 40
         assert control["kept"].size == events["positions"].shape[0] - 2
         for session_id in DAY_SESSIONS:
@@ -1006,7 +1008,7 @@ class TestDayControlOutputs:
         # a camera-rate disagreement between sessions is refused
         per_session[DAY_SESSIONS[1]] = {**per_session[DAY_SESSIONS[1]], "fps": 12.0}
         with pytest.raises(ValueError, match="history lengths"):
-            day_control_outputs(events, per_session, settings, "20250101")
+            day_control_outputs(events, per_session, settings)
 
 
 def _artifact_from_assembly(assembly: dict, row: int) -> dict:

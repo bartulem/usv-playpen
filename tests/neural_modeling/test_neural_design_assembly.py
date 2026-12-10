@@ -556,7 +556,7 @@ class TestSettingsInvariants:
             "category_surface", "discrimination_null", "record_overdispersion_index"}
         assert settings["vocalizations"]["vocal_target"] in ("manifold", "multinomial")
         assert set(settings["nested_vocal_decoding"]) == {
-            "behavior_control", "reduced_model_features",
+            "behavior_control", "reduced_model_features", "control_training_weights", "manifold_control",
             "category_control", "onset_control", "vm_score_mode", "min_region_events", "lambda_smooth", "l2_reg",
             "smoothness_derivative_order", "huber_delta", "learning_rate", "max_iter", "tol", "random_state",
             "sigma_floor", "prevocal_window_n_bins", "rate_transform",
@@ -606,6 +606,36 @@ class TestSettingsInvariants:
         assert nested["smoothness_derivative_order"] == manifold["smoothness_derivative_order"]
         assert nested["vm_score_mode"] == vocal["usv_manifold_selection_score"]
         assert nested["min_region_events"] == vocal["usv_manifold_min_region_events"]
+
+    def test_each_behavior_control_is_the_behavioral_model_that_selected_its_features(self):
+        """Each cohort-fitted behavior control (torus, categorical, onset) is a copy of the behavioral
+        pipeline's estimator block for the same target: the same spline lag basis (count, order, the
+        penalties on the spline coefficients and the lag ridge) and the same fixed penalties, so the
+        control is the model its feature selection ran with. The only key allowed to differ is
+        `tune_regularization_params`, which the controls leave empty because they never tune.
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        None
+        """
+        nested = _load_settings()["nested_vocal_decoding"]
+        modeling = (pathlib.Path(__file__).resolve().parents[2] / "src" / "usv_playpen"
+                    / "_parameter_settings" / "modeling_settings.json")
+        with modeling.open() as handle:
+            linear_models = json.load(handle)["hyperparameters"]["linear_models"]
+        twins = {"manifold_control": "manifold_regression", "category_control": "multinomial_logistic",
+                 "onset_control": "binary_logistic"}
+        for control_key, modeling_key in twins.items():
+            control, twin = nested[control_key], linear_models[modeling_key]
+            assert not set(control) - set(twin), (control_key, set(control) - set(twin))
+            assert control["temporal_basis"] == twin["temporal_basis"], control_key
+            for key in set(control) - {"tune_regularization_params"}:
+                assert control[key] == twin[key], (control_key, key)
+            assert control["tune_regularization_params"] == {}, control_key
 
     def test_the_dead_min_gates_are_gone(self):
         """`data_sufficiency` once held six `min_*` keys that nothing read, every value null, whose
