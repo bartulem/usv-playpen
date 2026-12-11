@@ -57,6 +57,11 @@ source ${USV_PLAYPEN_PATH}.venv/bin/activate
 export PYTHONUNBUFFERED=1
 export JAX_PLATFORMS=cpu
 export MPLBACKEND=Agg
+# One BLAS thread per process: the spawned worker pools run one single-threaded fit each, and a pool
+# of eight workers that each start a node-sized thread pool oversubscribes the task's CPUs many times over.
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+export MKL_NUM_THREADS=1
 
 # The task's recording day: the i-th stored assembly, in ascending date order.
 mapfile -t ASSEMBLIES < <(ls "$POPULATION_DIR/$ASSEMBLY_DIRECTORY"/*.pkl | sort)
