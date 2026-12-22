@@ -379,6 +379,14 @@ constraint-dependencies = [
     # resolver takes torch 2.13 from PyPI, which allows any setuptools>=77.0.3, so the floor
     # is applied there; Linux keeps the cu128 torch and its setuptools<82 pin, where the
     # Windows-only path escape cannot occur.
+    #
+    # 2026-12-22 -- Dependabot #138 (docutils: TeX injection in the LaTeX writer through image
+    # URIs) and #139 (docutils: XSS in the HTML writers through unescaped image alt text), both
+    # fixed in 0.23.1, are deliberately NOT floored: sphinx 8.1.3 caps docutils below the fix,
+    # so the floor forces sphinx->9.2.0 together with myst-parser, sphinx-rtd-theme, nbsphinx
+    # and markdown-it-py. Both need hostile reStructuredText as input, and the only documents
+    # built here are the repository's own, so practical exposure is nil. Alerts dismissed
+    # (tolerable_risk); revisit when the docs toolchain moves to sphinx 9.
     "setuptools>=84.1.0; sys_platform != 'linux'",
 ]
 
