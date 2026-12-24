@@ -10,19 +10,18 @@ CUP_ROOT_DIR="falkner/$EXPERIMENTER_ID/Data"
 WORK_DIR="/mnt/cup/labs/falkner/$EXPERIMENTER_ID/DAS"
 AUDIO_CH_NUM=24
 CPUS_PER_TASK=1
-MEMORY_PER_CPU="8G"
-TIME_RESTRICTION="00:20:00"
+# DAS holds one whole channel's predictions in memory until it writes them:
+# ~23 GB and ~12 min on one CPU core for a 20-minute channel sampled at 250 kHz.
+MEMORY_PER_CPU="32G"
+TIME_RESTRICTION="00:40:00"
 EMAIL_ADDRESS="nsurname@domain.edu"
 EMAIL_TYPE="NONE"
-CONDA_NAME="anacondapy"
-CONDA_DATE="2024.02"
-CONDA_NAME_UPPERCASE="${CONDA_NAME^^}"
-CONDA_VERSION="$CONDA_NAME/$CONDA_DATE"
-DAS_ENV="das"
+# DAS is a dependency of usv-playpen, so the job runs it from that environment.
+USV_PLAYPEN_PATH="/usr/people/nsurname/usv-playpen"
 DAS_CONFIDENCE_THRESHOLD=0.5
-DAS_SEGMENT_MIN_LEN=0.015
-DAS_SEGMENT_FILL_GAP=0.015
-DAS_SAVE_FORMAT="csv"
+DAS_SEGMENT_MIN_LEN_MS=15
+DAS_SEGMENT_FILL_GAP_MS=15
+DAS_BATCH_SIZE=48
 
 # -------------------------------------------------- #
 # ---------------- CREATE JOB SCRIPT --------------- #
@@ -43,21 +42,18 @@ echo "#SBATCH --mail-type=$EMAIL_TYPE" >> "$JOB_SCRIPT"
 echo "#SBATCH --mail-user=$EMAIL_ADDRESS" >> "$JOB_SCRIPT"
 echo "" >> "$JOB_SCRIPT"
 echo "das_confidence_threshold=$DAS_CONFIDENCE_THRESHOLD" >> "$JOB_SCRIPT"
-echo "das_segment_min_len=$DAS_SEGMENT_MIN_LEN" >> "$JOB_SCRIPT"
-echo "das_segment_fill_gap=$DAS_SEGMENT_FILL_GAP" >> "$JOB_SCRIPT"
-echo "das_save_format=\"$DAS_SAVE_FORMAT\"" >> "$JOB_SCRIPT"
+echo "das_segment_min_len_ms=$DAS_SEGMENT_MIN_LEN_MS" >> "$JOB_SCRIPT"
+echo "das_segment_fill_gap_ms=$DAS_SEGMENT_FILL_GAP_MS" >> "$JOB_SCRIPT"
+echo "das_batch_size=$DAS_BATCH_SIZE" >> "$JOB_SCRIPT"
 echo "" >> "$JOB_SCRIPT"
 echo "das_model_base=\"$WORK_DIR/model_2024-03-25/20240325_073951\"" >> "$JOB_SCRIPT"
 echo "inference_file=\$(ls /mnt/cup/labs/$CUP_ROOT_DIR/\$1/audio/hpss_filtered/*.wav | sort | sed -n \"\$2 p\")" >> "$JOB_SCRIPT"
-echo "inference_file_base_name=\"\${inference_file%.*}\"" >> "$JOB_SCRIPT"
 echo "" >> "$JOB_SCRIPT"
 echo "echo \"Performing DAS inference on \$inference_file.\"" >> "$JOB_SCRIPT"
 echo "" >> "$JOB_SCRIPT"
-echo "module load $CONDA_VERSION" >> "$JOB_SCRIPT"
-echo "source /mnt/cup/PNI-facilities/Computing/sw/pkg/Rhel9/$CONDA_NAME_UPPERCASE/$CONDA_DATE/etc/profile.d/conda.sh" >> "$JOB_SCRIPT"
-echo "conda activate $DAS_ENV" >> "$JOB_SCRIPT"
+echo "source $USV_PLAYPEN_PATH/.venv/bin/activate" >> "$JOB_SCRIPT"
 echo "" >> "$JOB_SCRIPT"
-echo "das predict \"\$inference_file\" \"\$das_model_base\" --segment-thres \"\$das_confidence_threshold\" --segment-minlen \"\$das_segment_min_len\" --segment-fillgap \"\$das_segment_fill_gap\" --save-format \"\$das_save_format\" && mv \"\${inference_file_base_name}_annotations.\${das_save_format}\" \"/mnt/cup/labs/$CUP_ROOT_DIR/\$1/audio/das_annotations\"" >> "$JOB_SCRIPT"
+echo "python -m das.cli predict --data-dir \"\$inference_file\" --checkpoint \"\${das_model_base}_model.h5\" --output-dir \"/mnt/cup/labs/$CUP_ROOT_DIR/\$1/audio/das_annotations\" --segment-threshold-low \"\$das_confidence_threshold\" --segment-threshold-high \"\$das_confidence_threshold\" --min-syllable-ms \"\$das_segment_min_len_ms\" --fill-gap-ms \"\$das_segment_fill_gap_ms\" --batch-size \"\$das_batch_size\"" >> "$JOB_SCRIPT"
 
 # -------------------------------------------------- #
 # ---------------- CREATE JOB ARRAY ---------------- #

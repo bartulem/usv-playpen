@@ -12,6 +12,7 @@ import re
 import shutil
 import statistics
 import subprocess
+import sys
 from collections.abc import Callable
 from datetime import datetime
 
@@ -157,7 +158,7 @@ def _remerge_from_consensus(merged: list, min_duration_s: float, span_factor: fl
         sub_intervals = _greedy_merge_segments(sorted(retained, key=lambda seg: seg[0]))
 
         # A cut needs a gap the segmenter could actually have produced. DAS is run
-        # with --segment-fillgap 0.015, so it closes any gap under 15 ms WITHIN a
+        # with a 15 ms gap fill (segment_fillgap), so it closes any gap under 15 ms WITHIN a
         # channel: measured over 221,522 within-channel gaps in six sessions, 99.87%
         # are >= 15 ms and the 1st percentile is 21 ms. A finer gap in the merged
         # output therefore cannot come from the segmentation at all -- it is
@@ -516,6 +517,19 @@ class FindMouseVocalizations:
         This method takes WAV files as input and runs DAS inference on them to generate
         tentative USV segments in the recording.
 
+        DAS is installed in the same environment as this package and is run as
+        ``python -m das.cli predict`` with the interpreter this process runs on.
+        Each WAV file gets its own invocation, because DAS keeps the predictions
+        of every file it was given in memory until it writes them all at the end
+        (roughly 23 GB for one 20-minute channel sampled at 250 kHz), and the
+        annotation CSV is written directly into ``audio/das_annotations``. The
+        model is the legacy (Keras) checkpoint ``<model_name_base>_model.h5`` with
+        its ``<model_name_base>_params.yaml`` next to it. ``segment_minlen`` and
+        ``segment_fillgap`` are kept in seconds in the settings and converted to
+        the milliseconds DAS expects. ``das_batch_size`` is the number of analysis
+        windows the model processes at once: it changes speed and GPU memory, not
+        the tiling, and DAS does not read it from the model's parameter file.
+
         Parameters
         ----------
 
@@ -531,9 +545,6 @@ class FindMouseVocalizations:
         )
         smart_wait(app_context_bool=self.app_context_bool, seconds=1)
 
-        das_conda_name = self.input_parameter_dict["das_command_line_inference"][
-            "das_conda_env_name"
-        ]
         model_base = str(pathlib.Path(configure_path(self.input_parameter_dict['das_command_line_inference']['das_model_directory'])) / self.input_parameter_dict['das_command_line_inference']['model_name_base'])
         thresh = self.input_parameter_dict["das_command_line_inference"][
             "segment_confidence_threshold"
@@ -544,11 +555,15 @@ class FindMouseVocalizations:
         fill_gap = self.input_parameter_dict["das_command_line_inference"][
             "segment_fillgap"
         ]
-        save_format = self.input_parameter_dict["das_command_line_inference"][
-            "output_file_type"
+        batch_size = self.input_parameter_dict["das_command_line_inference"][
+            "das_batch_size"
         ]
 
         hpss_dir = pathlib.Path(self.root_directory) / "audio" / "hpss_filtered"
+
+        # create save directory if it doesn't exist
+        das_dir = pathlib.Path(self.root_directory) / "audio" / "das_annotations"
+        das_dir.mkdir(parents=True, exist_ok=True)
 
         # run inference
         for one_file in sorted(hpss_dir.glob("*.wav*")):
@@ -557,13 +572,18 @@ class FindMouseVocalizations:
             )
             smart_wait(app_context_bool=self.app_context_bool, seconds=1)
 
-            conda_exe = (os.environ['CONDA_EXE'] if 'CONDA_EXE' in os.environ else 'conda')
             clean_env = os.environ.copy()
             clean_env.pop('PYTHONHOME', None)
             inference_subp = subprocess.Popen(
-                args=[conda_exe, 'run', '--no-capture-output', '-n', das_conda_name, 'das', 'predict', one_file, model_base,
-                      '--segment-thres', str(thresh), '--segment-minlen', str(min_len),
-                      '--segment-fillgap', str(fill_gap), '--save-format', str(save_format)],
+                args=[sys.executable, '-m', 'das.cli', 'predict',
+                      '--data-dir', str(one_file),
+                      '--checkpoint', f"{model_base}_model.h5",
+                      '--output-dir', str(das_dir),
+                      '--batch-size', str(batch_size),
+                      '--segment-threshold-low', str(thresh),
+                      '--segment-threshold-high', str(thresh),
+                      '--min-syllable-ms', str(min_len * 1000.0),
+                      '--fill-gap-ms', str(fill_gap * 1000.0)],
                 cwd=hpss_dir,
                 env=clean_env,
                 stdout=subprocess.DEVNULL,
@@ -585,20 +605,6 @@ class FindMouseVocalizations:
                 raise_on_nonzero=True,
                 raise_on_timeout=True,
             )
-
-        # create save directory if it doesn't exist
-        das_dir = pathlib.Path(self.root_directory) / "audio" / "das_annotations"
-        das_dir.mkdir(parents=True, exist_ok=True)
-
-        # move annotation files to save directory
-        # NB: materialize the directory listing before moving — moving entries
-        # out of `hpss_dir` while its iterator is live can skip files on some
-        # filesystems. The suffix is matched with `endswith` (not a substring)
-        # so only true `.{save_format}` outputs are moved, never a name that
-        # merely contains that token.
-        for one_file in sorted(hpss_dir.iterdir()):
-            if one_file.name.endswith(f".{save_format}"):
-                shutil.move(src=one_file, dst=das_dir / one_file.name)
 
     def summarize_das_findings(self) -> None:
         """
@@ -1140,7 +1146,8 @@ class FindMouseVocalizations:
         2. excises a ``seam_repair_snippet_margin_s``-padded snippet around
            each flagged pair from the corroborating channel's HPSS-filtered
            WAV;
-        3. re-runs ``das predict`` once on the snippet folder;
+        3. re-runs ``das predict`` once on the snippet folder (the snippets are
+           sub-second, so holding all of them in memory at once is cheap);
         4. replaces each pair's facing edges with the re-detected ones
            (:func:`_repaired_facing_edges`) -- outward-only, capped at
            ``seam_repair_max_boundary_shift_s`` per edge -- and updates the
@@ -1337,16 +1344,18 @@ class FindMouseVocalizations:
         model_base = str(
             pathlib.Path(configure_path(das_params["das_model_directory"])) / das_params["model_name_base"]
         )
-        conda_exe = (os.environ["CONDA_EXE"] if "CONDA_EXE" in os.environ else "conda")
         clean_env = os.environ.copy()
         clean_env.pop("PYTHONHOME", None)
         snippet_subp = subprocess.Popen(
-            args=[conda_exe, "run", "--no-capture-output", "-n", das_params["das_conda_env_name"],
-                  "das", "predict", str(snippet_dir), model_base,
-                  "--segment-thres", str(das_params["segment_confidence_threshold"]),
-                  "--segment-minlen", str(das_params["segment_minlen"]),
-                  "--segment-fillgap", str(das_params["segment_fillgap"]),
-                  "--save-format", "csv"],
+            args=[sys.executable, "-m", "das.cli", "predict",
+                  "--data-dir", str(snippet_dir),
+                  "--checkpoint", f"{model_base}_model.h5",
+                  "--output-dir", str(snippet_dir),
+                  "--batch-size", str(das_params["das_batch_size"]),
+                  "--segment-threshold-low", str(das_params["segment_confidence_threshold"]),
+                  "--segment-threshold-high", str(das_params["segment_confidence_threshold"]),
+                  "--min-syllable-ms", str(das_params["segment_minlen"] * 1000.0),
+                  "--fill-gap-ms", str(das_params["segment_fillgap"] * 1000.0)],
             cwd=snippet_dir,
             env=clean_env,
             stdout=subprocess.DEVNULL,

@@ -5,7 +5,7 @@ Spike quality-metrics extraction for one Neuropixels 2.0 session.
 This module ports the per-session half of the
 ``si_quality_metrics_Neuropixels2.0`` notebook (cells "load data" through
 "save catalog", plus the channel-order-per-shank cell) into an owned,
-testable class. It depends on a pinned stock ``spikeinterface==0.104.3``
+testable class. It depends on a pinned stock ``spikeinterface==0.106.2``
 rather than the patched fork the notebook historically used; the two
 fork modifications the pipeline relied on are reimplemented in
 :mod:`usv_playpen.neuropixels.spikeinterface_helpers` and the 3D
@@ -35,9 +35,7 @@ both passes are run by :meth:`SpikeQualityMetricsExtractor.run`:
   from the ``templates`` extension; the somatic classification and its
   waveform-shape features are computed from the Kilosort-derived cluster
   waveforms that the alignment export writes (``clusters.waveforms.npy``),
-  because the ``templates`` extension averages the median-centered raw
-  recording, in which a channel's baseline differs between the
-  concatenated sessions and shifts the averaged waveform away from zero;
+  not from the ``templates`` extension;
   ``snr``
   and the PCA metrics run through stock ``compute_quality_metrics``; and
   the amplitude metrics and ``sd_ratio`` are computed directly from the
@@ -71,7 +69,7 @@ import spikeinterface.full as si
 from spikeinterface.core.template_tools import get_dense_templates_array
 from spikeinterface.metrics.quality.misc_metrics import amplitude_cutoff
 
-# Stock 0.104.3 prominence-based peak/trough detector + the template
+# Stock SpikeInterface prominence-based peak/trough detector + the template
 # metrics that consume its ``peaks_info`` dict. Adopted in place of the
 # fork's naive argmax-after-trough detector — see :meth:`_compute_template_metrics`.
 from spikeinterface.metrics.template.metrics import (
@@ -127,8 +125,7 @@ EXTENSION_PARAMS = {
     'templates': {},
     # seeded so the noise-level chunk sample (and therefore `snr` /
     # `noise_level`) is reproducible run-to-run; `seed` is nested under
-    # `random_slices_kwargs` because stock 0.104.3's get_noise_levels
-    # deprecated the top-level form
+    # `random_slices_kwargs` because stock get_noise_levels takes it there
     'noise_levels': {'random_slices_kwargs': {'seed': 0}},
     'principal_components': {},
 }
@@ -149,14 +146,14 @@ SPIKE_TRAIN_METRIC_NAMES = [
 # spike_amplitudes extension's full per-spike recording sweep, so they
 # are computed directly from the windowed waveforms (see
 # :meth:`SpikeQualityMetricsExtractor._compute_amplitude_metrics`).
-# 'mahalanobis' is stock 0.104.3's renamed metric producing both the
+# 'mahalanobis' is the stock SpikeInterface metric producing both the
 # 'isolation_distance' and 'l_ratio' columns.
 SI_RECORDING_METRIC_NAMES = ['snr', 'd_prime', 'mahalanobis', 'nearest_neighbor', 'silhouette']
 WINDOWED_AMPLITUDE_METRIC_NAMES = ['amplitude_cutoff', 'amplitude_cv', 'amplitude_median', 'sd_ratio']
 RECORDING_DEPENDENT_METRIC_NAMES = SI_RECORDING_METRIC_NAMES + WINDOWED_AMPLITUDE_METRIC_NAMES
 
 # Per-metric parameters (from the notebook's cell 2). Stock spikeinterface
-# 0.104.3 raises a KeyError if metric_params carries a key that is not one
+# raises a KeyError if metric_params carries a key that is not one
 # of the metrics actually requested, so QM_PARAMS only holds params for
 # metrics in SPIKE_TRAIN_METRIC_NAMES + RECORDING_DEPENDENT_METRIC_NAMES
 # (the notebook's fork additionally listed sliding_rp_violation, drift,
@@ -166,7 +163,9 @@ QM_PARAMS = {
     'num_spikes': {},
     'firing_rate': {},
     'presence_ratio': {'bin_duration_s': 60, 'mean_fr_ratio_thresh': 0.0},
-    'snr': {'peak_sign': 'both', 'peak_mode': 'at_index'},
+    # the amplitude is the template's value at the spike sample on the unit's
+    # main channel, which the analyzer fixes to phy's peak channel (see `load`)
+    'snr': {'method': 'at_index'},
     'isi_violation': {'isi_threshold_ms': 1.5, 'min_isi_ms': 0},
     'rp_violation': {'refractory_period_ms': 1.0, 'censored_period_ms': 0.0},
     'synchrony': {},
@@ -344,6 +343,14 @@ class SpikeQualityMetricsExtractor:
     job_kwargs : dict or None, default None
         SpikeInterface job kwargs for the compute calls. When ``None``,
         :data:`DEFAULT_JOB_KWARGS` is used.
+    highpass_cutoff_hz : float, default 300.0
+        Cutoff (Hz) of the high-pass filter applied to the raw recording
+        before any waveform is read. The raw binary is unfiltered, so
+        without it the noise level of every channel is dominated by slow
+        field potential and each channel carries an offset that wanders
+        over the recording; every waveform-based metric (templates,
+        amplitudes, ``snr``, ``sd_ratio``, the PCA metrics) is computed on
+        the filtered signal.
     """
 
     def __init__(
@@ -368,6 +375,7 @@ class SpikeQualityMetricsExtractor:
         quality_metric_params: dict | None = None,
         template_metric_params: dict | None = None,
         triangulation_max_distance_um: float = DEFAULT_TRIANGULATION_MAX_DISTANCE_UM,
+        highpass_cutoff_hz: float = 300.0,
     ) -> None:
         """
         Description
@@ -429,6 +437,9 @@ class SpikeQualityMetricsExtractor:
         triangulation_max_distance_um : float, default ``DEFAULT_TRIANGULATION_MAX_DISTANCE_UM``
             Maximum reach (in microns, default 1000) of the monopolar triangulation
             used to localize units.
+        highpass_cutoff_hz : float, default 300.0
+            Cutoff (Hz) of the high-pass filter applied to the raw recording
+            in :meth:`load`.
 
         Returns
         -------
@@ -477,6 +488,7 @@ class SpikeQualityMetricsExtractor:
         if template_metric_params is not None:
             self.template_metric_params.update(template_metric_params)
         self.triangulation_max_distance_um = triangulation_max_distance_um
+        self.highpass_cutoff_hz = highpass_cutoff_hz
 
         self.ephys_path = self.os_cup_loc / ephys_dirname / f"{self.session_date}_{self.probe_id}"
         self.ks_path = self.ephys_path / f"kilosort{self.kilosort_version}"
@@ -517,14 +529,25 @@ class SpikeQualityMetricsExtractor:
         Description
         -----------
         Read the SpikeGLX recording and the phy-curated Kilosort 4
-        sorting, median-center the recording, optionally slice the
+        sorting, high-pass filter the recording, optionally slice the
         sorting to ``unit_subset``, build the phy-peak-centered channel
         sparsity, and create the ``SortingAnalyzer``.
 
+        The high-pass filter (cutoff :attr:`highpass_cutoff_hz`, applied
+        lazily chunk by chunk as float32) removes each channel's offset and
+        the slow field potential. It replaces a per-channel median offset
+        estimated from random chunks, which left the slow wander of the raw
+        signal in the data and made the waveform metrics depend on which
+        chunks were drawn.
+
         The analyzer is created with ``return_in_uV=False`` — templates
-        stay in raw int16 ADC units, matching the convention the
+        stay in raw ADC units, matching the convention the
         downstream metrics were validated against — but no
-        recording-traversing extension is computed here. Sets
+        recording-traversing extension is computed here. Each unit's main
+        channel is fixed at creation to phy's peak channel (the sorting's
+        ``ch`` property), the channel the sparsity is centered on, so the
+        main-channel metrics (``snr``, the PCA metrics) do not depend on
+        which channel the averaged waveform happens to be largest on. Sets
         :attr:`recording`, :attr:`sorting` and :attr:`analyzer`.
 
         Parameters
@@ -539,9 +562,8 @@ class SpikeQualityMetricsExtractor:
             folder_path=str(self.ephys_path),
             stream_id=f"{self.probe_id}.ap",
             use_names_as_ids=True,
-            load_sync_channel=False,
         )
-        self.recording = si.center(recording_raw, mode='median')
+        self.recording = si.highpass_filter(recording_raw, freq_min=self.highpass_cutoff_hz, dtype='float32')
 
         sorting = si.read_phy(
             folder_path=str(self.ks_path),
@@ -556,6 +578,7 @@ class SpikeQualityMetricsExtractor:
         self.sorting = sorting
 
         sparsity = sparsity_around_phy_peak(self.recording, self.sorting, self.num_channels_sparsity)
+        main_channel_indices = np.asarray(self.sorting.get_property('ch'), dtype=int)
 
         if self.analyzer_folder is None:
             self.analyzer = si.create_sorting_analyzer(
@@ -563,6 +586,7 @@ class SpikeQualityMetricsExtractor:
                 recording=self.recording,
                 return_in_uV=False,
                 sparsity=sparsity,
+                main_channel_indices=main_channel_indices,
                 format='memory',
             )
         else:
@@ -571,6 +595,7 @@ class SpikeQualityMetricsExtractor:
                 recording=self.recording,
                 return_in_uV=False,
                 sparsity=sparsity,
+                main_channel_indices=main_channel_indices,
                 format='binary_folder',
                 folder=str(self.analyzer_folder),
                 overwrite=True,

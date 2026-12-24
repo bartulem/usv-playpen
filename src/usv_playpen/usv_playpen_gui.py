@@ -4193,13 +4193,13 @@ class USVPlaypenWindow(QMainWindow):
         self.segment_fillgap.setStyleSheet('QLineEdit { width: 108px; }')
         self.segment_fillgap.move(column_three_x2, 372)
 
-        das_output_type_label = QLabel('Inference output file type:', self.ProcessSettings)
-        das_output_type_label.setFont(QFont(self.font_id, 12+self.font_size_increase))
-        das_output_type_label.move(column_three_x1, 400)
-        self.das_output_type = QLineEdit(f"{self.processing_input_dict['usv_inference']['FindMouseVocalizations']['das_command_line_inference']['output_file_type']}", self.ProcessSettings)
-        self.das_output_type.setFont(QFont(self.font_id, 10+self.font_size_increase))
-        self.das_output_type.setStyleSheet('QLineEdit { width: 108px; }')
-        self.das_output_type.move(column_three_x2, 402)
+        das_batch_size_label = QLabel('DAS batch size:', self.ProcessSettings)
+        das_batch_size_label.setFont(QFont(self.font_id, 12+self.font_size_increase))
+        das_batch_size_label.move(column_three_x1, 400)
+        self.das_batch_size = QLineEdit(f"{self.processing_input_dict['usv_inference']['FindMouseVocalizations']['das_command_line_inference']['das_batch_size']}", self.ProcessSettings)
+        self.das_batch_size.setFont(QFont(self.font_id, 10+self.font_size_increase))
+        self.das_batch_size.setStyleSheet('QLineEdit { width: 108px; }')
+        self.das_batch_size.move(column_three_x2, 402)
 
         das_summary_cb_label = QLabel('Curate DAS outputs:', self.ProcessSettings)
         das_summary_cb_label.setFont(QFont(self.font_id, 11+self.font_size_increase))
@@ -5607,7 +5607,7 @@ class USVPlaypenWindow(QMainWindow):
 
         qlabel_strings = ['constant_rate_factor', 'rectify_subprocess_timeout_hours', 'ch_receiving_input',
                           'a_ch_receiving_input', 'pc_usage_process', 'min_spike_num',
-                          'n_deriv_smooth', 'das_model_base', 'das_output_type',
+                          'n_deriv_smooth', 'das_model_base', 'das_batch_size',
                           'smooth_scale', 'static_reference_len', 'weight_rigid', 'weight_weak',
                           'reprojection_error_threshold', 'regularization_function',
                           'segment_confidence_threshold', 'segment_minlen', 'segment_fillgap',
@@ -5671,11 +5671,11 @@ class USVPlaypenWindow(QMainWindow):
         self.processing_input_dict['synchronize_files']['Synchronizer']['find_video_sync_trains']['sync_camera_serial_num'] = self.v_camera_serial_num
 
         self.processing_input_dict['usv_inference']['FindMouseVocalizations']['das_command_line_inference']['model_name_base'] = self.das_model_base
-        self.processing_input_dict['usv_inference']['FindMouseVocalizations']['das_command_line_inference']['output_file_type'] = self.das_output_type
 
         self.processing_input_dict['usv_inference']['FindMouseVocalizations']['das_command_line_inference']['segment_confidence_threshold'] = float(_safe_literal_eval(self.segment_confidence_threshold))
         self.processing_input_dict['usv_inference']['FindMouseVocalizations']['das_command_line_inference']['segment_minlen'] = float(_safe_literal_eval(self.segment_minlen))
         self.processing_input_dict['usv_inference']['FindMouseVocalizations']['das_command_line_inference']['segment_fillgap'] = float(_safe_literal_eval(self.segment_fillgap))
+        self.processing_input_dict['usv_inference']['FindMouseVocalizations']['das_command_line_inference']['das_batch_size'] = int(_safe_literal_eval(self.das_batch_size))
 
         self.processing_input_dict['usv_inference']['FindMouseVocalizations']['das_command_line_inference']['das_model_directory'] = self.das_model_dir_edit
         self.processing_input_dict['vocalocator']['vcl_model_directory'] = self.vcl_model_dir_edit

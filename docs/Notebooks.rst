@@ -286,7 +286,7 @@ cell; use the batch entry point ``regenerate_anatomy_converter``, exposed as
 **7. Spike-quality metrics.** With the unified ``channel_locations.json`` in place for every probe, compute the
 per-unit spike quality-metrics catalog. ``SpikeQualityMetricsExtractor`` ports the
 per-session half of the ``si_quality_metrics_Neuropixels2.0`` workflow onto pinned
-stock ``spikeinterface==0.104.3`` and reads the (hundreds-of-GB, multi-hour)
+stock ``spikeinterface==0.106.2`` and reads the (hundreds-of-GB, multi-hour)
 recording **once** in two passes: a recording-free core pass for the spike-train
 metrics, and a single sequential recording read for the ``waveforms`` extension
 from which the template / somatic / location / SNR / PCA / amplitude metrics all
@@ -318,7 +318,7 @@ idempotently per ``mouse_id`` + ``rec_date`` + probe) plus each probe's
         catalog = extractor.run()
         print(f"catalog ({catalog.shape[0]} units) written to: {extractor.catalog_path}")
 
-* **SQM_SETTINGS** — the ``npx_spike_quality_metrics`` block (``kilosort_version``, ``num_channels_sparsity``, ``shank_width_microns``, ``shank_spacing_microns``, ``phy_curated``, ``somatic_classifier``, ``job_kwargs``, ``extension_params``, ``quality_metric_params``, ``template_metric_params``, ``triangulation_max_distance_um``, plus the same ``probe_to_hemisphere`` convention as the IBL export). Every key except ``probe_to_hemisphere`` is forwarded straight to the extractor as a keyword argument. ``job_kwargs['n_jobs']`` is the main throughput knob for the single recording read; ``extension_params`` / ``quality_metric_params`` / ``template_metric_params`` layer per-session overrides onto the module-default SpikeInterface extension / quality-metric / template-metric parameter dicts, and ``triangulation_max_distance_um`` caps the monopolar-triangulation source reach.
+* **SQM_SETTINGS** — the ``npx_spike_quality_metrics`` block (``kilosort_version``, ``num_channels_sparsity``, ``shank_width_microns``, ``shank_spacing_microns``, ``highpass_cutoff_hz``, ``phy_curated``, ``somatic_classifier``, ``job_kwargs``, ``extension_params``, ``quality_metric_params``, ``template_metric_params``, ``triangulation_max_distance_um``, plus the same ``probe_to_hemisphere`` convention as the IBL export). Every key except ``probe_to_hemisphere`` is forwarded straight to the extractor as a keyword argument. ``job_kwargs['n_jobs']`` is the main throughput knob for the single recording read; ``extension_params`` / ``quality_metric_params`` / ``template_metric_params`` layer per-session overrides onto the module-default SpikeInterface extension / quality-metric / template-metric parameter dicts, and ``triangulation_max_distance_um`` caps the monopolar-triangulation source reach.
 * **SQM_EXTRACTOR_KWARGS** — that block minus ``probe_to_hemisphere``, splatted into the extractor.
 * **SQM_MOUSE_ID** — the tail-tagged animal id; it names the histology directory (locating ``channel_locations.json``) **and** is written into the catalog's ``mouse_id`` column.
 * **SQM_OS_CUP_LOC** / **SQM_SESSION_DATE** — the session to catalog.

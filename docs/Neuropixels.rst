@@ -651,7 +651,10 @@ normally pass none:
 -------------------------
 With the unified ``channel_locations.json`` in place for every probe,
 ``SpikeQualityMetricsExtractor`` computes the per-unit quality-metrics
-catalog on pinned stock ``spikeinterface==0.104.3``. It reads the
+catalog on pinned stock ``spikeinterface==0.106.2``. The raw recording is
+high-pass filtered (``highpass_cutoff_hz``, 300 Hz) as it is read, so every
+waveform-based metric is computed on the spike band, and each unit's main
+channel is the peak channel recorded in *Phy*. It reads the
 hundreds-of-GB recording **once**, in two passes: a recording-free *core
 pass* for the spike-train metrics, and a single sequential *recording-
 dependent pass* that extracts windowed waveforms for a uniform per-unit
@@ -726,6 +729,7 @@ The metrics tunables live in the ``npx_spike_quality_metrics`` block of
         "num_channels_sparsity": 7,
         "shank_width_microns": 70,
         "shank_spacing_microns": 250,
+        "highpass_cutoff_hz": 300.0,
         "somatic_classifier": {
             "min_trough_to_peak2_ratio": 5.0,
             "min_width_first_peak": 4,
@@ -782,6 +786,9 @@ The metrics tunables live in the ``npx_spike_quality_metrics`` block of
    * - :ref:`shank_spacing_microns <npx-spike-quality-metrics-shank-geometry>`
      - ``250``
      - µm
+   * - :ref:`highpass_cutoff_hz <npx-spike-quality-metrics-highpass-cutoff-hz>`
+     - ``300.0``
+     - Hz
    * - :ref:`probe_to_hemisphere <npx-spike-quality-metrics-probe-to-hemisphere>`
      - ``imec0`` → ``R``, ``imec1`` → ``L``
      - mapping of ``imecN`` probe id to ``'R'`` / ``'L'``
@@ -870,6 +877,14 @@ The metrics tunables live in the ``npx_spike_quality_metrics`` block of
 
    :Options: a length in µm for each
    :Default: ``70`` and ``250``
+
+.. _npx-spike-quality-metrics-highpass-cutoff-hz:
+
+``highpass_cutoff_hz``
+   Cutoff of the high-pass filter applied to the raw recording before any waveform is read. The raw binary is unfiltered, so without the filter each channel carries an offset that wanders over the recording and its noise level is dominated by slow field potential; templates, amplitudes, ``snr``, ``sd_ratio`` and the PCA metrics are all computed on the filtered signal.
+
+   :Options: a frequency in Hz
+   :Default: ``300.0``
 
 .. _npx-spike-quality-metrics-probe-to-hemisphere:
 

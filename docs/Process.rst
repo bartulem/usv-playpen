@@ -2242,7 +2242,7 @@ Run DAS inference
 ~~~~~~~~~~~~~~~~~
 The *usv-playpen* GUI assumes usage of the Deep Audio Segmenter (`DAS <https://janclemenslab.org/das/>`_) for identifying vocalizations in audio recordings. To do this, one first needs to train a model on the data of interest (*i.e.*, social interactions with vocal output). Explaining how to do this is beyond the scope of this text, so we will assume you already have a *model* ready for running inference.
 
-Since the average office PC does not necessarily have GPU-capabilities, it is advised to run DAS inference on a high-performance computing cluster, which allows for the parallelization of the inference process. The *usv-playpen* GUI allows you to run the process locally (which can be time consuming), and it provides you with a shell script you can modify for cluster usage (*/usv-playpen/other/cluster/DAS/das_inference_global.sh*). Note that the script does **not** request a GPU: unless the cluster's DAS environment is built against a CUDA TensorFlow, a reserved GPU sits idle, and for a workload of many independent single-channel jobs the queueing delay for a GPU generally outweighs the speed-up. Add ``#SBATCH --gres=gpu:1`` back only once ``python -c "import tensorflow as tf; print(tf.test.is_built_with_cuda())"`` prints ``True`` inside that environment.
+Since the average office PC does not necessarily have GPU-capabilities, it is advised to run DAS inference on a high-performance computing cluster, which allows for the parallelization of the inference process. The *usv-playpen* GUI allows you to run the process locally (which can be time consuming), and it provides you with a shell script you can modify for cluster usage (*/usv-playpen/other/cluster/DAS/das_inference_global.sh*). DAS is a dependency of *usv-playpen* and runs from the same environment, so neither route needs a separate DAS install. DAS keeps the predictions of every file it is given in memory until it writes them, so each channel is run as its own ``das predict`` invocation: a 20-minute channel sampled at 250 kHz needs about 23 GB of memory, and takes about 12 minutes on one CPU core or about 35 seconds on a GPU. Note that the script does **not** request a GPU: for a workload of many independent single-channel jobs the queueing delay for a GPU generally outweighs the speed-up.
 
 To run DAS inference, you need to list the root directories of interest, select the directory and base name of your DAS model, select *Run DAS inference*, click *Next* and finally *Process*:
 
@@ -2285,13 +2285,12 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file contains a 
 .. code-block:: json
 
     "das_command_line_inference": {
-        "das_conda_env_name": "das",
         "das_model_directory": "/mnt/falkner/Bartul/DAS/model_2024-03-25",
         "model_name_base": "20240325_073951",
-        "output_file_type": "csv",
         "segment_confidence_threshold": 0.5,
         "segment_minlen": 0.015,
         "segment_fillgap": 0.015,
+        "das_batch_size": 48,
         "subprocess_timeout_hours": 12
       },
 
@@ -2303,18 +2302,12 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file contains a 
    * - Setting
      - Default
      - Options
-   * - :ref:`das_conda_env_name <proc-das-command-line-inference-das-conda-env-name>`
-     - ``"das"``
-     - any conda environment name
    * - :ref:`das_model_directory <proc-das-command-line-inference-das-model-directory>`
      - path (see JSON above)
      - path to a directory
    * - :ref:`model_name_base <proc-das-command-line-inference-model-name-base>`
      - ``"20240325_073951"``
      - model base name (date)
-   * - :ref:`output_file_type <proc-das-command-line-inference-output-file-type>`
-     - ``"csv"``
-     - ``"csv"``, ``"h5"``
    * - :ref:`segment_confidence_threshold <proc-das-command-line-inference-segment-confidence-threshold>`
      - ``0.5``
      - confidence threshold
@@ -2324,18 +2317,12 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file contains a 
    * - :ref:`segment_fillgap <proc-das-command-line-inference-segment-fillgap>`
      - ``0.015``
      - seconds
+   * - :ref:`das_batch_size <proc-das-command-line-inference-das-batch-size>`
+     - ``48``
+     - number of windows
    * - :ref:`subprocess_timeout_hours <proc-das-command-line-inference-subprocess-timeout-hours>`
      - ``12``
      - hours
-
-.. _proc-das-command-line-inference-das-conda-env-name:
-
-``das_conda_env_name``
-   Name of the local conda environment used for running DAS inference.
-
-   :Options: any string naming a local conda environment that has DAS installed
-   :Default: ``"das"``
-   :Notes: settings / CLI only; not exposed in the GUI.
 
 .. _proc-das-command-line-inference-das-model-directory:
 
@@ -2344,7 +2331,7 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file contains a 
 
    :Options: path (string) to a directory
    :Default: ``/mnt/falkner/Bartul/DAS/model_2024-03-25``
-   :Notes: set in the GUI through the *DAS model directory* field; the model path handed to DAS joins this directory with ``model_name_base``.
+   :Notes: set in the GUI through the *DAS model directory* field; the checkpoint handed to DAS is ``<model_name_base>_model.h5`` in this directory, with ``<model_name_base>_params.yaml`` next to it.
 
 .. _proc-das-command-line-inference-model-name-base:
 
@@ -2355,23 +2342,12 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file contains a 
    :Default: ``"20240325_073951"``
    :Notes: GUI field *DAS model base (timestamp)*.
 
-.. _proc-das-command-line-inference-output-file-type:
-
-``output_file_type``
-   Output file type of the DAS annotations.
-
-   :Options:
-      * ``"csv"`` — CSV annotation files
-      * ``"h5"`` — HDF5 annotation files
-   :Default: ``"csv"``
-   :Notes: GUI field *Inference output file type*.
-
 .. _proc-das-command-line-inference-segment-confidence-threshold:
 
 ``segment_confidence_threshold``
    Confidence threshold for segmenting vocalizations.
 
-   :Options: a number (passed to ``das predict`` as ``--segment-thres``)
+   :Options: a number (passed to ``das predict`` as both ``--segment-threshold-low`` and ``--segment-threshold-high``)
    :Default: ``0.5``
    :Notes: GUI field *DAS confidence threshold*.
 
@@ -2380,7 +2356,7 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file contains a 
 ``segment_minlen``
    Minimum length of segments to be considered vocalizations.
 
-   :Options: a number of seconds (passed to ``das predict`` as ``--segment-minlen``)
+   :Options: a number of seconds (converted to milliseconds and passed to ``das predict`` as ``--min-syllable-ms``)
    :Default: ``0.015``
    :Notes: GUI field *USV min duration (s)*.
 
@@ -2389,9 +2365,18 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file contains a 
 ``segment_fillgap``
    Maximum gap between segments to be joined into a single vocalization.
 
-   :Options: a number of seconds (passed to ``das predict`` as ``--segment-fillgap``)
+   :Options: a number of seconds (converted to milliseconds and passed to ``das predict`` as ``--fill-gap-ms``)
    :Default: ``0.015``
    :Notes: GUI field *Fill gaps shorter than (s)*.
+
+.. _proc-das-command-line-inference-das-batch-size:
+
+``das_batch_size``
+   Number of analysis windows the model processes at once (passed to ``das predict`` as ``--batch-size``). It sets speed and GPU memory and leaves the window tiling untouched: on a CPU the annotations are identical at 8, 32 and 128, and on a GPU they are identical from 16 through 128, with a few boundaries moving by under a millisecond outside that range. On a GPU, a 20-minute channel takes about 114 s at 8, 35 s at 48 and 25 s at 128.
+
+   :Options: a positive integer
+   :Default: ``48``
+   :Notes: GUI field *DAS batch size*.
 
 .. _proc-das-command-line-inference-subprocess-timeout-hours:
 
@@ -2769,7 +2754,7 @@ The */usv-playpen/_parameter_settings/processing_settings.json* file contains a 
 
    :Options: a number of seconds
    :Default: ``0.015``
-   :Notes: DAS is run with ``--segment-fillgap 0.015`` and so closes anything under 15 ms within a channel (measured: 99.87% of 221,522 within-channel gaps are >= 15 ms, 1st percentile 21 ms), which means a finer gap in the merged output was manufactured by the union rather than found by the segmenter.
+   :Notes: DAS is run with a 15 ms gap fill (``segment_fillgap``) and so closes anything under 15 ms within a channel (measured: 99.87% of 221,522 within-channel gaps are >= 15 ms, 1st percentile 21 ms), which means a finer gap in the merged output was manufactured by the union rather than found by the segmenter.
 
 .. _proc-summarize-das-findings-consensus-remerge-rescue-dissenting-channels:
 

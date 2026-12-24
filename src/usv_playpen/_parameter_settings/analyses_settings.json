@@ -304,6 +304,7 @@
     "num_channels_sparsity": 7,
     "shank_width_microns": 70,
     "shank_spacing_microns": 250,
+    "highpass_cutoff_hz": 300.0,
     "somatic_classifier": {
       "min_trough_to_peak2_ratio": 5.0,
       "min_width_first_peak": 4,

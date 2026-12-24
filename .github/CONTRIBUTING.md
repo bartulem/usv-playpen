@@ -55,7 +55,7 @@ Where each kind of dependency belongs:
 
 - **`[project] dependencies`** — runtime requirements. Leave them **unpinned**
   (bare `"package"`) unless a specific version is genuinely required; pin with
-  `==` for a known-good release (e.g. `spikeinterface==0.104.3`) or `>=` for a
+  `==` for a known-good release (e.g. `spikeinterface==0.106.2`) or `>=` for a
   floor (e.g. `paramiko>=4.0.0`).
 - **`[dependency-groups]`** (`test` / `dev` / `docs`; `dev` includes `test`) —
   tooling never shipped to end users. Test/dev/docs packages go here, **not** in

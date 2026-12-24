@@ -453,23 +453,22 @@ Process
 
 .. code-block:: text
 
-    usage: das-infer [-h] --root-directory PATH [--env-name TEXT] [--model-dir PATH]
-                     [--model-name TEXT] [--output-type {csv,h5}]
+    usage: das-infer [-h] --root-directory PATH [--model-dir PATH]
+                     [--model-name TEXT]
                      [--confidence-thresh FLOAT] [--min-len FLOAT] [--fill-gap FLOAT]
-                     [--subprocess-timeout-hours FLOAT]
+                     [--batch-size INTEGER] [--subprocess-timeout-hours FLOAT]
 
     required arguments:
       --root-directory      Session root directory path.
 
     optional arguments:
       -h, --help            Show this help message and exit.
-      --env-name            Name of the DAS conda environment.
       --model-dir           Directory of the DAS model.
       --model-name          Base name of the DAS model.
-      --output-type         Output file type for DAS predictions.
       --confidence-thresh   Confidence threshold for segment detection.
       --min-len             Minimum length for a detected segment (s).
       --fill-gap            Gap duration to fill between segments (s).
+      --batch-size          Number of analysis windows DAS processes at once.
       --subprocess-timeout-hours
                             Hours one per-file DAS inference subprocess may run before it is killed as hung.
 
@@ -1840,7 +1839,7 @@ Unlike ``npx-meta-to-coords``, the channel-brain area converter runs fully headl
 CLI *Spock* cluster usage
 -------------------------
 
-In order to exploit the full functionality of *usv-playpen*, one should install subsidiary uv (sleap) or conda packages (das, vcl-ssl or vcl-ssl-ss). To install these on the *Spock* cluster, you can use the commands below (NB: the conda version is arbitrary, but you should note down which one you used):
+In order to exploit the full functionality of *usv-playpen*, one should install subsidiary uv (sleap) or conda packages (vcl-ssl or vcl-ssl-ss). DAS needs no separate install: it is a dependency of *usv-playpen* and runs from the same environment. To install these on the *Spock* cluster, you can use the commands below (NB: the conda version is arbitrary, but you should note down which one you used):
 
 .. code-block:: bash
 
@@ -1850,10 +1849,6 @@ In order to exploit the full functionality of *usv-playpen*, one should install 
 
     $ module load anacondapy/2024.02
     $ conda init bash
-
-.. code-block:: bash
-
-    $ conda create python=3.10 das=0.32.2 -c conda-forge -c nvidia -c ncb -n das -y
 
 .. code-block:: bash
 

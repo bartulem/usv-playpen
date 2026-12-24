@@ -37,7 +37,7 @@ Four groups of functions live here:
    :func:`get_spread`, with the helpers :func:`transform_column_range`
    and :func:`sort_template_and_locations`. These remain owned because
    they do not consume the peak/trough detector and the stock SI
-   0.104.3 signatures take a different parameter set. The
+   signatures take a different parameter set. The
    single-channel template metrics (waveform duration, peak/trough
    ratio, half-width, repolarization slope, recovery slope) and the
    underlying prominence-based detector now come directly from stock

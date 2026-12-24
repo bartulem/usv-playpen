@@ -12,8 +12,10 @@ catalog, per-shank channel ordering, the session-in-catalog check and the
 ``run`` skip / overwrite behavior, ``SpikeQualityMetricsExtractor``
 construction (paths, meta, metric-parameter overrides, hemisphere and meta
 errors), the template / amplitude / unit-location / cross-session firing-rate
-computations on duck-typed analyzer stubs, and the idempotent session-catalog
-merge.
+computations on duck-typed analyzer stubs, the idempotent session-catalog
+merge, and the load / core / recording-dependent passes run through the real
+SpikeInterface functions on a small synthetic recording (the high-pass filter,
+the phy-peak main channel, and every stock quality metric the catalog takes).
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+import spikeinterface.full as si
 from spikeinterface.metrics.quality.quality_metrics import get_quality_metric_list
 
 from usv_playpen.neuropixels.spike_quality_metrics import (
@@ -75,7 +78,7 @@ def test_metric_name_split_is_valid_and_disjoint():
     Description
     -----------
     The spike-train and recording-dependent metric-name lists must be
-    disjoint, every name must be a real stock-``spikeinterface==0.104.3``
+    disjoint, every name must be a real stock-``spikeinterface==0.106.2``
     quality metric (this guards against version drift such as
     ``isolation_distance``/``l_ratio`` having merged into ``mahalanobis``),
     and :data:`QM_PARAMS` must only carry params for metrics that are
@@ -427,7 +430,8 @@ def test_constructor_applies_metric_param_overrides(tmp_path):
     -----------
     The constructor starts from the module-default metric-parameter dicts and
     layers the ``extension_params`` / ``quality_metric_params`` /
-    ``template_metric_params`` / ``triangulation_max_distance_um`` overrides onto
+    ``template_metric_params`` / ``triangulation_max_distance_um`` /
+    ``highpass_cutoff_hz`` overrides onto
     them, so a named sub-key is overridden while its siblings keep the defaults,
     and the module-level constants are never mutated.
     """
@@ -440,12 +444,14 @@ def test_constructor_applies_metric_param_overrides(tmp_path):
         quality_metric_params={"isi_violation": {"isi_threshold_ms": 2.0}},
         template_metric_params={"spread_threshold": 0.5},
         triangulation_max_distance_um=750,
+        highpass_cutoff_hz=150.0,
     )
     # Overridden values applied.
     assert extractor.extension_params["waveforms"]["ms_before"] == 1.0
     assert extractor.qm_params["isi_violation"]["isi_threshold_ms"] == 2.0
     assert extractor.template_metric_params["spread_threshold"] == 0.5
     assert extractor.triangulation_max_distance_um == 750
+    assert extractor.highpass_cutoff_hz == 150.0
     # Sibling defaults preserved (not clobbered by the partial override).
     assert extractor.extension_params["waveforms"]["ms_after"] == EXTENSION_PARAMS["waveforms"]["ms_after"]
     assert extractor.qm_params["rp_violation"]["refractory_period_ms"] == QM_PARAMS["rp_violation"]["refractory_period_ms"]
@@ -851,3 +857,79 @@ def test_build_session_catalog_assembles_rows_and_merges_idempotently(tmp_path):
     extractor.build_session_catalog(catalog_path=catalog_path, write=True)
     on_disk = pd.read_csv(catalog_path)
     assert (on_disk['unit_id'] == 'imec0_cl0000_ch005_good').sum() == 1
+
+
+def test_load_and_compute_passes_run_on_real_spikeinterface(tmp_path, monkeypatch):
+    """
+    Description
+    -----------
+    The load, core and recording-dependent passes run through the real
+    SpikeInterface functions on a small synthetic recording (16 channels, 5
+    units, 20 s), with only the two file readers replaced. The other tests in
+    this module use duck-typed stand-ins, which keep passing when a
+    SpikeInterface release renames an argument or redefines a metric; this one
+    fails instead.
+
+    It checks that the SpikeGLX reader is called with exactly the arguments it
+    accepts, that the analyzer's recording is the high-pass filtered one, that
+    each unit's main channel is the sorting's ``ch`` property even where the
+    averaged waveform is largest on another channel, and that both passes
+    return every stock quality-metric column the catalog takes, with a finite
+    positive ``snr`` for every unit.
+    """
+
+    _make_meta(tmp_path / "EPHYS" / "20240101_imec0")
+    recording, sorting = si.generate_ground_truth_recording(
+        durations=[20.0], sampling_frequency=30000.0, num_channels=16, num_units=5, seed=0,
+    )
+    scout_analyzer = si.create_sorting_analyzer(sorting=sorting, recording=recording, sparse=False, format="memory")
+    scout_analyzer.compute(["random_spikes", "templates"], progress_bar=False)
+    largest_waveform_channels = np.abs(scout_analyzer.get_extension("templates").get_data()).max(axis=1).argmax(axis=1)
+    # the curated peak channel of the first unit sits one channel away from the
+    # channel its averaged waveform is largest on, as can happen after curation
+    peak_channels = largest_waveform_channels.copy()
+    peak_channels[0] = peak_channels[0] + 1 if peak_channels[0] < 15 else peak_channels[0] - 1
+    sorting.set_property("ch", peak_channels)
+
+    reader_kwargs = {}
+
+    def _fake_read_spikeglx(**kwargs):
+        """Stand in for the SpikeGLX reader: record the arguments and return the synthetic recording."""
+        reader_kwargs.update(kwargs)
+        return recording
+
+    monkeypatch.setattr(si, "read_spikeglx", _fake_read_spikeglx)
+    monkeypatch.setattr(si, "read_phy", lambda **_kwargs: sorting)
+
+    extractor = SpikeQualityMetricsExtractor(
+        os_cup_loc=tmp_path, mouse_id="M1", session_date="20240101",
+        probe_id="imec0", hemisphere="R",
+        job_kwargs={"n_jobs": 1, "chunk_duration": "1s", "progress_bar": False},
+        # the shipped bins (60 s, 5 s) are longer than this recording allows
+        quality_metric_params={"presence_ratio": {"bin_duration_s": 5}, "firing_range": {"bin_size_s": 1}},
+    )
+    extractor.load()
+
+    assert set(reader_kwargs) == {"folder_path", "stream_id", "use_names_as_ids"}
+    assert type(extractor.recording).__name__ == "HighpassFilterRecording"
+    assert extractor.recording.get_dtype() == np.dtype("float32")
+    main_channels = np.asarray(extractor.analyzer.get_main_channels(outputs="index", with_dict=False))
+    np.testing.assert_array_equal(main_channels, peak_channels)
+    assert main_channels[0] != largest_waveform_channels[0]
+
+    extractor.compute_metrics()
+    assert {"num_spikes", "firing_rate", "firing_range", "presence_ratio", "isi_violations_ratio",
+            "rp_contamination", "sync_spike_2"} <= set(extractor.spike_train_metrics.columns)
+
+    # the template metrics read the alignment export's cluster waveforms from
+    # disk, which this synthetic session does not have
+    monkeypatch.setattr(extractor, "_compute_template_metrics", lambda: None)
+    extractor.compute_recording_dependent_metrics()
+
+    assert {"snr", "d_prime", "isolation_distance", "l_ratio", "nn_hit_rate", "nn_miss_rate", "silhouette",
+            "amplitude_cutoff", "amplitude_cv_median", "amplitude_cv_range", "amplitude_median",
+            "sd_ratio"} <= set(extractor.quality_metrics.columns)
+    snr = extractor.quality_metrics["snr"].to_numpy(dtype=float)
+    assert snr.shape == (5,)
+    assert np.all(np.isfinite(snr))
+    assert np.all(snr > 0)

@@ -2,8 +2,8 @@
 @author: bartulem
 Mock-based tests for das_inference and assign_vocalizations.
 
-Both modules orchestrate external CLI tools (DAS via conda, vocalocator via
-conda) and rely on file-system state. These tests substitute every subprocess
+Both modules orchestrate external CLI tools (DAS as a module of the running
+interpreter, vocalocator via conda) and rely on file-system state. These tests substitute every subprocess
 call and provide synthetic disk fixtures so the orchestration logic itself can
 be exercised without any external software installed.
 
@@ -23,6 +23,7 @@ from __future__ import annotations
 import importlib.resources
 import json
 import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -119,16 +120,14 @@ def test_find_mouse_vocalizations_init_with_full_kwargs(processing_settings, tmp
 def test_das_command_line_inference_invokes_subprocess_per_wav(processing_settings,
                                                                 tmp_path, mocker):
     """For every .wav under audio/hpss_filtered/, we should fire one
-    subprocess.Popen call to `conda run -n <env> das predict ...`. After
-    completion, any matching annotation files are moved into
-    audio/das_annotations/."""
+    subprocess.Popen call to `<this interpreter> -m das.cli predict ...` that
+    names that single file, the legacy model checkpoint, and
+    audio/das_annotations/ as the output directory, with the settings'
+    durations (seconds) converted to milliseconds."""
     hpss_dir = tmp_path / "audio" / "hpss_filtered"
     hpss_dir.mkdir(parents=True)
-    # Two synthetic input .wav files plus one fake annotation .csv that the
-    # method should detect and move.
     (hpss_dir / "ch1.wav").write_bytes(b"\x00")
     (hpss_dir / "ch2.wav").write_bytes(b"\x00")
-    (hpss_dir / "ch1_annotations.csv").write_text("start_seconds,stop_seconds,name\n0,1,call\n")
 
     popen_mock = mocker.patch("usv_playpen.processing.das_inference.subprocess.Popen",
                               return_value=MagicMock(returncode=0))
@@ -143,17 +142,28 @@ def test_das_command_line_inference_invokes_subprocess_per_wav(processing_settin
     )
     fmv.das_command_line_inference()
 
-    # One Popen per .wav
+    das_params = processing_settings["usv_inference"]["FindMouseVocalizations"]["das_command_line_inference"]
+    das_dir = tmp_path / "audio" / "das_annotations"
+
+    # One Popen per .wav, each naming exactly one input file
     assert popen_mock.call_count == 2
-    # Verify "das predict" appears in every command
+    data_dirs = []
     for call in popen_mock.call_args_list:
         argv = call.kwargs["args"]
-        assert "das" in argv
-        assert "predict" in argv
+        assert argv[:4] == [sys.executable, "-m", "das.cli", "predict"]
+        assert "conda" not in argv
+        data_dirs.append(argv[argv.index("--data-dir") + 1])
+        assert argv[argv.index("--output-dir") + 1] == str(das_dir)
+        assert argv[argv.index("--checkpoint") + 1].endswith(f"{das_params['model_name_base']}_model.h5")
+        assert argv[argv.index("--segment-threshold-low") + 1] == str(das_params["segment_confidence_threshold"])
+        assert argv[argv.index("--segment-threshold-high") + 1] == str(das_params["segment_confidence_threshold"])
+        assert float(argv[argv.index("--min-syllable-ms") + 1]) == pytest.approx(das_params["segment_minlen"] * 1000.0)
+        assert float(argv[argv.index("--fill-gap-ms") + 1]) == pytest.approx(das_params["segment_fillgap"] * 1000.0)
+        assert argv[argv.index("--batch-size") + 1] == str(das_params["das_batch_size"])
+    assert data_dirs == [str(hpss_dir / "ch1.wav"), str(hpss_dir / "ch2.wav")]
 
-    # The annotation CSV was moved
-    moved_csv = tmp_path / "audio" / "das_annotations" / "ch1_annotations.csv"
-    assert moved_csv.is_file()
+    # The output directory exists for DAS to write into
+    assert das_dir.is_dir()
 
 
 def test_das_command_line_inference_creates_save_dir_even_if_no_annotations(
@@ -1812,8 +1822,12 @@ def test_seam_repair_corrects_flagged_pair_and_preserves_columns(
     fmv.repair_seam_snapped_boundaries()
 
     argv = popen_mock.call_args.kwargs["args"]
-    assert "das" in argv
-    assert "predict" in argv
+    assert argv[:4] == [sys.executable, "-m", "das.cli", "predict"]
+    assert argv[argv.index("--data-dir") + 1] == str(snippet_dir)
+    assert argv[argv.index("--output-dir") + 1] == str(snippet_dir)
+    assert argv[argv.index("--batch-size") + 1] == str(
+        processing_settings["usv_inference"]["FindMouseVocalizations"]["das_command_line_inference"]["das_batch_size"]
+    )
     df = pls.read_csv(
         str(tmp_path / "audio" / f"{tmp_path.name}_usv_summary.csv"),
         schema_overrides={"usv_id": pls.String},
