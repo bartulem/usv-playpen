@@ -241,12 +241,12 @@ into a single SpikeInterface-ready (the SpikeInterface framework)
 
 * Same ``IBLAlignmentExporter`` fields as pre-alignment, now pointing at the session whose GUI alignment is complete (``probe_to_hemisphere`` / ``os_cup_loc`` read as before; ``mouse_id`` / ``session_date`` / ``kilosort_version`` name the aligned session).
 
-**6. Channel-brain converter.** Fold this session's per-probe brain-region map — keyed by **Kilosort row index** —
+**6. Channel-brain converter.** Fold this session's per-probe brain-region map — keyed by **recording channel number** —
 into the global channel-brain area converter
 ``EPHYS/neuropixels_sites_to_anatomy_converter.json``. For each
 ``(mouse, session, probe)`` it joins the IBL ``channel_locations.json`` regions to
-Kilosort rows by physical ``(lateral, axial)`` position, compresses contiguous
-same-region runs into half-open KS-row ranges, and **merges** that block into the
+recording channels by physical ``(lateral, axial)`` position, compresses contiguous
+same-region runs into half-open ranges of recording channel numbers, and **merges** that block into the
 converter so every other mouse / session / probe is preserved byte-for-byte.
 ``add_session_to_anatomy_converter`` is **add-if-missing**: a triple already in the
 converter is left untouched.

@@ -29,6 +29,7 @@ import pytest
 import spikeinterface.full as si
 from spikeinterface.metrics.quality.quality_metrics import get_quality_metric_list
 
+from tests.conftest import write_kilosort_geometry
 from usv_playpen.neuropixels.spike_quality_metrics import (
     CATALOG_COLUMNS,
     DEFAULT_TRIANGULATION_MAX_DISTANCE_UM,
@@ -107,31 +108,35 @@ def test_catalog_has_55_unique_columns():
     assert len(set(CATALOG_COLUMNS)) == 55
 
 
-def test_write_channel_order_per_shank_orders_by_electrode_position(tmp_path):
+@pytest.mark.parametrize("channel_map", [None, [0, 1, 4, 2, 3]])
+def test_write_channel_order_per_shank_orders_by_electrode_position(tmp_path, channel_map):
     """
     Description
     -----------
-    :meth:`write_channel_order_per_shank` must group channels by their
-    Kilosort ``channel_shanks.npy`` value (1-indexed physical shank)
-    and order each shank's channels by axial position
-    (``channel_positions.npy[:, 1]``) ascending — tip outward —
+    :meth:`write_channel_order_per_shank` must group recording channels
+    by their Kilosort shank label (1-indexed physical shank) and order
+    each shank's channels by axial position ascending — tip outward —
     leaving shanks with no channels empty. The output JSON uses
     0-indexed ``shank_N`` keys, so the filter is
-    ``ks_shank == json_shank + 1``.
+    ``ks_shank == json_shank + 1``. The listed numbers are recording
+    channel numbers, so the result is the same whether Kilosort's rows
+    are in recording order or grouped by shank (the second map).
     """
     extractor = _new_extractor()
-    # Synthetic Kilosort sidecar files. 5 channels: 3 on shank 1 at
-    # axials 75/30/135, 2 on shank 2 at axials 120/45.
-    ks_dir = tmp_path / "kilosort4"
-    ks_dir.mkdir()
-    np.save(ks_dir / "channel_positions.npy", np.array([
-        [27.0,  75.0],
-        [27.0,  30.0],
-        [277.0, 120.0],
-        [277.0, 45.0],
-        [27.0,  135.0],
-    ]))
-    np.save(ks_dir / "channel_shanks.npy", np.array([1, 1, 2, 2, 1]))
+    # Synthetic Kilosort sidecar files. 5 recording channels: 3 on shank 1
+    # at axials 75/30/135, 2 on shank 2 at axials 120/45.
+    ks_dir = write_kilosort_geometry(
+        tmp_path / "kilosort4",
+        np.array([
+            [27.0,  75.0],
+            [27.0,  30.0],
+            [277.0, 120.0],
+            [277.0, 45.0],
+            [27.0,  135.0],
+        ]),
+        np.array([1, 1, 2, 2, 1]),
+        channel_map,
+    )
     extractor.ks_path = ks_dir
 
     out_path = extractor.write_channel_order_per_shank(output_dir=tmp_path)
@@ -243,9 +248,10 @@ def test_run_overwrite_true_bypasses_the_catalog_skip(tmp_path):
     -----------
     ``overwrite=True`` must bypass the catalog-presence check even when
     the session + probe is already cataloged — :meth:`run` then proceeds
-    straight into :meth:`load`, which on this bare extractor (no
-    ``ephys_path`` and friends) raises ``AttributeError``. Reaching that
-    error is the proof the skip gate was not taken.
+    straight into :meth:`check_kilosort_geometry` and :meth:`load`,
+    which on this bare extractor (no ``meta_path``, ``ephys_path`` and
+    friends) raise ``AttributeError``. Reaching that error is the proof
+    the skip gate was not taken.
     """
     catalog_path = tmp_path / 'unit_catalog.csv'
     _write_stub_catalog(catalog_path)
@@ -684,8 +690,9 @@ def test_compute_amplitude_metrics_returns_per_unit_frame():
     assert frame.loc[1].isna().all()   # empty-waveforms unit
 
 
+@pytest.mark.parametrize("channel_map", [None, [2, 3, 0, 1]])
 @pytest.mark.parametrize("hemisphere", ["R", "L"])
-def test_compute_unit_locations_locks_region_to_peak_shank(tmp_path, hemisphere):
+def test_compute_unit_locations_locks_region_to_peak_shank(tmp_path, hemisphere, channel_map):
     """
     Description
     -----------
@@ -693,8 +700,13 @@ def test_compute_unit_locations_locks_region_to_peak_shank(tmp_path, hemisphere)
     (ignoring non-``channel_`` keys such as ``origin``), restricts the
     candidate channels to the unit's template-peak shank, triangulates,
     and assigns the closest channel's brain region. A template peaking on
-    shank 1 (channels 2/3) yields a closest channel on that shank and its
-    region, for both the right- and left-hemisphere AP-fold signs.
+    shank 1 (recording channels 2/3) yields a closest channel on that
+    shank and its region, for both the right- and left-hemisphere AP-fold
+    signs. The template columns and the reported channel are recording
+    channel numbers, so the result must not depend on the order of
+    Kilosort's rows: with the second map Kilosort lists shank 1 first,
+    and reading its geometry files without translating through
+    ``channel_map.npy`` would place the unit on shank 0 in PAG.
     """
 
     extractor = _new_extractor()
@@ -702,11 +714,12 @@ def test_compute_unit_locations_locks_region_to_peak_shank(tmp_path, hemisphere)
     extractor.shank_spacing_microns = 250
     extractor.shank_width_microns = 70
 
-    ks = tmp_path / "kilosort4"
-    ks.mkdir()
-    np.save(ks / "channel_positions.npy",
-            np.array([[0, 0], [0, 20], [250, 0], [250, 20]], dtype=np.int64))
-    np.save(ks / "channel_shanks.npy", np.array([0, 0, 1, 1], dtype=np.int64))
+    ks = write_kilosort_geometry(
+        tmp_path / "kilosort4",
+        np.array([[0, 0], [0, 20], [250, 0], [250, 20]], dtype=np.int64),
+        np.array([0, 0, 1, 1], dtype=np.int64),
+        channel_map,
+    )
     extractor.ks_path = ks
 
     cl = tmp_path / "channel_locations.json"
@@ -733,6 +746,82 @@ def test_compute_unit_locations_locks_region_to_peak_shank(tmp_path, hemisphere)
     assert loc['location'].shape == (3,)
     assert int(loc['closest_channel']) in (2, 3)
     assert loc['brain_region'] == "VISp"
+
+
+@pytest.mark.parametrize("channel_map", [None, [2, 0, 1]])
+def test_check_kilosort_geometry_passes_when_kilosort_matches_the_recording(tmp_path, channel_map):
+    """
+    Description
+    -----------
+    :meth:`check_kilosort_geometry` compares, per recording channel, the
+    electrode positions in Kilosort's output with the ones the SpikeGLX
+    metadata of the recording reports. When the probe file handed to
+    Kilosort described the recorded electrodes it must pass, whatever
+    order Kilosort's rows are in.
+    """
+    extractor = _new_extractor()
+    extractor.session_date, extractor.probe_id = '20250101', 'imec0'
+    extractor.meta_path = tmp_path / "concatenated_run.ap.meta"
+    extractor.meta_path.write_text(
+        "imDatPrb_type=2013\n"
+        "~snsGeomMap=(NP2013,4,250,70)(0:27:0:1)(0:59:0:1)(1:27:15:1)\n"
+    )
+    extractor.ks_path = write_kilosort_geometry(
+        tmp_path / "kilosort4",
+        np.array([[27.0, 0.0], [59.0, 0.0], [277.0, 15.0]]),
+        np.array([1, 1, 2]),
+        channel_map,
+    )
+    extractor.check_kilosort_geometry()
+
+
+def test_check_kilosort_geometry_stops_on_a_probe_file_of_another_recording(tmp_path):
+    """
+    Description
+    -----------
+    When Kilosort was run with a probe file made for a different
+    electrode selection (here the same layout 720 um further up the
+    shanks), its positions differ from the recorded electrodes and
+    :meth:`check_kilosort_geometry` must raise, naming the session.
+    """
+    extractor = _new_extractor()
+    extractor.session_date, extractor.probe_id = '20250101', 'imec0'
+    extractor.meta_path = tmp_path / "concatenated_run.ap.meta"
+    extractor.meta_path.write_text(
+        "imDatPrb_type=2013\n"
+        "~snsGeomMap=(NP2013,4,250,70)(0:27:0:1)(0:59:0:1)(1:27:15:1)\n"
+    )
+    extractor.ks_path = write_kilosort_geometry(
+        tmp_path / "kilosort4",
+        np.array([[27.0, 720.0], [59.0, 720.0], [277.0, 735.0]]),
+        np.array([1, 1, 2]),
+    )
+    with pytest.raises(ValueError, match="20250101 imec0: the electrode positions in Kilosort's output differ"):
+        extractor.check_kilosort_geometry()
+
+
+def test_run_checks_kilosort_geometry_before_loading_the_recording(tmp_path, monkeypatch):
+    """
+    Description
+    -----------
+    :meth:`run` must compare Kilosort's geometry with the recording
+    before it loads anything: a probe file of another recording has to
+    stop the pipeline at the start, not after the metrics were computed.
+    """
+    extractor = _new_extractor()
+    extractor.session_date, extractor.mouse_id, extractor.probe_id = '20250101', 'mouse', 'imec0'
+    steps = []
+
+    def failing_check():
+        steps.append('check')
+        error_message = 'geometry mismatch'
+        raise ValueError(error_message)
+
+    monkeypatch.setattr(extractor, 'check_kilosort_geometry', failing_check)
+    monkeypatch.setattr(extractor, 'load', lambda: steps.append('load'))
+    with pytest.raises(ValueError, match='geometry mismatch'):
+        extractor.run(catalog_path=tmp_path / 'unit_catalog.csv', overwrite=True)
+    assert steps == ['check']
 
 
 def test_compute_cross_session_firing_rates(tmp_path):

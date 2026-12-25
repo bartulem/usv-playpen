@@ -87,12 +87,18 @@ from usv_playpen.neuropixels.histology_ibl_alignment_export import (
 from usv_playpen.neuropixels.monopolar_triangulation import (
     solve_monopolar_triangulation_3d,
 )
+from usv_playpen.neuropixels.sglx_meta_to_coords import (
+    coords_from_meta,
+    parse_spikeglx_meta,
+)
 from usv_playpen.neuropixels.spikeinterface_helpers import (
+    check_kilosort_geometry_against_recording,
     classify_somatic,
     compute_amplitude_cv,
     compute_sd_ratio,
     get_exp_decay,
     get_spread,
+    load_kilosort_geometry_by_recording_channel,
     sparsity_around_phy_peak,
 )
 
@@ -523,6 +529,39 @@ class SpikeQualityMetricsExtractor:
         self.unit_locations = None
         self.session_catalog = None
         self.catalog_path = None
+
+    def check_kilosort_geometry(self) -> None:
+        """
+        Description
+        -----------
+        Stop before any computation when the electrode positions in
+        Kilosort's output are not the positions of the electrodes that
+        were recorded.
+
+        The recorded electrodes are read from the SpikeGLX metadata of
+        the concatenated recording (:attr:`meta_path`); Kilosort's
+        positions are the ones it copied from the probe file it was
+        handed, re-ordered into recording channel order. A probe file
+        made for another electrode selection shifts every unit location
+        derived from Kilosort's output, so a mismatch on any channel
+        raises (see :func:`check_kilosort_geometry_against_recording`).
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        None
+        """
+        recorded_coords = coords_from_meta(parse_spikeglx_meta(self.meta_path))
+        recorded_positions = np.column_stack([recorded_coords.x_global_um(), recorded_coords.y_um])
+        channel_positions, _ = load_kilosort_geometry_by_recording_channel(self.ks_path)
+        check_kilosort_geometry_against_recording(
+            channel_positions,
+            recorded_positions,
+            f"{self.session_date} {self.probe_id}",
+        )
 
     def load(self) -> None:
         """
@@ -999,23 +1038,31 @@ class SpikeQualityMetricsExtractor:
         Estimate each unit's 3D anatomical location by monopolar
         triangulation against the IBL-aligned ``channel_locations.json``,
         with the candidate channel set **restricted to the shank on
-        which the unit's Kilosort template peaks**, and with IBL
-        anatomy looked up by **physical electrode position** rather
-        than by raw channel index.
+        which the unit's template peaks**, and with IBL anatomy looked
+        up by **physical electrode position** rather than by any
+        channel index.
+
+        Every channel index in this method is a **recording channel
+        number**: the analyzer's sparsity, the columns of
+        :attr:`dense_templates` and the reported ``closest_channel`` all
+        number the electrodes by their place in the SpikeGLX binary.
+        Kilosort's ``channel_positions.npy`` and ``channel_shanks.npy``
+        number them by Kilosort row instead, which differs whenever the
+        probe file handed to Kilosort did not list the electrodes in
+        recording order. The two files are therefore read through
+        :func:`load_kilosort_geometry_by_recording_channel`, which
+        re-orders them into recording channel order; indexing them
+        directly with a recording channel number would return the
+        position and shank of a different electrode.
 
         The IBL alignment GUI writes its per-channel brain coordinates
-        keyed by an index ordering of its own (geometric, shank-major,
-        axially sorted within a shank), which for NP 2.0 4-shank probes
-        does not match the IMRO-driven channel index that Kilosort and
-        SpikeInterface use. Joining ``channel_locations[f"channel_{ks_ch}"]``
-        on the KS channel index therefore returns the anatomy of a
-        completely different physical electrode. To avoid that we
-        build a position-keyed lookup ``(lateral, axial) -> (x, y, z,
-        brain_region)`` from the IBL JSON and look up each KS
-        channel's anatomy via its physical ``(lateral, axial)`` from
-        ``channel_positions.npy`` — both IBL and KS publish the same
-        ``(lateral, axial)`` for the same electrode, so the join is
-        unambiguous.
+        keyed by a channel index of its own, so the anatomy is not
+        joined on an index at all. A position-keyed lookup ``(lateral,
+        axial) -> (x, y, z, brain_region)`` is built from the IBL JSON
+        and each channel's anatomy is looked up via its physical
+        ``(lateral, axial)`` — the IBL JSON and Kilosort publish the
+        same ``(lateral, axial)`` for the same electrode, so the join
+        is unambiguous.
 
         After the position-keyed lookup the per-channel ``(x, y, z)``
         is shifted into the anatomical frame just as before: the
@@ -1027,7 +1074,8 @@ class SpikeQualityMetricsExtractor:
 
         The candidate set is then intersected with the channels that
         sit on the *template-peak shank* (determined per unit from
-        :attr:`dense_templates` and ``channel_shanks.npy``). This is
+        :attr:`dense_templates` and Kilosort's shank label of the peak
+        recording channel). This is
         needed because in the IBL-aligned space every channel of a
         probe shares a single ML and the inter-shank offset lives
         entirely in AP — without the constraint a unit whose template
@@ -1077,11 +1125,10 @@ class SpikeQualityMetricsExtractor:
             )
             pos_to_region[pos] = entry['brain_region']
 
-        # KS physical (lateral, axial) per channel id, plus shank id —
-        # the canonical source for what each Kilosort channel index
-        # actually corresponds to on the probe.
-        channel_positions = np.load(self.ks_path / 'channel_positions.npy')
-        channel_shanks = np.load(self.ks_path / 'channel_shanks.npy').astype(int)
+        # Physical (lateral, axial) and shank label of every electrode, indexed by
+        # recording channel number like every channel index below (the reader
+        # re-orders Kilosort's row-ordered geometry files through channel_map.npy).
+        channel_positions, channel_shanks = load_kilosort_geometry_by_recording_channel(self.ks_path)
 
         sparsity = self.analyzer.sparsity
 
@@ -1177,24 +1224,17 @@ class SpikeQualityMetricsExtractor:
         Order each shank's channels from the probe tip outward and write
         the result as ``channel_order_per_shank.json``.
 
-        Channels are grouped by shank using the Kilosort
-        ``channel_shanks.npy`` array (the 1-indexed physical shank
-        per raw channel id, as derived by SpikeInterface from the
-        SpikeGLX meta and validated against the absolute lateral in
-        ``channel_positions.npy``). Within each shank, channels are
-        sorted by axial position ascending — i.e. from the probe tip
-        outward.
-
-        The IMRO table and the snsGeomMap each carry a per-channel
-        "shank" field, but for NP 2.0 4-shank probes (e.g. probe
-        type 2013) those fields can disagree with the absolute lateral
-        SpikeInterface ultimately stores in ``channel_positions.npy``.
-        Reading directly from the Kilosort sidecar arrays keeps this
-        artifact consistent with the spike-sorted data and the IBL
-        ``channel_locations.json`` ``lateral``/``axial`` fields.
+        The channels listed are **recording channel numbers** (the
+        numbering of phy's ``ch`` column, the unit file names and the
+        catalog). Each channel's shank label and axial position come
+        from Kilosort's geometry files, read through
+        :func:`load_kilosort_geometry_by_recording_channel` so that they
+        are indexed by recording channel number and not by Kilosort
+        row. Within each shank, channels are sorted by axial position
+        ascending — i.e. from the probe tip outward.
 
         Output keys are 0-indexed (``shank_0`` .. ``shank_3``);
-        ``channel_shanks.npy`` is 1-indexed, so the per-shank filter
+        Kilosort's shank label is 1-indexed, so the per-shank filter
         uses ``ks_shank == json_shank + 1``.
 
         Parameters
@@ -1208,10 +1248,7 @@ class SpikeQualityMetricsExtractor:
         pathlib.Path
             Path to the written ``channel_order_per_shank.json``.
         """
-        channel_positions = np.load(self.ks_path / 'channel_positions.npy')
-        channel_shanks = (
-            np.load(self.ks_path / 'channel_shanks.npy').astype(int)
-        )
+        channel_positions, channel_shanks = load_kilosort_geometry_by_recording_channel(self.ks_path)
         info_dict: dict[str, list[int]] = {}
         for json_shank in range(4):
             target_shank = json_shank + 1
@@ -1553,7 +1590,8 @@ class SpikeQualityMetricsExtractor:
         """
         Description
         -----------
-        Run the full per-session pipeline end to end: :meth:`load`, the
+        Run the full per-session pipeline end to end:
+        :meth:`check_kilosort_geometry`, :meth:`load`, the
         sweep-free core pass (:meth:`compute_metrics`), the
         recording-dependent pass (:meth:`compute_recording_dependent_metrics`),
         :meth:`compute_unit_locations`,
@@ -1605,6 +1643,7 @@ class SpikeQualityMetricsExtractor:
                     self.catalog_path = catalog_path
                     self.session_catalog = session_catalog
                     return session_catalog
+        self.check_kilosort_geometry()
         self.load()
         self.compute_metrics()
         self.compute_recording_dependent_metrics()

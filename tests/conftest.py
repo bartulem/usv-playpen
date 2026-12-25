@@ -135,6 +135,54 @@ def pytest_collection_modifyitems(items):
     items[:] = other_items + integrity_items
 
 
+def write_kilosort_geometry(ks_dir: Path, positions_by_recording_channel: np.ndarray,
+                            shanks_by_recording_channel: np.ndarray,
+                            channel_map: list[int] | None = None) -> Path:
+    """
+    Description
+    -----------
+    Write the three Kilosort geometry files (``channel_map.npy``,
+    ``channel_positions.npy``, ``channel_shanks.npy``) for a probe whose
+    electrodes are described in recording channel order.
+
+    Kilosort stores its geometry by Kilosort row: row ``i`` of the two
+    geometry files describes recording channel ``channel_map[i]``. A test
+    states the geometry once, by recording channel, and picks the channel
+    map; with a map other than the identity the two numberings differ, as
+    they do for a probe file that lists the electrodes grouped by shank,
+    which is the case every consumer of these files must handle.
+
+    Parameters
+    ----------
+    ks_dir (Path)
+        Directory to write into; created when missing.
+    positions_by_recording_channel (np.ndarray)
+        ``(n_channels, 2)`` array of ``(lateral, axial)`` positions,
+        indexed by recording channel number.
+    shanks_by_recording_channel (np.ndarray)
+        ``(n_channels,)`` array of shank labels, indexed by recording
+        channel number.
+    channel_map (list[int] | None)
+        Recording channel number of each Kilosort row; ``None`` writes
+        the identity (Kilosort rows in recording order).
+
+    Returns
+    -------
+    ks_dir (Path)
+        The directory written.
+    """
+    positions_by_recording_channel = np.asarray(positions_by_recording_channel)
+    shanks_by_recording_channel = np.asarray(shanks_by_recording_channel)
+    if channel_map is None:
+        channel_map = list(range(positions_by_recording_channel.shape[0]))
+    channel_map = np.asarray(channel_map, dtype=np.int64)
+    ks_dir.mkdir(parents=True, exist_ok=True)
+    np.save(ks_dir / "channel_map.npy", channel_map)
+    np.save(ks_dir / "channel_positions.npy", positions_by_recording_channel[channel_map])
+    np.save(ks_dir / "channel_shanks.npy", shanks_by_recording_channel[channel_map])
+    return ks_dir
+
+
 def write_broadband_audio(root: Path, channels: list[tuple[str, np.ndarray]], sampling_rate: int = 250000,
                           low_band_variance: list[float] | None = None) -> Path:
     """

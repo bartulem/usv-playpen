@@ -53,7 +53,7 @@ runs in seven steps (1–7) — five automated (run from the notebook) and two m
      - ``IBLAlignmentExporter``
    * - 6
      - Channel-brain area converter
-     - KS-row-keyed regions merged into ``…anatomy_converter.json``
+     - recording-channel-keyed regions merged into ``…anatomy_converter.json``
      - ``anatomy_converter`` (notebook + CLI)
    * - 7
      - Spike quality metrics
@@ -591,21 +591,23 @@ For each ``(mouse, session, probe)``:
 1. Load the IBL ``channel_locations.json`` for the appropriate hemisphere
    (``imec0`` → right, ``imec1`` → left in this dataset), and build a
    ``(lateral, axial) -> brain_region`` lookup.
-2. Load ``channel_positions.npy`` from the *Kilosort* directory.
-3. For every *Kilosort* row ``i``, the row's region is the IBL region at the
-   physical position ``cp[i]``.
+2. Load the electrode positions from the *Kilosort* directory, re-ordered into
+   recording channel order through ``channel_map.npy``
+   (``spikeinterface_helpers.load_kilosort_geometry_by_recording_channel``).
+3. For every recording channel ``c``, the channel's region is the IBL region at
+   that channel's physical position.
 4. Compress contiguous runs of identical regions into ``[lo, hi]`` half-open
-   ranges per region.
+   ranges of recording channel numbers per region.
 
 The block is merged back into ``neuropixels_sites_to_anatomy_converter.json`` in
 the same nested ``{mouse: {session: {probe: {region: [[lo, hi], ...]}}}}`` layout
 — **every other mouse / session / probe is preserved**, and the compact
-one-line-per-region formatting is kept. Because *Kilosort* row ordering is
-shank-major, each probe's entry has every range bounded inside one shank's Kilosort (KS)-row
-block (rows 0..95, 96..191, etc.); the within-shank axial ordering is not always
-monotonic, so a single anatomical band on a shank may appear as two non-contiguous
-``[lo, hi]`` KS-row intervals — set membership still resolves the right region
-regardless. One probe's entry looks like:
+one-line-per-region formatting is kept. The ranges are in **recording channel
+numbers**, the numbering of *phy*'s ``ch`` column and of the unit file names that
+consumers look a unit up by. Along the recording channel numbers the shanks and
+the axial positions are not ordered, so a single anatomical band may appear as
+several non-contiguous ``[lo, hi]`` intervals — set membership still resolves
+the right region regardless. One probe's entry looks like:
 
 .. code-block:: json
 
@@ -620,8 +622,8 @@ regardless. One probe's entry looks like:
         }
     }
 
-Here periaqueductal gray (PAG) and midbrain reticular nucleus (MRN) interleave — each is several non-contiguous KS-row ranges (the
-shank-major wrap above) — yet a membership test on any KS row still returns the
+Here periaqueductal gray (PAG) and midbrain reticular nucleus (MRN) interleave — each is several non-contiguous ranges of
+recording channel numbers — yet a membership test on any recording channel number still returns the
 right region.
 
 For bulk maintenance — rebuilding **every** existing entry at once after a change
@@ -683,15 +685,18 @@ computed.
         )
         catalog = extractor.run()
 
-``run`` orchestrates the whole per-session pipeline (load → core pass →
-recording-dependent pass → unit locations → per-shank channel order →
-catalog) and is **idempotent**: rows already present for this
+``run`` orchestrates the whole per-session pipeline (*Kilosort* geometry check →
+load → core pass → recording-dependent pass → unit locations → per-shank channel
+order → catalog). The geometry check compares the electrode positions in
+*Kilosort*'s output with the ones the recording's SpikeGLX metadata reports and
+stops when they differ on any channel, which happens when *Kilosort* was run with
+a probe file made for another electrode selection. ``run`` is **idempotent**: rows already present for this
 ``mouse_id`` + ``rec_date`` + probe are dropped before the fresh rows are
 appended, so re-processing a session updates it in place rather than
 duplicating rows. Unit locations are estimated by 3D monopolar source
 triangulation (``monopolar_triangulation``) restricted to the unit's
 template-peak shank, with IBL anatomy looked up by physical electrode
-position rather than by raw channel index. Pass ``overwrite=True`` to
+position rather than by any channel index. Pass ``overwrite=True`` to
 recompute a session already in the catalog.
 
 The *phy*-peak-centered channel sparsity is implemented in
@@ -1068,110 +1073,115 @@ call and its peak/trough features are the owned addition in ``spikeinterface_hel
 Reconciling channel numbering conventions
 -----------------------------------------
 
-Understanding which of the **two indexing conventions** each file uses is
+Understanding which of the **two channel numberings** each file uses is
 essential when joining IBL anatomy to *Kilosort* spike data, building the
 channel-to-region converter, or interpreting unit names.
 
 Mapping conventions
 ~~~~~~~~~~~~~~~~~~~
 
-The same 384 electrodes are indexed two ways across the files this pipeline
+The same 384 electrodes are numbered two ways across the files this pipeline
 produces and consumes:
 
-**Raw-meta channel id** — the hardware channel id SpikeGLX assigned via the
-IMRO table. For the *k*-th electrode it is the first field of that electrode's
-IMRO row (``imro_rows[k+1][0]``; ``imro_rows[0]`` is the table header, so
-electrode *k* is row ``k+1``), and it is the numeric suffix ``id`` in the unified
-``channel_locations.json``'s ``channel_{id}`` keys. For NP 2.0 4-shank (probe
-type 2013) the raw-meta-to-physical-shank mapping is not monotonic — consecutive
-raw-meta channels can sit on different shanks.
+**Recording channel number** — the electrode's place in the SpikeGLX binary,
+which is the hardware channel id SpikeGLX assigned via the IMRO table. For the
+*k*-th electrode it is the first field of that electrode's IMRO row
+(``imro_rows[k+1][0]``; ``imro_rows[0]`` is the table header, so electrode *k*
+is row ``k+1``), and it is the numeric suffix ``id`` in the unified
+``channel_locations.json``'s ``channel_{id}`` keys. The *SpikeInterface*
+recording, every waveform cut from it, *phy*'s ``ch`` column
+(``cluster_info.tsv``) and unit file names like ``imec0_cl0017_ch042_good.npy``
+all use this number. For NP 2.0 4-shank (probe type 2013) consecutive recording
+channels can sit on different shanks.
 
-***Kilosort* row index** (row of ``channel_positions.npy`` and
-``channel_shanks.npy``, peak channel inside ``templates.npy``,
-``spike_clusters.npy``).
-The row in the recording after *SpikeInterface* applied the IMRO
-permutation. *Kilosort* orders rows to follow whatever electrodes the IMRO
-selected — grouped shank-major (all of one shank's channels, then the next),
-and within a shank by increasing raw-meta channel id. **The block layout
-therefore depends on the IMRO**: a one-shank recording puts all 384 rows on
-that shank, a two-shank recording splits them roughly in half, and different
-bank selections rearrange them again. And within a shank the raw-meta id
-order is *not* guaranteed to be axially monotonic, so a contiguous anatomical
-band can map to non-contiguous KS rows — any consumer that compresses per-row
-anatomy into ``[lo, hi]`` KS-row ranges must not assume it is.
+***Kilosort* row number** — the electrode's place in the probe file
+(``*_kilosortChanMap.mat`` / ``.prb``) that was handed to *Kilosort*. It is the
+row of ``channel_positions.npy`` and ``channel_shanks.npy`` and the last axis of
+``templates.npy``. *Kilosort* does not choose this order; it takes it from the
+probe file and writes the recording channel number of every row to
+``channel_map.npy``.
 
-For example, in a 4-shank / 96-per-shank config, rows ``0..95``
-sit on shank 1, ``96..191`` on shank 2, ``192..287`` on shank 3 and
-``288..383`` on shank 4. Shanks 1 and 2 were each assigned two disjoint
-raw-meta id ranges in different axial bands (shank 1: ids ~48–87 at axial
-2160–2445 µm, then ids ~280–383 at 1740–2145 µm), so their KS rows step
-through axial mid → top then wrap to the bottom band, while shanks 3 and 4
-got a single contiguous range and stay monotonically ascending — which is why
-a single band there (e.g. shank-1 ventral MRN) lands on two non-contiguous
-KS-row intervals.
+**The two numbers are equal only when the probe file lists the electrodes in
+recording order.** A probe file that lists them grouped by shank (all of one
+shank's channels, then the next) gives every electrode a *Kilosort* row number
+different from its recording channel number. Both kinds of probe file exist in
+this dataset, so no code may assume the two numbers coincide: indexing a
+*Kilosort*-row file with a recording channel number returns the position and
+shank of a different electrode, without any error.
 
-*Phy* reads these sidecars directly and keeps the same numbering, so *phy*
-channel labels and unit file names like ``imec0_cl0017_ch042_good.npy`` follow the
-same convention.
-
-Both indices point at the same electrode, whose actual ``(lateral, axial)``
+Both numbers point at the same electrode, whose actual ``(lateral, axial)``
 **physical position** in microns is the common anchor used to bridge them
-(below) — not an indexing convention in its own right. Within each shank the
-lateral is one of two values 32 µm apart; across shanks the absolute lateral is
-offset by ``shank * 250 µm`` (4-shank center-to-center spacing).
+(below) — not a numbering in its own right. Within each shank the lateral is
+one of two values 32 µm apart; across shanks the absolute lateral is offset by
+``shank * 250 µm`` (4-shank center-to-center spacing).
 
 Conversion principles
 ~~~~~~~~~~~~~~~~~~~~~
 
-The permutation between raw-meta and *Kilosort* row is stored explicitly in
-``channel_map.npy`` under each *Kilosort* directory, so converting either way is a
-one-liner (``cm`` is the loaded map)::
+The translation between the two numbers is stored explicitly in
+``channel_map.npy`` under each *Kilosort* directory (``cm`` is the loaded map)::
 
     cm = np.load(ks_dir / "channel_map.npy").flatten()
-    raw_meta_ch = int(cm[ks_row])                            # KS row -> raw-meta channel
-    ks_row      = int(np.argwhere(cm == raw_meta_ch)[0, 0])  # raw-meta channel -> KS row
+    recording_channel = int(cm[kilosort_row])           # Kilosort row -> recording channel
+    kilosort_row      = int(np.argsort(cm)[recording_channel])  # recording channel -> Kilosort row
 
-The first direction is what you need to read an IBL JSON entry directly —
-``ibl_json[f"channel_{cm[ks_row]}"]``.
+Code that works with recording channel numbers never does this by hand. It
+obtains electrode position and shank through
+``spikeinterface_helpers.load_kilosort_geometry_by_recording_channel``, which
+re-orders ``channel_positions.npy`` and ``channel_shanks.npy`` into recording
+channel order and refuses a channel map that is not a complete re-ordering. A
+test in ``tests/neuropixels/test_npx_spikeinterface_helpers.py`` fails when any
+other module loads those two files directly; the only exceptions are modules
+that pair them with other *Kilosort*-row data (*Kilosort*'s own templates, or
+the alignment export, which applies ``channel_map.npy`` itself).
 
-Physical position is the universal bridge — for every electrode,
-*SpikeInterface*'s ``channel_positions.npy[KS_row]`` agrees byte-for-byte with the
-``lateral`` / ``axial`` fields of the matching entry in the unified IBL
-``channel_locations.json`` (Step 5) — the ``channel_{raw_id}`` entry, where
-``raw_id = channel_map.npy[KS_row]``. So (``IBL`` = the loaded
+Physical position is the universal bridge — for every electrode, row
+``kilosort_row`` of ``channel_positions.npy`` agrees with the ``lateral`` /
+``axial`` fields of the matching entry in the unified IBL
+``channel_locations.json`` (Step 5) — the ``channel_{c}`` entry, where
+``c = channel_map.npy[kilosort_row]``. So (``IBL`` = the loaded
 ``channel_locations.json``, ``cp`` = ``channel_positions.npy``, ``cm`` as above)::
 
     cp[i]  ==  (IBL[f"channel_{cm[i]}"]["lateral"],
                 IBL[f"channel_{cm[i]}"]["axial"])
 
-So **any join between a *Kilosort* artifact and an IBL artifact can be done by
-position** — match on ``cp[i]`` against the IBL entry's ``lateral`` / ``axial``
-fields and skip the index translation entirely, with no need to load
-``channel_map.npy``.
+So **any join between electrode geometry and an IBL artifact can be done by
+position** — match an electrode's ``(lateral, axial)`` against the IBL entry's
+``lateral`` / ``axial`` fields and skip the index translation entirely.
+
+That bridge holds only if the positions in *Kilosort*'s output are the positions
+of the electrodes that were recorded. They are whatever the probe file said, so a
+probe file made for another electrode selection (for example the one of another
+recording day) shifts every position derived from *Kilosort*'s output while every
+join above still succeeds. The spike-quality-metrics extractor therefore compares
+*Kilosort*'s positions with the recording's SpikeGLX metadata before anything
+else and stops on a mismatch (``check_kilosort_geometry``).
 
 Convention used by file
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-Raw-meta channel id:
+Recording channel number:
 
 - SpikeGLX ``~imroTbl`` rows (``concatenated_<date>_imec<i>.ap.meta``).
 - SpikeGLX ``~snsGeomMap`` rows (same meta file).
 - IBL ``channel_locations.json`` and the per-shank
   ``channel_locations_shank{1..4}.json`` files.
+- *phy*'s ``ch`` column in ``cluster_info.tsv``.
+- Unit file names like ``imec0_cl0017_ch042_good.npy``.
+- ``unit_catalog.csv`` ``closest_ch`` column, as written by the
+  spike-quality-metrics extractor.
+- ``channel_order_per_shank.json``.
+- ``neuropixels_sites_to_anatomy_converter.json`` (see below).
 
-*Kilosort* row index:
+*Kilosort* row number:
 
 - ``channel_positions.npy``
 - ``channel_shanks.npy``
 - ``templates.npy`` (the last axis)
-- ``spike_clusters.npy`` peak channels
-- ``channel_order_per_shank.json`` (after the snsGeomMap-based fix)
-- ``unit_catalog.csv`` ``closest_ch`` column
-- Unit file names like ``imec0_cl0017_ch042_good.npy``
-- The regenerated ``neuropixels_sites_to_anatomy_converter.json`` (see
-  below)
+- ``channel_map.npy`` (indexed by *Kilosort* row; its values are recording
+  channel numbers)
 
-Physical coordinates (not a channel-indexing convention):
+Physical coordinates (not a channel numbering):
 
 - The brain-coord columns of ``unit_catalog.csv`` (``loc_ap``,
   ``loc_ml``, ``loc_dv``) and the Allen Bregma µm of every histology
@@ -1180,13 +1190,13 @@ Physical coordinates (not a channel-indexing convention):
 Chosen canonical convention
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Every artifact a downstream consumer touches — the catalog, unit files, the
-per-shank channel order JSON, templates — uses the *Kilosort* row index, and
-those consumers (e.g. ``make_behavioral_videos.find_region_by_channel``) read
-unit names or catalog values and pass *Kilosort* row numbers into the
-channel-to-region converter's membership checks. The converter is therefore
-keyed by the *Kilosort* row index to match, so those lookups return the right
-region.
+Every channel number this pipeline stores or passes between functions is a
+**recording channel number** — the catalog, unit file names, the per-shank
+channel order JSON and the channel-to-region converter. Consumers (e.g.
+``make_behavioral_videos.find_region_by_channel``) read the channel from a unit
+name and look it up in the converter, so both sides use the same number.
+*Kilosort* row numbers stay inside the code that reads *Kilosort*'s own
+row-ordered files.
 
 .. _histology-notebook:
 

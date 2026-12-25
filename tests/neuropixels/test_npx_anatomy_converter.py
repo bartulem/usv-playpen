@@ -3,7 +3,7 @@
 Tests for ``usv_playpen.neuropixels.anatomy_converter``.
 
 The module regenerates the sites-to-anatomy converter JSON so its
-per-probe region ranges live in Kilosort-row space. These tests cover
+per-probe region ranges are in recording channel numbers. These tests cover
 the pure run-length compressor with hand-computed ranges, and drive the
 file-joining helpers / top-level regenerator against a fully synthetic
 ephys + histology directory tree built under ``tmp_path`` (no real data,
@@ -25,10 +25,11 @@ import sys
 import numpy as np
 import pytest
 
+from tests.conftest import write_kilosort_geometry
 from usv_playpen.neuropixels.anatomy_converter import (
     _KILOSORT_VERSION,
     _PROBE_TO_HEMISPHERE,
-    _build_ks_keyed_block,
+    _build_recording_channel_keyed_block,
     _cli,
     _load_ibl_position_to_region,
     _runs_to_ranges,
@@ -139,23 +140,28 @@ def test_load_ibl_position_to_region_keys_by_position_and_skips_non_channel(tmp_
     assert pos == {(0, 0): "PAG", (0, 20): "VISp"}
 
 
-def test_build_ks_keyed_block_joins_positions_and_marks_unknown(tmp_path):
+@pytest.mark.parametrize("channel_map", [None, [2, 0, 1]])
+def test_build_recording_channel_keyed_block_joins_positions_and_marks_unknown(tmp_path, channel_map):
     """
     Description
     -----------
-    ``_build_ks_keyed_block`` reads ``channel_positions.npy``, looks up
-    each KS row's region by physical position, labels positions absent
-    from the IBL map ``"unknown"``, then compresses contiguous runs.
+    ``_build_recording_channel_keyed_block`` looks up each recording
+    channel's region by its physical position, labels positions absent
+    from the IBL map ``"unknown"``, then compresses contiguous runs of
+    recording channel numbers. The ranges are looked up with the channel
+    in a unit's file name, a recording channel number, so they must not
+    depend on the order of Kilosort's rows (the second map lists the
+    last recording channel first).
     """
 
-    ks_dir = tmp_path / "kilosort4"
-    ks_dir.mkdir()
-    np.save(
-        ks_dir / "channel_positions.npy",
+    ks_dir = write_kilosort_geometry(
+        tmp_path / "kilosort4",
         np.array([[0, 0], [0, 20], [0, 40]], dtype=np.int64),
+        np.array([1, 1, 1], dtype=np.int64),
+        channel_map,
     )
     pos_to_region = {(0, 0): "PAG", (0, 20): "PAG"}
-    block = _build_ks_keyed_block(ks_dir, pos_to_region)
+    block = _build_recording_channel_keyed_block(ks_dir, pos_to_region)
     assert block == {"PAG": [[0, 2]], "unknown": [[2, 3]]}
 
 
@@ -164,8 +170,9 @@ def _make_full_dataset(tmp_path):
     Description
     -----------
     Build a minimal but complete ephys + histology + converter tree for
-    one ``(mouse_A, 20240101_120000, imec0)`` probe-day with three KS
-    rows spanning two regions.
+    one ``(mouse_A, 20240101_120000, imec0)`` probe-day with three
+    recording channels spanning two regions, whose Kilosort rows are not
+    in recording order.
 
     Returns
     -------
@@ -175,11 +182,11 @@ def _make_full_dataset(tmp_path):
 
     ephys_root = tmp_path / "ephys"
     histology_root = tmp_path / "histology"
-    ks_dir = ephys_root / "20240101_imec0" / "kilosort4"
-    ks_dir.mkdir(parents=True)
-    np.save(
-        ks_dir / "channel_positions.npy",
+    write_kilosort_geometry(
+        ephys_root / "20240101_imec0" / "kilosort4",
         np.array([[0, 0], [0, 20], [0, 40]], dtype=np.int64),
+        np.array([1, 1, 1], dtype=np.int64),
+        [1, 2, 0],
     )
     _write_ibl_json(
         histology_root, "mouse_A", 20240101, "ibl_RH",
@@ -196,11 +203,11 @@ def _make_full_dataset(tmp_path):
     return converter_path, ephys_root, histology_root
 
 
-def test_regenerate_dry_run_returns_ks_keyed_block(tmp_path):
+def test_regenerate_dry_run_returns_recording_channel_keyed_block(tmp_path):
     """
     Description
     -----------
-    A dry run regenerates the per-probe block in KS-row space and
+    A dry run regenerates the per-probe block in recording channel numbers and
     returns it in-memory without touching the converter file on disk.
     """
 
@@ -228,7 +235,7 @@ def test_regenerate_writes_file_when_not_dry_run(tmp_path):
     Description
     -----------
     A non-dry run rewrites the converter JSON on disk; the written file
-    re-parses to the KS-row-keyed structure and ``output`` is the path.
+    re-parses to the recording-channel-keyed structure and ``output`` is the path.
     """
 
     converter_path, ephys_root, histology_root = _make_full_dataset(tmp_path)
@@ -350,7 +357,7 @@ def test_add_session_adds_new_triple_and_preserves_others(tmp_path):
     Description
     -----------
     Adding a ``(mouse, session, probe)`` absent from the converter builds
-    its KS-row-keyed block and merges it in, leaving every other entry
+    its recording-channel-keyed block and merges it in, leaving every other entry
     byte-for-byte intact.
     """
 

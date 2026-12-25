@@ -1,38 +1,30 @@
 """
 @author: bartulem
-Regenerate ``neuropixels_sites_to_anatomy_converter.json`` so its per-
-``(mouse_id, session_id, probe)`` channel-index ranges live in
-**Kilosort-row** space rather than the raw-meta channel ids the
-historical generator stored.
+Generate ``neuropixels_sites_to_anatomy_converter.json``, whose per-
+``(mouse_id, session_id, probe)`` channel ranges are in **recording
+channel numbers**.
 
 Why
 ---
-The codebase consistently identifies channels by **Kilosort row index**
-— unit file names look like ``cl0017_ch042_good.npy`` where the ``042``
-is a KS row, the catalog stores ``closest_ch`` as a KS row, and
-``channel_positions.npy`` / ``channel_shanks.npy`` are KS-row arrays.
-The on-disk anatomy converter, however, was generated with ranges
-keyed by the raw-meta channel ids (= ``imro_rows[k+1][0]`` =
-``channel_locations.json``'s ``channel_{i}`` numeric suffix), so
-``converter[region]`` membership checks against a KS row returned the
-anatomy of a different physical electrode for ~99% of channels. See the
-channel-numbering conventions section of ``docs/Neuropixels.rst`` for the
-full landscape.
+Consumers of the converter (``make_behavioral_videos.find_region_by_channel``
+and friends) look a unit up by the channel in its file name
+(``imec0_cl0017_ch042_good``). That channel is phy's ``ch`` column, the
+electrode's place in the SpikeGLX binary: a recording channel number.
+Kilosort's ``channel_positions.npy`` and ``channel_shanks.npy`` number
+the electrodes by Kilosort row instead, which differs from the
+recording channel number whenever the probe file handed to Kilosort did
+not list the electrodes in recording order. See the channel-numbering
+conventions section of ``docs/Neuropixels.rst``.
 
-This module regenerates the converter so that, for every probe-day,
-``region: [[lo, hi], ...]`` ranges enumerate **contiguous KS-row id
-runs** that fall in the same brain region. Internally the function
-joins the IBL anatomy to KS rows by physical ``(lateral, axial)``
-position (``channel_positions.npy[i]`` ↔ ``channel_locations.json``
-``lateral``/``axial`` fields agree byte-for-byte for every electrode
-on every audited probe-day), so no ``channel_map.npy`` lookup is
-required.
-
-The fix is purely on-disk: after regeneration, every downstream
-consumer that already treated converter ranges as KS-row index space
-(``make_behavioral_videos.find_region_by_channel`` and friends) just
-starts returning the right region. No consumer-side code changes
-needed.
+For every probe-day the ``region: [[lo, hi], ...]`` ranges therefore
+enumerate **contiguous runs of recording channel numbers** that fall in
+the same brain region. Each electrode's physical ``(lateral, axial)``
+position is read through
+``spikeinterface_helpers.load_kilosort_geometry_by_recording_channel``
+(which re-orders Kilosort's geometry into recording channel order) and
+joined to the IBL anatomy by that position: the ``lateral``/``axial``
+fields of ``channel_locations.json`` agree with Kilosort's positions for
+every electrode, so the join needs no channel index.
 """
 
 from __future__ import annotations
@@ -46,9 +38,8 @@ import warnings
 from collections import defaultdict
 from typing import Any
 
-import numpy as np
-
 from ..os_utils import resolve_analyses_setting, resolve_data_root
+from .spikeinterface_helpers import load_kilosort_geometry_by_recording_channel
 
 # Data-location defaults are configured in `analyses_settings.json` under
 # `data_roots` and resolved to the host OS via `configure_path` (see
@@ -135,15 +126,15 @@ def _runs_to_ranges(
     -----------
     Compress a per-channel sequence of region labels into the
     ``{region: [[lo, hi], ...]}`` half-open-range layout the existing
-    converter uses. Runs are maximal — ``[lo, hi)`` means KS rows
-    ``lo`` inclusive through ``hi`` exclusive all share the same
-    region.
+    converter uses. Runs are maximal — ``[lo, hi)`` means recording
+    channels ``lo`` inclusive through ``hi`` exclusive all share the
+    same region.
 
     Parameters
     ----------
     per_row_region (list[str])
         Length-``n_channels`` list of brain region labels indexed by
-        Kilosort row.
+        recording channel number.
 
     Returns
     -------
@@ -163,7 +154,7 @@ def _runs_to_ranges(
     return dict(ranges)
 
 
-def _build_ks_keyed_block(
+def _build_recording_channel_keyed_block(
         ks_dir: pathlib.Path,
         pos_to_region: dict[tuple[int, int], str],
 ) -> dict[str, list[list[int]]]:
@@ -171,32 +162,34 @@ def _build_ks_keyed_block(
     Description
     -----------
     Build the per-probe ``{region: [[lo, hi], ...]}`` block for one
-    Kilosort directory. Joins the IBL position map to KS rows by
-    physical ``(lateral, axial)``, then compresses contiguous runs.
+    Kilosort directory. Joins the IBL position map to recording
+    channels by physical ``(lateral, axial)``, then compresses
+    contiguous runs of recording channel numbers.
 
     Parameters
     ----------
     ks_dir (pathlib.Path)
         Path to the per-probe ``kilosort4/`` directory containing
-        ``channel_positions.npy``.
+        ``channel_map.npy``, ``channel_positions.npy`` and
+        ``channel_shanks.npy``.
     pos_to_region (dict[tuple[int, int], str])
         IBL position-to-region map for this (mouse, date, hemisphere).
 
     Returns
     -------
     ranges (dict[str, list[list[int]]])
-        Per-region KS-row ranges for this probe.
+        Per-region ranges of recording channel numbers for this probe.
     """
 
-    channel_positions = np.load(ks_dir / "channel_positions.npy")
+    channel_positions, _ = load_kilosort_geometry_by_recording_channel(ks_dir)
     per_row_region: list[str] = []
-    for ks_row in range(channel_positions.shape[0]):
+    for recording_channel in range(channel_positions.shape[0]):
         # Round (not truncate) to match the IBL side of the join in
         # `_load_ibl_position_to_region`; int() floors toward zero and would
         # desync the two integer keys at sub-unit coordinate differences.
         pos = (
-            round(channel_positions[ks_row, 0]),
-            round(channel_positions[ks_row, 1]),
+            round(channel_positions[recording_channel, 0]),
+            round(channel_positions[recording_channel, 1]),
         )
         # Positions absent from the IBL map (e.g. reference/disconnected
         # sites) become a literal "unknown" region; `_runs_to_ranges`
@@ -270,7 +263,7 @@ def _regenerate_probe_block(
     """
     Description
     -----------
-    Build the Kilosort-row-keyed ``{region: [[lo, hi], ...]}`` block for one
+    Build the recording-channel-keyed ``{region: [[lo, hi], ...]}`` block for one
     ``(mouse_id, session_id, probe)``, or return a human-readable skip reason.
     Shared by the batch :func:`regenerate_anatomy_converter` and the
     incremental :func:`add_session_to_anatomy_converter` so both apply the same
@@ -278,7 +271,7 @@ def _regenerate_probe_block(
 
     A probe is skipped (block ``None``, reason set) when its
     ``channel_positions.npy`` is missing, its ``probe`` has no hemisphere
-    mapping, its IBL ``channel_locations.json`` is absent, or every Kilosort row
+    mapping, its IBL ``channel_locations.json`` is absent, or every channel
     joins to ``"unknown"`` (a failed position join — wrong-hemisphere file,
     units/coordinate mismatch, or a stale ``channel_positions.npy``); the last
     also emits a ``warnings.warn`` so a silent all-unknown overwrite cannot pass
@@ -320,8 +313,8 @@ def _regenerate_probe_block(
         )
     except FileNotFoundError:
         return None, f"{mouse_id}/{session_id}/{probe}: no IBL channel_locations.json"
-    ks_block = _build_ks_keyed_block(ks_dir, pos_to_region)
-    # A block whose ONLY region is "unknown" means every Kilosort channel failed
+    ks_block = _build_recording_channel_keyed_block(ks_dir, pos_to_region)
+    # A block whose ONLY region is "unknown" means every channel failed
     # the IBL (lateral, axial) position join (e.g. a wrong-hemisphere file, a
     # units/coordinate mismatch, or a stale channel_positions.npy). Silently
     # overwriting a probe with an all-"unknown" block is the worst outcome
@@ -352,8 +345,7 @@ def regenerate_anatomy_converter(
     Description
     -----------
     Rewrite ``converter_path`` in place so every per-probe block has
-    Kilosort-row-indexed ``[[lo, hi], ...]`` ranges (instead of the
-    raw-meta channel ids the historical generator stored). Iterates
+    ``[[lo, hi], ...]`` ranges of recording channel numbers. Iterates
     over every ``(mouse_id, session_id, probe)`` triple already in the
     converter; per-day same-mouse same-probe sessions share the same
     Kilosort directory and IBL histology output, so they yield
@@ -454,7 +446,7 @@ def add_session_to_anatomy_converter(
     """
     Description
     -----------
-    Add one ``(mouse_id, session_id, probe)``'s Kilosort-row-keyed region block
+    Add one ``(mouse_id, session_id, probe)``'s recording-channel-keyed region block
     to the converter JSON, MERGING into whatever is already on disk — every
     other mouse / session / probe is preserved byte-for-byte. Idempotent: if the
     triple is already present and ``force`` is False, it is left untouched and
@@ -574,7 +566,7 @@ def _cli() -> None:
 
     parser = argparse.ArgumentParser(
         description=(
-            "Update neuropixels_sites_to_anatomy_converter.json with KS-row-keyed "
+            "Update neuropixels_sites_to_anatomy_converter.json with recording-channel-keyed "
             "per-region channel ranges. Pass --regenerate-all to rewrite every "
             "triple already in the file, or --mouse/--session/--probe to add just "
             "one; with no action it prints this help and writes nothing."

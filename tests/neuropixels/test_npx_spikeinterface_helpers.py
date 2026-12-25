@@ -17,17 +17,23 @@ the SD ratio with and without drift / template correction).
 
 from __future__ import annotations
 
+import ast
+from pathlib import Path
+
 import numpy as np
 import pytest
 from spikeinterface.core import ChannelSparsity
 
+from tests.conftest import write_kilosort_geometry
 from usv_playpen.neuropixels.spikeinterface_helpers import (
     _closest_channel_mask,
+    check_kilosort_geometry_against_recording,
     classify_somatic,
     compute_amplitude_cv,
     compute_sd_ratio,
     get_exp_decay,
     get_spread,
+    load_kilosort_geometry_by_recording_channel,
     sparsity_around_phy_peak,
     transform_column_range,
 )
@@ -555,3 +561,174 @@ def test_compute_sd_ratio_without_drift_correction_uses_plain_std():
         sampling_frequency=1000.0, correct_for_drift=False,
         correct_for_template_itself=False)
     assert sd_ratio == pytest.approx(1.0)
+
+
+def _shank_grouped_probe():
+    """
+    Description
+    -----------
+    Geometry of a small two-shank probe whose recording channels
+    alternate between the shanks, stated by recording channel number,
+    together with the channel map of a probe file that lists the
+    electrodes grouped by shank (all of shank 1, then all of shank 2).
+
+    Returns
+    -------
+    tuple
+        ``(positions, shanks, channel_map)``: ``(6, 2)`` positions and
+        ``(6,)`` shank labels indexed by recording channel number, and
+        the recording channel number of each Kilosort row.
+    """
+    positions = np.array([[27.0, 0.0], [277.0, 0.0], [27.0, 15.0], [277.0, 15.0], [27.0, 30.0], [277.0, 30.0]])
+    shanks = np.array([1, 2, 1, 2, 1, 2])
+    channel_map = [0, 2, 4, 1, 3, 5]
+    return positions, shanks, channel_map
+
+
+def test_load_kilosort_geometry_identity_map_returns_files_unchanged(tmp_path):
+    """
+    Description
+    -----------
+    When Kilosort's rows are in recording order the reader returns the
+    two geometry files as they are on disk.
+    """
+    positions, shanks, _ = _shank_grouped_probe()
+    ks_dir = write_kilosort_geometry(tmp_path / "kilosort4", positions, shanks)
+
+    loaded_positions, loaded_shanks = load_kilosort_geometry_by_recording_channel(ks_dir)
+
+    np.testing.assert_array_equal(loaded_positions, np.load(ks_dir / "channel_positions.npy"))
+    np.testing.assert_array_equal(loaded_shanks, np.load(ks_dir / "channel_shanks.npy"))
+    np.testing.assert_array_equal(loaded_positions, positions)
+
+
+def test_load_kilosort_geometry_translates_a_shank_grouped_map(tmp_path):
+    """
+    Description
+    -----------
+    With a probe file that lists the electrodes grouped by shank, row
+    ``i`` of Kilosort's geometry files describes recording channel
+    ``channel_map[i]``, not recording channel ``i``. The reader must
+    return the geometry indexed by recording channel number: recording
+    channel 1 sits on shank 2 at lateral 277 um, while row 1 of the file
+    on disk is recording channel 2 on shank 1.
+    """
+    positions, shanks, channel_map = _shank_grouped_probe()
+    ks_dir = write_kilosort_geometry(tmp_path / "kilosort4", positions, shanks, channel_map)
+
+    on_disk_positions = np.load(ks_dir / "channel_positions.npy")
+    assert on_disk_positions[1].tolist() == [27.0, 15.0]
+
+    loaded_positions, loaded_shanks = load_kilosort_geometry_by_recording_channel(ks_dir)
+
+    np.testing.assert_array_equal(loaded_positions, positions)
+    np.testing.assert_array_equal(loaded_shanks, shanks)
+    assert loaded_positions[1].tolist() == [277.0, 0.0]
+    assert int(loaded_shanks[1]) == 2
+
+
+def test_load_kilosort_geometry_rejects_an_incomplete_channel_map(tmp_path):
+    """
+    Description
+    -----------
+    A channel map that repeats one recording channel and omits another
+    cannot assign a position to every recording channel, so the reader
+    must raise instead of returning a silently misaligned array.
+    """
+    positions, shanks, _ = _shank_grouped_probe()
+    ks_dir = write_kilosort_geometry(tmp_path / "kilosort4", positions, shanks)
+    np.save(ks_dir / "channel_map.npy", np.array([0, 1, 2, 3, 4, 4]))
+
+    with pytest.raises(ValueError, match="not a complete re-ordering"):
+        load_kilosort_geometry_by_recording_channel(ks_dir)
+
+
+def test_load_kilosort_geometry_rejects_files_of_different_length(tmp_path):
+    """
+    Description
+    -----------
+    The three files must describe the same number of channels; a
+    position file with one row fewer than the channel map raises.
+    """
+    positions, shanks, _ = _shank_grouped_probe()
+    ks_dir = write_kilosort_geometry(tmp_path / "kilosort4", positions, shanks)
+    np.save(ks_dir / "channel_positions.npy", positions[:-1])
+
+    with pytest.raises(ValueError, match="disagree on the number of channels"):
+        load_kilosort_geometry_by_recording_channel(ks_dir)
+
+
+def test_check_kilosort_geometry_against_recording_passes_on_equal_positions():
+    """
+    Description
+    -----------
+    Identical positions on every channel pass without raising.
+    """
+    positions, _, _ = _shank_grouped_probe()
+    check_kilosort_geometry_against_recording(positions, positions.copy(), "20250101 imec0")
+
+
+def test_check_kilosort_geometry_against_recording_raises_on_any_mismatch():
+    """
+    Description
+    -----------
+    One channel whose Kilosort position is not the recorded electrode's
+    position is enough to stop: the message names the session, the
+    number of mismatched channels and the first of them. A different
+    number of channels raises as well.
+    """
+    positions, _, _ = _shank_grouped_probe()
+    wrong = positions.copy()
+    wrong[3] = [27.0, 15.0]
+
+    with pytest.raises(ValueError, match=r"20250101 imec0: .* on 1 of 6 channels \(first: recording channel 3"):
+        check_kilosort_geometry_against_recording(wrong, positions, "20250101 imec0")
+    with pytest.raises(ValueError, match="Kilosort describes 5 channels"):
+        check_kilosort_geometry_against_recording(positions[:-1], positions, "20250101 imec0")
+
+
+def test_only_designated_modules_load_kilosort_geometry_files_directly():
+    """
+    Description
+    -----------
+    ``channel_positions.npy`` and ``channel_shanks.npy`` are in Kilosort
+    row order, while phy's channel, the unit file names, the recording
+    and the catalog use recording channel numbers. A module that loads
+    either file itself and indexes it with a recording channel number
+    reads the geometry of a different electrode whenever the two
+    numberings differ. This test parses every source module and fails
+    when a ``load`` call names one of the two files outside the modules
+    listed here: the shared reader, and the two modules that pair the
+    files with other Kilosort-row data (Kilosort's own templates; the
+    alignment export, which translates through ``channel_map.npy``
+    itself).
+    """
+    allowed_modules = {
+        "neuropixels/spikeinterface_helpers.py",
+        "neuropixels/histology_ibl_alignment_export.py",
+        "visualizations/make_anatomy_figures.py",
+    }
+    geometry_files = {"channel_positions.npy", "channel_shanks.npy"}
+    source_root = Path(__file__).resolve().parents[2] / "src" / "usv_playpen"
+
+    offenders = []
+    for module_path in sorted(source_root.rglob("*.py")):
+        relative_path = module_path.relative_to(source_root).as_posix()
+        if relative_path in allowed_modules:
+            continue
+        tree = ast.parse(module_path.read_text())
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            function = node.func
+            function_name = function.attr if isinstance(function, ast.Attribute) else (function.id if isinstance(function, ast.Name) else "")
+            if function_name != "load":
+                continue
+            named_files = {constant.value for constant in ast.walk(node) if isinstance(constant, ast.Constant) and isinstance(constant.value, str)}
+            if named_files & geometry_files:
+                offenders.append(f"{relative_path}:{node.lineno}")
+
+    assert offenders == [], (
+        "These modules load Kilosort's row-ordered geometry files directly; use "
+        f"spikeinterface_helpers.load_kilosort_geometry_by_recording_channel instead: {offenders}"
+    )

@@ -751,6 +751,21 @@ esbonio + Python at `.venv` in `.vscode/settings.json` (gitignored):
   `t_mixture_*` functions (`gmm_icl` ↔ `t_mixture_icl`, etc.) — do not rename
   those. Mirror this in prose: "mixture model" for the gauss-or-t machinery,
   "GMM" / "Gaussian" only for the genuinely Gaussian-only path.
+- **Channel numbers are recording channel numbers.** Every Neuropixels channel
+  number that is stored or passed between functions (the catalog's `closest_ch`,
+  unit file names, `channel_order_per_shank.json`, the channel-to-region
+  converter) is the electrode's place in the SpikeGLX binary, which is also
+  phy's `ch`. Kilosort's `channel_positions.npy`, `channel_shanks.npy` and
+  `templates.npy` are in **Kilosort row** order, which differs whenever the
+  probe file did not list the electrodes in recording order. Never load the two
+  geometry files directly and index them with a channel number: get position and
+  shank from
+  `spikeinterface_helpers.load_kilosort_geometry_by_recording_channel`. Name
+  variables for the numbering they hold (`recording_channel`, `kilosort_row`),
+  and give any test that touches electrode geometry a channel map that is not
+  the identity (`tests.conftest.write_kilosort_geometry`). A guard test fails on
+  a direct load outside the listed modules. See _Reconciling channel numbering
+  conventions_ in `docs/Neuropixels.rst`.
 - **Behavioral videos must be ≤ 4096 px** (width or height × dpi) for
   PowerPoint; wider frames glitch the PPT hardware decoder.
 - **Taxonomy is column-driven, not hardcoded.** Category-id settings (e.g.

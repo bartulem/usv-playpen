@@ -58,8 +58,10 @@ Four groups of functions live here:
 
 from __future__ import annotations
 
+import os
 import warnings
 from itertools import pairwise
+from pathlib import Path
 
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
@@ -68,6 +70,135 @@ from scipy.signal import peak_widths
 from sklearn.metrics import r2_score
 from spikeinterface.core import ChannelSparsity
 from spikeinterface.curation.curation_tools import find_duplicated_spikes
+
+
+def load_kilosort_geometry_by_recording_channel(ks_path: str | os.PathLike) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Description
+    -----------
+    Load Kilosort's electrode geometry and return it indexed by
+    **recording channel number**.
+
+    The same 384 electrodes carry two numbers. The *recording channel
+    number* is the electrode's place in the SpikeGLX binary; phy's
+    ``ch`` column, the unit file names (``imec0_cl0017_ch042_good``),
+    the SpikeInterface recording and every waveform cut from it use
+    this number. The *Kilosort row number* is the electrode's place in
+    the probe file that was handed to Kilosort; ``channel_positions.npy``,
+    ``channel_shanks.npy`` and the last axis of ``templates.npy`` use
+    that one. ``channel_map.npy`` gives, for every Kilosort row, the
+    recording channel number of the same electrode.
+
+    The two numberings coincide only when the probe file listed the
+    electrodes in recording order. A probe file that lists them grouped
+    by shank does not, and indexing a Kilosort geometry file directly
+    with a recording channel number then returns the position and shank
+    of a different electrode. This function is the one place that
+    translates between them: it re-orders both geometry files so that
+    row ``c`` of each returned array describes recording channel ``c``.
+    Code that works with recording channel numbers must obtain electrode
+    geometry through this function and never load the two files itself.
+
+    Parameters
+    ----------
+    ks_path : str or os.PathLike
+        The Kilosort output directory holding ``channel_map.npy``,
+        ``channel_positions.npy`` and ``channel_shanks.npy``.
+
+    Returns
+    -------
+    channel_positions : numpy.ndarray
+        ``(n_channels, 2)`` float array of ``(lateral, axial)`` electrode
+        positions in micrometers, indexed by recording channel number.
+    channel_shanks : numpy.ndarray
+        ``(n_channels,)`` integer array of Kilosort's shank label
+        (``kcoords``, 1-indexed for the probe files this pipeline
+        writes), indexed by recording channel number.
+
+    Raises
+    ------
+    ValueError
+        If ``channel_map.npy`` is not a complete re-ordering of
+        ``0 .. n_channels - 1`` (a channel dropped from, or repeated in,
+        the probe file), or if the three files do not describe the same
+        number of channels.
+    """
+    ks_path = Path(ks_path)
+    channel_map = np.load(ks_path / 'channel_map.npy').ravel().astype(int)
+    positions_by_kilosort_row = np.load(ks_path / 'channel_positions.npy').astype(float)
+    shanks_by_kilosort_row = np.load(ks_path / 'channel_shanks.npy').ravel().astype(int)
+
+    n_channels = channel_map.size
+    if positions_by_kilosort_row.shape[0] != n_channels or shanks_by_kilosort_row.size != n_channels:
+        error_message = (f"Kilosort geometry files in {ks_path} disagree on the number of channels: "
+                         f"channel_map.npy has {n_channels}, channel_positions.npy has "
+                         f"{positions_by_kilosort_row.shape[0]}, channel_shanks.npy has {shanks_by_kilosort_row.size}.")
+        raise ValueError(error_message)
+    if not np.array_equal(np.sort(channel_map), np.arange(n_channels)):
+        error_message = (f"channel_map.npy in {ks_path} is not a complete re-ordering of the recording channels "
+                         f"0..{n_channels - 1}, so Kilosort's geometry cannot be assigned to every recording channel.")
+        raise ValueError(error_message)
+
+    kilosort_row_of_recording_channel = np.argsort(channel_map)
+    return positions_by_kilosort_row[kilosort_row_of_recording_channel], shanks_by_kilosort_row[kilosort_row_of_recording_channel]
+
+
+def check_kilosort_geometry_against_recording(channel_positions: np.ndarray,
+                                              recorded_positions: np.ndarray,
+                                              session_label: str) -> None:
+    """
+    Description
+    -----------
+    Stop when the electrode positions Kilosort was given are not the
+    positions of the electrodes that were recorded.
+
+    Kilosort takes each channel's shank and position from the probe file
+    it is handed, and every later step (the histology alignment export,
+    the unit locations) reads those positions back from Kilosort's
+    output. A probe file made for a different electrode selection, for
+    example the one of another recording day, therefore moves every unit
+    to the wrong place on the probe without any step failing. The
+    SpikeGLX metadata of the recording itself states which electrodes
+    were recorded, so the two are compared channel by channel here.
+
+    Parameters
+    ----------
+    channel_positions : numpy.ndarray
+        ``(n_channels, 2)`` array of ``(lateral, axial)`` positions in
+        micrometers from Kilosort's output, indexed by recording channel
+        number (see :func:`load_kilosort_geometry_by_recording_channel`).
+    recorded_positions : numpy.ndarray
+        ``(n_channels, 2)`` array of ``(lateral, axial)`` positions in
+        micrometers of the recorded electrodes, from the SpikeGLX
+        metadata, indexed by recording channel number, with the lateral
+        coordinate including the shank offset.
+    session_label : str
+        Text naming the date and probe, used in the error message.
+
+    Returns
+    -------
+    None
+
+    Raises
+    ------
+    ValueError
+        If the two arrays differ in shape, or if any channel's position
+        differs by more than half a micrometer.
+    """
+    if channel_positions.shape != recorded_positions.shape:
+        error_message = (f"{session_label}: Kilosort describes {channel_positions.shape[0]} channels, "
+                         f"the recording metadata describes {recorded_positions.shape[0]}.")
+        raise ValueError(error_message)
+
+    mismatched = np.any(np.abs(channel_positions - recorded_positions) > 0.5, axis=1)
+    if mismatched.any():
+        first = int(np.flatnonzero(mismatched)[0])
+        error_message = (f"{session_label}: the electrode positions in Kilosort's output differ from the recorded "
+                         f"electrodes on {int(mismatched.sum())} of {mismatched.size} channels (first: recording "
+                         f"channel {first}, Kilosort {channel_positions[first].tolist()} um, recording metadata "
+                         f"{recorded_positions[first].tolist()} um). Kilosort was run with a probe file that does "
+                         f"not belong to this recording; unit locations derived from it would be wrong.")
+        raise ValueError(error_message)
 
 
 def _closest_channel_mask(channel_locations: np.ndarray,
