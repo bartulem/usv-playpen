@@ -10,7 +10,8 @@ the main effect of the input the unit is otherwise tuned to, that a gating pass 
 and that the transfer decides nothing), and the cohort consolidation -- correction within each area or pooled, the
 exclusion of single-session units and of whole recording days, the report's floor requirements,
 exclusion counts, transformation branches and transfer states, a group left with nothing to correct --
-and the command line, which writes the cohort table and report, never reads the files of an excluded
+and the command line, which re-keys every unit's brain area from the catalog (the manifest's label kept
+beside it, the re-key reported), writes the cohort table and report, never reads the files of an excluded
 day, and warns when the unit files disagree on their settings.
 """
 
@@ -41,6 +42,38 @@ from usv_playpen.neural_modeling.consolidate_neural_modeling_results import (
     unit_row,
 )
 from usv_playpen.neural_modeling.neural_significance import benjamini_hochberg
+
+
+def _catalog(tmp_path, records: list, moved: dict | None = None) -> str:
+    """
+    Description
+    -----------
+    Write a unit catalog listing the records' units (uids ``<mouse>_<date>_<unit>``), each with its record's
+    brain area unless ``moved`` names another for it.
+
+    Parameters
+    ----------
+    tmp_path (pathlib.Path)
+        Where ``unit_catalog.csv`` is written.
+    records (list)
+        Cohort-manifest records.
+    moved (dict | None)
+        ``{unit_uid: brain_area}`` for the units whose catalog area differs from the record's.
+
+    Returns
+    -------
+    catalog_path (str)
+        Path to the written CSV.
+    """
+    parts = [record["unit_uid"].split("_", 2) for record in records]
+    areas = [moved[record["unit_uid"]] if moved and record["unit_uid"] in moved else record["brain_area"]
+             for record in records]
+    path = tmp_path / "unit_catalog.csv"
+    pls.DataFrame({"mouse_id": [mouse for mouse, _date, _unit in parts],
+                   "rec_date": [int(date) for _mouse, date, _unit in parts],
+                   "unit_id": [unit for _mouse, _date, unit in parts],
+                   "brain_area": areas}).write_csv(path)
+    return str(path)
 
 
 def _record(uid: str, area: str = "PAG", single: bool = False, rec_date: int = 20250919) -> dict:
@@ -126,6 +159,14 @@ class TestUnitRow:
         assert row["reason_gating"] == row["reason_gating_pose"] == "no_vocal_tuning"
         assert np.isnan(row["p_gating"])
         assert np.isnan(row["p_gating_pose"])
+
+    def test_the_manifest_label_is_carried_beside_the_area(self):
+        """A record that was not re-keyed carries its area as the manifest's label; a re-keyed one carries the
+        catalog's area and the label it came with."""
+        plain = unit_row(_record("u"), _artifact(), "manifold")
+        assert (plain["brain_area"], plain["brain_area_manifest"]) == ("PAG", "PAG")
+        rekeyed = unit_row({**_record("u"), "brain_area": "MRN", "brain_area_manifest": "PAG"}, _artifact(), "manifold")
+        assert (rekeyed["brain_area"], rekeyed["brain_area_manifest"]) == ("MRN", "PAG")
 
     def test_the_two_gating_families_are_read_from_one_section(self):
         """The section's ``p_unit`` feeds ``gating`` and its ``p_unit_pose`` feeds ``gating_pose``, each with
@@ -691,10 +732,14 @@ class TestGapsAndCommandLine:
         """The command reads every unit's file, writes the table and the report, and warns when the unit
         files were written under different settings."""
         # u2 sits on an excluded day: its file is never read (the reader has no entry for it), it is in
-        # no table row, and the report names it.
-        cohort = [_record("u0"), _record("u1"), _record("u2", rec_date=20250909)]
-        artifacts = {"u0": {**_artifact(), "provenance": {"settings_sha256": "a" * 64}},
-                     "u1": {**_artifact(p=0.5), "provenance": {"settings_sha256": "b" * 64}}}
+        # no table row, and the report names it. The catalog places u1 in MRN while the manifest says PAG:
+        # the table carries the catalog's area and the manifest's label, the correction groups follow the
+        # catalog, and the report records the re-key.
+        u0, u1, u2 = "m_20250919_u0", "m_20250919_u1", "m_20250909_u2"
+        cohort = [_record(u0), _record(u1), _record(u2, rec_date=20250909)]
+        catalog = _catalog(tmp_path, cohort, moved={u1: "MRN"})
+        artifacts = {u0: {**_artifact(), "provenance": {"settings_sha256": "a" * 64}},
+                     u1: {**_artifact(p=0.5), "provenance": {"settings_sha256": "b" * 64}}}
         monkeypatch.setattr(consolidation, "build_cohort_manifest", lambda _settings: cohort)
         monkeypatch.setattr(consolidation, "read_unit_artifact", lambda _directory, uid: artifacts[uid])
         monkeypatch.setattr(consolidation, "load_settings",
@@ -702,18 +747,49 @@ class TestGapsAndCommandLine:
         monkeypatch.setattr(consolidation, "build_provenance", lambda _settings: {"settings_sha256": "c" * 64})
         monkeypatch.setattr(sys, "argv", ["consolidate", "--results-directory", str(tmp_path),
                                           "--output-directory", str(tmp_path / "out"),
-                                          "--exclude-recording-days", "20250909"])
+                                          "--exclude-recording-days", "20250909", "--catalog-path", catalog])
         assert consolidation.main() == 0
         table = pls.read_csv(tmp_path / "out" / "neural_cohort_table.csv")
-        assert table["unit_uid"].to_list() == ["u0", "u1"]
+        # rows come out group by group (MRN before PAG), so read the columns per unit
+        assert sorted(table["unit_uid"].to_list()) == [u0, u1]
+        assert dict(zip(table["unit_uid"], table["brain_area"], strict=True)) == {u0: "PAG", u1: "MRN"}
+        assert dict(zip(table["unit_uid"], table["brain_area_manifest"], strict=True)) == {u0: "PAG", u1: "PAG"}
         with (tmp_path / "out" / "neural_cohort_report.pkl").open("rb") as handle:
             stored = pickle.load(handle)
         assert stored["unit_settings_sha256"] == ["a" * 64, "b" * 64]
         assert stored["excluded_recording_days"] == ["20250909"]
-        assert stored["report"]["excluded_recording_days"] == {"20250909": ["u2"]}
+        assert stored["report"]["excluded_recording_days"] == {"20250909": [u2]}
+        assert set(stored["report"]) >= {"PAG", "MRN"}
+        assert stored["brain_areas"] == {"catalog_path": catalog, "n_units": 3, "n_rekeyed": 1,
+                                         "changes": [{"from": "PAG", "to": "MRN", "n": 1}]}
         printed = capsys.readouterr().out
         assert "different settings" in printed
         assert "recording day 20250909 left out: 1 units" in printed
+        assert f"brain areas from {catalog}: 1 of 3 units differ from the manifest's label (PAG -> MRN 1)" in printed
+
+    def test_the_catalog_defaults_to_the_settings_path_and_a_unit_it_lacks_stops_the_step(self, tmp_path, monkeypatch):
+        """Without ``--catalog-path`` the settings' ``paths.catalog_path`` gives the areas; a cohort unit the
+        catalog does not list is refused before anything is written."""
+        cohort = [_record("m_20250919_u0"), _record("m_20250919_u1", area="VTA")]
+        catalog = _catalog(tmp_path, cohort)
+        monkeypatch.setattr(consolidation, "build_cohort_manifest", lambda _settings: cohort)
+        monkeypatch.setattr(consolidation, "read_unit_artifact", lambda _directory, _uid: _artifact())
+        monkeypatch.setattr(consolidation, "load_settings",
+                            lambda _path: {**SETTINGS, "nested_vocal_decoding": {}, "paths": {"catalog_path": catalog}})
+        monkeypatch.setattr(consolidation, "build_provenance", lambda _settings: {"settings_sha256": "c" * 64})
+        monkeypatch.setattr(sys, "argv", ["consolidate", "--results-directory", str(tmp_path),
+                                          "--output-directory", str(tmp_path / "out")])
+        assert consolidation.main() == 0
+        table = pls.read_csv(tmp_path / "out" / "neural_cohort_table.csv")
+        assert table["brain_area"].to_list() == ["PAG", "VTA"]
+        with (tmp_path / "out" / "neural_cohort_report.pkl").open("rb") as handle:
+            assert pickle.load(handle)["brain_areas"]["n_rekeyed"] == 0
+        cohort.append(_record("m_20250919_u9"))
+        monkeypatch.setattr(sys, "argv", ["consolidate", "--results-directory", str(tmp_path),
+                                          "--output-directory", str(tmp_path / "out2")])
+        with pytest.raises(ValueError, match="not in the catalog"):
+            consolidation.main()
+        assert not (tmp_path / "out2").exists()
 
 
 class TestNestedOnset:
@@ -819,12 +895,14 @@ class TestStaleSectionsOnTheCommandLine:
         artifact["section_provenance"] = {name: {"settings_sha256": current} for name in artifact}
         artifact["section_provenance"]["vocal_gating"] = {"settings_sha256": "0" * 64}
         self.artifact = artifact
-        monkeypatch.setattr(consolidation, "build_cohort_manifest", lambda _settings: [_record("u")])
+        cohort = [_record("m_20250919_u")]
+        monkeypatch.setattr(consolidation, "build_cohort_manifest", lambda _settings: cohort)
         monkeypatch.setattr(consolidation, "read_unit_artifact", lambda _directory, _uid: artifact)
         monkeypatch.setattr(consolidation, "load_settings", lambda _path: settings)
         monkeypatch.setattr(consolidation, "build_provenance", lambda _settings: {"settings_sha256": current})
         monkeypatch.setattr(sys, "argv", ["consolidate", "--results-directory", str(tmp_path),
-                                          "--output-directory", str(tmp_path / "out"), *extra])
+                                          "--output-directory", str(tmp_path / "out"),
+                                          "--catalog-path", _catalog(tmp_path, cohort), *extra])
         return consolidation.main()
 
     def test_a_stale_section_stops_the_step(self, tmp_path, monkeypatch, capsys):

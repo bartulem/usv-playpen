@@ -16,6 +16,9 @@ settings dict pointing at a synthetic data tree.
 Also the units recorded in one session: their USVs are counted per block by onset, the blocks take the
 place of sessions in both sets with the vocal floor applied per block, and the summary counts slots in
 blocks for them.
+
+Also the brain-area re-key: the catalog's area replaces the manifest's label, which is kept beside it, the
+re-key is idempotent and summarized, and a unit missing from the catalog or without an area there is refused.
 """
 
 from __future__ import annotations
@@ -37,6 +40,8 @@ from usv_playpen.neural_modeling.neural_cohort import (
     focal_usv_onsets,
     load_courtship_session_ids,
     recorded_mouse_by_session,
+    rekey_brain_areas,
+    rekey_summary_line,
     select_cohort,
     summarize_cohort,
     unit_session_sets,
@@ -319,6 +324,56 @@ class TestUnitFilters:
         """
         assert [u["unit_id"] for u in _select(tmp_path, min_courtship_sessions=3)] == ["imec0_cl0001_ch001_good"]
         assert _select(tmp_path, courtship_session_ids={"s_rich"}) == []
+
+
+class TestRekeyBrainAreas:
+    """Brain areas re-read from the catalog, the manifest's label kept beside them."""
+
+    def test_the_catalog_area_replaces_the_label_which_is_kept_and_the_rekey_is_idempotent(self, tmp_path):
+        """One record carries a stale label (VTA for a PAG unit): the catalog's area replaces it, the label is
+        kept, the other fields and the input records are untouched, the summary counts the move, the log line
+        names it, and re-keying the result changes nothing."""
+        path = _catalog(tmp_path)
+        records = [{"unit_uid": "m1_20250101_imec0_cl0001_ch001_good", "brain_area": "VTA", "n_vocal_sessions": 3},
+                   {"unit_uid": "m1_20250101_imec0_cl0002_ch002_good", "brain_area": "PAG"}]
+        rekeyed, summary = rekey_brain_areas(records, path)
+        assert [record["brain_area"] for record in rekeyed] == ["PAG", "PAG"]
+        assert [record["brain_area_manifest"] for record in rekeyed] == ["VTA", "PAG"]
+        assert rekeyed[0]["n_vocal_sessions"] == 3
+        assert records[0]["brain_area"] == "VTA"
+        assert "brain_area_manifest" not in records[0]
+        assert summary == {"catalog_path": path, "n_units": 2, "n_rekeyed": 1,
+                           "changes": [{"from": "VTA", "to": "PAG", "n": 1}]}
+        line = rekey_summary_line(summary)
+        assert line.startswith(f"brain areas from {path}: 1 of 2 units differ")
+        assert "(VTA -> PAG 1)" in line
+        again, summary_again = rekey_brain_areas(rekeyed, path)
+        assert again == rekeyed
+        assert summary_again == summary
+
+    def test_no_change_is_reported_as_none(self, tmp_path):
+        """A manifest whose labels agree with the catalog is returned unchanged with an empty change list."""
+        path = _catalog(tmp_path)
+        rekeyed, summary = rekey_brain_areas([{"unit_uid": "m1_20250101_imec0_cl0003_ch003_mua", "brain_area": "PAG"}],
+                                             path)
+        assert rekeyed == [{"unit_uid": "m1_20250101_imec0_cl0003_ch003_mua", "brain_area": "PAG",
+                            "brain_area_manifest": "PAG"}]
+        assert summary["n_rekeyed"] == 0
+        assert summary["changes"] == []
+        assert rekey_summary_line(summary).endswith("0 of 1 units differ from the manifest's label")
+
+    def test_a_unit_missing_from_the_catalog_or_without_an_area_is_refused(self, tmp_path):
+        """A cohort unit the catalog does not list, or lists without a brain area, stops the re-key by name."""
+        path = _catalog(tmp_path)
+        with pytest.raises(ValueError, match=r"not in the catalog.*imec0_cl0009"):
+            rekey_brain_areas([{"unit_uid": "m1_20250101_imec0_cl0009_ch009_good", "brain_area": "PAG"}], path)
+        blank = pls.read_csv(path).with_columns(
+            pls.when(pls.col("unit_id") == "imec0_cl0001_ch001_good").then(pls.lit(None, dtype=pls.String))
+            .otherwise(pls.col("brain_area")).alias("brain_area"))
+        blank.write_csv(tmp_path / "blank_catalog.csv")
+        with pytest.raises(ValueError, match=r"no brain area.*imec0_cl0001"):
+            rekey_brain_areas([{"unit_uid": "m1_20250101_imec0_cl0001_ch001_good", "brain_area": "PAG"}],
+                              str(tmp_path / "blank_catalog.csv"))
 
 
 class TestRecordedMouseBySession:

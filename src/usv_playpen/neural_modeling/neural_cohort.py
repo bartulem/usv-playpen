@@ -24,6 +24,8 @@ into ``cohort.single_session_blocks`` contiguous blocks of equal duration, separ
 
 - `load_courtship_session_ids`  — session IDs from the session-list files.
 - `recorded_mouse_by_session`   — the recorded mouse per session, from the catalog.
+- `rekey_brain_areas`           — each unit's brain area re-read from the catalog, the manifest's label kept.
+- `rekey_summary_line`          — that re-key as one line for a log.
 - `focal_usv_onsets`            — onsets of the analyzed emitter USVs per session, with its timebase.
 - `block_usv_counts`            — analyzed emitter USVs per block of each session.
 - `unit_session_sets`           — a unit's two session sets, as sessions or as blocks.
@@ -35,6 +37,7 @@ into ``cohort.single_session_blocks`` contiguous blocks of equal duration, separ
 from __future__ import annotations
 
 import ast
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -139,6 +142,91 @@ def recorded_mouse_by_session(catalog_path: str) -> dict:
         for session in (ast.literal_eval(row["rec_sessions"]) if row["rec_sessions"] else []):
             mapping[session] = str(row["mouse_id"])
     return mapping
+
+
+def rekey_brain_areas(cohort: list, catalog_path: str) -> tuple[list, dict]:
+    """
+    Description
+    -----------
+    Re-read every unit's brain area from the unit catalog, keeping the manifest's label beside it.
+
+    A manifest stores ``brain_area`` as a label beside each unit when the run is planned, and the per-unit
+    run never reads it again: the area matters only downstream, where units are grouped, counted and
+    corrected by it. The catalog is the source of that label, and it can be corrected after a run was
+    planned (a probe sorted under the wrong probe file, a unit near a region border placed again), so every
+    consumer that groups by area re-keys the records from the catalog current when it runs, with no refit.
+    The manifest's label is kept as ``brain_area_manifest`` (an already re-keyed record keeps the label it
+    carries, so re-keying twice changes nothing).
+
+    Parameters
+    ----------
+    cohort (list)
+        Cohort records (:func:`build_cohort_manifest`), each carrying ``unit_uid`` and ``brain_area``.
+    catalog_path (str)
+        Path to ``unit_catalog.csv``.
+
+    Returns
+    -------
+    rekeyed (list)
+        New records in the same order, ``brain_area`` from the catalog and ``brain_area_manifest`` the
+        manifest's.
+    summary (dict)
+        ``catalog_path``, ``n_units``, ``n_rekeyed`` (units whose area differs from the manifest's) and
+        ``changes`` (``[{"from": old, "to": new, "n": count}, ...]``, largest first).
+
+    Raises
+    ------
+    ValueError
+        If a unit is missing from the catalog, or has no brain area there.
+    """
+
+    catalog = pls.read_csv(configure_path(catalog_path), infer_schema_length=5000)
+    areas = {f"{row['mouse_id']}_{row['rec_date']}_{row['unit_id']}": row["brain_area"]
+             for row in catalog.iter_rows(named=True)}
+    missing = [record["unit_uid"] for record in cohort if record["unit_uid"] not in areas]
+    if missing:
+        msg = f"{len(missing)} cohort units are not in the catalog {catalog_path}, e.g. {missing[:3]}."
+        raise ValueError(msg)
+    blank = [record["unit_uid"] for record in cohort
+             if areas[record["unit_uid"]] is None or not str(areas[record["unit_uid"]]).strip()]
+    if blank:
+        msg = f"{len(blank)} cohort units have no brain area in the catalog {catalog_path}, e.g. {blank[:3]}."
+        raise ValueError(msg)
+    rekeyed: list = []
+    changes: Counter = Counter()
+    for record in cohort:
+        manifest_label = record["brain_area_manifest"] if "brain_area_manifest" in record else record["brain_area"]
+        area = str(areas[record["unit_uid"]])
+        rekeyed.append({**record, "brain_area": area, "brain_area_manifest": manifest_label})
+        if area != manifest_label:
+            changes[(manifest_label, area)] += 1
+    summary = {"catalog_path": str(catalog_path), "n_units": len(cohort), "n_rekeyed": int(sum(changes.values())),
+               "changes": [{"from": old, "to": new, "n": int(n)}
+                           for (old, new), n in sorted(changes.items(), key=lambda item: (-item[1], item[0]))]}
+    return rekeyed, summary
+
+
+def rekey_summary_line(summary: dict) -> str:
+    """
+    Description
+    -----------
+    One log line for a brain-area re-key: the catalog, how many units differ from the manifest's label,
+    and the moves.
+
+    Parameters
+    ----------
+    summary (dict)
+        The summary :func:`rekey_brain_areas` returns.
+
+    Returns
+    -------
+    line (str)
+        ``brain areas from <catalog>: <n> of <N> units differ from the manifest's label (<from> -> <to> <n>, ...)``.
+    """
+
+    moves = ", ".join(f"{change['from']} -> {change['to']} {change['n']}" for change in summary["changes"])
+    return (f"brain areas from {summary['catalog_path']}: {summary['n_rekeyed']} of {summary['n_units']} units "
+            f"differ from the manifest's label" + (f" ({moves})" if moves else ""))
 
 
 def focal_usv_onsets(session_ids, data_root: str, mouse_by_session: dict,

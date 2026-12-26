@@ -19,7 +19,9 @@ kinematics, standardized session by session; every member's spike counts, equal 
 the behavior-history block shared with the nested design; both controls' outputs on the kept USVs (the
 controls stood in by stubs); the whole assembly; the comparison with a unit's result file, passing on an
 artifact built from the assembly and failing on a perturbed count; and the ``assemble`` stage end to end,
-including the cache reuse under the same settings and the failure on a disagreeing unit.
+including the cache reuse under the same settings and the failure on a disagreeing unit. The brain areas
+come from the catalog current at the stage: a catalog that moves a member rebuilds the stored assembly and
+is recorded in the provenance, and the member join refuses an assembly whose areas are not the table's.
 
 The decoder, on a synthetic day whose assembly is built in memory: the populations read off a consolidation
 table (whole categories and content-branch subsets, missing rows and categories refused); the population
@@ -193,6 +195,38 @@ def _record(unit_uid: str, rec_date: int, mouse_id: str, sessions: list, block_s
             "vocal_sessions": list(sessions), "recorded_sessions": list(sessions),
             "n_courtship_sessions": len(sessions), "n_vocal_sessions": len(sessions), "vocal_testable": True,
             "cluster_group": "good", "somatic": True}
+
+
+def _write_catalog(tmp_path, records: list, moved: dict | None = None) -> str:
+    """
+    Description
+    -----------
+    Write a unit catalog listing the records' units (uids ``<mouse>_<date>_<unit>``), each with its record's
+    brain area unless ``moved`` names another for it.
+
+    Parameters
+    ----------
+    tmp_path (pathlib.Path)
+        Where ``unit_catalog.csv`` is written.
+    records (list)
+        Cohort records.
+    moved (dict | None)
+        ``{unit_uid: brain_area}`` for the units whose catalog area differs from the record's.
+
+    Returns
+    -------
+    catalog_path (str)
+        Path to the written CSV.
+    """
+
+    parts = [record["unit_uid"].split("_", 2) for record in records]
+    path = tmp_path / "unit_catalog.csv"
+    pls.DataFrame({"mouse_id": [mouse for mouse, _date, _unit in parts],
+                   "rec_date": [int(date) for _mouse, date, _unit in parts],
+                   "unit_id": [unit for _mouse, _date, unit in parts],
+                   "brain_area": [moved[record["unit_uid"]] if moved and record["unit_uid"] in moved
+                                  else record["brain_area"] for record in records]}).write_csv(path)
+    return str(path)
 
 
 def _cluster(rng, n: int, center: tuple, spread: float) -> np.ndarray:
@@ -640,6 +674,7 @@ class TestRunRepertoire:
         units = [_record(f"male_20250101_{self.UNIT}", 20250101, "male", ["20250101_100000", "20250101_110000"]),
                  _record("male_20250101_imec0_cl0002_ch002_good", 20250101, "male", ["20250101_100000", "20250101_110000"]),
                  _record(f"male_20250202_{self.UNIT}", 20250202, "male", ["20250202_100000"])]
+        settings["paths"]["catalog_path"] = _write_catalog(tmp_path, units)
         (results / MANIFEST_NAME).write_text(json.dumps({"settings_sha256": compute_settings_sha256(settings),
                                                           "settings_path": "settings.json", "created_utc": "now",
                                                           "n_units": len(units), "summary": {}, "units": units}))
@@ -666,6 +701,9 @@ class TestRunRepertoire:
         assert artifact["provenance"]["settings_sha256"] == compute_settings_sha256(settings)
         assert artifact["provenance"]["population_settings_sha256"] == compute_settings_sha256(POPULATION)
         assert artifact["provenance"]["excluded_recording_days"] == []
+        assert artifact["provenance"]["brain_areas"] == {"catalog_path": settings["paths"]["catalog_path"],
+                                                         "n_units": 3, "n_rekeyed": 0, "changes": []}
+        assert any(line.startswith("brain areas from ") and "0 of 3 units differ" in line for line in lines)
         with (output / "repertoire" / "between_days.pkl").open("rb") as handle:
             between = pickle.load(handle)
         assert between["between"]["days"] == ["20250101"]
@@ -1141,6 +1179,7 @@ class TestRunAssemble:
         settings["paths"]["data_root"] = str(data_root)
         _stub_controls(monkeypatch, 40)
         cohort = _day_cohort()
+        settings["paths"]["catalog_path"] = _write_catalog(tmp_path, cohort)
         results = tmp_path / "run"
         results.mkdir()
         (results / MANIFEST_NAME).write_text(json.dumps({"settings_sha256": compute_settings_sha256(settings),
@@ -1175,6 +1214,8 @@ class TestRunAssemble:
             stored = pickle.load(handle)
         assert stored["provenance"]["settings_sha256"] == compute_settings_sha256(settings)
         assert stored["provenance"]["population_settings_sha256"] == compute_settings_sha256(POPULATION)
+        assert stored["provenance"]["brain_areas"]["n_rekeyed"] == 0
+        assert stored["provenance"]["brain_areas"]["catalog_path"] == settings["paths"]["catalog_path"]
 
         again: list = []
         driver.run_assemble(str(results), str(output), settings, POPULATION, str(data_root),
@@ -1224,6 +1265,45 @@ class TestRunAssemble:
         assert driver.load_day_assembly(str(output), "20250101", settings, "assembly",
                                         elsewhere["unit_selection"]) is None
 
+    def test_a_catalog_moving_a_member_rebuilds_the_assembly_and_the_table_join_refuses_the_old_one(
+            self, tmp_path, monkeypatch):
+        """The members follow the catalog current at the stage, not the manifest's label: a catalog that
+        places one member outside the selected areas makes the stored assembly stale (it is built again
+        without that member and the re-key is recorded), the same catalog again reuses it, and the member
+        join of the probe and decode stages refuses an assembly whose members' areas are not the table's."""
+        data_root, results, settings, cohort = self._prepare(tmp_path, monkeypatch)
+        output = tmp_path / "population"
+        driver.run_assemble(str(results), str(output), settings, POPULATION, str(data_root),
+                            check_units_per_day=0, message_output=lambda _line: None)
+        moved_uid = f"male_20250101_{UNIT_B}"
+        (tmp_path / "moved").mkdir()
+        moved = _write_catalog(tmp_path / "moved", cohort, moved={moved_uid: "MRN"})
+        lines: list = []
+        summary_path = driver.run_assemble(str(results), str(output), settings, POPULATION, str(data_root),
+                                           check_units_per_day=0, catalog_path=moved, message_output=lines.append)
+        rebuilt = pls.read_csv(summary_path).row(0, named=True)
+        assert rebuilt["status"] == "assembled"
+        assert rebuilt["n_members"] == 1
+        assert rebuilt["n_dropped_brain_area"] == 1
+        assert any("differ from the catalog's, assembled again" in line for line in lines)
+        assert any(f"1 of {len(cohort)} units differ from the manifest's label (PAG -> MRN 1)" in line for line in lines)
+        with (output / "assembly" / "20250101.pkl").open("rb") as handle:
+            stored = pickle.load(handle)
+        assert stored["unit_uids"] == [f"male_20250101_{UNIT_A}"]
+        assert stored["dropped"][moved_uid] == "brain_area"
+        assert stored["provenance"]["brain_areas"]["changes"] == [{"from": "PAG", "to": "MRN", "n": 1}]
+
+        again: list = []
+        driver.run_assemble(str(results), str(output), settings, POPULATION, str(data_root),
+                            check_units_per_day=0, catalog_path=moved, message_output=again.append)
+        assert pls.read_csv(summary_path).row(0, named=True)["status"] == "cached"
+
+        # the stored assembly says PAG for its member; a table that says MRN came from a newer catalog
+        table = pls.DataFrame({"unit_uid": stored["unit_uids"], "brain_area": ["MRN"], "category": ["None"],
+                               "transformation_branches": [""], "subclasses": [""]})
+        with pytest.raises(ValueError, match=r"another brain area in the consolidation table.*assemble stage again"):
+            population_members(table, stored, POPULATION)
+
     def test_a_disagreeing_unit_fails_the_stage_after_the_summary_is_written(self, tmp_path, monkeypatch):
         """The check is the acceptance test of the assembly: a stored file that disagrees stops the stage."""
         data_root, results, settings, _cohort = self._prepare(tmp_path, monkeypatch)
@@ -1247,7 +1327,8 @@ class TestRunAssemble:
         output = tmp_path / "population"
         monkeypatch.setattr(sys, "argv", ["prog", "assemble", "--results-directory", str(results),
                                           "--output-directory", str(output), "--settings-path", str(settings_path),
-                                          "--data-root", str(data_root), "--check-units-per-day", "0"])
+                                          "--data-root", str(data_root), "--check-units-per-day", "0",
+                                          "--catalog-path", settings["paths"]["catalog_path"]])
         assert driver.main() == 0
         assert pls.read_csv(output / "assembly_summary.csv").row(0, named=True)["checked_units"] == 0
         monkeypatch.setattr(sys, "argv", ["prog", "assemble", "--output-directory", str(output),
@@ -1264,6 +1345,9 @@ class TestRunAssemble:
         manifest = json.loads((results / MANIFEST_NAME).read_text())
         manifest["units"] = [*cohort, *extra]
         (results / MANIFEST_NAME).write_text(json.dumps(manifest))
+        # the added units must be in the catalog the stage re-keys the areas from (same path, so the
+        # settings hash the manifest was planned under is unchanged)
+        _write_catalog(tmp_path, manifest["units"])
         output = tmp_path / "population"
         lines: list = []
         summary_path = driver.run_assemble(str(results), str(output), settings, POPULATION, str(data_root),
@@ -1405,21 +1489,23 @@ def _synthetic_table(assembly: dict, n_tuned: int = 6) -> pls.DataFrame:
     Returns
     -------
     table (pls.DataFrame)
-        ``unit_uid``, ``category``, ``transformation_branches``, ``subclasses``.
+        ``unit_uid``, ``brain_area`` (the assembly's), ``category``, ``transformation_branches``, ``subclasses``.
     """
 
     uids = assembly["unit_uids"]
+    areas = {unit["unit_uid"]: unit["brain_area"] for unit in assembly["units"]}
     rows = []
     for index, uid in enumerate(uids):
         if index < n_tuned:
-            rows.append({"unit_uid": uid, "category": "Transformer OR",
+            rows.append({"unit_uid": uid, "brain_area": areas[uid], "category": "Transformer OR",
                          "transformation_branches": "content" if index < 4 else "onset", "subclasses": "content"})
         elif index == len(uids) - 1:
-            rows.append({"unit_uid": uid, "category": "Buffer USV", "transformation_branches": "",
-                         "subclasses": "onset+content_beyond_behavior"})
+            rows.append({"unit_uid": uid, "brain_area": areas[uid], "category": "Buffer USV",
+                         "transformation_branches": "", "subclasses": "onset+content_beyond_behavior"})
         else:
-            rows.append({"unit_uid": uid, "category": "None", "transformation_branches": "", "subclasses": ""})
-    rows.append({"unit_uid": "male_20250101_imec0_cl0999_ch001_good", "category": "Buffer POSE",
+            rows.append({"unit_uid": uid, "brain_area": areas[uid], "category": "None",
+                         "transformation_branches": "", "subclasses": ""})
+    rows.append({"unit_uid": "male_20250101_imec0_cl0999_ch001_good", "brain_area": "PAG", "category": "Buffer POSE",
                  "transformation_branches": "", "subclasses": ""})
     return pls.DataFrame(rows)
 
@@ -1451,6 +1537,15 @@ class TestPopulationMembers:
                                    .otherwise(pls.col("category")).alias("category"))
         with pytest.raises(ValueError, match="carry no category"):
             population_members(blank, assembly, POPULATION)
+
+    def test_a_member_whose_area_in_the_table_is_not_the_assembly_is_refused(self):
+        """Both areas come from the catalog; a difference means the assembly predates a catalog correction."""
+        assembly = _synthetic_assembly(np.random.default_rng(0))
+        table = _synthetic_table(assembly)
+        moved = table.with_columns(pls.when(pls.col("unit_uid") == assembly["unit_uids"][2]).then(pls.lit("MRN"))
+                                   .otherwise(pls.col("brain_area")).alias("brain_area"))
+        with pytest.raises(ValueError, match=r"another brain area.*cl0002_ch001_good \(PAG -> MRN\).*assemble stage again"):
+            population_members(moved, assembly, POPULATION)
 
     def test_a_misspelled_category_is_refused(self):
         """A listed category the consolidation never assigns, or a content-branch category that is not

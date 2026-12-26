@@ -788,9 +788,12 @@ def population_members(table: pls.DataFrame, assembly: dict, population_settings
     The category is the consolidation table's; a content-branch member is one whose
     ``populations.content_branch_columns[category]`` entry contains
     ``populations.content_branch_token``. Every member must have a table row with a category, since a
-    member of an assembly is a corrected multi-session unit of the run. The listed categories must be
-    labels the consolidation assigns and the content-branch categories must be listed ones, so a misspelled
-    label is refused instead of giving a population that is empty on every day.
+    member of an assembly is a corrected multi-session unit of the run, and its brain area in the assembly
+    must be the table's: both come from the unit catalog, the table's from the catalog current at the
+    consolidation, so a difference means the assembly was built under an older catalog and must be built
+    again. The listed categories must be labels the consolidation assigns and the content-branch
+    categories must be listed ones, so a misspelled label is refused instead of giving a population that
+    is empty on every day.
 
     Parameters
     ----------
@@ -812,7 +815,8 @@ def population_members(table: pls.DataFrame, assembly: dict, population_settings
     ------
     ValueError
         If a listed category is not one the consolidation assigns, a content-branch category is not
-        listed, a member has no table row, or a member carries no category.
+        listed, a member has no table row, a member carries no category, or a member's brain area in the
+        assembly is not the table's.
     """
 
     populations = population_settings["populations"]
@@ -835,6 +839,13 @@ def population_members(table: pls.DataFrame, assembly: dict, population_settings
     uncategorized = sorted(uid for uid, category in category_of.items() if category is None)
     if uncategorized:
         msg = f"{len(uncategorized)} members carry no category, e.g. {uncategorized[:3]}."
+        raise ValueError(msg)
+    area_of = dict(zip(rows["unit_uid"].to_list(), rows["brain_area"].to_list(), strict=True))
+    moved = sorted(f"{unit['unit_uid']} ({unit['brain_area']} -> {area_of[unit['unit_uid']]})"
+                   for unit in assembly["units"] if unit["brain_area"] != area_of[unit["unit_uid"]])
+    if moved:
+        msg = (f"{len(moved)} members have another brain area in the consolidation table than in the assembly, "
+               f"e.g. {moved[:3]}; the catalog changed since the assembly was built, so run the assemble stage again.")
         raise ValueError(msg)
     token = populations["content_branch_token"]
     members: dict = {}

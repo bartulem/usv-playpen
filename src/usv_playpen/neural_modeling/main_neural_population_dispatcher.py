@@ -40,7 +40,11 @@ finished run's. The analysis's own knobs live in a second settings file,
 per-unit run's settings hash identifies that run and a block added to its file would make every finished
 run's manifest unreadable; both hashes are recorded in every artifact this driver writes.
 ``--exclude-recording-days`` leaves whole recording days out, as the consolidation does, and the days left
-out are recorded beside the provenance.
+out are recorded beside the provenance. Every unit's brain area is re-read from the unit catalog
+(``paths.catalog_path``, or ``--catalog-path``) before a day's members are chosen, as the consolidation
+does, since the manifest stores the area as a label at planning time; the re-key is recorded beside the
+provenance, and a stored assembly whose members, or their areas, no longer match the catalog is built
+again.
 """
 
 from __future__ import annotations
@@ -66,6 +70,7 @@ from .consolidate_neural_modeling_results import split_excluded_days
 from .main_neural_cohort_dispatcher import MANIFEST_NAME, load_manifest
 from .main_neural_encoding_dispatcher import load_settings
 from .neural_artifacts import build_provenance, read_unit_artifact
+from .neural_cohort import rekey_brain_areas, rekey_summary_line
 from .neural_population_decoding import (
     assemble_day,
     assemble_day_vocalizations,
@@ -78,6 +83,7 @@ from .neural_population_decoding import (
     drop_sessions,
     matched_rows,
     population_members,
+    population_units,
     probe_rows,
     repertoire_similarity,
     ridge_probe,
@@ -141,7 +147,7 @@ def population_provenance(settings: dict, population_settings: dict,
 
 
 def run_repertoire(results_directory: str, output_directory: str, settings: dict, population_settings: dict,
-                   data_root: str, excluded_recording_days: tuple | list = (),
+                   data_root: str, excluded_recording_days: tuple | list = (), catalog_path: str | None = None,
                    message_output: Callable = print) -> pathlib.Path:
     """
     Description
@@ -168,6 +174,9 @@ def run_repertoire(results_directory: str, output_directory: str, settings: dict
         The ``Data`` root.
     excluded_recording_days (iterable)
         Recording days left out, ``YYYYMMDD``.
+    catalog_path (str | None)
+        The unit catalog whose brain areas re-key the manifest's labels
+        (:func:`neural_cohort.rekey_brain_areas`); None takes ``paths.catalog_path`` of the settings.
     message_output (callable)
         Where progress lines go.
 
@@ -178,10 +187,14 @@ def run_repertoire(results_directory: str, output_directory: str, settings: dict
     """
 
     manifest = load_manifest(str(pathlib.Path(results_directory) / MANIFEST_NAME), settings)
-    kept, left_out = split_excluded_days(manifest["units"], excluded_recording_days)
+    units, brain_areas = rekey_brain_areas(manifest["units"],
+                                           catalog_path if catalog_path else settings["paths"]["catalog_path"])
+    message_output(rekey_summary_line(brain_areas))
+    kept, left_out = split_excluded_days(units, excluded_recording_days)
     for day, uids in left_out.items():
         message_output(f"recording day {day} left out: {len(uids)} units")
     provenance = population_provenance(settings, population_settings, excluded_recording_days)
+    provenance["brain_areas"] = brain_areas
     pre_offset = settings["vocalizations"]["spike_window"]["pre_offset_seconds"]
     rng = np.random.default_rng(population_settings["repertoire"]["seed"])
 
@@ -320,12 +333,16 @@ def load_day_assembly(output_directory: str, rec_date: str, settings: dict, asse
 
 def run_assemble(results_directory: str, output_directory: str, settings: dict, population_settings: dict,
                  data_root: str, excluded_recording_days: tuple | list = (), check_units_per_day: int | None = None,
-                 message_output: Callable = print) -> pathlib.Path:
+                 catalog_path: str | None = None, message_output: Callable = print) -> pathlib.Path:
     """
     Description
     -----------
     Assemble every recording day of a finished run (or reuse a stored assembly built under the same
-    settings), compare a few members with their own result files, and write the summary table.
+    settings, the same unit selection and the same members), compare a few members with their own result
+    files, and write the summary table.
+
+    The members are chosen on the brain areas of the catalog current now (:func:`neural_cohort.rekey_brain_areas`),
+    so a stored assembly whose members, or their areas, differ from what the catalog gives is built again.
 
     Parameters
     ----------
@@ -344,6 +361,9 @@ def run_assemble(results_directory: str, output_directory: str, settings: dict, 
     check_units_per_day (int | None)
         How many members per day are compared with their result files (the first ones in cohort order
         whose files exist); 0 skips the check, None takes ``assembly.check_units_per_day``.
+    catalog_path (str | None)
+        The unit catalog whose brain areas re-key the manifest's labels; None takes ``paths.catalog_path``
+        of the settings.
     message_output (Callable)
         Where progress lines go.
 
@@ -359,10 +379,14 @@ def run_assemble(results_directory: str, output_directory: str, settings: dict, 
     """
 
     manifest = load_manifest(str(pathlib.Path(results_directory) / MANIFEST_NAME), settings)
-    kept, left_out = split_excluded_days(manifest["units"], excluded_recording_days)
+    units, brain_areas = rekey_brain_areas(manifest["units"],
+                                           catalog_path if catalog_path else settings["paths"]["catalog_path"])
+    message_output(rekey_summary_line(brain_areas))
+    kept, left_out = split_excluded_days(units, excluded_recording_days)
     for day, uids in left_out.items():
         message_output(f"recording day {day} left out: {len(uids)} units")
     provenance = population_provenance(settings, population_settings, excluded_recording_days)
+    provenance["brain_areas"] = brain_areas
     output = population_settings["output"]
     checks = population_settings["assembly"]
     n_checked_units = checks["check_units_per_day"] if check_units_per_day is None else check_units_per_day
@@ -372,8 +396,18 @@ def run_assemble(results_directory: str, output_directory: str, settings: dict, 
         started = time.perf_counter()
         stored = load_day_assembly(output_directory, rec_date, settings, output["assembly_directory"],
                                    population_settings["unit_selection"])
+        day = day_vocal_sessions(kept, rec_date)
+        if stored is not None:
+            # The catalog can move a unit between areas after an assembly was stored: the members, with
+            # their identity fields, must be the ones the re-keyed records select now.
+            members = population_units(kept, day, population_settings["unit_selection"])["members"]
+            expected = [{key: record[key] for key in ("unit_uid", "unit_id", "brain_area", "cluster_group", "somatic")}
+                        for record in members]
+            if stored["units"] != expected:
+                message_output(f"{rec_date}: the stored assembly's members or their brain areas differ from the "
+                               f"catalog's, assembled again")
+                stored = None
         if stored is None:
-            day = day_vocal_sessions(kept, rec_date)
             if len(day["vocal_sessions"]) < 2:
                 message_output(f"{rec_date}: {len(day['vocal_sessions'])} vocal session(s), skipped")
                 rows.append({"rec_date": rec_date, "mouse_id": day["mouse_id"], "status": "skipped",
@@ -631,6 +665,9 @@ def main() -> int:
                              "category")
     parser.add_argument("--drop-sessions", dest="dropped_sessions", nargs="*", default=(), metavar="SESSION_ID",
                         help="decode: vocal sessions of the day left out before decoding")
+    parser.add_argument("--catalog-path", dest="catalog_path", default=None,
+                        help="repertoire, assemble: the unit catalog whose brain_area column re-keys the manifest's "
+                             "labels before the members are chosen (default: paths.catalog_path of the settings)")
     args = parser.parse_args()
 
     settings = load_settings(args.settings_path)
@@ -640,10 +677,10 @@ def main() -> int:
         parser.error(f"{args.stage} needs --results-directory")
     if args.stage == "repertoire":
         run_repertoire(args.results_directory, args.output_directory, settings, population_settings, data_root,
-                       args.excluded_recording_days)
+                       args.excluded_recording_days, args.catalog_path)
     elif args.stage == "assemble":
         run_assemble(args.results_directory, args.output_directory, settings, population_settings, data_root,
-                     args.excluded_recording_days, args.check_units_per_day)
+                     args.excluded_recording_days, args.check_units_per_day, args.catalog_path)
     elif args.stage == "probe":
         if args.rec_date is None or args.cohort_table is None:
             parser.error("probe needs --rec-date and --cohort-table")

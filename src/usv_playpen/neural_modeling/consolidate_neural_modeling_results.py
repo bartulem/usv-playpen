@@ -8,6 +8,10 @@ cannot be made from one unit. This module makes those decisions once, over the w
 
 - it reads the run's own cohort manifest when the results directory holds one, and refuses sections
   written under other settings than its own (``--allow-stale-sections`` excludes them instead);
+- it re-reads every unit's brain area from the unit catalog (``paths.catalog_path``, or ``--catalog-path``),
+  since the manifest stores the area as a label at planning time and the catalog can be corrected after a
+  run was planned; the manifest's label is kept beside it (``brain_area_manifest``) and the re-keyed units
+  are reported;
 - it collects one p-value per test per unit (quiet encoding, transfer with its slope, vocal occurrence,
   vocalization identity, nested decoding, nested onset decoding, and vocal gating in two families: the
   interaction beating the vocal main effect, and beating the feature's quiet main effect as well),
@@ -44,10 +48,10 @@ Units recorded in one session (tested on blocks of it) are excluded from every c
 ``inference.include_single_session_units`` admits them; they are listed either way.
 
 Whole recording days can be left out before any correction (``--exclude-recording-days``): their units
-appear neither in the table nor in any count, and the report names them. This is a command-line argument
-and not a settings key because the settings hash identifies the per-unit run, and the consolidation must
-keep reading a finished run's manifest; which days a consolidation left out is recorded beside its
-provenance in the report file.
+appear neither in the table nor in any count, and the report names them. This and ``--catalog-path`` are
+command-line arguments and not settings keys because the settings hash identifies the per-unit run, and
+the consolidation must keep reading a finished run's manifest; which days a consolidation left out, and
+which catalog gave the brain areas, are recorded beside its provenance in the report file.
 
 Exports :func:`unit_row`, :func:`fdr_reject`, :func:`transfer_state`, :func:`classify_unit`,
 :func:`correlation_matrix`, :func:`split_excluded_days`, :func:`consolidate` and the command-line entry
@@ -69,7 +73,7 @@ from ..os_utils import atomic_output_path
 from .main_neural_cohort_dispatcher import MANIFEST_NAME, load_manifest
 from .main_neural_encoding_dispatcher import load_settings
 from .neural_artifacts import build_provenance, read_unit_artifact
-from .neural_cohort import build_cohort_manifest
+from .neural_cohort import build_cohort_manifest, rekey_brain_areas, rekey_summary_line
 from .neural_nested_decoding import (
     NESTED_ONSET_SECTION,
     VOCAL_TARGETS,
@@ -361,7 +365,8 @@ def unit_row(record: dict, artifact: dict, target: str) -> dict:
     Parameters
     ----------
     record (dict)
-        The unit's cohort-manifest record (``unit_uid``, ``brain_area``, ``block_split`` and the rest).
+        The unit's cohort-manifest record (``unit_uid``, ``brain_area``, ``block_split`` and the rest),
+        re-keyed by :func:`neural_cohort.rekey_brain_areas` when the areas come from the catalog.
     artifact (dict)
         The unit's result file, as :func:`neural_artifacts.read_unit_artifact` returns it; empty when the
         unit was never run.
@@ -373,10 +378,13 @@ def unit_row(record: dict, artifact: dict, target: str) -> dict:
     row (dict)
         Flat per-unit inputs: ``p_<test>``, ``z_<test>`` and ``reason_<test>`` for every test in
         :data:`TESTS`, plus the transfer slope, the occurrence response sign, the tested target, the
-        gating feature, the effect sizes and the per-target descriptors.
+        gating feature, the effect sizes and the per-target descriptors; ``brain_area_manifest`` is the
+        label the manifest carries (the area itself when the record was not re-keyed).
     """
 
     row = {"unit_uid": record["unit_uid"], "brain_area": record["brain_area"],
+           "brain_area_manifest": (record["brain_area_manifest"] if "brain_area_manifest" in record
+                                   else record["brain_area"]),
            "single_session": record["block_split"] is not None,
            "n_courtship_sessions": int(record["n_courtship_sessions"]),
            "n_vocal_sessions": int(record["n_vocal_sessions"]), "has_results": bool(artifact)}
@@ -1026,12 +1034,13 @@ def main() -> int:
     Description
     -----------
     Command-line entry: read the run's cohort manifest from ``--results-directory`` (or build it from the
-    settings when the directory holds none), leave out the units of ``--exclude-recording-days`` without
-    reading their files, read every other unit's result file, refuse sections written under other settings
-    than these (unless ``--allow-stale-sections`` excludes them), consolidate, and write
-    ``neural_cohort_table.csv`` and ``neural_cohort_report.pkl`` (the report, the provenance of this step,
-    the excluded recording days and the distinct settings hashes found in the unit files) into
-    ``--output-directory``.
+    settings when the directory holds none), re-key every unit's brain area from the unit catalog
+    (``paths.catalog_path`` unless ``--catalog-path`` names another file), leave out the units of
+    ``--exclude-recording-days`` without reading their files, read every other unit's result file, refuse
+    sections written under other settings than these (unless ``--allow-stale-sections`` excludes them),
+    consolidate, and write ``neural_cohort_table.csv`` and ``neural_cohort_report.pkl`` (the report, the
+    provenance of this step, the excluded recording days, the brain-area re-key and the distinct settings
+    hashes found in the unit files) into ``--output-directory``.
 
     Parameters
     ----------
@@ -1054,6 +1063,9 @@ def main() -> int:
                         metavar="YYYYMMDD",
                         help="recording days whose units are left out before any correction and listed "
                              "nowhere but in the report")
+    parser.add_argument("--catalog-path", dest="catalog_path", default=None,
+                        help="the unit catalog whose brain_area column re-keys the manifest's labels before the "
+                             "units are grouped (default: paths.catalog_path of the settings)")
     args = parser.parse_args()
 
     settings = load_settings(args.settings_path)
@@ -1062,6 +1074,11 @@ def main() -> int:
     manifest_path = pathlib.Path(args.results_directory) / MANIFEST_NAME
     cohort = (load_manifest(str(manifest_path), settings)["units"] if manifest_path.exists()
               else build_cohort_manifest(settings))
+    # The brain area is a label the manifest took from the catalog at planning time; the catalog current now
+    # is the source of it, so the records are re-keyed before anything is grouped by area.
+    catalog_path = args.catalog_path if args.catalog_path else settings["paths"]["catalog_path"]
+    cohort, brain_areas = rekey_brain_areas(cohort, catalog_path)
+    print(rekey_summary_line(brain_areas))
     kept, left_out_days = split_excluded_days(cohort, args.excluded_recording_days)
     for day, uids in left_out_days.items():
         print(f"recording day {day} left out: {len(uids)} units")
@@ -1087,7 +1104,7 @@ def main() -> int:
     table.drop([c for c in table.columns if table[c].dtype == pls.Object]).write_csv(output / "neural_cohort_table.csv")
     with atomic_output_path(output / "neural_cohort_report.pkl") as temporary, \
             pathlib.Path(temporary).open("wb") as handle:
-        pickle.dump({"report": report, "provenance": build_provenance(settings),
+        pickle.dump({"report": report, "provenance": build_provenance(settings), "brain_areas": brain_areas,
                      "excluded_recording_days": [str(day) for day in args.excluded_recording_days],
                      "unit_settings_sha256": hashes}, handle)
     for group, entry in report.items():

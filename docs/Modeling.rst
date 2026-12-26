@@ -4268,7 +4268,11 @@ The cohort is built from the unit catalog (``paths.catalog_path``) by
 ``cohort.quality`` and ``cohort.somatic`` class, recorded in at least ``cohort.min_courtship_sessions``
 of the courtship sessions named in ``paths.session_list_files``. With ``cohort.pool_areas`` ``false``
 the cross-unit corrections are still made one brain area at a time, so the counts of one area do not
-depend on how many units of another entered.
+depend on how many units of another entered. The manifest records each unit's brain area as a label at
+planning time and the per-unit run never reads it again; the consolidation and the population stages
+re-read it from the catalog current when they run (``--catalog-path`` names another file), so a
+corrected localization enters every count without a refit, and the manifest's label is kept beside it
+(``brain_area_manifest``).
 
 A unit's sessions are split into two sets. Every courtship session serves the kinematic encoding, which is
 fitted on silence; a session serves the vocal analyses only if the male emitted at least
@@ -4591,10 +4595,16 @@ settings), and a section written under other settings than the consolidation's s
 whole recording days out before any correction: their units' files are not read, they appear in no table
 row and no count, and the report names them (``excluded_recording_days``). The reported cohort leaves out
 20250909, whose probe configuration is the same as 20250912's for the same animal, so the two days could
-hold the same cells; 20250912 is kept. This is a command-line argument rather than a settings key because
-the settings hash identifies the per-unit run and the consolidation must keep reading a finished run's
-manifest; the days a consolidation left out are stored beside its provenance in the report file. The step
-writes
+hold the same cells; 20250912 is kept. Before any grouping, every unit's brain area is re-read from the
+unit catalog (``paths.catalog_path``, or the file ``--catalog-path`` names): the manifest stores the area
+as a label at planning time, and the catalog can be corrected after a run was planned, so the catalog
+current at the consolidation is the source of the area, and a unit the catalog does not list, or lists
+without an area, stops the step. The table carries the catalog's area as ``brain_area`` and the
+manifest's label as ``brain_area_manifest``, the step prints how many units differ and which moves, and
+the report file records the catalog and the moves (``brain_areas``). These two are command-line arguments
+rather than settings keys because the settings hash identifies the per-unit run and the consolidation
+must keep reading a finished run's manifest; the days a consolidation left out and the catalog it read
+are stored beside its provenance in the report file. The step writes
 ``neural_cohort_table.csv`` (one row per unit: every p-value, z, effect, pass and reason, plus
 descriptors: mouse, date, probe, cluster group, draw counts and floor flags per test, the selected
 features, AUROCs, kappas, spike counts and the gating breadth) and ``neural_cohort_report.pkl`` (per group:
@@ -4615,7 +4625,10 @@ does, so a day's sessions and USVs are the run's. The analysis's own knobs live 
 file, ``_parameter_settings/neural_population_settings.json`` (``--population-settings-path``), because
 the settings hash of ``neural_modeling_settings.json`` identifies the per-unit run and a block added to it
 would make every finished run's manifest unreadable; both hashes are recorded in every artifact the
-driver writes. ``--exclude-recording-days`` leaves whole days out, as the consolidation does.
+driver writes. ``--exclude-recording-days`` leaves whole days out, as the consolidation does, and every
+unit's brain area is re-read from the unit catalog (``paths.catalog_path``, or ``--catalog-path``)
+before a day's members are chosen, as the consolidation does; the re-key is recorded beside the
+provenance of the ``repertoire`` and ``assemble`` artifacts.
 
 Its first stage, ``repertoire``, measures how alike a day's sessions are in what the male vocalized, since
 every spike decoder is held out by session and a held-out session faces a prior and a training set built
@@ -4670,9 +4683,12 @@ members per day (``--check-units-per-day`` overrides it) are compared row by row
 result files store: USVs, counts, kept rows, and both controls' outputs within
 ``assembly.control_position_tolerance`` and ``assembly.control_evidence_tolerance``. A mismatch fails the
 stage. The assembly is written to ``assembly/<rec_date>.pkl`` and reused by later stages while the
-neural-modeling settings hash and the ``unit_selection`` it was built under both match (after either
-changes, ``assemble`` builds it again and ``probe`` and ``decode`` refuse the stored one);
-``assembly_summary.csv`` has one row per day, with the members and the units set aside under each reason:
+neural-modeling settings hash and the ``unit_selection`` it was built under both match and its members,
+with their brain areas, are the ones the catalog selects now (after the hash or the selection changes,
+``assemble`` builds it again and ``probe`` and ``decode`` refuse the stored one; after the catalog moves a
+member between areas, ``assemble`` builds it again, and ``probe`` and ``decode`` refuse an assembly whose
+members' areas differ from the consolidation table's); ``assembly_summary.csv`` has one row per day, with
+the members and the units set aside under each reason:
 
 .. code-block:: bash
 
