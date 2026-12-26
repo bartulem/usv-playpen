@@ -201,6 +201,225 @@ def check_kilosort_geometry_against_recording(channel_positions: np.ndarray,
         raise ValueError(error_message)
 
 
+def check_kilosort_sampling_rate_against_recording(ks_path: str | os.PathLike,
+                                                   recorded_sampling_rate: float,
+                                                   session_label: str) -> None:
+    """
+    Description
+    -----------
+    Stop when the sampling rate written in the Kilosort folder's
+    ``params.py`` is not the sampling rate of the recording.
+
+    ``params.py`` is where phy and SpikeInterface's phy reader take the
+    sorting's sampling rate from, so every conversion of a spike sample
+    number into time made through them uses that value. The recording's
+    own rate is the calibrated headstage rate SpikeGLX wrote into the
+    metadata (``imSampRate``). The two must be the same number; a nominal
+    30000 Hz, or the rate of another headstage, typed in at sorting time
+    would make spike times drift against the recording.
+
+    Parameters
+    ----------
+    ks_path : str or os.PathLike
+        The Kilosort output directory holding ``params.py``.
+    recorded_sampling_rate : float
+        ``imSampRate`` of the concatenated recording's SpikeGLX metadata,
+        in Hz.
+    session_label : str
+        Text naming the date and probe, used in the error message.
+
+    Returns
+    -------
+    None
+
+    Raises
+    ------
+    ValueError
+        If ``params.py`` has no ``sample_rate`` line, or if its value
+        differs from ``recorded_sampling_rate`` by more than one
+        millionth of a Hz.
+    """
+    params_path = Path(ks_path) / 'params.py'
+    sample_rate_values = [line.split('=', 1)[1].strip() for line in params_path.read_text().splitlines()
+                          if line.split('=', 1)[0].strip() == 'sample_rate']
+    if len(sample_rate_values) != 1:
+        error_message = f"{session_label}: {params_path} holds {len(sample_rate_values)} sample_rate lines, expected exactly one."
+        raise ValueError(error_message)
+    if abs(float(sample_rate_values[0]) - recorded_sampling_rate) > 1e-6:
+        error_message = (f"{session_label}: sample_rate in {params_path} is {sample_rate_values[0]} Hz, the recording "
+                         f"metadata gives {recorded_sampling_rate} Hz. Spike times read through phy or SpikeInterface "
+                         f"would be converted with the wrong rate; correct params.py before going on.")
+        raise ValueError(error_message)
+
+
+def load_kilosort_template_peak_recording_channels(ks_path: str | os.PathLike) -> dict[int, int]:
+    """
+    Description
+    -----------
+    For every cluster of a Kilosort output folder, return the recording
+    channel number of the electrode where Kilosort's own template is
+    largest.
+
+    This is a reference for a unit's place on the probe that does not
+    pass through any of this package's waveform or location code: it
+    uses only Kilosort's templates (``templates.npy``, whose last axis is
+    in Kilosort row order), the template each spike was assigned to
+    (``spike_templates.npy``) and the cluster each spike belongs to
+    after curation (``spike_clusters.npy``). A cluster that draws its
+    spikes from several templates (a merge) gets the spike-count-weighted
+    mean of their per-channel peak-to-peak amplitudes. The Kilosort row
+    of the largest amplitude is translated into a recording channel
+    number through ``channel_map.npy``, so the result is in the numbering
+    used everywhere outside Kilosort's row-ordered files.
+
+    Parameters
+    ----------
+    ks_path : str or os.PathLike
+        Kilosort output folder holding ``templates.npy``,
+        ``spike_templates.npy``, ``spike_clusters.npy`` and
+        ``channel_map.npy``.
+
+    Returns
+    -------
+    template_peak_recording_channels : dict of int to int
+        Recording channel number of the template peak electrode, keyed
+        by cluster id, for every cluster with at least one spike.
+    """
+    ks_path = Path(ks_path)
+    channel_map = np.load(ks_path / 'channel_map.npy').flatten().astype(np.int64)
+    templates = np.load(ks_path / 'templates.npy')
+    spike_templates = np.load(ks_path / 'spike_templates.npy').flatten().astype(np.int64)
+    spike_clusters = np.load(ks_path / 'spike_clusters.npy').flatten().astype(np.int64)
+
+    template_amplitude_by_kilosort_row = templates.max(axis=1) - templates.min(axis=1)
+    n_templates = templates.shape[0]
+    cluster_template_pairs, spike_counts = np.unique(spike_clusters * n_templates + spike_templates, return_counts=True)
+    pair_clusters = cluster_template_pairs // n_templates
+    pair_templates = cluster_template_pairs % n_templates
+
+    template_peak_recording_channels: dict[int, int] = {}
+    for cluster_id in np.unique(pair_clusters):
+        of_cluster = pair_clusters == cluster_id
+        cluster_amplitude_by_kilosort_row = np.average(
+            template_amplitude_by_kilosort_row[pair_templates[of_cluster]], axis=0, weights=spike_counts[of_cluster]
+        )
+        template_peak_recording_channels[int(cluster_id)] = int(channel_map[cluster_amplitude_by_kilosort_row.argmax()])
+    return template_peak_recording_channels
+
+
+def check_unit_locations_against_kilosort_template_peaks(assigned_recording_channels: dict[int, int],
+                                                        unit_brain_locations: dict[int, np.ndarray],
+                                                        template_peak_recording_channels: dict[int, int],
+                                                        channel_positions: np.ndarray,
+                                                        channel_shanks: np.ndarray,
+                                                        channel_brain_coordinates: np.ndarray,
+                                                        session_label: str,
+                                                        report_distance_um: float = 50.0,
+                                                        stop_median_distance_um: float = 100.0) -> tuple[int, float]:
+    """
+    Description
+    -----------
+    Stop when the locations computed for the units of one recording do
+    not agree with the electrodes where Kilosort's templates peak.
+
+    The unit locations come from this package's waveforms, electrode
+    geometry and triangulation; the template peak electrode comes from
+    Kilosort's own output
+    (:func:`load_kilosort_template_peak_recording_channels`). Two
+    conditions stop the run:
+
+    * any unit is assigned to an electrode on a different shank than
+      its template peak electrode;
+    * the median, over the units, of the distance between a unit's
+      triangulated brain location and the brain coordinates of its
+      template peak electrode exceeds ``stop_median_distance_um``. A
+      correct pipeline gives a median of a few tens of micrometers.
+      Electrode positions or shanks that are indexed in the wrong
+      numbering (recording channel number against Kilosort row number)
+      leave the assigned electrode near the right place but move the
+      triangulated location, and with it the brain area, by hundreds of
+      micrometers for most units, which this median detects.
+
+    Single units whose assigned electrode is farther than
+    ``report_distance_um`` from the template peak electrode are expected
+    (drift over the recording, clusters merged from distant templates)
+    and are only counted.
+
+    Parameters
+    ----------
+    assigned_recording_channels : dict of int to int
+        Recording channel number of the electrode assigned to each unit,
+        keyed by cluster id.
+    unit_brain_locations : dict of int to numpy.ndarray
+        Triangulated ``(3,)`` brain location of each unit in
+        micrometers, keyed by cluster id; a unit without a location
+        holds NaN and is left out of the median.
+    template_peak_recording_channels : dict of int to int
+        Recording channel number of the electrode where Kilosort's
+        template peaks, keyed by cluster id; must hold every key of
+        ``assigned_recording_channels``.
+    channel_positions : numpy.ndarray
+        ``(n_channels, 2)`` array of ``(lateral, axial)`` positions on
+        the probe in micrometers, indexed by recording channel number.
+    channel_shanks : numpy.ndarray
+        ``(n_channels,)`` array of shank labels, indexed by recording
+        channel number.
+    channel_brain_coordinates : numpy.ndarray
+        ``(n_channels, 3)`` array of the brain coordinates of every
+        electrode in micrometers, in the frame of
+        ``unit_brain_locations``, indexed by recording channel number;
+        NaN for an electrode without histology coordinates.
+    session_label : str
+        Text naming the date and probe, used in the error message.
+    report_distance_um : float, default 50.0
+        Distance on the probe beyond which a unit's assigned electrode
+        is counted in the first returned number.
+    stop_median_distance_um : float, default 100.0
+        Largest tolerated median distance between triangulated brain
+        location and template peak electrode.
+
+    Returns
+    -------
+    n_units_beyond_report_distance : int
+        Number of units whose assigned electrode is farther than
+        ``report_distance_um`` from their template peak electrode.
+    median_location_distance_um : float
+        Median distance between the units' triangulated brain locations
+        and the brain coordinates of their template peak electrodes.
+
+    Raises
+    ------
+    ValueError
+        If any unit is assigned to a different shank than its template
+        peak electrode, or if the median distance exceeds
+        ``stop_median_distance_um``.
+    """
+    cluster_ids = list(assigned_recording_channels)
+    assigned = np.array([assigned_recording_channels[cluster_id] for cluster_id in cluster_ids], dtype=np.int64)
+    template_peak = np.array([template_peak_recording_channels[cluster_id] for cluster_id in cluster_ids], dtype=np.int64)
+
+    on_other_shank = channel_shanks[assigned] != channel_shanks[template_peak]
+    if on_other_shank.any():
+        first = int(np.flatnonzero(on_other_shank)[0])
+        error_message = (f"{session_label}: {int(on_other_shank.sum())} of {len(cluster_ids)} units are assigned to an "
+                         f"electrode on a different shank than the electrode where Kilosort's template peaks (first: "
+                         f"cluster {cluster_ids[first]}, assigned recording channel {int(assigned[first])}, template peak "
+                         f"recording channel {int(template_peak[first])}).")
+        raise ValueError(error_message)
+
+    brain_locations = np.array([unit_brain_locations[cluster_id] for cluster_id in cluster_ids], dtype=np.float64)
+    location_distance_um = np.linalg.norm(brain_locations - channel_brain_coordinates[template_peak], axis=1)
+    median_location_distance_um = float(np.nanmedian(location_distance_um))
+    if median_location_distance_um > stop_median_distance_um:
+        error_message = (f"{session_label}: the median distance between the units' triangulated brain locations and the "
+                         f"electrodes where Kilosort's templates peak is {median_location_distance_um:.0f} um (tolerated "
+                         f"{stop_median_distance_um:g} um); the unit locations do not agree with Kilosort's output.")
+        raise ValueError(error_message)
+
+    electrode_distance_um = np.linalg.norm(channel_positions[assigned] - channel_positions[template_peak], axis=1)
+    return int((electrode_distance_um > report_distance_um).sum()), median_location_distance_um
+
+
 def _closest_channel_mask(channel_locations: np.ndarray,
                           peak_channels: np.ndarray,
                           num_channels: int) -> np.ndarray:

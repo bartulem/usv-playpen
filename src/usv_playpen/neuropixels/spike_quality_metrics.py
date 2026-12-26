@@ -93,12 +93,15 @@ from usv_playpen.neuropixels.sglx_meta_to_coords import (
 )
 from usv_playpen.neuropixels.spikeinterface_helpers import (
     check_kilosort_geometry_against_recording,
+    check_kilosort_sampling_rate_against_recording,
+    check_unit_locations_against_kilosort_template_peaks,
     classify_somatic,
     compute_amplitude_cv,
     compute_sd_ratio,
     get_exp_decay,
     get_spread,
     load_kilosort_geometry_by_recording_channel,
+    load_kilosort_template_peak_recording_channels,
     sparsity_around_phy_peak,
 )
 
@@ -546,6 +549,11 @@ class SpikeQualityMetricsExtractor:
         derived from Kilosort's output, so a mismatch on any channel
         raises (see :func:`check_kilosort_geometry_against_recording`).
 
+        The sampling rate in the Kilosort folder's ``params.py``, which
+        the phy reader takes the sorting's sampling rate from, is compared
+        with the recording's ``imSampRate`` at the same point (see
+        :func:`check_kilosort_sampling_rate_against_recording`).
+
         Parameters
         ----------
         None
@@ -560,6 +568,11 @@ class SpikeQualityMetricsExtractor:
         check_kilosort_geometry_against_recording(
             channel_positions,
             recorded_positions,
+            f"{self.session_date} {self.probe_id}",
+        )
+        check_kilosort_sampling_rate_against_recording(
+            self.ks_path,
+            float(self.meta['imSampRate']),
             f"{self.session_date} {self.probe_id}",
         )
 
@@ -1217,6 +1230,77 @@ class SpikeQualityMetricsExtractor:
 
         self.unit_locations = unit_locations
 
+    def check_unit_locations_against_kilosort_templates(self) -> tuple[int, float]:
+        """
+        Description
+        -----------
+        Compare the locations :meth:`compute_unit_locations` gave the
+        units with the electrodes where Kilosort's own templates peak,
+        and stop when the two disagree across the recording.
+
+        The reference is read from Kilosort's output and translated into
+        recording channel numbers
+        (:func:`load_kilosort_template_peak_recording_channels`); the
+        brain coordinates of every electrode come from the IBL
+        ``channel_locations.json``, joined by physical position. The run
+        stops when any unit sits on a different shank than its template
+        peak electrode, or when the median distance between the units'
+        triangulated brain locations and the brain coordinates of their
+        template peak electrodes exceeds 100 um (see
+        :func:`check_unit_locations_against_kilosort_template_peaks`);
+        otherwise that median and the number of units whose assigned
+        electrode is farther than 50 um from the template peak electrode
+        are printed.
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        n_units_beyond_report_distance : int
+            Number of units whose assigned electrode is farther than
+            50 um from the electrode where Kilosort's template peaks.
+        median_location_distance_um : float
+            Median distance between the units' triangulated brain
+            locations and the brain coordinates of their template peak
+            electrodes.
+        """
+        channel_positions, channel_shanks = load_kilosort_geometry_by_recording_channel(self.ks_path)
+        with self.channel_locations_file.open() as channel_locs_file:
+            channel_locations = json.load(channel_locs_file)
+        pos_to_xyz = {
+            (round(entry['lateral']), round(entry['axial'])): (float(entry['x']), float(entry['y']), float(entry['z']))
+            for key, entry in channel_locations.items() if key.startswith('channel_')
+        }
+        channel_brain_coordinates = np.full((channel_positions.shape[0], 3), np.nan)
+        for recording_channel in range(channel_positions.shape[0]):
+            physical_pos = (round(channel_positions[recording_channel, 0]), round(channel_positions[recording_channel, 1]))
+            if physical_pos in pos_to_xyz:
+                channel_brain_coordinates[recording_channel] = pos_to_xyz[physical_pos]
+
+        assigned_recording_channels = {
+            int(unit_id): int(unit_location['closest_channel']) for unit_id, unit_location in self.unit_locations.items()
+        }
+        unit_brain_locations = {
+            int(unit_id): np.asarray(unit_location['location'], dtype=np.float64) for unit_id, unit_location in self.unit_locations.items()
+        }
+        n_units_beyond_report_distance, median_location_distance_um = check_unit_locations_against_kilosort_template_peaks(
+            assigned_recording_channels,
+            unit_brain_locations,
+            load_kilosort_template_peak_recording_channels(self.ks_path),
+            channel_positions,
+            channel_shanks,
+            channel_brain_coordinates,
+            f"{self.session_date} {self.probe_id}",
+        )
+        print(  # noqa: T201 - per-run report of the unit-location check
+            f"{self.session_date} {self.probe_id}: median distance between triangulated unit locations and the electrodes "
+            f"where Kilosort's templates peak {median_location_distance_um:.0f} um; {n_units_beyond_report_distance} of "
+            f"{len(assigned_recording_channels)} units are assigned to an electrode more than 50 um from that electrode."
+        )
+        return n_units_beyond_report_distance, median_location_distance_um
+
     def write_channel_order_per_shank(self, output_dir: str | os.PathLike | None = None) -> Path:
         """
         Description
@@ -1595,6 +1679,7 @@ class SpikeQualityMetricsExtractor:
         sweep-free core pass (:meth:`compute_metrics`), the
         recording-dependent pass (:meth:`compute_recording_dependent_metrics`),
         :meth:`compute_unit_locations`,
+        :meth:`check_unit_locations_against_kilosort_templates`,
         :meth:`write_channel_order_per_shank` and
         :meth:`build_session_catalog`.
 
@@ -1648,5 +1733,6 @@ class SpikeQualityMetricsExtractor:
         self.compute_metrics()
         self.compute_recording_dependent_metrics()
         self.compute_unit_locations()
+        self.check_unit_locations_against_kilosort_templates()
         self.write_channel_order_per_shank(output_dir=output_dir)
         return self.build_session_catalog(catalog_path=catalog_path, write=write)

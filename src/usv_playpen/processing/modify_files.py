@@ -42,6 +42,15 @@ from scipy.stats import binom
 from spikeinterface.curation.curation_tools import find_duplicated_spikes
 from tqdm import tqdm
 
+from ..neuropixels.sglx_meta_to_coords import (
+    coords_from_meta,
+    parse_spikeglx_meta,
+)
+from ..neuropixels.spikeinterface_helpers import (
+    check_kilosort_geometry_against_recording,
+    check_kilosort_sampling_rate_against_recording,
+    load_kilosort_geometry_by_recording_channel,
+)
 from ..os_utils import (
     AUDIO_MMAP_BAND_FOLDERS,
     atomic_output_path,
@@ -1179,6 +1188,23 @@ class Operator:
         and split spikes from all probes into sessions based on the
         inputs in the changepoints JSON file.
 
+        Before any spike of a probe is read, the electrode positions in
+        Kilosort's output are compared with the positions of the recorded
+        electrodes, taken from the SpikeGLX metadata of the concatenated
+        recording (``concatenated_*.ap.meta`` in the probe's EPHYS folder).
+        A probe file made for another electrode selection leaves the spike
+        times intact but places every unit on the wrong electrodes, so a
+        difference on any channel raises before anything is exported (see
+        ``check_kilosort_geometry_against_recording``). The sampling rate in
+        the Kilosort folder's ``params.py`` must likewise equal the
+        recording's ``imSampRate`` (see
+        ``check_kilosort_sampling_rate_against_recording``).
+
+        The frame of a spike (row 1) is the tracking frame during which it
+        occurred: spike seconds times the session's empirical camera rate,
+        rounded down. Frame ``k`` covers the time from ``k`` to ``k + 1``
+        frame periods after tracking start.
+
         When ``camera_artifact.exclude_artifact_clusters`` is on, clusters made
         of camera-pulse artifacts are handled before the spike files are
         written. The camera pulses are read from one bit
@@ -1290,6 +1316,28 @@ class Operator:
 
                 # load the Kilosort output files
                 ks_dir = ephys_dir / f"kilosort{self.input_parameter_dict['get_spike_times']['kilosort_version']}"
+
+                # the probe geometry Kilosort was run with must be that of the recorded
+                # electrodes, and the sampling rate in its params.py that of the recording;
+                # checked here, before any curation is spent on the sort's export
+                concatenated_meta_file = pathlib.Path(first_match_or_raise(
+                    root=ephys_dir,
+                    pattern='concatenated_*.ap.meta',
+                    label="concatenated recording .ap.meta",
+                ))
+                concatenated_meta = parse_spikeglx_meta(concatenated_meta_file)
+                recorded_coords = coords_from_meta(concatenated_meta)
+                kilosort_channel_positions, _ = load_kilosort_geometry_by_recording_channel(ks_dir)
+                check_kilosort_geometry_against_recording(
+                    kilosort_channel_positions,
+                    np.column_stack([recorded_coords.x_global_um(), recorded_coords.y_um]),
+                    ephys_dir.name,
+                )
+                check_kilosort_sampling_rate_against_recording(
+                    ks_dir,
+                    float(concatenated_meta['imSampRate']),
+                    ephys_dir.name,
+                )
                 phy_curation_bool = (ks_dir / 'cluster_info.tsv').is_file()
                 spike_clusters = np.load(ks_dir / 'spike_clusters.npy')
                 spike_times = np.load(ks_dir / 'spike_times.npy')
@@ -1446,7 +1494,8 @@ class Operator:
                         session_spikes_sec = ((session_events - se_dict[session_key][0]) /
                                               float(calibrated_sr_config['CalibratedHeadStages'][binary_files_info[session_key]['headstage_sn']]))
 
-                        session_spikes_fps = np.round(session_spikes_sec * esr_dict[session_key])
+                        # the frame during which the spike occurred: frame k spans [k, k + 1) frame periods
+                        session_spikes_fps = np.floor(session_spikes_sec * esr_dict[session_key])
                         # clamp any frame index at or beyond the least total frame count to the last valid frame,
                         # so row 1 of session_spikes never indexes out of bounds into an array of length frame_least
                         session_spikes_fps[session_spikes_fps >= frame_least_dict[session_key]] = frame_least_dict[session_key]-1

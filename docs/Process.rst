@@ -518,7 +518,7 @@ After spike sorting and post-sorting curation are complete, you can split the sp
 
    <br>
 
-The code will create a *cluster_data* subdirectory in each session's *ephys/imec* directory and populate it with Numpy files containing spike times in the shape of (2, number_of_spikes), where the first row contains spike times in seconds relative to start of tracking and the second row spike times according to what tracking frame they occurred in. Each cluster is named in the following format: *probeID_clusterNumber_channelID_clusterType.npy*.
+The code will create a *cluster_data* subdirectory in each session's *ephys/imec* directory and populate it with Numpy files containing spike times in the shape of (2, number_of_spikes), where the first row contains spike times in seconds relative to start of tracking and the second row spike times according to what tracking frame they occurred in (spike seconds times the empirical camera rate, rounded down, so frame *k* covers the time from *k* to *k + 1* frame periods after tracking start). Before a probe's spikes are read, the electrode positions in Kilosort's output are compared with the recorded electrodes' positions from the concatenated recording's SpikeGLX metadata, and the export stops if any channel differs (Kilosort was then run with a probe file of another electrode selection). It also stops if *sample_rate* in the Kilosort folder's *params.py* is not the recording's *imSampRate*. Each cluster is named in the following format: *probeID_clusterNumber_channelID_clusterType.npy*.
 
 .. parsed-literal::
 

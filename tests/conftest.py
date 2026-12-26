@@ -183,6 +183,47 @@ def write_kilosort_geometry(ks_dir: Path, positions_by_recording_channel: np.nda
     return ks_dir
 
 
+def write_recording_metadata_and_matching_kilosort_geometry(ephys_dir: Path, ks_dir: Path) -> None:
+    """
+    Description
+    -----------
+    Write, for a synthetic probe folder, the SpikeGLX metadata of a
+    concatenated recording of three electrodes and the Kilosort geometry
+    files that describe the same three electrodes, with a ``params.py``
+    carrying the recording's sampling rate (30000.25 Hz).
+
+    The spike export compares Kilosort's electrode positions and sampling
+    rate with the recording's before it reads any spike, so every
+    synthetic layout it runs on needs both. The three electrodes sit at
+    (27, 0) and (59, 0) um on the first shank and (277, 15) um on the
+    second (shank pitch 250 um), in recording channel order.
+
+    Parameters
+    ----------
+    ephys_dir (Path)
+        The probe's EPHYS folder; ``concatenated_run.ap.meta`` is written
+        into it.
+    ks_dir (Path)
+        The Kilosort output folder inside it; created when missing.
+
+    Returns
+    -------
+    None
+    """
+    ephys_dir.mkdir(parents=True, exist_ok=True)
+    (ephys_dir / "concatenated_run.ap.meta").write_text(
+        "imDatPrb_type=2013\n"
+        "imSampRate=30000.25\n"
+        "~snsGeomMap=(NP2013,4,250,70)(0:27:0:1)(0:59:0:1)(1:27:15:1)\n"
+    )
+    write_kilosort_geometry(
+        ks_dir,
+        np.array([[27.0, 0.0], [59.0, 0.0], [277.0, 15.0]]),
+        np.array([1, 1, 2]),
+    )
+    (ks_dir / "params.py").write_text("n_channels_dat = 385\nsample_rate = 30000.25\n")
+
+
 def write_broadband_audio(root: Path, channels: list[tuple[str, np.ndarray]], sampling_rate: int = 250000,
                           low_band_variance: list[float] | None = None) -> Path:
     """

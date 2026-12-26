@@ -772,7 +772,37 @@ def test_check_kilosort_geometry_passes_when_kilosort_matches_the_recording(tmp_
         np.array([1, 1, 2]),
         channel_map,
     )
+    extractor.meta = {'imSampRate': '30000.25'}
+    (extractor.ks_path / "params.py").write_text("n_channels_dat = 385\nsample_rate = 30000.25\n")
     extractor.check_kilosort_geometry()
+
+
+def test_check_kilosort_geometry_stops_on_a_sampling_rate_that_is_not_the_recordings(tmp_path):
+    """
+    Description
+    -----------
+    The phy reader takes the sorting's sampling rate from ``params.py``.
+    When that file carries the nominal 30000 Hz while the recording's
+    metadata gives the calibrated headstage rate,
+    :meth:`check_kilosort_geometry` must raise, naming the session, even
+    though the electrode positions agree.
+    """
+    extractor = _new_extractor()
+    extractor.session_date, extractor.probe_id = '20250101', 'imec0'
+    extractor.meta_path = tmp_path / "concatenated_run.ap.meta"
+    extractor.meta_path.write_text(
+        "imDatPrb_type=2013\n"
+        "~snsGeomMap=(NP2013,4,250,70)(0:27:0:1)(0:59:0:1)(1:27:15:1)\n"
+    )
+    extractor.ks_path = write_kilosort_geometry(
+        tmp_path / "kilosort4",
+        np.array([[27.0, 0.0], [59.0, 0.0], [277.0, 15.0]]),
+        np.array([1, 1, 2]),
+    )
+    extractor.meta = {'imSampRate': '30000.25'}
+    (extractor.ks_path / "params.py").write_text("n_channels_dat = 385\nsample_rate = 30000.0\n")
+    with pytest.raises(ValueError, match=r"20250101 imec0: sample_rate in .*params\.py is 30000\.0 Hz"):
+        extractor.check_kilosort_geometry()
 
 
 def test_check_kilosort_geometry_stops_on_a_probe_file_of_another_recording(tmp_path):
@@ -822,6 +852,56 @@ def test_run_checks_kilosort_geometry_before_loading_the_recording(tmp_path, mon
     with pytest.raises(ValueError, match='geometry mismatch'):
         extractor.run(catalog_path=tmp_path / 'unit_catalog.csv', overwrite=True)
     assert steps == ['check']
+
+
+@pytest.mark.parametrize("channel_map", [None, [2, 3, 0, 1]])
+def test_check_unit_locations_against_kilosort_templates(tmp_path, channel_map, capsys):
+    """
+    Description
+    -----------
+    :meth:`check_unit_locations_against_kilosort_templates` compares
+    each unit with the recording channel where Kilosort's template
+    peaks (here recording channel 2, on the second shank). A unit
+    assigned to recording channel 3 and located 20 um from the template
+    peak electrode passes; the same unit located 500 um away stops the
+    run on the median distance, and the same unit assigned to recording
+    channel 0 (the other shank) stops it on the shank. All three hold
+    whatever order Kilosort's rows are in.
+    """
+    extractor = _new_extractor()
+    extractor.session_date, extractor.probe_id = '20250101', 'imec0'
+    extractor.ks_path = write_kilosort_geometry(
+        tmp_path / "kilosort4",
+        np.array([[0, 0], [0, 20], [250, 0], [250, 20]], dtype=np.float64),
+        np.array([1, 1, 2, 2], dtype=np.int64),
+        channel_map,
+    )
+    kilosort_row_of_recording_channel = np.argsort(np.load(extractor.ks_path / "channel_map.npy"))
+    templates = np.zeros((1, 5, 4), dtype=np.float32)
+    templates[0, 2, kilosort_row_of_recording_channel[2]] = -10.0
+    np.save(extractor.ks_path / "templates.npy", templates)
+    np.save(extractor.ks_path / "spike_templates.npy", np.zeros(4, dtype=np.int64))
+    np.save(extractor.ks_path / "spike_clusters.npy", np.full(4, 5, dtype=np.int64))
+    extractor.channel_locations_file = tmp_path / "channel_locations.json"
+    extractor.channel_locations_file.write_text(json.dumps({
+        "channel_0": {"lateral": 0, "axial": 0, "x": 0.0, "y": 0.0, "z": 0.0, "brain_region": "PAG"},
+        "channel_1": {"lateral": 0, "axial": 20, "x": 0.0, "y": 0.0, "z": 20.0, "brain_region": "PAG"},
+        "channel_2": {"lateral": 250, "axial": 0, "x": 250.0, "y": 0.0, "z": 0.0, "brain_region": "MRN"},
+        "channel_3": {"lateral": 250, "axial": 20, "x": 250.0, "y": 0.0, "z": 20.0, "brain_region": "MRN"},
+        "origin": {"bregma": [0, 0, 0]},
+    }))
+
+    extractor.unit_locations = {5: {'location': np.array([250.0, 0.0, 20.0]), 'closest_channel': 3, 'brain_region': 'MRN'}}
+    assert extractor.check_unit_locations_against_kilosort_templates() == (0, 20.0)
+    assert "median distance" in capsys.readouterr().out
+
+    extractor.unit_locations = {5: {'location': np.array([250.0, 0.0, 500.0]), 'closest_channel': 3, 'brain_region': 'MRN'}}
+    with pytest.raises(ValueError, match=r"median distance .* is 500 um"):
+        extractor.check_unit_locations_against_kilosort_templates()
+
+    extractor.unit_locations = {5: {'location': np.array([0.0, 0.0, 0.0]), 'closest_channel': 0, 'brain_region': 'PAG'}}
+    with pytest.raises(ValueError, match="different shank"):
+        extractor.check_unit_locations_against_kilosort_templates()
 
 
 def test_compute_cross_session_firing_rates(tmp_path):

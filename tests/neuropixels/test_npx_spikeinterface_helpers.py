@@ -28,12 +28,15 @@ from tests.conftest import write_kilosort_geometry
 from usv_playpen.neuropixels.spikeinterface_helpers import (
     _closest_channel_mask,
     check_kilosort_geometry_against_recording,
+    check_kilosort_sampling_rate_against_recording,
+    check_unit_locations_against_kilosort_template_peaks,
     classify_somatic,
     compute_amplitude_cv,
     compute_sd_ratio,
     get_exp_decay,
     get_spread,
     load_kilosort_geometry_by_recording_channel,
+    load_kilosort_template_peak_recording_channels,
     sparsity_around_phy_peak,
     transform_column_range,
 )
@@ -658,6 +661,30 @@ def test_load_kilosort_geometry_rejects_files_of_different_length(tmp_path):
         load_kilosort_geometry_by_recording_channel(ks_dir)
 
 
+def test_check_kilosort_sampling_rate_against_recording(tmp_path):
+    """
+    Description
+    -----------
+    ``params.py`` must carry the recording's sampling rate. The check
+    passes when the two are the same number, raises (naming the session
+    and both rates) when ``params.py`` holds the nominal 30000 Hz or
+    another headstage's rate, and raises when the file has no
+    ``sample_rate`` line at all.
+    """
+    params_path = tmp_path / "params.py"
+    params_path.write_text("n_channels_dat = 385\nsample_rate = 30000.207531380755\ndtype = 'int16'\n")
+    check_kilosort_sampling_rate_against_recording(tmp_path, 30000.207531380755, "20250101 imec0")
+
+    for wrong_rate in ("30000.0", "30000.34695140823"):
+        params_path.write_text(f"n_channels_dat = 385\nsample_rate = {wrong_rate}\n")
+        with pytest.raises(ValueError, match=f"20250101 imec0: sample_rate in .*params.py is {wrong_rate} Hz"):
+            check_kilosort_sampling_rate_against_recording(tmp_path, 30000.207531380755, "20250101 imec0")
+
+    params_path.write_text("n_channels_dat = 385\n")
+    with pytest.raises(ValueError, match="holds 0 sample_rate lines"):
+        check_kilosort_sampling_rate_against_recording(tmp_path, 30000.207531380755, "20250101 imec0")
+
+
 def test_check_kilosort_geometry_against_recording_passes_on_equal_positions():
     """
     Description
@@ -685,6 +712,73 @@ def test_check_kilosort_geometry_against_recording_raises_on_any_mismatch():
         check_kilosort_geometry_against_recording(wrong, positions, "20250101 imec0")
     with pytest.raises(ValueError, match="Kilosort describes 5 channels"):
         check_kilosort_geometry_against_recording(positions[:-1], positions, "20250101 imec0")
+
+
+def test_load_kilosort_template_peak_recording_channels_translates_rows_and_weights_merged_templates(tmp_path):
+    """
+    Description
+    -----------
+    The template peak is found on the Kilosort-row axis of
+    ``templates.npy`` and must be returned as a recording channel
+    number. With a shank-grouped channel map, a template peaking on
+    Kilosort row 1 belongs to recording channel 2. A cluster merged from
+    two templates takes the spike-count-weighted mean amplitude: with
+    three spikes from the template peaking on row 4 and one from the
+    template peaking on row 1, the peak is row 4, recording channel 3.
+    """
+    positions, shanks, channel_map = _shank_grouped_probe()
+    ks_dir = write_kilosort_geometry(tmp_path / "kilosort4", positions, shanks, channel_map)
+    templates = np.zeros((2, 5, 6), dtype=np.float32)
+    templates[0, 2, 1] = -10.0
+    templates[1, 2, 4] = -10.0
+    np.save(ks_dir / "templates.npy", templates)
+    np.save(ks_dir / "spike_templates.npy", np.array([0, 0, 1, 1, 1, 0]))
+    np.save(ks_dir / "spike_clusters.npy", np.array([7, 7, 9, 9, 9, 9]))
+
+    assert load_kilosort_template_peak_recording_channels(ks_dir) == {7: 2, 9: 3}
+
+
+def test_check_unit_locations_against_kilosort_template_peaks_counts_and_stops():
+    """
+    Description
+    -----------
+    Units located at their template peak electrode pass with a median
+    distance of zero, and the first return value counts the units whose
+    assigned electrode is farther than the report distance. A unit
+    assigned to a different shank than its template peak stops the run.
+    So does a median distance above the tolerated one between the
+    triangulated brain locations and the template peak electrodes, even
+    when every assigned electrode is the template peak electrode: that
+    is what electrode positions indexed in the wrong numbering produce.
+    A unit without a location (NaN) is left out of the median.
+    """
+    positions = np.column_stack([np.repeat([27.0, 277.0], 20), np.tile(np.arange(20) * 15.0, 2)])
+    shanks = np.repeat([1, 2], 20)
+    brain_coordinates = np.column_stack([positions[:, 0], np.zeros(40), -positions[:, 1]])
+    template_peak = {cluster_id: cluster_id for cluster_id in range(40)}
+    at_peak = {cluster_id: brain_coordinates[cluster_id].copy() for cluster_id in range(40)}
+    label = "20250101 imec0"
+
+    assert check_unit_locations_against_kilosort_template_peaks(
+        dict(template_peak), at_peak, template_peak, positions, shanks, brain_coordinates, label) == (0, 0.0)
+
+    one_far = dict(template_peak)
+    one_far[0] = 10
+    without_location = dict(at_peak)
+    without_location[5] = np.full(3, np.nan)
+    assert check_unit_locations_against_kilosort_template_peaks(
+        one_far, without_location, template_peak, positions, shanks, brain_coordinates, label) == (1, 0.0)
+
+    other_shank = dict(template_peak)
+    other_shank[3] = 23
+    with pytest.raises(ValueError, match="20250101 imec0: 1 of 40 units are assigned to an electrode on a different shank"):
+        check_unit_locations_against_kilosort_template_peaks(
+            other_shank, at_peak, template_peak, positions, shanks, brain_coordinates, label)
+
+    displaced = {cluster_id: location + np.array([0.0, 0.0, 300.0 if cluster_id < 25 else 0.0]) for cluster_id, location in at_peak.items()}
+    with pytest.raises(ValueError, match=r"median distance .* is 300 um"):
+        check_unit_locations_against_kilosort_template_peaks(
+            dict(template_peak), displaced, template_peak, positions, shanks, brain_coordinates, label)
 
 
 def test_only_designated_modules_load_kilosort_geometry_files_directly():

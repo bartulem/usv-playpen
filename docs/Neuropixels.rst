@@ -686,11 +686,17 @@ computed.
         catalog = extractor.run()
 
 ``run`` orchestrates the whole per-session pipeline (*Kilosort* geometry check →
-load → core pass → recording-dependent pass → unit locations → per-shank channel
-order → catalog). The geometry check compares the electrode positions in
+load → core pass → recording-dependent pass → unit locations → unit-location
+check → per-shank channel order → catalog). The geometry check compares the electrode positions in
 *Kilosort*'s output with the ones the recording's SpikeGLX metadata reports and
 stops when they differ on any channel, which happens when *Kilosort* was run with
-a probe file made for another electrode selection. ``run`` is **idempotent**: rows already present for this
+a probe file made for another electrode selection. After the unit locations are
+computed, they are compared with the electrodes where *Kilosort*'s own templates
+peak; the run stops when any unit is assigned to an electrode on a different
+shank, or when the median distance between the units' triangulated brain
+locations and the brain coordinates of those electrodes exceeds 100 µm, and
+otherwise prints that median and how many units are assigned to an electrode
+farther than 50 µm from it. ``run`` is **idempotent**: rows already present for this
 ``mouse_id`` + ``rec_date`` + probe are dropped before the fresh rows are
 appended, so re-processing a session updates it in place rather than
 duplicating rows. Unit locations are estimated by 3D monopolar source
@@ -1155,7 +1161,11 @@ probe file made for another electrode selection (for example the one of another
 recording day) shifts every position derived from *Kilosort*'s output while every
 join above still succeeds. The spike-quality-metrics extractor therefore compares
 *Kilosort*'s positions with the recording's SpikeGLX metadata before anything
-else and stops on a mismatch (``check_kilosort_geometry``).
+else and stops on a mismatch (``check_kilosort_geometry``). At the same point it
+compares *sample_rate* in the *Kilosort* folder's *params.py*, which the phy reader
+takes the sorting's sampling rate from, with the recording's *imSampRate*, and stops
+if they are not the same number. The spike export (*split_clusters_to_sessions*) runs
+both comparisons too, before it reads any spike.
 
 Convention used by file
 ~~~~~~~~~~~~~~~~~~~~~~~

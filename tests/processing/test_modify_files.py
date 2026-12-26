@@ -64,7 +64,11 @@ from scipy import signal
 from scipy.io import wavfile
 
 import usv_playpen
-from tests.conftest import write_broadband_audio
+from tests.conftest import (
+    write_broadband_audio,
+    write_kilosort_geometry,
+    write_recording_metadata_and_matching_kilosort_geometry,
+)
 from usv_playpen.os_utils import find_audio_mmap
 from usv_playpen.processing import modify_files, preprocess_data
 from usv_playpen.processing.modify_files import (
@@ -424,6 +428,7 @@ def test_split_clusters_to_sessions_removes_duplicate_spikes(tmp_path, processin
 
     ks_dir = tmp_path / "EPHYS" / "20250101_imec0" / "kilosort4"
     ks_dir.mkdir(parents=True)
+    write_recording_metadata_and_matching_kilosort_geometry(ks_dir.parent, ks_dir)
     np.save(ks_dir / "spike_times.npy", spike_times)
     np.save(ks_dir / "spike_clusters.npy", spike_clusters)
     (ks_dir / "cluster_info.tsv").write_text("cluster_id\tch\tgroup\n0\t10\tgood\n")
@@ -460,6 +465,108 @@ def test_split_clusters_to_sessions_removes_duplicate_spikes(tmp_path, processin
     assert off_count - on_count == duplicate_spikes.shape[0]
     assert on_count <= off_count                    # monotonic: dedup never adds spikes
 
+
+
+def _write_one_cluster_export_layout(tmp_path, spike_times):
+    """
+    Description
+    -----------
+    Write the smallest layout the spike export runs on: one session, one
+    probe and one curated cluster on recording channel 1, with recording
+    metadata and Kilosort geometry that describe the same electrodes.
+
+    Parameters
+    ----------
+    tmp_path (pathlib.Path)
+        Per-test temp directory.
+    spike_times (np.ndarray)
+        Spike sample numbers of the single cluster, in the concatenated
+        recording.
+
+    Returns
+    -------
+    root (pathlib.Path)
+        The session root directory.
+    ks_dir (pathlib.Path)
+        The Kilosort output directory.
+    """
+    root = tmp_path / "Data" / "20250101_120000"
+    (root / "ephys" / "imec0").mkdir(parents=True)
+    (root / "video").mkdir(parents=True)
+    (root / "video" / "sess_camera_frame_count_dict.json").write_text(
+        json.dumps({"median_empirical_camera_sr": 150.0, "total_frame_number_least": 100000})
+    )
+
+    ks_dir = tmp_path / "EPHYS" / "20250101_imec0" / "kilosort4"
+    ks_dir.mkdir(parents=True)
+    write_recording_metadata_and_matching_kilosort_geometry(ks_dir.parent, ks_dir)
+    np.save(ks_dir / "spike_times.npy", spike_times)
+    np.save(ks_dir / "spike_clusters.npy", np.zeros(spike_times.shape[0], dtype=np.int64))
+    (ks_dir / "cluster_info.tsv").write_text("cluster_id\tch\tgroup\n0\t1\tgood\n")
+
+    changepoints = {
+        "20250101_120000.imec0": {
+            "session_start_end": [0, 20000],
+            "tracking_start_end": [0, 20000],
+            "largest_camera_break_duration": 0,
+            "file_duration_samples": 20000,
+            "root_directory": str(root),
+            "total_num_channels": 5,
+            "headstage_sn": _headstage_sn(),
+            "imec_probe_sn": "22420014283",
+        }
+    }
+    (ks_dir.parent / "changepoints_info_20250101_imec0.json").write_text(json.dumps(changepoints))
+    _write_camera_sync(root, "imec0", 20000)
+    return root, ks_dir
+
+
+def test_split_clusters_to_sessions_assigns_each_spike_to_the_frame_it_occurred_in(tmp_path, processing_settings, mocker):
+    """
+    Description
+    -----------
+    The frame of a spike is the tracking frame during which it occurred:
+    spike seconds times the camera rate, rounded down. Spikes placed 0.7
+    of a frame period after the start of frames 0..9 must be assigned to
+    frames 0..9, where rounding to the nearest frame start would give
+    1..10.
+    """
+    mocker.patch("usv_playpen.processing.modify_files.smart_wait")
+    ini = configparser.ConfigParser()
+    ini.read(pathlib.Path(usv_playpen.__file__).parent / "_config" / "calibrated_sample_rates_imec.ini")
+    sampling_rate = float(ini["CalibratedHeadStages"][_headstage_sn()])
+    spike_times = np.round((np.arange(10) + 0.7) / 150.0 * sampling_rate).astype(np.int64)
+
+    root, _ = _write_one_cluster_export_layout(tmp_path, spike_times)
+    processing_settings['modify_files']['Operator']['get_spike_times']['min_spike_num'] = 0
+    _make_operator([str(root)], processing_settings, []).split_clusters_to_sessions()
+
+    saved = np.load(root / "ephys" / "imec0" / "cluster_data" / "imec0_cl0000_ch001_good.npy")
+    assert np.array_equal(saved[1], np.arange(10)), f"frames {saved[1]} are not the frames the spikes occurred in"
+    assert np.allclose(saved[0], spike_times / sampling_rate)
+
+
+def test_split_clusters_to_sessions_stops_on_a_probe_file_of_another_recording(tmp_path, processing_settings, mocker):
+    """
+    Description
+    -----------
+    When Kilosort was run with a probe file made for a different
+    electrode selection (here the same layout 720 um further up the
+    shanks), the export must stop before it writes any spike file, naming
+    the probe folder.
+    """
+    mocker.patch("usv_playpen.processing.modify_files.smart_wait")
+    root, ks_dir = _write_one_cluster_export_layout(tmp_path, np.arange(1, 11, dtype=np.int64) * 1000)
+    write_kilosort_geometry(
+        ks_dir,
+        np.array([[27.0, 720.0], [59.0, 720.0], [277.0, 735.0]]),
+        np.array([1, 1, 2]),
+    )
+    processing_settings['modify_files']['Operator']['get_spike_times']['min_spike_num'] = 0
+
+    with pytest.raises(ValueError, match="20250101_imec0: the electrode positions in Kilosort's output differ"):
+        _make_operator([str(root)], processing_settings, []).split_clusters_to_sessions()
+    assert list((root / "ephys" / "imec0" / "cluster_data").glob("*.npy")) == []
 
 def test_concatenate_binary_files_two_sessions_chains_changepoints(tmp_path, processing_settings, mocker):
     """
@@ -621,6 +728,7 @@ def test_split_clusters_to_sessions_failed_save_keeps_the_old_spike_file(tmp_pat
     )
     ks_dir = tmp_path / "EPHYS" / "20250101_imec0" / "kilosort4"
     ks_dir.mkdir(parents=True)
+    write_recording_metadata_and_matching_kilosort_geometry(ks_dir.parent, ks_dir)
     np.save(ks_dir / "spike_times.npy", np.arange(1, 11, dtype=np.int64) * 1000)
     np.save(ks_dir / "spike_clusters.npy", np.zeros(10, dtype=np.int64))
     (ks_dir / "cluster_info.tsv").write_text("cluster_id\tch\tgroup\n0\t10\tgood\n")
@@ -2627,6 +2735,7 @@ def test_split_clusters_to_sessions_excludes_camera_artifact_clusters(tmp_path, 
 
     ks_dir = tmp_path / "EPHYS" / "20250101_imec0" / "kilosort4"
     ks_dir.mkdir(parents=True)
+    write_recording_metadata_and_matching_kilosort_geometry(ks_dir.parent, ks_dir)
     np.save(ks_dir / "spike_times.npy", spike_times[time_order])
     np.save(ks_dir / "spike_clusters.npy", spike_clusters[time_order])
     (ks_dir / "cluster_info.tsv").write_text("cluster_id\tch\tgroup\n0\t10\tgood\n1\t20\tgood\n2\t30\tmua\n")

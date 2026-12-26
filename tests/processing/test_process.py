@@ -47,6 +47,7 @@ from numpy.testing import assert_allclose, assert_array_equal
 from scipy.io import wavfile
 
 import usv_playpen
+from tests.conftest import write_recording_metadata_and_matching_kilosort_geometry
 from usv_playpen.cli_utils import (
     StringTuple,
     _convert_value,
@@ -2809,6 +2810,7 @@ def _build_split_clusters_layout(
     ephys_dir = tmp_path / "EPHYS" / "20230101_imec0"
     ks_dir = ephys_dir / "kilosort4"
     ks_dir.mkdir(parents=True)
+    write_recording_metadata_and_matching_kilosort_geometry(ephys_dir, ks_dir)
 
     se = [0, 300000]
     changepoints = {
